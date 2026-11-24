@@ -16,6 +16,9 @@ var localOnlyCommands = map[string]bool{
 
 func main() {
 	args := os.Args[1:]
+	if code, ok := steamCommand(args); ok {
+		os.Exit(code)
+	}
 
 	// 仅保留真正必须在当前进程执行的本地命令。
 	if shouldRunLocally(args) {

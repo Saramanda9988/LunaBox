@@ -14,6 +14,7 @@ import (
 	launcherpkg "lunabox/backend/service/launcher"
 	"lunabox/backend/utils/audioutils"
 	"lunabox/backend/utils/processutils"
+	"lunabox/backend/utils/steamutils"
 	"lunabox/backend/utils/timerutils"
 	"os"
 	"os/exec"
@@ -255,6 +256,18 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 	path := game.Path
 	processName := game.ProcessName
 	useSteamLaunch := launcherpkg.SupportsSteamLaunch(&game, options)
+	var releaseLaunch func()
+	if useSteamLaunch {
+		releaseLaunch, err = steamutils.MarkDesktopLaunch(gameID)
+		if err != nil {
+			return false, fmt.Errorf("标记 Steam 启动失败: %w", err)
+		}
+		defer func() {
+			if releaseLaunch != nil {
+				releaseLaunch()
+			}
+		}()
+	}
 
 	if useSteamLaunch {
 		if s.integrationService == nil {
@@ -366,6 +379,10 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 	}
 
 	session := s.registerActiveSession(sessionID, gameID, startTime, game)
+	if releaseLaunch != nil {
+		go func(release func()) { <-session.done; release() }(releaseLaunch)
+		releaseLaunch = nil
+	}
 	s.emitGameRuntimeChanged(GameRuntimeChangedEvent{
 		GameID:    gameID,
 		Game:      &game,
