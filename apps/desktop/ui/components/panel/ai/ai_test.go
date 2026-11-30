@@ -98,6 +98,9 @@ func TestRenders(t *testing.T) {
 			t.Errorf("missing %q in %q", s, h.tt.Texts())
 		}
 	}
+	if h.tt.HasText(locales.SettingsAiKeenableKeyLabel()) {
+		t.Error("Keenable key shown while WebSearch is off")
+	}
 	if h.tt.HasText(locales.SettingsAiTavilyKeyLabel()) {
 		t.Error("Tavily key shown while WebSearch is off")
 	}
@@ -174,6 +177,13 @@ func TestWebSearchAndMCPSwitches(t *testing.T) {
 	h.frames(2)
 	if !h.cfg.AIWebSearchEnabled {
 		t.Fatalf("WebSearch switch did not turn it on")
+	}
+	if !h.tt.HasText(locales.SettingsAiKeenableKeyLabel()) || !h.tt.HasText(locales.SettingsAiKeenableKeyHint()) {
+		t.Errorf("Keenable key missing in %q", h.tt.Texts())
+	}
+	h.typeInto(t, locales.SettingsAiKeenableKeyLabel(), "keen_1")
+	if h.cfg.KeenableAPIKey != "keen_1" {
+		t.Errorf("keenable key %q", h.cfg.KeenableAPIKey)
 	}
 	if !h.tt.HasText(locales.SettingsAiTavilyKeyLabel()) || !h.tt.HasText(locales.SettingsAiTavilyKeyHint()) {
 		t.Errorf("Tavily key missing in %q", h.tt.Texts())

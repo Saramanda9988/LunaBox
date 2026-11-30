@@ -18821,6 +18821,34 @@ func (msgs Messages) SettingsAiWebSearchHint() string {
 	return Catalog.Format(msgs.locale, "settings_ai_webSearchHint", nil)
 }
 
+// SettingsAiKeenableKeyLabel says "Keenable API Key"
+// in the language the app shows.
+//
+// settings.ai.keenableKeyLabel
+func SettingsAiKeenableKeyLabel() string { return In(i18n.Locale()).SettingsAiKeenableKeyLabel() }
+
+// SettingsAiKeenableKeyLabel says "Keenable API Key"
+// in the language of msgs.
+//
+// settings.ai.keenableKeyLabel
+func (msgs Messages) SettingsAiKeenableKeyLabel() string {
+	return Catalog.Format(msgs.locale, "settings_ai_keenableKeyLabel", nil)
+}
+
+// SettingsAiKeenableKeyHint says "可选，推荐。优先用于网页搜索（每月 100,000 次免费请求）。未填写则依次降级为 Tavily…"
+// in the language the app shows.
+//
+// settings.ai.keenableKeyHint
+func SettingsAiKeenableKeyHint() string { return In(i18n.Locale()).SettingsAiKeenableKeyHint() }
+
+// SettingsAiKeenableKeyHint says "可选，推荐。优先用于网页搜索（每月 100,000 次免费请求）。未填写则依次降级为 Tavily…"
+// in the language of msgs.
+//
+// settings.ai.keenableKeyHint
+func (msgs Messages) SettingsAiKeenableKeyHint() string {
+	return Catalog.Format(msgs.locale, "settings_ai_keenableKeyHint", nil)
+}
+
 // SettingsAiTavilyKeyLabel says "Tavily API Key"
 // in the language the app shows.
 //
@@ -18835,13 +18863,13 @@ func (msgs Messages) SettingsAiTavilyKeyLabel() string {
 	return Catalog.Format(msgs.locale, "settings_ai_tavilyKeyLabel", nil)
 }
 
-// SettingsAiTavilyKeyHint says "可选，用于更高质量的搜索结果。未填写则自动降级为 DuckDuckGo。"
+// SettingsAiTavilyKeyHint says "可选。未填写 Keenable 密钥时使用。两者都未填写则自动降级为 DuckDuckGo。"
 // in the language the app shows.
 //
 // settings.ai.tavilyKeyHint
 func SettingsAiTavilyKeyHint() string { return In(i18n.Locale()).SettingsAiTavilyKeyHint() }
 
-// SettingsAiTavilyKeyHint says "可选，用于更高质量的搜索结果。未填写则自动降级为 DuckDuckGo。"
+// SettingsAiTavilyKeyHint says "可选。未填写 Keenable 密钥时使用。两者都未填写则自动降级为 DuckDuckGo。"
 // in the language of msgs.
 //
 // settings.ai.tavilyKeyHint

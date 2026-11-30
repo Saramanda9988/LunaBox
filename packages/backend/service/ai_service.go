@@ -459,8 +459,17 @@ func (s *AiService) doAPICall(apiURL, model string, messages []vo.Message, tools
 // WEBSEARCH LAYER
 // ─────────────────────────────────────────
 
-// executeWebSearch 执行搜索，优先 Tavily，次选萌娘百科（VN专项，非严格防剧透时），降级 DuckDuckGo
+// executeWebSearch 执行搜索，优先 Keenable，其次 Tavily，再次萌娘百科（VN专项，非严格防剧透时），降级 DuckDuckGo
 func (s *AiService) executeWebSearch(query string) string {
+	// 尝试 Keenable
+	if s.appConfig.KeenableAPIKey != "" {
+		result, err := utils.SearchViaKeenableWithProxyConfig(query, s.appConfig.KeenableAPIKey, s.appConfig)
+		if err == nil && result != "" {
+			return result
+		}
+		applog.LogError(s.ctx, "[AIService] Keenable search failed: "+err.Error())
+	}
+
 	// 尝试 Tavily
 	if s.appConfig.TavilyAPIKey != "" {
 		result, err := utils.SearchViaTavilyWithProxyConfig(query, s.appConfig.TavilyAPIKey, s.appConfig)

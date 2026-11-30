@@ -24,7 +24,7 @@
 | 活跃时长与焦点检测 | `packages/backend/utils/timerutils` | `NewActiveTimeTracker`、`focusing.NewFocusTracker` |
 | 网络代理 | `packages/backend/utils/proxyutils` | `ResolveProxy` |
 | 匿名安装标识 | `packages/backend/utils/identityutils` | `LoadOrCreateInstallationID` |
-| SQL / 搜索 / 备份辅助 | `packages/backend/utils` | `BuildPlaceholders`、`UniqueNonEmptyStrings`、`GenerateUserID`、`SearchViaTavily` |
+| SQL / 搜索 / 备份辅助 | `packages/backend/utils` | `BuildPlaceholders`、`UniqueNonEmptyStrings`、`GenerateUserID`、`SearchViaKeenable`、`SearchViaTavily` |
 
 ---
 
@@ -39,6 +39,7 @@
 | `UniqueNonEmptyStrings(values []string)` | 去空、去重、保留顺序 | `IN (...)` 参数前清洗 ID 列表 |
 | `BuildPlaceholders(count int)` | 生成 `?,?,?` 占位符串 | DuckDB / SQL `IN` 查询 |
 | `GenerateUserID(password string)` | 基于备份口令稳定派生用户 ID | 备份导出、远程同步身份 |
+| `SearchViaKeenable(query, apiKey)` | Keenable 搜索并返回整理后的文本摘要（默认搜索源） | AI 搜索增强 |
 | `SearchViaTavily(query, apiKey)` | Tavily 搜索并返回整理后的文本摘要 | AI 搜索增强 |
 | `SearchViaDuckDuckGo(query)` | 免费 DuckDuckGo Instant Answer | Tavily 不可用时兜底 |
 | `SearchViaMoeGirl(query)` | 萌娘百科搜索并清理文本 | ACGN 词条补充 |

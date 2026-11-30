@@ -116,6 +116,7 @@ type AppConfig struct {
 	AISpoilerLevel      string `json:"ai_spoiler_level,omitempty"`  // none | mild | full，全局防剧透默认等级
 	AIWebSearchEnabled  bool   `json:"ai_web_search"`               // 是否启用 WebSearch 工具调用
 	AIContextWindowSize int    `json:"ai_context_window,omitempty"` // 送入的历史 session 数量上限（0=默认10）
+	KeenableAPIKey      string `json:"keenable_api_key,omitempty"`  // Keenable Search API Key（WebSearch，默认搜索源）
 	TavilyAPIKey        string `json:"tavily_api_key,omitempty"`    // Tavily Search API Key（WebSearch）
 	MCPEnabled          bool   `json:"mcp_enabled"`                 // 是否启用 GUI 内嵌 MCP HTTP 服务
 	MCPPort             int    `json:"mcp_port,omitempty"`          // MCP HTTP 服务监听端口（仅绑定 127.0.0.1）

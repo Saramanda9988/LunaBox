@@ -131,7 +131,7 @@
 | 匿名安装标识                                             | `packages/backend/utils/identityutils` | `LoadOrCreateInstallationID`                                                                                              |
 | SQL 小工具                                               | `packages/backend/utils`               | `UniqueNonEmptyStrings`、`BuildPlaceholders`                                                                              |
 | 备份口令派生用户 ID                                      | `packages/backend/utils`               | `GenerateUserID`                                                                                                          |
-| Web 搜索补充信息                                         | `packages/backend/utils`               | `SearchViaTavily`、`SearchViaDuckDuckGo`、`SearchViaMoeGirl`                                                              |
+| Web 搜索补充信息                                         | `packages/backend/utils`               | `SearchViaKeenable`、`SearchViaTavily`、`SearchViaDuckDuckGo`、`SearchViaMoeGirl`                                         |
 
 细节说明与注意事项见 [backend-utils.md](backend-utils.md)。
 

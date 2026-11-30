@@ -15,6 +15,70 @@ import (
 
 const webSearchRetryCount = 3
 
+// keenableSearchURL 是 Keenable Search API 地址（测试中可替换）
+var keenableSearchURL = "https://api.keenable.ai/v1/search"
+
+// SearchViaKeenable 使用 Keenable Search API（默认搜索源）
+func SearchViaKeenable(query string, apiKey string) (string, error) {
+	return SearchViaKeenableWithProxyConfig(query, apiKey, nil)
+}
+
+func SearchViaKeenableWithProxyConfig(query string, apiKey string, proxyConfig proxyutils.ProxyConfigProvider) (string, error) {
+	payload := map[string]interface{}{
+		"query":       query,
+		"mode":        "realtime",
+		"max_results": 3,
+	}
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+
+	client, _, err := httputils.NewRestyClient(httputils.ClientOptions{
+		Timeout:     15 * time.Second,
+		ProxyConfig: proxyConfig,
+	})
+	if err != nil {
+		return "", err
+	}
+	resp, err := newWebSearchRequest(client).
+		SetRetryAllowNonIdempotent(true).
+		SetHeader("Content-Type", "application/json").
+		SetHeader("X-API-Key", apiKey).
+		SetBody(jsonData).
+		Post(keenableSearchURL)
+	if err != nil {
+		return "", err
+	}
+	if err := webSearchResponseError("Keenable", resp); err != nil {
+		return "", err
+	}
+
+	var keenableResp struct {
+		Results []struct {
+			Title   string `json:"title"`
+			Snippet string `json:"snippet"`
+			URL     string `json:"url"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(resp.Bytes(), &keenableResp); err != nil {
+		return "", err
+	}
+	if len(keenableResp.Results) == 0 {
+		return "", fmt.Errorf("keenable: no results for %q", query)
+	}
+
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("[WebSearch 结果 - 来源: Keenable] 搜索：%s\n", query))
+	for i, r := range keenableResp.Results {
+		if i >= 3 {
+			break
+		}
+		sb.WriteString(fmt.Sprintf("- %s\n  %s\n  %s\n", r.Title, r.Snippet, r.URL))
+	}
+	return sb.String(), nil
+}
+
 // SearchViaTavily 使用 Tavily Search API
 func SearchViaTavily(query string, apiKey string) (string, error) {
 	return SearchViaTavilyWithProxyConfig(query, apiKey, nil)

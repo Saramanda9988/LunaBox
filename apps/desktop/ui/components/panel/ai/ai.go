@@ -103,8 +103,10 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 	switchRow(c, t, "ai_web_search", locales.SettingsAiWebSearchLabel(), locales.SettingsAiWebSearchHint(), cfg.AIWebSearchEnabled,
 		func(v bool) { p.Change(func(cfg *appconf.AppConfig) { cfg.AIWebSearchEnabled = v }) })
 
-	// Tavily API Key（WebSearch 启用时显示）
+	// Keenable / Tavily API Key（WebSearch 启用时显示）
 	if cfg.AIWebSearchEnabled {
+		textField(c, t, p, "keenable_api_key", locales.SettingsAiKeenableKeyLabel(), "keen_...", locales.SettingsAiKeenableKeyHint(), true, // i18n:keep：示例密钥
+			func(cfg *appconf.AppConfig) *string { return &cfg.KeenableAPIKey })
 		textField(c, t, p, "tavily_api_key", locales.SettingsAiTavilyKeyLabel(), "tvly-...", locales.SettingsAiTavilyKeyHint(), true, // i18n:keep：示例密钥
 			func(cfg *appconf.AppConfig) *string { return &cfg.TavilyAPIKey })
 	}
