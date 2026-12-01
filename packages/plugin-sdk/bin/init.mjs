@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 
-export const DEFAULT_SOURCE = 'umbrae-lab/lunabox-plugins';
+export const DEFAULT_SOURCE = 'Saramanda9988/LunaBox-plugins';
 const DEFAULT_REF = 'main';
 const TEMPLATES_DIR = 'templates';
 const DEFAULT_TEMPLATE = 'basic';
