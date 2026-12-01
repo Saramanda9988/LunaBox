@@ -1,6 +1,6 @@
 # 插件系统设计
 
-> 状态：**已实现（P1–P4 核心与 SDK/示例均已落地；插件市场索引仓库为后期）**。本文是实现时的约定来源；实现过程中改了约定，先改这里。
+> 状态：**已实现（P1–P4 核心与 SDK/示例均已落地；插件市场设计中，见 §11）**。本文是实现时的约定来源；实现过程中改了约定，先改这里。
 > SDK 提供的完整能力、UI 原语、组合组件、插槽协议与 TypeScript 类型详见 [plugin-sdk.md](plugin-sdk.md)。
 > 路径约定同 [AGENTS.md](../AGENTS.md)：`packages/...` 相对仓库根，`ui/...`、`host/...`、`api/...` 相对 `apps/desktop/`。
 
@@ -715,9 +715,18 @@ type PluginEntry struct {
 
 `PluginDevPaths` 中的目录由 `host` 用 `mygo.WatchFiles` 监听（后端不依赖 MyGo），文件变化防抖 200ms 后调用 `Manager.Reload(id)`。正式安装的插件不监听，只能手动重新加载。
 
-### 插件市场（后期）
+### 插件市场（设计中）
 
-GitHub 上维护一个索引仓库（`index.json`：id、版本、下载地址、sha256、`engines`），插件仓库加 topic `lunabox-plugin` 便于发现。客户端查询索引、检查更新，下载后走同样的安装流程。
+市场由 Umbra 提供（`umbra-core` 仓库 `docs/market.md`，市场服务端与协议的约定来源）：作者用 Umbra 账号在 `app.umbrae.cc/market` 申请插件、上传版本，管理员在 Umbra 后台审核、下架、吊销；索引、吊销列表与插件包是 `cdn.umbrae.cc` 上的静态文件。
+
+客户端侧要做的事：
+
+- 插件管理页增加“市场”标签：读取 `https://cdn.umbrae.cc/market/lunabox/v1/index.json`（带 ETag 缓存），在本地按名称、简介（全部语言）、作者、关键词、标签搜索。
+- 选版本：在索引的 `versions` 里选 `api_version` 受支持且 `engines.lunabox` 满足当前版本的最高版本；没有时提示需要更新 LunaBox。
+- `Manager.InstallFromURL(url, sha256)`：用 `httputils.NewClient`（默认 UA 取 `version.UserAgent()`）下载，流式计算 sha256 比对，一致后走现有 `InspectZip` → 安装确认 → `InstallFromZip`。成功后调用安装计数接口，失败忽略。
+- `PluginEntry` 记录来源（市场 / 本地 zip / 开发目录），只对市场来源检查更新。
+- 启动时与每 24 小时读取 `revocations.json`：`disable` 停用并提示原因，`warn` 只提示；读取失败沿用上次缓存。
+- 客户端只负责浏览、安装、更新，不登录 Umbra、不调用作者接口。“发布插件”“作者门户”入口用系统浏览器打开 `https://app.umbrae.cc/market/dev`。
 
 ## 12. SDK 与开发体验
 
@@ -769,7 +778,7 @@ GitHub 上维护一个索引仓库（`index.json`：id、版本、下载地址�
 | **P1 运行时 + 元数据源 + 主题扩展** | 清单、Manager、插件线程、Scope、基础 `ctx`（`logger/i18n/storage/config/html/shell/paths`）、`ctx.metadata`、`ctx.theme`（色板覆盖、自定义字体、`app.decoration` 右下角角色水印）、插件管理分区、开发热重载 | 示例元数据源插件可搜索与拉取；主题插件可切换配色、字体并在右下角显示点击穿透的角色水印；热重载无泄漏 |
 | **P2 界面协议 + 站点浏览与下载入库** | `pluginui` 渲染器与组件白名单（含 `Grid`、`ScrollArea`、`Markdown`、`Tabs`）、`settings.section`、`game.detail.tab`、`game.detail.header`、`sidebar.page`、`library.add_menu`、`downloads.header`、`ctx.downloads.requestInstall`、`ctx.import` | TouchGal 资源浏览插件可搜索并拉起宿主 `InstallConfirmModal` 完成下载解压入库；KunGal 详情插件可在游戏详情页渲染完整站点图文；中文输入法与 60fps 滚动正常 |
 | **P3 钩子、独立悬浮窗与 AI 工作台** | `hooks.Bus` 及 §7.1 事件、`ctx.window.open`（无边框透明置顶悬浮球）、`ctx.ai.stream` / `ctx.http.sse`、`ctx.games` 批量写与 `ctx.categories`、`workspace.drawer`、`topbar.item`、`library.toolbar`、`game.actions` | 悬浮球插件可桌面置顶拖拽、点击展开面板并联动主窗口；AI 插件可在独立页面或右侧抽屉流式对话、搜资源并批量整理收藏夹与标签 |
-| **P4 分发** | zip 安装、升级与卸载、索引仓库、检查更新 | |
+| **P4 分发** | zip 安装、升级与卸载；插件市场（Umbra）、检查更新、吊销 | |
 
 P2 风险最高，可以先用一个只有 `Text`/`Input`/`Button` 的 `settings.section` 做原型，验证输入法、延迟和热重载，再补全组件。
 
@@ -783,4 +792,4 @@ P2 风险最高，可以先用一个只有 `Text`/`Input`/`Button` 的 `settings
 | 插件和插件数据是否参与云同步与备份 | 全量备份会自然带上；云同步**待定** |
 | 高级元数据策略（`metadata_strategy.go`）对插件来源的处理 | 来源是字符串，原则上可以直接参与；P1 时检查策略代码里有没有只认内置来源的地方 |
 | 热路径上的 waterfall 钩子 | 没有监听者时直接返回；必要时增加批量版本的钩子 |
-| 完全信任的安全性 | 不做技术隔离；只靠安装确认、来源展示和索引仓库审核 |
+| 完全信任的安全性 | 不做技术隔离；只靠安装确认、来源展示、市场审核与远程吊销 |
