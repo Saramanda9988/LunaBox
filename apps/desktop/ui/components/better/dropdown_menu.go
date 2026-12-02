@@ -74,7 +74,9 @@ func DropdownMenu(c *ui.Context, t *theme.Theme, trigger ui.Element, p MenuProps
 	}
 	overPanel := false
 	ui.PopoverBase(c, trigger, open, func(panel ui.Element) {
-		components.AttachPopover(panel, trigger, from, to).Top(12).MinWidth(minWidth).
+		// 与 trigger 的间距用上外边距而不是 Top：空间不够翻到 trigger 上方时外边距随之反向，
+		// Top 却在翻转后仍向下偏移，菜单会盖住 trigger。
+		components.AttachPopover(panel, trigger, from, to, 12).MinWidth(minWidth).
 			Padding(6).Radius(t.PanelRadius(12)).Background(t.PanelBg).Border(t.HL, t.PanelBorder)
 		if p.Width > 0 {
 			winW, _ := c.Size()
