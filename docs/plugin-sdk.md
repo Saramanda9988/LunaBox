@@ -582,7 +582,7 @@ interface MetadataSourceDef {
 - `ctx.metadata.registerSource(def: MetadataSourceDef): Disposer`
 - `ctx.metadata.search(name, opts?): Promise<unknown[]>`
 - `ctx.metadata.fetch(source, sourceId, opts?): Promise<unknown>`
-- `ctx.metadata.getAuthToken(source: string): Promise<string>`（由宿主代管应用凭证与用户 OAuth Token，不向插件暴露客户端密钥；当前内置支持 `"hikarinagi"`）
+- `ctx.metadata.getAuthToken(source: string): Promise<string>`（由宿主代管应用凭证与用户 OAuth Token，不向插件暴露客户端密钥；当前内置支持 `"hikarinagi"` 与 `"kungal"`；`"kungal"` 在用户登录鲲 Galgame 时返回带 `catalog:read` 的用户令牌，未登录返回空串，此时匿名调用 NextMoe 目录即可）
 
 ### 7.6 下载与导入：`ctx.downloads` / `ctx.import`
 
@@ -697,6 +697,8 @@ ctx.on('launch/plan', async ({ game, plan }) => {
 | 示例目录 | 演示核心能力 |
 | --- | --- |
 | `hikarinagi-detail` | TypeScript/TSX 构建、`game.detail.hero` + `HeroBanner`、`NativeSlot`、`game.detail.tab`（`order`/`hideTabs`）、`game.detail.aside`、`ctx.db` SQLite 缓存、`ctx.metadata.getAuthToken` |
+| `kungal-detail` | 自绘 `game.detail.hero` 卡片式页头（`NativeSlot` 嵌入返回、封面与启动栏）、NextMoe 外部 id 批量反查、多个 `game.detail.tab`、`game.actions` 手动关联、`ctx.metadata.getAuthToken('kungal')` |
+| `kungal-theme` | 按 KunUI 设计令牌映射宿主色板与圆角、可选是否锁定自定义背景 |
 | `hikarinagi-theme` | 按 Hina UI 设计令牌映射全部宿主语义色板（含 accent 与详情页标签栏）、`glass.enabled: false` 锁定配色、`ctx.config.onChange` 动态重新注册主题 |
 | `metadata-source` | `ctx.metadata.registerSource` 自定义元数据源 |
 | `resource-hub` | `sidebar.page`、`Grid`/`Card`、分页加载与 `ctx.downloads.requestInstall` |

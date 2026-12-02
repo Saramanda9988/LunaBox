@@ -33,6 +33,7 @@ type Dependencies struct {
 	Import        *service.ImportService
 	AI            *service.AiService
 	Hikarinagi    *service.HikarinagiService
+	Kungal        *service.KungalService
 	Session       *service.SessionService
 	Progress      *service.GameProgressService
 	Review        *service.GameReviewService

@@ -164,6 +164,7 @@ func (s *Services) Init(ctx context.Context, db *sql.DB, config *appconf.AppConf
 		Import:        s.Import,
 		AI:            s.AI,
 		Hikarinagi:    s.Hikarinagi,
+		Kungal:        s.Kungal,
 		Session:       s.Session,
 		Progress:      s.GameProgress,
 		Review:        s.GameReview,

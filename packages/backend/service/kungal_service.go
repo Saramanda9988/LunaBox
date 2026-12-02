@@ -631,6 +631,16 @@ func (s *KungalService) withOptionalAccessToken(ctx context.Context, call func(t
 	return call(refreshedToken)
 }
 
+// GetCatalogAccessToken 返回已登录用户的访问令牌（含 catalog:read），供插件读取 NextMoe 目录时按用户计配额。
+// 未登录或授权已失效时返回空串而不是错误：目录只读面可以匿名调用，插件据此去掉 Authorization 头即可。
+func (s *KungalService) GetCatalogAccessToken(ctx context.Context) (string, error) {
+	token, err := s.getValidAccessToken(s.resolveContext(ctx))
+	if err != nil {
+		return "", nil
+	}
+	return token, nil
+}
+
 func (s *KungalService) getValidAccessToken(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -326,6 +326,13 @@ func (p *Plugin) buildMetadataAPI() map[string]any {
 					return "", nil
 				}
 				return token, nil
+			case "kungal":
+				// 已登录鲲 Galgame 时返回用户令牌；未登录为空串，插件匿名读取 NextMoe 目录
+				if p.manager.deps.Kungal == nil {
+					return "", nil
+				}
+				token, _ := p.manager.deps.Kungal.GetCatalogAccessToken(ctx)
+				return token, nil
 			default:
 				return "", nil
 			}
