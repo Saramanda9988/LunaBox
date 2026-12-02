@@ -37,7 +37,7 @@ func startTestManager(t *testing.T, plugins map[string]string, order []string) *
 
 func enableTestPlugin(t *testing.T, mgr *Manager, id string) {
 	t.Helper()
-	if err := mgr.Enable(id); err != nil {
+	if _, err := mgr.Enable(id); err != nil {
 		t.Fatalf("enable %s: %v", id, err)
 	}
 }

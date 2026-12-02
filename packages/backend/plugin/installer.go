@@ -111,7 +111,7 @@ func (m *Manager) InstallFromZip(zipPath string) (PluginInfo, error) {
 	}
 
 	m.Discover()
-	if err := m.Enable(manifest.ID); err != nil {
+	if _, err := m.Enable(manifest.ID); err != nil {
 		// 即使加载报错，目录也已就位，返回当前信息以便界面展示错误原因
 		for _, info := range m.List() {
 			if info.ID == manifest.ID {

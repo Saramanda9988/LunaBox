@@ -25737,6 +25737,154 @@ func (msgs Messages) NativePluginsLocalBadge() string {
 	return Catalog.Format(msgs.locale, "native_plugins_localBadge", nil)
 }
 
+// NativePluginsExclusiveDisabled says "已停用同类插件：{names}"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusiveDisabled
+func NativePluginsExclusiveDisabled(names string) string {
+	return In(i18n.Locale()).NativePluginsExclusiveDisabled(names)
+}
+
+// NativePluginsExclusiveDisabled says "已停用同类插件：{names}"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusiveDisabled
+func (msgs Messages) NativePluginsExclusiveDisabled(names string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusiveDisabled", map[string]any{"names": names})
+}
+
+// NativePluginsExclusiveHint says "同类插件同时只能启用一个，启用它会停用同类的其他插件"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusiveHint
+func NativePluginsExclusiveHint() string { return In(i18n.Locale()).NativePluginsExclusiveHint() }
+
+// NativePluginsExclusiveHint says "同类插件同时只能启用一个，启用它会停用同类的其他插件"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusiveHint
+func (msgs Messages) NativePluginsExclusiveHint() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusiveHint", nil)
+}
+
+// NativePluginsExclusiveTheme says "主题"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.theme
+func NativePluginsExclusiveTheme() string { return In(i18n.Locale()).NativePluginsExclusiveTheme() }
+
+// NativePluginsExclusiveTheme says "主题"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.theme
+func (msgs Messages) NativePluginsExclusiveTheme() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_theme", nil)
+}
+
+// NativePluginsExclusiveHome says "首页"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.home
+func NativePluginsExclusiveHome() string { return In(i18n.Locale()).NativePluginsExclusiveHome() }
+
+// NativePluginsExclusiveHome says "首页"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.home
+func (msgs Messages) NativePluginsExclusiveHome() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_home", nil)
+}
+
+// NativePluginsExclusiveLibrary says "游戏库"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.library
+func NativePluginsExclusiveLibrary() string { return In(i18n.Locale()).NativePluginsExclusiveLibrary() }
+
+// NativePluginsExclusiveLibrary says "游戏库"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.library
+func (msgs Messages) NativePluginsExclusiveLibrary() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_library", nil)
+}
+
+// NativePluginsExclusiveStats says "统计"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.stats
+func NativePluginsExclusiveStats() string { return In(i18n.Locale()).NativePluginsExclusiveStats() }
+
+// NativePluginsExclusiveStats says "统计"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.stats
+func (msgs Messages) NativePluginsExclusiveStats() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_stats", nil)
+}
+
+// NativePluginsExclusiveCategories says "收藏"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.categories
+func NativePluginsExclusiveCategories() string {
+	return In(i18n.Locale()).NativePluginsExclusiveCategories()
+}
+
+// NativePluginsExclusiveCategories says "收藏"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.categories
+func (msgs Messages) NativePluginsExclusiveCategories() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_categories", nil)
+}
+
+// NativePluginsExclusiveDownloads says "下载"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.downloads
+func NativePluginsExclusiveDownloads() string {
+	return In(i18n.Locale()).NativePluginsExclusiveDownloads()
+}
+
+// NativePluginsExclusiveDownloads says "下载"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.downloads
+func (msgs Messages) NativePluginsExclusiveDownloads() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_downloads", nil)
+}
+
+// NativePluginsExclusiveSettings says "设置"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.settings
+func NativePluginsExclusiveSettings() string {
+	return In(i18n.Locale()).NativePluginsExclusiveSettings()
+}
+
+// NativePluginsExclusiveSettings says "设置"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.settings
+func (msgs Messages) NativePluginsExclusiveSettings() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_settings", nil)
+}
+
+// NativePluginsExclusiveGame says "游戏详情页"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.game
+func NativePluginsExclusiveGame() string { return In(i18n.Locale()).NativePluginsExclusiveGame() }
+
+// NativePluginsExclusiveGame says "游戏详情页"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.game
+func (msgs Messages) NativePluginsExclusiveGame() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_game", nil)
+}
+
 // NativePluginsInstallTitle says "确认安装插件"
 // in the language the app shows.
 //

@@ -25,22 +25,22 @@ const (
 
 // SlotRegistration 描述一个由插件注册到指定插槽的条目。
 type SlotRegistration struct {
-	SlotName     string `json:"slot_name"`
-	PluginID     string `json:"plugin_id"`
-	PluginName   string `json:"plugin_name"`
-	ID           string `json:"id"`
-	Title        string `json:"title,omitempty"`
-	Icon         string `json:"icon,omitempty"`
-	Group        string `json:"group,omitempty"`         // sidebar.page: "main" | "bottom"
-	Badge        string `json:"badge,omitempty"`
+	SlotName     string   `json:"slot_name"`
+	PluginID     string   `json:"plugin_id"`
+	PluginName   string   `json:"plugin_name"`
+	ID           string   `json:"id"`
+	Title        string   `json:"title,omitempty"`
+	Icon         string   `json:"icon,omitempty"`
+	Group        string   `json:"group,omitempty"` // sidebar.page: "main" | "bottom"
+	Badge        string   `json:"badge,omitempty"`
 	Mode         string   `json:"mode,omitempty"`          // library.toolbar: "normal" | "batch" | "both"
 	DefaultWidth int      `json:"default_width,omitempty"` // workspace.drawer
 	Order        int      `json:"order,omitempty"`         // game.detail.tab 排序权重（>0 时靠前）
 	HideTabs     []string `json:"hide_tabs,omitempty"`     // game.detail.* 隐藏的内置标签页 key（如 "progress"）
 	HasRender    bool     `json:"has_render"`
-	HasOnPress   bool   `json:"has_on_press"`
-	HasRun       bool   `json:"has_run"`
-	HasWhen      bool   `json:"has_when"`
+	HasOnPress   bool     `json:"has_on_press"`
+	HasRun       bool     `json:"has_run"`
+	HasWhen      bool     `json:"has_when"`
 	// 自动生成的设置表单 schema（由 ctx.config.define 注册）
 	ConfigSchema *ConfigSchema `json:"config_schema,omitempty"`
 }
@@ -81,14 +81,17 @@ type MaterialOverride struct {
 
 // ThemeOverride 描述插件通过 ctx.theme.extend 注册的色板覆盖。
 type ThemeOverride struct {
-	PluginID string            `json:"plugin_id"`
-	ID       string            `json:"id"`
-	Light    map[string]string `json:"light,omitempty"`
-	Dark     map[string]string `json:"dark,omitempty"`
-	Glass    *GlassOverride    `json:"glass,omitempty"`
-	Shape    *ShapeOverride    `json:"shape,omitempty"`
-	Brand    *BrandOverride    `json:"brand,omitempty"`
-	Material *MaterialOverride `json:"material,omitempty"`
+	PluginID string `json:"plugin_id"`
+	// FullTheme 表示注册它的插件声明了 exclusive: ["theme"]（完整主题）：ThemeOverrides 把它排在最前，
+	// 只微调几项颜色的插件叠加在完整主题之上。
+	FullTheme bool              `json:"full_theme,omitempty"`
+	ID        string            `json:"id"`
+	Light     map[string]string `json:"light,omitempty"`
+	Dark      map[string]string `json:"dark,omitempty"`
+	Glass     *GlassOverride    `json:"glass,omitempty"`
+	Shape     *ShapeOverride    `json:"shape,omitempty"`
+	Brand     *BrandOverride    `json:"brand,omitempty"`
+	Material  *MaterialOverride `json:"material,omitempty"`
 }
 
 // FontRegistration 描述插件通过 ctx.theme.registerFont 注册的自定义字体。
@@ -103,8 +106,8 @@ type FontRegistration struct {
 type DecorationRegistration struct {
 	PluginID      string   `json:"plugin_id"`
 	ID            string   `json:"id"`
-	Layer         string   `json:"layer"`          // "background" | "foreground"
-	Anchor        string   `json:"anchor"`         // "bottom-right" | "bottom-left" | "top-right" | "top-left" | "center"
+	Layer         string   `json:"layer"`  // "background" | "foreground"
+	Anchor        string   `json:"anchor"` // "bottom-right" | "bottom-left" | "top-right" | "top-left" | "center"
 	OffsetX       float32  `json:"offset_x"`
 	OffsetY       float32  `json:"offset_y"`
 	Width         float32  `json:"width"`
@@ -261,8 +264,20 @@ func (r *UIRegistry) RegisterTheme(override ThemeOverride) func() {
 
 func (r *UIRegistry) ThemeOverrides() []ThemeOverride {
 	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return slices.Clone(r.themes)
+	out := slices.Clone(r.themes)
+	r.mu.RUnlock()
+	// 完整主题先叠加，其余按注册顺序覆盖在上面
+	slices.SortStableFunc(out, func(a, b ThemeOverride) int {
+		switch {
+		case a.FullTheme == b.FullTheme:
+			return 0
+		case a.FullTheme:
+			return -1
+		default:
+			return 1
+		}
+	})
+	return out
 }
 
 func (r *UIRegistry) RegisterFont(reg FontRegistration) func() {

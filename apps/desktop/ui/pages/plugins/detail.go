@@ -127,19 +127,7 @@ func (p *Page) detailHeader(c *ui.Context, t *theme.Theme, info plugin.PluginInf
 				ui.Box(c).Width(4)
 				pid := info.ID
 				better.Switch(c, t, "detail-enable-"+info.ID, info.Enabled, info.Status == plugin.StatusLoading, func(next bool) {
-					p.env.Async(func() func() {
-						var err error
-						if next {
-							err = svc.Enable(pid)
-						} else {
-							err = svc.Disable(pid)
-						}
-						return func() {
-							if err != nil {
-								p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
-							}
-						}
-					})
+					p.setEnabled(c, pid, next)
 				})
 			})
 		})
@@ -151,6 +139,7 @@ func (p *Page) detailHeader(c *ui.Context, t *theme.Theme, info plugin.PluginInf
 				if info.IsDev {
 					localBadge(c, t)
 				}
+				exclusiveBadges(c, t, info)
 			})
 			if info.Description != "" {
 				components.Text(c, info.Description, theme.TextSM, theme.WeightNormal, t.TextMuted)

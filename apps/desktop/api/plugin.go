@@ -7,7 +7,8 @@ import (
 // PluginService 是界面调用插件系统的后端接口（不暴露 moejs）。
 type PluginService interface {
 	List() []plugin.PluginInfo
-	Enable(id string) error
+	// Enable 启用插件，返回因声明了相同 exclusive 类别而被自动停用的插件名称。
+	Enable(id string) ([]string, error)
 	Disable(id string) error
 	Reload(id string) error
 	Reorder(ids []string) error

@@ -139,7 +139,7 @@ func (b *PluginBridge) watchDevDir(ctx context.Context, dir string) {
 }
 
 func (b *PluginBridge) List() []plugin.PluginInfo                           { return b.mgr.List() }
-func (b *PluginBridge) Enable(id string) error                              { return b.mgr.Enable(id) }
+func (b *PluginBridge) Enable(id string) ([]string, error)                   { return b.mgr.Enable(id) }
 func (b *PluginBridge) Disable(id string) error                             { return b.mgr.Disable(id) }
 func (b *PluginBridge) Reload(id string) error                              { return b.mgr.Reload(id) }
 func (b *PluginBridge) Reorder(ids []string) error                          { return b.mgr.Reorder(ids) }

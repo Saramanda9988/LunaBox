@@ -71,7 +71,7 @@ export function apply(ctx) {
 	defer mgr.Shutdown()
 
 	mgr.Discover()
-	if err := mgr.Enable("sqlite-tester"); err != nil {
+	if _, err := mgr.Enable("sqlite-tester"); err != nil {
 		t.Fatalf("Enable failed: %v", err)
 	}
 

@@ -289,7 +289,21 @@ func (m *Manager) Discover() {
 		return strings.Compare(a, b)
 	})
 	m.order = order
+	losers := m.resolveExclusiveLocked()
+	var running []string
+	for _, id := range losers {
+		if m.plugins[id].runtime != nil {
+			running = append(running, id)
+		}
+	}
 	m.mu.Unlock()
+	for _, id := range running {
+		m.unloadPlugin(id)
+	}
+	if len(losers) > 0 {
+		applog.LogWarningf(m.ctx, "plugins %v disabled: another enabled plugin declares the same exclusive category", losers)
+		m.persistPluginConfig()
+	}
 	m.notifyState()
 }
 
@@ -390,18 +404,35 @@ func (m *Manager) unloadPlugin(id string) {
 	m.notifyState()
 }
 
-// Enable 启用并加载指定插件。
-func (m *Manager) Enable(id string) error {
+// Enable 启用并加载指定插件。插件声明了独占类别时，先停用同类别里已启用的其他插件，
+// 返回被停用插件的显示名称（供界面提示）。
+func (m *Manager) Enable(id string) ([]string, error) {
+	lang := m.currentLanguage()
 	m.mu.Lock()
 	mp, ok := m.plugins[id]
 	if !ok {
 		m.mu.Unlock()
-		return fmt.Errorf("未找到插件 %s", id)
+		return nil, fmt.Errorf("未找到插件 %s", id)
 	}
 	mp.enabled = true
+	var displacedIDs, displaced []string
+	if len(mp.manifest.Exclusive) > 0 {
+		for _, otherID := range m.order {
+			other := m.plugins[otherID]
+			if otherID == id || other == nil || !other.enabled || !mp.manifest.sharesExclusive(other.manifest) {
+				continue
+			}
+			other.enabled = false
+			displacedIDs = append(displacedIDs, otherID)
+			displaced = append(displaced, other.manifest.DisplayName(lang))
+		}
+	}
 	m.mu.Unlock()
+	for _, otherID := range displacedIDs {
+		m.unloadPlugin(otherID)
+	}
 	m.persistPluginConfig()
-	return m.loadPlugin(id)
+	return displaced, m.loadPlugin(id)
 }
 
 // Disable 停用并卸载指定插件。
@@ -573,6 +604,7 @@ func (m *Manager) List() []PluginInfo {
 			IconBg:      strings.TrimSpace(mp.manifest.IconBg),
 			IconPath:    iconPath,
 			Keywords:    slices.Clone(mp.manifest.Keywords),
+			Exclusive:   slices.Clone(mp.manifest.Exclusive),
 			Dir:         mp.dir,
 			DataDir:     mp.dataDir,
 			IsDev:       mp.isDev,

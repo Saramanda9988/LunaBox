@@ -59,14 +59,15 @@ func (p *Plugin) buildThemeAPI() map[string]any {
 				id = fmt.Sprintf("theme-%d", seq)
 			}
 			dispose := p.scope.Effect(p.manager.ui.RegisterTheme(ThemeOverride{
-				PluginID: p.ID,
-				ID:       id,
-				Light:    input.Light,
-				Dark:     input.Dark,
-				Glass:    input.Glass,
-				Shape:    input.Shape,
-				Brand:    input.Brand,
-				Material: input.Material,
+				PluginID:  p.ID,
+				FullTheme: p.Manifest.HasExclusive(ExclusiveTheme),
+				ID:        id,
+				Light:     input.Light,
+				Dark:      input.Dark,
+				Glass:     input.Glass,
+				Shape:     input.Shape,
+				Brand:     input.Brand,
+				Material:  input.Material,
 			}))
 			return p.rt.Function("dispose", 0, func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
 				dispose()
@@ -120,10 +121,10 @@ func (p *Plugin) registerDecorationFromValue(r *moejs.Realm, arg moejs.Value) (m
 		return moejs.Undefined(), throwJSError(r, err.Error())
 	}
 	var input struct {
-		ID            string   `json:"id"`
-		Layer         string   `json:"layer"`
-		Anchor        string   `json:"anchor"`
-		Offset        struct {
+		ID     string `json:"id"`
+		Layer  string `json:"layer"`
+		Anchor string `json:"anchor"`
+		Offset struct {
 			X float32 `json:"x"`
 			Y float32 `json:"y"`
 		} `json:"offset"`

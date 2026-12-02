@@ -3,6 +3,26 @@ export type Disposer = () => void;
 export type LocalizedString = string | Record<string, string>;
 
 /**
+ * 独占类别：同一类别的插件同时只能启用一个，启用其中一个时宿主自动停用同类的其他插件。
+ *
+ * - `theme`：完整主题（重新配色整个宿主）。只微调几项颜色、注册字体或装饰的插件不要声明，可以和完整主题叠加。
+ * - 其余类别以宿主路由命名，插件会改写该页面的大部分内容时必须声明：
+ *   `home`（/）、`library`（/library）、`stats`（/stats）、`categories`（/categories）、
+ *   `downloads`（/downloads）、`settings`（/settings）、`game`（/game/{id}）。
+ *
+ * 注册 `game.detail.hero` 插槽的插件必须声明 `game`，否则注册时报错。
+ */
+export type ExclusiveCategory =
+  | 'theme'
+  | 'home'
+  | 'library'
+  | 'stats'
+  | 'categories'
+  | 'downloads'
+  | 'settings'
+  | 'game';
+
+/**
  * 插件清单（plugin.json）类型定义。
  */
 export interface PluginManifest {
@@ -39,6 +59,8 @@ export interface PluginManifest {
   iconBg?: string;
   /** 插件关键词标签 */
   keywords?: string[];
+  /** 独占类别（见 {@link ExclusiveCategory}）：同类插件同时只能启用一个 */
+  exclusive?: ExclusiveCategory[];
 }
 
 export type SpacingToken = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;

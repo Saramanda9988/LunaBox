@@ -189,7 +189,7 @@ export function apply(ctx) {
 	defer mgr.Shutdown()
 
 	mgr.Discover()
-	if err := mgr.Enable("demo-plugin"); err != nil {
+	if _, err := mgr.Enable("demo-plugin"); err != nil {
 		t.Fatalf("Enable failed: %v", err)
 	}
 

@@ -123,6 +123,31 @@ Saramanda9988/LunaBox-plugins/
 | `icon` | `string` | 否 | 相对插件目录的图片路径（如 `"assets/icon.svg"`）或内置 MDI 图标名 |
 | `iconBg` | `string` | 否 | 可选图标背景色（如 `"#fef2f2"`） |
 | `keywords` | `string[]` | 否 | 关键词标签 |
+| `exclusive` | `ExclusiveCategory[]` | 否 | 独占类别，同类插件同时只能启用一个（见下文） |
+
+#### `exclusive`：独占类别
+
+`ExclusiveCategory` 是宿主统一提供的枚举，写错或重复会导致清单校验失败：
+
+| 值 | 含义 |
+| --- | --- |
+| `theme` | 完整主题：重新配色整个宿主 |
+| `home` | 改写首页（`/`）的大部分内容 |
+| `library` | 改写游戏库（`/library`）的大部分内容 |
+| `stats` | 改写统计页（`/stats`）的大部分内容 |
+| `categories` | 改写收藏页（`/categories`、`/categories/{id}`）的大部分内容 |
+| `downloads` | 改写下载页（`/downloads`）的大部分内容 |
+| `settings` | 改写设置页（`/settings`）的大部分内容 |
+| `game` | 改写游戏详情页（`/game/{id}`）的大部分内容 |
+
+- 同一类别的插件同时只能启用一个：启用其中一个时，宿主自动停用同类里已启用的其他插件，并提示被停用的插件名；插件列表和详情页会显示类别标签。
+- 旧配置里同类插件同时处于启用状态时，宿主按执行顺序保留最靠前的一个。
+- 只微调几项颜色、注册字体或装饰的插件**不要**声明 `theme`，它们可以叠加在完整主题之上；声明了 `theme` 的完整主题总是先应用，微调插件覆盖在它上面。
+- 会接管页面大部分内容的插槽要求声明对应类别：注册 `game.detail.hero` 必须声明 `"game"`，否则 `ctx.ui.slot` 抛错。
+
+```json
+{ "id": "my-theme", "exclusive": ["theme"] }
+```
 
 ---
 
@@ -440,7 +465,7 @@ interface SlotDef {
 | `topbar.item` | 主窗口顶栏快捷入口 | `title`、`icon`、`onPress()` 或 `render()` |
 | `library.add_menu` | 游戏库「添加游戏」下拉菜单项 | `title`、`icon`、`onPress()` |
 | `library.toolbar` | 游戏库工具栏动作 | `mode`（`normal`/`batch`/`both`）、`title`、`icon`、`onPress(payload)` |
-| `game.detail.hero` | 游戏详情页全宽顶栏接管 | `render({ game, gameId, contentWidth })`；支持 `hideTabs` 与全部 `NativeSlot`；无注册时回退原生顶栏 |
+| `game.detail.hero` | 游戏详情页全宽顶栏接管 | `render({ game, gameId, contentWidth })`；支持 `hideTabs` 与全部 `NativeSlot`；无注册时回退原生顶栏；插件必须在 `plugin.json` 声明 `"exclusive": ["game"]` |
 | `game.detail.header` | 游戏详情页原有页头扩展区 | `render({ game, gameId })` |
 | `game.detail.tab` | 游戏详情页新增标签页 | `title`、`icon`、`order`、`hideTabs`、`render({ game, gameId })` |
 | `game.detail.aside` | 游戏详情页常驻右侧信息栏 | 宽屏（`contentW >= 920`）右侧分栏、窄屏自动堆叠到底部；`render({ game, gameId })` |

@@ -43,27 +43,28 @@ const (
 
 // PluginInfo 是向界面暴露的插件状态快照。
 type PluginInfo struct {
-	ID          string            `json:"id"`
-	Version     string            `json:"version"`
-	APIVersion  int               `json:"api_version"`
-	Engines     string            `json:"engines,omitempty"`
-	Name        string            `json:"name"`
-	Names       map[string]string `json:"names,omitempty"`
-	Description string            `json:"description"`
-	Author      string            `json:"author,omitempty"`
-	Homepage    string            `json:"homepage,omitempty"`
-	Repository  string            `json:"repository,omitempty"`
-	License     string            `json:"license,omitempty"`
-	Icon        string            `json:"icon,omitempty"`
-	IconBg      string            `json:"icon_bg,omitempty"`
-	IconPath    string            `json:"icon_path,omitempty"`
-	Keywords    []string          `json:"keywords,omitempty"`
-	Dir         string            `json:"dir"`
-	DataDir     string            `json:"data_dir"`
-	IsDev       bool              `json:"is_dev"`
-	Enabled     bool              `json:"enabled"`
-	Status      PluginStatus      `json:"status"`
-	LastError   string            `json:"last_error,omitempty"`
+	ID          string              `json:"id"`
+	Version     string              `json:"version"`
+	APIVersion  int                 `json:"api_version"`
+	Engines     string              `json:"engines,omitempty"`
+	Name        string              `json:"name"`
+	Names       map[string]string   `json:"names,omitempty"`
+	Description string              `json:"description"`
+	Author      string              `json:"author,omitempty"`
+	Homepage    string              `json:"homepage,omitempty"`
+	Repository  string              `json:"repository,omitempty"`
+	License     string              `json:"license,omitempty"`
+	Icon        string              `json:"icon,omitempty"`
+	IconBg      string              `json:"icon_bg,omitempty"`
+	IconPath    string              `json:"icon_path,omitempty"`
+	Keywords    []string            `json:"keywords,omitempty"`
+	Exclusive   []ExclusiveCategory `json:"exclusive,omitempty"`
+	Dir         string              `json:"dir"`
+	DataDir     string              `json:"data_dir"`
+	IsDev       bool                `json:"is_dev"`
+	Enabled     bool                `json:"enabled"`
+	Status      PluginStatus        `json:"status"`
+	LastError   string              `json:"last_error,omitempty"`
 }
 
 // Plugin 表示一个已加载运行的插件实例，独占一个 moejs.Runtime 与 eventloop goroutine。
@@ -584,11 +585,26 @@ func (p *Plugin) installGlobals(rt *moejs.Runtime) error {
 	}
 
 	consoleObj := map[string]any{
-		"log":   p.safeNative("log", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) { logArgs("info", args); return moejs.Undefined(), nil }),
-		"info":  p.safeNative("info", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) { logArgs("info", args); return moejs.Undefined(), nil }),
-		"debug": p.safeNative("debug", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) { logArgs("info", args); return moejs.Undefined(), nil }),
-		"warn":  p.safeNative("warn", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) { logArgs("warn", args); return moejs.Undefined(), nil }),
-		"error": p.safeNative("error", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) { logArgs("error", args); return moejs.Undefined(), nil }),
+		"log": p.safeNative("log", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			logArgs("info", args)
+			return moejs.Undefined(), nil
+		}),
+		"info": p.safeNative("info", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			logArgs("info", args)
+			return moejs.Undefined(), nil
+		}),
+		"debug": p.safeNative("debug", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			logArgs("info", args)
+			return moejs.Undefined(), nil
+		}),
+		"warn": p.safeNative("warn", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			logArgs("warn", args)
+			return moejs.Undefined(), nil
+		}),
+		"error": p.safeNative("error", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			logArgs("error", args)
+			return moejs.Undefined(), nil
+		}),
 	}
 	if err := rt.SetGlobal("console", consoleObj); err != nil {
 		return err

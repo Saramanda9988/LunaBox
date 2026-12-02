@@ -34,6 +34,10 @@ func (p *Plugin) buildUIAPI() map[string]any {
 			if id == "" {
 				return moejs.Undefined(), throwJSError(r, "ui.slot 注册定义缺少 id")
 			}
+			// 接管页面大部分内容的插槽要求清单声明对应的独占类别，保证同一页面同时只有一个插件接管
+			if err := p.Manifest.requireSlotExclusive(slotName); err != nil {
+				return moejs.Undefined(), throwJSError(r, err.Error())
+			}
 			getStr := func(k string) string {
 				if v, err := p.rt.Get(def, k); err == nil && v.IsString() {
 					return strings.TrimSpace(v.String())

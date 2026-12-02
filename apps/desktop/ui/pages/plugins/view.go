@@ -159,7 +159,6 @@ func (p *Page) emptyState(c *ui.Context, t *theme.Theme, width float32) {
 }
 
 func (p *Page) pluginRow(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
-	svc := p.env.Svc.Plugin
 	bg, border := t.GlassCard(t.CardBg, t.CardBorder)
 
 	card := ui.Row(c.Key("plugin-"+info.ID)).FillWidth().Padding(12, 16).Gap(14).
@@ -193,6 +192,7 @@ func (p *Page) pluginRow(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) 
 					if info.IsDev {
 						localBadge(c, t)
 					}
+					exclusiveBadges(c, t, info)
 				})
 				desc := info.Description
 				if desc == "" {
@@ -209,21 +209,72 @@ func (p *Page) pluginRow(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) 
 		// 右侧启用开关（与左侧点击区并列，避免冒泡误入详情页）
 		pid := info.ID
 		better.Switch(c, t, "enable-"+info.ID, info.Enabled, info.Status == plugin.StatusLoading, func(next bool) {
-			p.env.Async(func() func() {
-				var err error
-				if next {
-					err = svc.Enable(pid)
-				} else {
-					err = svc.Disable(pid)
-				}
-				return func() {
-					if err != nil {
-						p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
-					}
-				}
-			})
+			p.setEnabled(c, pid, next)
 		})
 	})
+}
+
+// setEnabled 启用或停用插件；启用时若自动停用了同 exclusive 类别的插件，用 toast 告知被停用的插件名。
+func (p *Page) setEnabled(c *ui.Context, id string, enable bool) {
+	svc := p.env.Svc.Plugin
+	p.env.Async(func() func() {
+		var displaced []string
+		var err error
+		if enable {
+			displaced, err = svc.Enable(id)
+		} else {
+			err = svc.Disable(id)
+		}
+		return func() {
+			switch {
+			case err != nil:
+				p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
+			case len(displaced) > 0:
+				p.env.Toast(c, env.Info(locales.NativePluginsExclusiveDisabled(strings.Join(displaced, ", "))))
+			}
+		}
+	})
+}
+
+// exclusiveLabel 返回独占类别在界面上的名称；未知类别原样显示。
+func exclusiveLabel(cat plugin.ExclusiveCategory) string {
+	switch cat {
+	case plugin.ExclusiveTheme:
+		return locales.NativePluginsExclusiveTheme()
+	case plugin.ExclusiveHome:
+		return locales.NativePluginsExclusiveHome()
+	case plugin.ExclusiveLibrary:
+		return locales.NativePluginsExclusiveLibrary()
+	case plugin.ExclusiveStats:
+		return locales.NativePluginsExclusiveStats()
+	case plugin.ExclusiveCategories:
+		return locales.NativePluginsExclusiveCategories()
+	case plugin.ExclusiveDownloads:
+		return locales.NativePluginsExclusiveDownloads()
+	case plugin.ExclusiveSettings:
+		return locales.NativePluginsExclusiveSettings()
+	case plugin.ExclusiveGame:
+		return locales.NativePluginsExclusiveGame()
+	}
+	return string(cat)
+}
+
+// exclusiveBadges 为插件声明的每个独占类别渲染一个胶囊标签，悬停提示同类插件只能启用一个。
+func exclusiveBadges(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
+	if len(info.Exclusive) == 0 {
+		return
+	}
+	bg := t.Themed("chipBg", t.ChipBg, t.Pick(theme.Brand100, theme.Brand700.Alpha(0.6)))
+	fg := t.Themed("chipText", t.ChipText, t.Pick(theme.Brand700, theme.Brand200))
+	for _, cat := range info.Exclusive {
+		badge := ui.Row(c.Key("exclusive-"+info.ID+"-"+string(cat))).Padding(2, 8).Gap(4).Radius(999).
+			AlignItems(ui.Center).Shrink(0).Background(bg)
+		badge.Children(func() {
+			components.Icon(c, "swap-horizontal", 12, fg)
+			components.Text(c, exclusiveLabel(cat), theme.TextXS, theme.WeightMedium, fg).NoWrap()
+		})
+		better.Tooltip(c, t, badge, locales.NativePluginsExclusiveHint())
+	}
 }
 
 // pluginIcon 渲染插件左侧圆角图标块：支持清单中的本地图片/SVG 文件、内置 MDI 图标名与默认回退图标。

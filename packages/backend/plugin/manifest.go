@@ -38,6 +38,8 @@ type Manifest struct {
 	Icon        string            `json:"icon,omitempty"`
 	IconBg      string            `json:"iconBg,omitempty"`
 	Keywords    []string          `json:"keywords,omitempty"`
+	// Exclusive 是独占类别（见 ExclusiveCategory）：同类插件同时只能启用一个。
+	Exclusive []ExclusiveCategory `json:"exclusive,omitempty"`
 }
 
 // LoadManifest 读取并解析插件目录下的 plugin.json。
@@ -81,6 +83,9 @@ func (m Manifest) Validate(hostVersion string) error {
 	}
 	if len(m.Name) == 0 {
 		return fmt.Errorf("插件清单缺少 name 字段")
+	}
+	if err := validateExclusive(m.Exclusive); err != nil {
+		return err
 	}
 	if strings.TrimSpace(m.Engines.LunaBox) != "" {
 		if ok, reason := CheckSemverRange(hostVersion, m.Engines.LunaBox); !ok {
