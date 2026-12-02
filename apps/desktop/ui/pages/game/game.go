@@ -80,6 +80,7 @@ type Page struct {
 	guide           guideModal
 	addSession      addSessionModal
 	scroll          components.ScrollBar
+	tabScroll       ui.ScrollState // 标签栏横向滚动（放不下时）
 
 	failed   func() string // 待显示的错误提示（显示时按当前语言取）
 	debugTab string        // -state tab:<key>
@@ -145,6 +146,7 @@ func (p *Page) Open(id string, now time.Time) {
 	p.statusOpen, p.viewerOpen, p.fullCover, p.tagEditor = false, false, nil, components.TagEditor{}
 	p.category, p.categoryInitial, p.guide, p.addSession = modal.AddToCategory{}, nil, guideModal{}, addSessionModal{}
 	p.scroll = components.ScrollBar{}
+	p.tabScroll = ui.ScrollState{}
 	p.stats = statsPanel{}
 	p.editPanel, p.launchPanel, p.backupPanel, p.progress, p.review = edit.State{}, launch.State{}, backup.State{}, progress.State{}, review.State{}
 

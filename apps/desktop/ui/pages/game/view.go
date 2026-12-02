@@ -349,7 +349,7 @@ func (p *Page) asideColumn(c *ui.Context, t *theme.Theme, slots []plugin.SlotReg
 			"blurNsfw": blurNSFW(p.env),
 		}
 		if s.Title != "" {
-			ui.Column(c.Key("aside-"+s.PluginID+"-"+s.ID)).FillWidth().Gap(12).Children(func() {
+			ui.Column(c.Key("aside-" + s.PluginID + "-" + s.ID)).FillWidth().Gap(12).Children(func() {
 				components.Text(c, s.Title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
 				p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailAside, s.PluginID, s.ID, p.game.ID, props, natives)
 			})
@@ -847,15 +847,36 @@ func (p *Page) summary(c *ui.Context, t *theme.Theme) {
 }
 
 // tabBar：border-b 下的 nav（-mb-px space-x-8），按钮 py-4 px-1 border-b-2 text-sm font-medium。
+// tabBar 是详情页的标签栏：标签排成一行，放不下时横向滚动（隐藏滚动条），参照 HeroUI Tabs 的溢出处理：
+// 还能滚动的一侧边缘渐隐，并浮出圆形箭头按钮，点击后以弹簧动画滚动大约一屏；点到被边缘遮住的标签时把它滚进来。
 func (p *Page) tabBar(c *ui.Context, t *theme.Theme, hidden map[string]bool) {
-	bar := ui.Row(c.Key("tabs")).Wrap().GapX(28).GapY(0)
+	st := &p.tabScroll
+	wrap := ui.Box(c.Key("tabs-wrap")).FillWidth()
+	view := wrap.Bounds()
 	hl, line := t.HL, t.Divider
-	// 底边框画在标签下面，选中标签的 2px 下划线盖住它（-mb-px）。
-	bar.Draw(func(pt *ui.Painter, r ui.Rect) {
+	// 底边框画在外层、铺满整行（标签少时滚动内容比栏窄），选中标签的 2px 下划线盖住它（-mb-px）。
+	wrap.Draw(func(pt *ui.Painter, r ui.Rect) {
 		pt.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - hl, W: r.W, H: hl}, line, 0)
 	})
+	canPrev := st.X > 1
+	canNext := st.X < st.MaxX-1
+
+	// revealTab 把上一帧落在渐隐边缘里的标签滚到完全可见。
+	revealTab := func(b ui.Rect) {
+		if view.W <= 0 || b.W <= 0 {
+			return
+		}
+		lo, hi := view.X+tabFadeW, view.X+view.W-tabFadeW
+		switch {
+		case b.X < lo && canPrev:
+			st.ScrollTo(max(st.X-(lo-b.X), 0), 0, tabScrollSpring)
+		case b.X+b.W > hi && canNext:
+			st.ScrollTo(min(st.X+(b.X+b.W-hi), st.MaxX), 0, tabScrollSpring)
+		}
+	}
+
 	renderTabBtn := func(tabKey, label string) {
-		btn := ui.ButtonBase(c.Key(tabKey)).Column().Padding(14, 0, 0, 0).FocusRing(false).Label(label)
+		btn := ui.ButtonBase(c.Key(tabKey)).Column().Padding(14, 0, 0, 0).Shrink(0).FocusRing(false).Label(label)
 		active := tabKey == p.tab
 		color, border := t.TabText, ui.Transparent
 		switch {
@@ -864,7 +885,11 @@ func (p *Page) tabBar(c *ui.Context, t *theme.Theme, hidden map[string]bool) {
 		case btn.Hovered():
 			color, border = t.TabHover, theme.Brand300
 		}
-		btn.OnClick(func() { p.tab = tabKey }).Children(func() {
+		bounds := btn.Bounds()
+		btn.OnClick(func() {
+			p.tab = tabKey
+			revealTab(bounds)
+		}).Children(func() {
 			components.TextMargin(c, label, theme.TextSM, theme.WeightMedium, color, 0, 4, 14, 4).NoWrap()
 			ui.Box(c).Height(2).FillWidth().Background(border)
 		})
@@ -899,23 +924,84 @@ func (p *Page) tabBar(c *ui.Context, t *theme.Theme, hidden map[string]bool) {
 		}
 	}
 
-	bar.Children(func() {
-		renderPluginTabs(leadingPluginTabs)
-		insertedEarly := false
-		for _, tab := range tabs {
-			if hidden[tab.key] {
-				continue
+	wrap.Children(func() {
+		sc := ui.ScrollHorizontal(c.Key("tabs")).FillWidth().Gap(28).TrackScroll(st).Scrollbars(false)
+		if view.W > 0 && (canPrev || canNext) {
+			// mask-image 渐隐：能继续滚动的那一侧从透明过渡到不透明
+			solid := ui.RGB(0, 0, 0)
+			left, right := solid, solid
+			if canPrev {
+				left = ui.Transparent
 			}
-			renderTabBtn(tab.key, tab.label())
+			if canNext {
+				right = ui.Transparent
+			}
+			f := min(tabFadeW/view.W, 0.4)
+			sc.MaskLinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+				{Color: left, At: 0}, {Color: solid, At: f}, {Color: solid, At: 1 - f}, {Color: right, At: 1},
+			}})
+		}
+		// 顺序：排在最前的插件标签 → 第一个内置标签 → order > 0 的插件标签 → 其余内置标签 → 其余插件标签
+		sc.Children(func() {
+			renderPluginTabs(leadingPluginTabs)
+			insertedEarly := false
+			for _, tab := range tabs {
+				if hidden[tab.key] {
+					continue
+				}
+				renderTabBtn(tab.key, tab.label())
+				if !insertedEarly {
+					insertedEarly = true
+					renderPluginTabs(earlyPluginTabs)
+				}
+			}
 			if !insertedEarly {
-				insertedEarly = true
 				renderPluginTabs(earlyPluginTabs)
 			}
+			renderPluginTabs(latePluginTabs)
+		})
+
+		step := max(view.W-2*tabFadeW-40, 160)
+		if canPrev {
+			tabArrow(c, t, "tabs-prev", true, func() { st.ScrollTo(max(st.X-step, 0), 0, tabScrollSpring) })
 		}
-		if !insertedEarly {
-			renderPluginTabs(earlyPluginTabs)
+		if canNext {
+			tabArrow(c, t, "tabs-next", false, func() { st.ScrollTo(min(st.X+step, st.MaxX), 0, tabScrollSpring) })
 		}
-		renderPluginTabs(latePluginTabs)
+	})
+}
+
+const tabFadeW = 48 // 标签栏两侧渐隐的宽度，箭头按钮浮在这里
+
+// tabScrollSpring 是点箭头后滚动用的弹簧：略带回弹，像 HeroUI 的翻页手感。
+var tabScrollSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 450 * time.Millisecond, Bounce: 0.22}}
+
+// tabArrow 是标签栏边缘的圆形箭头按钮：竖直居中在标签文字上（不含底部 2px 下划线），按下时弹簧缩放。
+func tabArrow(c *ui.Context, t *theme.Theme, key string, prev bool, onClick func()) {
+	holder := ui.Column(c.Key(key)).Absolute().Top(0).Bottom(2).Justify(ui.Center).PassThrough()
+	icon, label := "chevron-right", locales.GameTabsScrollNext()
+	if prev {
+		holder.Left(0)
+		icon, label = "chevron-left", locales.GameTabsScrollPrev()
+	} else {
+		holder.Right(0)
+	}
+	holder.Children(func() {
+		btn := ui.ButtonBase(c.Key("btn")).Size(28, 28).Radius(14).Center().FocusRing(false).Label(label).OnClick(onClick)
+		bg, fg := t.ActionBtnBg, t.ActionBtnIcon
+		if btn.Hovered() {
+			bg, fg = t.ActionBtnHover, t.ActionBtnIconHover
+		}
+		scale := float32(1)
+		if btn.Pressed() {
+			scale = 0.82
+		}
+		sc := btn.AnimateTo("press", scale, ui.Bouncy)
+		btn.Scale(sc, sc).Background(btn.AnimateColor("bg", bg, theme.Tween(150*time.Millisecond))).
+			Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.12))
+		btn.Children(func() {
+			components.Icon(c, icon, 18, btn.AnimateColor("fg", fg, theme.Tween(150*time.Millisecond)))
+		})
 	})
 }
 

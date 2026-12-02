@@ -799,7 +799,7 @@ export interface ThemePaletteTokens {
   /** 下拉菜单当前项的对勾颜色 */
   menuCheck?: string;
   sectionLabel?: string;
-  // 筛选标签（chip）
+  // 筛选标签（chip）；分段切换（周 / 月 / 年）的轨道、文字与选中文字也取 chipBg / chipText / chipActiveText，滑块取 cardBg
   chipBg?: string;
   chipText?: string;
   chipHover?: string;

@@ -5185,6 +5185,34 @@ func (msgs Messages) GameTabsReview() string {
 	return Catalog.Format(msgs.locale, "game_tabs_review", nil)
 }
 
+// GameTabsScrollPrev says "向前查看更多标签页"
+// in the language the app shows.
+//
+// game.tabs.scrollPrev
+func GameTabsScrollPrev() string { return In(i18n.Locale()).GameTabsScrollPrev() }
+
+// GameTabsScrollPrev says "向前查看更多标签页"
+// in the language of msgs.
+//
+// game.tabs.scrollPrev
+func (msgs Messages) GameTabsScrollPrev() string {
+	return Catalog.Format(msgs.locale, "game_tabs_scrollPrev", nil)
+}
+
+// GameTabsScrollNext says "向后查看更多标签页"
+// in the language the app shows.
+//
+// game.tabs.scrollNext
+func GameTabsScrollNext() string { return In(i18n.Locale()).GameTabsScrollNext() }
+
+// GameTabsScrollNext says "向后查看更多标签页"
+// in the language of msgs.
+//
+// game.tabs.scrollNext
+func (msgs Messages) GameTabsScrollNext() string {
+	return Catalog.Format(msgs.locale, "game_tabs_scrollNext", nil)
+}
+
 // GameToastLoadDataFailed says "加载游戏数据失败"
 // in the language the app shows.
 //

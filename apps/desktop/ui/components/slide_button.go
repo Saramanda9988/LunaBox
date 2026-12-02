@@ -27,6 +27,8 @@ type SlideButtonProps struct {
 
 // SlideButton 对应 SlideButton.tsx：bg-brand-150 dark:bg-brand-800 p-1 rounded-lg 的分段按钮，
 // 选中项下面的白色滑块（rounded-md shadow-sm）以 300ms ease-out 移动到新位置。
+// 主题插件覆盖了对应令牌时跟随主题：轨道 chipBg、滑块 cardBg、文字 chipText / text / chipActiveText，
+// 圆角跟随 shape.control；没有覆盖时保持原有外观。
 func SlideButton(c *ui.Context, t *theme.Theme, key string, p SlideButtonProps) ui.Element {
 	// 按钮 px-4 py-1.5 text-sm font-medium，图标与文字 gap-1.5：宽度由文字决定，所以滑块位置不用等布局就能算出。
 	left, width := float32(4), float32(0)
@@ -44,9 +46,12 @@ func SlideButton(c *ui.Context, t *theme.Theme, key string, p SlideButtonProps) 
 
 	bg := p.Background
 	if bg == (ui.Color{}) {
-		bg = t.Pick(theme.Brand150, theme.Brand800)
+		bg = t.Themed("chipBg", t.ChipBg, t.Pick(theme.Brand150, theme.Brand800))
 	}
-	box := ui.Row(c.Key(key)).Padding(4).Radius(t.ControlRadius(8)).Background(bg).Shrink(0)
+	trackRadius := t.ControlRadius(8)
+	// 滑块与按钮的圆角比轨道小 2px（默认 rounded-lg 外、rounded-md 内）
+	thumbRadius := max(trackRadius-2, 2)
+	box := ui.Row(c.Key(key)).Padding(4).Radius(trackRadius).Background(bg).Shrink(0)
 	if t.Glass {
 		// glass-panel：底色与边框；滑块 data-glass:bg-white/40 data-glass:dark:bg-black/40
 		gb, gborder := t.GlassPanel(bg, ui.Transparent)
@@ -56,24 +61,24 @@ func SlideButton(c *ui.Context, t *theme.Theme, key string, p SlideButtonProps) 
 	left = box.AnimateWith("slider-left", left, 300*time.Millisecond, ease)
 	width = box.AnimateWith("slider-width", width, 300*time.Millisecond, ease)
 	// 滑块画在容器自己的绘制层里，位于按钮文字之下（绝对定位的元素会盖住流内的按钮）。
-	slider := t.IfGlass(t.Pick(theme.White, theme.Brand700), theme.White.Alpha(0.4), theme.Black.Alpha(0.4))
+	slider := t.IfGlass(t.Themed("cardBg", t.CardBg, t.Pick(theme.White, theme.Brand700)), theme.White.Alpha(0.4), theme.Black.Alpha(0.4))
 	box.Draw(func(pt *ui.Painter, r ui.Rect) {
 		if width <= 0 {
 			return
 		}
 		s := ui.Rect{X: r.X + left, Y: r.Y + 4, W: width, H: r.H - 8}
 		pt.Shadow(s, 6, 0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05))
-		pt.Fill(s, slider, 6)
+		pt.Fill(s, slider, thumbRadius)
 	})
 	box.Children(func() {
 		for _, o := range p.Options {
-			btn := ui.ButtonBase(c.Key(o.Value)).Padding(6, 16).Radius(t.ControlRadius(6)).Gap(6).AlignItems(ui.Center).FocusRing(false).Label(o.Label)
-			color := t.Pick(theme.Brand600, theme.Brand400)
+			btn := ui.ButtonBase(c.Key(o.Value)).Padding(6, 16).Radius(thumbRadius).Gap(6).AlignItems(ui.Center).FocusRing(false).Label(o.Label)
+			color := t.Themed("chipText", t.ChipText, t.Pick(theme.Brand600, theme.Brand400))
 			switch {
 			case o.Value == p.Value:
-				color = t.Pick(theme.Neutral600, theme.Neutral400)
+				color = t.Themed("chipActiveText", t.ChipActiveText, t.Pick(theme.Neutral600, theme.Neutral400))
 			case btn.Hovered() && !p.Disabled:
-				color = t.Pick(theme.Brand900, theme.Brand200)
+				color = t.Themed("text", t.Text, t.Pick(theme.Brand900, theme.Brand200))
 			}
 			if p.Disabled {
 				Disable(btn, 0.5)

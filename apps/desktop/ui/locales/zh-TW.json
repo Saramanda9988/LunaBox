@@ -354,6 +354,8 @@
   "game_tabs_backup": "備份",
   "game_tabs_progress": "遊玩進度",
   "game_tabs_review": "評價",
+  "game_tabs_scrollPrev": "向前查看更多分頁",
+  "game_tabs_scrollNext": "向後查看更多分頁",
   "game_toast_loadDataFailed": "載入遊戲資料失敗",
   "game_toast_saveFailed": "儲存失敗: {error}",
   "game_toast_selectExecutableFailed": "選擇執行檔失敗",

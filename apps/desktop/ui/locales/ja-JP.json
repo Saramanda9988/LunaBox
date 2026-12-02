@@ -354,6 +354,8 @@
   "game_tabs_backup": "バックアップ",
   "game_tabs_progress": "プレイ進捗",
   "game_tabs_review": "レビュー",
+  "game_tabs_scrollPrev": "前のタブを表示",
+  "game_tabs_scrollNext": "次のタブを表示",
   "game_toast_loadDataFailed": "ゲームデータの読み込みに失敗しました",
   "game_toast_saveFailed": "保存に失敗しました: {error}",
   "game_toast_selectExecutableFailed": "実行ファイルの選択に失敗しました",

@@ -354,6 +354,8 @@
   "game_tabs_backup": "Backup",
   "game_tabs_progress": "Play Progress",
   "game_tabs_review": "Review",
+  "game_tabs_scrollPrev": "Show previous tabs",
+  "game_tabs_scrollNext": "Show more tabs",
   "game_toast_loadDataFailed": "Failed to load game data",
   "game_toast_saveFailed": "Failed to save: {error}",
   "game_toast_selectExecutableFailed": "Failed to select executable",
