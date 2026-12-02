@@ -112,7 +112,8 @@ func (m *processModal) searchInput(c *ui.Context, t *theme.Theme) {
 	ui.Box(c.Key("process-search")).Margin(0, 0, 16, 0).Children(func() {
 		in := ui.TextInputBase(c.Key("input"), &m.search).FillWidth().Padding(8, 16, 8, 40).Radius(t.ControlRadius(8)).
 			FontSize(theme.TextBase.Size).FixedLineHeight(theme.TextBase.Line).TextColor(t.TextStrong).
-			Background(t.Pick(theme.White, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand200, theme.Brand600)).
+			Background(t.Themed("inputBg", t.InputBg, t.Pick(theme.White, theme.Brand700))).
+			Border(t.HL, t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand200, theme.Brand600))).
 			Placeholder(locales.ProcessSelectModalSearchPlaceholder()).Label(locales.ProcessSelectModalSearchPlaceholder())
 		if theme.UIFont != "" {
 			in.Font(theme.UIFont)

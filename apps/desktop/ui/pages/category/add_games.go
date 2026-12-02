@@ -147,7 +147,7 @@ func (p *Page) candidateSearch(c *ui.Context, t *theme.Theme) {
 	ui.Box(c.Key("candidate-search")).Padding(16, 24, 0, 24).Children(func() {
 		in := ui.TextInputBase(c.Key("input"), &m.query).FillWidth().Padding(8, 12, 8, 40).Radius(t.ControlRadius(8)).
 			FontSize(theme.TextSM.Size).FixedLineHeight(theme.TextSM.Line).TextColor(t.TextStrong).
-			Background(t.Pick(theme.White, theme.Brand900)).Border(t.HL, t.Pick(theme.Brand200, theme.Brand700)).
+			Background(t.Themed("inputBg", t.InputBg, t.Pick(theme.White, theme.Brand900))).Border(t.HL, t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand200, theme.Brand700))).
 			Placeholder(locales.LibrarySearchPlaceholder()).Label(locales.LibrarySearchPlaceholder())
 		if theme.UIFont != "" {
 			in.Font(theme.UIFont)

@@ -82,7 +82,7 @@ func (p *Page) header(c *ui.Context, t *theme.Theme) {
 // i-mdi-download-off text-5xl 与 text-sm 的提示。
 func emptyState(c *ui.Context, t *theme.Theme, width float32) {
 	fg := t.Pick(theme.Brand400, theme.Brand500)
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand300, theme.Brand700))
+	bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand700)))
 	ui.Column(c.Key("empty")).Width(width).Margin(0, ui.Auto).MinHeight(384).Gap(12).Center().Radius(16).Background(bg).
 		Border(t.HL, border).BorderStyle(ui.BorderDashed).Children(func() {
 		components.Icon(c, "download-off", 48, fg)

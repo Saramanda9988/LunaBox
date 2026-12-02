@@ -359,7 +359,7 @@ func (a *AddGame) typeCard(c *ui.Context, t *theme.Theme, key string, art int, t
 func field(c *ui.Context, t *theme.Theme, key string, value *string, label, placeholder string) ui.Element {
 	in := ui.TextInputBase(c.Key(key), value).FillWidth().Padding(12).Radius(t.ControlRadius(8)).
 		FontSize(theme.TextBase.Size).FixedLineHeight(theme.TextBase.Line).TextColor(t.TextStrong).
-		Background(t.Pick(theme.Brand50, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600)).Label(label)
+		Background(t.Themed("inputBg", t.InputBg, t.Pick(theme.Brand50, theme.Brand700))).Border(t.HL, t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand300, theme.Brand600))).Label(label)
 	if placeholder != "" {
 		in.Placeholder(placeholder)
 	}

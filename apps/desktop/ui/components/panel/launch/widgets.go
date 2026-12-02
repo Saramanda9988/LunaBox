@@ -49,7 +49,7 @@ func cardTitle(c *ui.Context, t *theme.Theme, s string, bottom float32) ui.Eleme
 
 // card：glass-card bg-white dark:bg-brand-800 p-6 rounded-lg，子元素 space-y-*。
 func card(c *ui.Context, t *theme.Theme, key string, gap float32) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent)
 	e := ui.Column(c.Key(key)).Padding(24).Radius(8).Gap(gap).Background(bg)
 	if t.Glass {
 		e.Border(t.HL, border)
@@ -95,8 +95,9 @@ type inputAction struct {
 // text-brand-500 hover:text-brand-900 dark:text-brand-400 dark:hover:text-brand-100 disabled:opacity-50，带提示。
 // 共享的 better.ActionInput 不能换等宽字体，也没有加载中的图标。wrap 设置外框在父元素里的尺寸。返回输入框。
 func actionInput(c *ui.Context, t *theme.Theme, key string, value *string, label, placeholder string, wrap func(ui.Element), actions ...inputAction) ui.Element {
+	fieldBg, fieldBorder := t.FieldColors()
 	row := ui.Row(c.Key(key)).MinWidth(0).Gap(4).Padding(0, 4, 0, 0).AlignItems(ui.Center).Radius(t.ControlRadius(6)).
-		Background(t.Pick(theme.White, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600))
+		Background(fieldBg).Border(t.HL, fieldBorder)
 	wrap(row)
 	var in ui.Element
 	row.Children(func() {

@@ -236,7 +236,7 @@ func categoryInput(c *ui.Context, t *theme.Theme, key string, value *string, pla
 	ui.Box(c.Key(key + "-wrap")).Grow(1).Basis(0).MinWidth(0).Children(func() {
 		in = ui.TextInputBase(c.Key(key), value).FillWidth().Height(44).Padding(0, padR, 0, padL).Radius(t.ControlRadius(8)).AutoFocus().
 			FontSize(theme.TextSM.Size).FixedLineHeight(theme.TextSM.Line).TextColor(t.TextStrong).
-			Background(t.Pick(theme.White, theme.Brand900)).Border(t.HL, t.Pick(theme.Brand200, theme.Brand700)).
+			Background(t.Themed("inputBg", t.InputBg, t.Pick(theme.White, theme.Brand900))).Border(t.HL, t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand200, theme.Brand700))).
 			Placeholder(placeholder).Label(placeholder)
 		if theme.UIFont != "" {
 			in.Font(theme.UIFont)

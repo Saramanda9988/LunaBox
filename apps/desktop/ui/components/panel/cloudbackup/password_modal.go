@@ -121,9 +121,10 @@ func modalError(c *ui.Context, t *theme.Theme, s string) {
 // focus:ring-2 focus:ring-neutral-500 dark:bg-brand-700 dark:text-white（第一个输入框另有 pr-10 与 autoFocus）。
 // 输入框继承 16px/24px 的字号与行高。
 func passwordInput(c *ui.Context, t *theme.Theme, key string, value *string, label, placeholder string, hidden, first bool) {
+	fieldBg, fieldBorder := t.FieldSolidColors()
 	in := ui.TextInputBase(c.Key(key), value).FillWidth().Radius(t.ControlRadius(6)).
 		FontSize(theme.TextBase.Size).FixedLineHeight(theme.TextBase.Line).TextColor(t.TextStrong).
-		Background(t.Pick(theme.White, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600)).
+		Background(fieldBg).Border(t.HL, fieldBorder).
 		Placeholder(placeholder).Label(label).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05))
 	if theme.UIFont != "" {
 		in.Font(theme.UIFont)

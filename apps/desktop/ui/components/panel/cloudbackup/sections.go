@@ -40,7 +40,7 @@ func (s *State) backupPassword(c *ui.Context, t *theme.Theme, p panel.Settings) 
 		if id := p.Config.BackupUserID; id != "" {
 			ui.Column(c.Key("set")).FillWidth().Gap(8).Children(func() {
 				// glass-panel rounded-md border border-brand-300 px-3 py-2 text-brand-600 dark:border-brand-600 dark:text-brand-300
-				bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand300, theme.Brand600))
+				bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand600)))
 				ui.Row(c).FillWidth().Padding(8, 12).Radius(6).Background(bg).Border(t.HL, border).Children(func() {
 					components.Text(c, "********", theme.TextBase, theme.WeightNormal, t.Pick(theme.Brand600, theme.Brand300)) // i18n:keep：遮住的密码
 				})
@@ -73,7 +73,7 @@ func setPasswordButton(c *ui.Context, t *theme.Theme) ui.Element {
 // card：glass-card space-y-4 rounded-lg bg-brand-100 p-4 dark:bg-brand-800（各提供商的配置卡片），第一项是
 // text-sm font-semibold 的标题。
 func card(c *ui.Context, t *theme.Theme, key, title string, content func()) {
-	bg, border := t.GlassCard(t.Pick(theme.Brand100, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.Themed("cardBg", t.CardBg, t.Pick(theme.Brand100, theme.Brand800)), ui.Transparent)
 	e := ui.Column(c.Key(key)).FillWidth().Gap(16).Padding(16).Radius(8).Background(bg)
 	if t.Glass {
 		e.Border(t.HL, border)
@@ -367,7 +367,7 @@ func (s *State) umbraUnauthorized(c *ui.Context, t *theme.Theme, p panel.Setting
 // flex items-center gap-3 px-4 py-5 text-sm 的加载提示；读到后是头像、用户名与“已授权”徽标一行，
 // 下面 border-t px-4 py-3 space-y-2 的存储空间（用量、进度条与剩余）。
 func (s *State) profileCard(c *ui.Context, t *theme.Theme) {
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200, theme.Brand700)) // glass-panel
+	bg, border := t.GlassPanel(ui.Transparent, t.PanelBorder) // glass-panel
 	ui.Column(c.Key("profile")).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
 		pr := s.profile
 		if pr == nil {
@@ -479,7 +479,7 @@ func (s *State) profileErrorBox(c *ui.Context, t *theme.Theme, p panel.Settings)
 // i-mdi-tune-variant，右侧 i-mdi-chevron-down（展开时 rotate-180，duration-200）；内容是 space-y-2 border-t px-3 py-3 的
 // 服务地址。展开状态同 <details> 一样不受控，挂在元素上（切换提供商后收起）。
 func (s *State) advancedOptions(c *ui.Context, t *theme.Theme, p panel.Settings) {
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200, theme.Brand700)) // glass-panel
+	bg, border := t.GlassPanel(ui.Transparent, t.PanelBorder) // glass-panel
 	box := ui.Column(c.Key("advanced")).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border)
 	open := ui.Local(box, "open", func() bool { return false })
 	box.Children(func() {

@@ -57,8 +57,9 @@ type ActionInputProps struct {
 // 输入框 min-w-0 flex-1 bg-transparent px-3 py-2；按钮 h-10 w-10 text-xl，hover:text-brand-900 dark:hover:text-brand-100，
 // disabled:opacity-50。返回输入框，调用方用 Changed 观察编辑。
 func ActionInput(c *ui.Context, t *theme.Theme, key string, value *string, p ActionInputProps, actions ...InputAction) ui.Element {
+	fieldBg, fieldBorder := t.FieldColors() // glass-input，主题插件覆盖 inputBg / inputBorder 后跟随
 	row := ui.Row(c.Key(key)).FillWidth().MinWidth(0).Gap(4).Padding(0, 4, 0, 0).AlignItems(ui.Center).Radius(t.ControlRadius(6)).
-		Background(t.Pick(theme.White, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600))
+		Background(fieldBg).Border(t.HL, fieldBorder)
 	var in ui.Element
 	row.Children(func() {
 		in = ui.TextInputBase(c.Key("input"), value).Grow(1).Basis(0).MinWidth(0).Padding(8, 12).

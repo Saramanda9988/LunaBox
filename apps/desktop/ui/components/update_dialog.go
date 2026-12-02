@@ -199,7 +199,7 @@ func UpdateDialog(c *ui.Context, t *theme.Theme, key string, s *UpdateDialogStat
 				scale := 0.95 + 0.05*fade
 				// relative bg-white dark:bg-brand-800 rounded-xl shadow-2xl border border-brand-200 dark:border-brand-700 max-w-md w-full mx-4
 				ui.Column(c.Key("panel")).FillWidth().MaxWidth(448).Margin(0, 16).Radius(12).
-					Background(t.Pick(theme.White, theme.Brand800)).Border(t.HL, t.Pick(theme.Brand200, theme.Brand700)).
+					Background(t.PanelBg).Border(t.HL, t.PanelBorder).
 					Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25)).Scale(scale, scale).Children(func() {
 					updateDialogHeader(c, t, handleClose)
 					// px-6 pb-6 space-y-4

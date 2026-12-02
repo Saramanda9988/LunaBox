@@ -257,7 +257,7 @@ func (p *Page) exportModal(c *ui.Context, t *theme.Theme) {
 	components.Modal(c, t, "export-modal", components.ModalProps{
 		Open: x.open, TopOffset: env.TopbarHeight, MaxWidth: 1152, Label: locales.StatsTemplateExportTitle(),
 	}, func(panel ui.Element) {
-		panel.Height(winH*0.85).Radius(12).Clip().Background(t.Pick(theme.White, theme.Brand800)).Border(t.HL, line).
+		panel.Height(winH*0.85).Radius(12).Clip().Background(t.PanelBg).Border(t.HL, line).
 			Shadow(0, 20, 25, -5, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 8, 10, -6, ui.RGBA(0, 0, 0, 0.1)).Children(func() {
 			p.exportHeader(c, t)
 			ui.Box(c).Height(t.HL).Background(line).Shrink(0)
@@ -374,7 +374,7 @@ func (p *Page) templatePreview(c *ui.Context, t *theme.Theme, line ui.Color) {
 	muted := t.Pick(theme.Brand500, theme.Brand400)
 	ui.Column(c.Key("preview")).Grow(1).Basis(0).MinWidth(0).Background(t.Pick(theme.Brand50, theme.Brand900.Alpha(0.5))).Children(func() {
 		if tmpl, ok := x.selectedTemplate(); ok {
-			ui.Column(c.Key("info")).Padding(12, 16).Background(t.Pick(theme.White, theme.Brand800)).Children(func() {
+			ui.Column(c.Key("info")).Padding(12, 16).Background(t.PanelBg).Children(func() {
 				components.Text(c, tmpl.Name, theme.TextBase, theme.WeightSemibold, t.Pick(theme.Brand900, theme.White)).SingleLine()
 				meta := ""
 				if tmpl.Author != "" {

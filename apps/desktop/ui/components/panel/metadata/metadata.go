@@ -233,7 +233,7 @@ func (s *State) sourceGrid(c *ui.Context, t *theme.Theme, p panel.Settings) {
 			checked := slices.Contains(selected, source)
 			toggle := func(on bool) { s.toggleSource(p, selected, source, on) }
 			label := sourceItemLabel(source)
-			bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200, theme.Brand700))
+			bg, border := t.GlassPanel(ui.Transparent, t.PanelBorder)
 			ui.Row(c.Key(string(source))).MinWidth(0).Padding(16).Radius(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).
 				Background(bg).Border(t.HL, border).Children(func() {
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(8).Children(func() {
@@ -256,7 +256,7 @@ func (s *State) sourceGrid(c *ui.Context, t *theme.Theme, p panel.Settings) {
 // strategyRow 是高级组合策略的入口（原版没有）：与来源卡片同样的 glass-panel 卡片，左边名称与说明，
 // 名称后面按打开的开关分别有“刮削时启用”“更新时启用”标签；右边打开弹窗的按钮。
 func (s *State) strategyRow(c *ui.Context, t *theme.Theme, p panel.Settings) {
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200, theme.Brand700))
+	bg, border := t.GlassPanel(ui.Transparent, t.PanelBorder)
 	ui.Row(c.Key("strategy")).FillWidth().Gap(16).Padding(16).Radius(8).AlignItems(ui.Center).
 		Background(bg).Border(t.HL, border).Children(func() {
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {

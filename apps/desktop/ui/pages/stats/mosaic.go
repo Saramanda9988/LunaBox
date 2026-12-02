@@ -389,7 +389,7 @@ func (p *Page) mosaicFields(c *ui.Context, t *theme.Theme) {
 		cols = 2
 	}
 	label := t.Pick(theme.Brand600, theme.Brand300)
-	grid := ui.Grid(c.Key("fields")).Columns(cols).GapX(12).GapY(12).Padding(16).Shrink(0).Background(t.Pick(theme.White, theme.Brand800))
+	grid := ui.Grid(c.Key("fields")).Columns(cols).GapX(12).GapY(12).Padding(16).Shrink(0).Background(t.PanelBg)
 	if x.exporting {
 		components.Disable(grid, 0.6)
 	}
@@ -464,7 +464,7 @@ func (p *Page) mosaicInput(c *ui.Context, t *theme.Theme, key, label string, val
 		components.Text(c, label, theme.TextXS, theme.WeightNormal, t.Pick(theme.Brand600, theme.Brand300))
 		in := ui.TextInputBase(c.Key("input"), value).FillWidth().Padding(8, 12).Radius(t.ControlRadius(8)).Label(label).
 			FontSize(theme.TextSM.Size).FixedLineHeight(theme.TextSM.Line).TextColor(t.Pick(theme.Brand900, theme.White)).
-			Background(t.Pick(theme.White, theme.Brand900)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600))
+			Background(t.Themed("inputBg", t.InputBg, t.Pick(theme.White, theme.Brand900))).Border(t.HL, t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand300, theme.Brand600)))
 		if theme.UIFont != "" {
 			in.Font(theme.UIFont)
 		}

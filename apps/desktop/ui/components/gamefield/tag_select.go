@@ -58,10 +58,13 @@ func tagSelectInput(c *ui.Context, t *theme.Theme, p TagSelectProps) {
 		in.Font(theme.UIFont)
 	}
 	focused := in.Focused()
-	border, bg := t.Pick(theme.Brand300, theme.Brand600), t.Pick(theme.White.Alpha(0.9), theme.Brand900.Alpha(0.8))
+	// 主题插件覆盖 inputBg / inputBorder / inputFocus 后跟随插件，否则保持原版配色
+	border := t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand300, theme.Brand600))
+	bg := t.Themed("inputBg", t.InputBg, t.Pick(theme.White.Alpha(0.9), theme.Brand900.Alpha(0.8)))
 	if focused {
-		border, bg = t.Pick(theme.Brand500, theme.Brand400), t.Pick(theme.White, theme.Brand900)
-		in.Shadow(0, 0, 0, 2, t.Pick(theme.Brand200, theme.Brand700))
+		border = t.Themed("inputFocus", t.InputFocus, t.Pick(theme.Brand500, theme.Brand400))
+		bg = t.Themed("inputBg", t.InputBg, t.Pick(theme.White, theme.Brand900))
+		in.Shadow(0, 0, 0, 2, t.Themed("accentSoft", t.AccentSoft, t.Pick(theme.Brand200, theme.Brand700)))
 	}
 	w := in.AnimateWith("width", 160+64*theme.Bool(focused), 200*time.Millisecond, theme.EaseTailwind)
 	in.Width(w).Shrink(0).Border(t.HL, border).Background(bg).Transition(theme.ColorsTransition(200 * time.Millisecond))

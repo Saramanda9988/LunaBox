@@ -15,6 +15,12 @@ func (t *Theme) FieldColors() (bg, border ui.Color) {
 	)
 }
 
+// FieldSolidColors 是不带玻璃样式的输入框配色：弹窗里的输入框（原版的 ModalPortal 不在 data-glass 根之下）用它。
+func (t *Theme) FieldSolidColors() (bg, border ui.Color) {
+	return t.Themed("inputBg", t.InputBg, t.Pick(White, Brand700)),
+		t.Themed("inputBorder", t.InputBorder, t.Pick(Brand300, Brand600))
+}
+
 // FieldFocus 返回输入框聚焦时的边框与外圈颜色。
 func (t *Theme) FieldFocus() ui.Color {
 	return t.Themed("inputFocus", t.InputFocus, Neutral500)

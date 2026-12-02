@@ -705,7 +705,7 @@ func ImageCropperModal(c *ui.Context, t *theme.Theme, key string, p ImageCropper
 			}
 		}
 
-		panel.MaxHeight(winH*0.9).Radius(8).Clip().Background(t.Pick(theme.White, theme.Brand800)).
+		panel.MaxHeight(winH*0.9).Radius(8).Clip().Background(t.PanelBg).
 			Shadow(0, 20, 25, -5, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 8, 10, -6, ui.RGBA(0, 0, 0, 0.1))
 		panel.Children(func() {
 			cropperHeader(c, t, p.OnCancel)

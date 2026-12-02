@@ -172,7 +172,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, winW float32) {
 
 // card 是统计卡片：glass-card bg-white dark:bg-brand-800 rounded-xl border border-brand-200 dark:border-brand-700。
 func card(c *ui.Context, t *theme.Theme) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), t.Pick(theme.Brand200, theme.Brand700))
+	bg, border := t.GlassCard(t.CardBg, t.Themed("cardBorder", t.CardBorder, t.Pick(theme.Brand200, theme.Brand700)))
 	return ui.Column(c).Radius(12).Background(bg).Border(t.HL, border)
 }
 
@@ -594,7 +594,7 @@ func (p *Page) leaderboardModal(c *ui.Context, t *theme.Theme) {
 		Open: p.leaderboardOpen, TopOffset: env.TopbarHeight, MaxWidth: 896, OnClose: closeModal, Label: locales.CommonCancel(),
 	}, func(panel ui.Element) {
 		// rounded-xl bg-white shadow-2xl dark:bg-brand-800 overflow-hidden
-		panel.MaxHeight(maxH).Radius(12).Clip().Background(t.Pick(theme.White, theme.Brand800)).
+		panel.MaxHeight(maxH).Radius(12).Clip().Background(t.PanelBg).
 			Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25)).Children(func() {
 			ui.Row(c.Key("header")).Padding(20).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {

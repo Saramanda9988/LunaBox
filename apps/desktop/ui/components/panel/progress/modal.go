@@ -93,7 +93,7 @@ func (s *State) modalView(c *ui.Context, t *theme.Theme, p panel.Game) {
 	m := &s.modal
 	components.Modal(c, t, "progress-modal", components.ModalProps{Open: m.open, TopOffset: panel.TopOffset, MaxWidth: 672, Label: locales.GameProgressNewRecord()},
 		func(box ui.Element) {
-			box.Radius(8).Padding(24).Background(t.Pick(theme.White, theme.Brand800)).
+			box.Radius(8).Padding(24).Background(t.PanelBg).
 				Shadow(0, 20, 25, -5, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 8, 10, -6, ui.RGBA(0, 0, 0, 0.1)).
 				Children(func() {
 					s.modalHeader(c, t)
@@ -191,10 +191,11 @@ func loadingBlock(c *ui.Context, t *theme.Theme, h float32) {
 // textField：glass-input w-full px-3 py-2 border border-brand-300 dark:border-brand-600 rounded-md shadow-sm
 // focus:ring-2 focus:ring-neutral-500 dark:bg-brand-700 dark:text-white text-sm。
 func textField(c *ui.Context, t *theme.Theme, key string, value *string, placeholder string) ui.Element {
+	fieldBg, fieldBorder := t.FieldSolidColors()
 	in := ui.TextInputBase(c.Key(key), value).FillWidth().Padding(8, 12).Radius(t.ControlRadius(6)).
 		FontSize(theme.TextSM.Size).FixedLineHeight(theme.TextSM.Line).TextColor(t.TextStrong).
-		Background(t.Pick(theme.White, theme.Brand700)).Placeholder(placeholder).Label(placeholder).
-		Border(t.HL, t.Pick(theme.Brand300, theme.Brand600))
+		Background(fieldBg).Placeholder(placeholder).Label(placeholder).
+		Border(t.HL, fieldBorder)
 	if theme.UIFont != "" {
 		in.Font(theme.UIFont)
 	}

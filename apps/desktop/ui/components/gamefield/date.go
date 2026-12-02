@@ -92,8 +92,9 @@ func DatePicker(c *ui.Context, t *theme.Theme, key string, p DatePickerProps) {
 		}
 	}
 	toggle := func() { *p.Open = !*p.Open }
+	fieldBg, fieldBorder := t.FieldColors()
 	row := ui.Row(c.Key(key)).FillWidth().MinWidth(0).Gap(4).Padding(0, 4, 0, 0).AlignItems(ui.Center).Radius(t.ControlRadius(6)).
-		Background(t.Pick(theme.White, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600))
+		Background(fieldBg).Border(t.HL, fieldBorder)
 	var field ui.Element
 	row.Children(func() {
 		field = ui.ButtonBase(c.Key("input")).Grow(1).Basis(0).MinWidth(0).Padding(8, 12).Justify(ui.Start).

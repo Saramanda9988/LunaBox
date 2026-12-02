@@ -187,7 +187,7 @@ func (f *Flow) manualByID(c *ui.Context, t *theme.Theme, enabled []enums.SourceT
 			// flex-1 rounded border border-brand-300 bg-brand-50 px-3 py-1.5 text-sm dark:border-brand-600 dark:bg-brand-700
 			in := ui.TextInputBase(c.Key("id"), &m.id).Grow(1).Basis(0).MinWidth(0).Padding(6, 12).Radius(t.ControlRadius(4)).
 				FontSize(theme.TextSM.Size).FixedLineHeight(theme.TextSM.Line).TextColor(t.TextStrong).
-				Background(t.Pick(theme.Brand50, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600)).
+				Background(t.Themed("inputBg", t.InputBg, t.Pick(theme.Brand50, theme.Brand700))).Border(t.HL, t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand300, theme.Brand600))).
 				Placeholder(locales.BatchImportModalInputId()).Label(locales.BatchImportModalInputId())
 			if theme.UIFont != "" {
 				in.Font(theme.UIFont)

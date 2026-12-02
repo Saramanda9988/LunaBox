@@ -42,9 +42,10 @@ func CategoryModal(c *ui.Context, t *theme.Theme, key string, p CategoryModalPro
 			TextMargin(c, title, theme.TextXL, theme.WeightBold, t.TextStrong, 0, 0, 16, 0)
 			// relative mb-4；input w-full rounded-lg border border-brand-300 p-2 pr-16（dark:border-brand-600 dark:bg-brand-700）
 			ui.Box(c.Key("name-wrap")).Margin(0, 0, 16, 0).Children(func() {
+				fieldBg, fieldBorder := t.FieldSolidColors()
 				in := ui.TextInputBase(c.Key("name"), p.Value).FillWidth().Padding(8, 64, 8, 8).Radius(t.ControlRadius(8)).AutoFocus().
 					FontSize(theme.TextBase.Size).FixedLineHeight(theme.TextBase.Line).TextColor(t.TextStrong).
-					Background(t.Pick(theme.White, theme.Brand700)).Border(t.HL, t.Pick(theme.Brand300, theme.Brand600)).
+					Background(fieldBg).Border(t.HL, fieldBorder).
 					Placeholder(locales.CategoriesModalNamePlaceholder()).Label(locales.CategoriesModalNamePlaceholder())
 				if theme.UIFont != "" {
 					in.Font(theme.UIFont)

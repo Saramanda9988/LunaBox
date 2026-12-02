@@ -149,7 +149,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme) {
 
 func (p *Page) emptyState(c *ui.Context, t *theme.Theme, width float32) {
 	fg := t.Pick(theme.Brand400, theme.Brand500)
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand300, theme.Brand700))
+	bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand700)))
 	ui.Column(c.Key("empty")).Width(width).MinHeight(320).Gap(10).Center().Radius(16).Background(bg).
 		Border(t.HL, border).BorderStyle(ui.BorderDashed).Children(func() {
 		components.Icon(c, "application-brackets-outline", 48, fg)

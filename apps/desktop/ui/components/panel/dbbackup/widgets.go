@@ -16,7 +16,7 @@ import (
 
 // card：glass-card bg-white dark:bg-brand-800 p-6 rounded-lg shadow-sm。
 func card(c *ui.Context, t *theme.Theme, key string) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent)
 	e := ui.Column(c.Key(key)).FillWidth().Padding(24).Radius(8).Background(bg)
 	if t.Glass {
 		return e.Border(t.HL, border) // glass-card 的 shadow-none
@@ -253,7 +253,7 @@ func (s *State) cloudRow(c *ui.Context, t *theme.Theme, p panel.Settings, item v
 // cloudHint 是云备份未启用提示：glass-card bg-brand-50 dark:bg-brand-800 p-4 rounded-lg border border-brand-200
 // dark:border-brand-700，flex items-center gap-3，i-mdi-cloud-off-outline text-2xl text-brand-400。
 func cloudHint(c *ui.Context, t *theme.Theme) {
-	bg, border := t.GlassCard(t.Pick(theme.Brand50, theme.Brand800), t.Pick(theme.Brand200, theme.Brand700))
+	bg, border := t.GlassCard(t.Themed("cardBg", t.CardBg, t.Pick(theme.Brand50, theme.Brand800)), t.Themed("cardBorder", t.CardBorder, t.Pick(theme.Brand200, theme.Brand700)))
 	ui.Row(c.Key("cloud-hint")).FillWidth().Padding(16).Radius(8).Gap(12).AlignItems(ui.Center).
 		Background(bg).Border(t.HL, border).Children(func() {
 		components.Icon(c, "cloud-off-outline", 24, theme.Brand400)

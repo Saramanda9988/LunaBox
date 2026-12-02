@@ -51,9 +51,10 @@ func FormatClockMinutes(v int) string {
 // 宽度填满父元素（原版由 className 决定，用到的地方都是 w-full）。返回按钮元素。
 func TimeWheelInput(c *ui.Context, t *theme.Theme, key string, p TimeWheelInputProps) ui.Element {
 	minutes := ParseClockMinutes(p.Value)
+	fieldBg, fieldBorder := t.FieldColors()
 	btn := ui.ButtonBase(c.Key(key)).FillWidth().MinWidth(0).Gap(4).Padding(0, 4, 0, 0).AlignItems(ui.Center).
-		Justify(ui.Start).Radius(t.ControlRadius(6)).FocusRing(false).Background(t.Pick(theme.White, theme.Brand700)).
-		Border(t.HL, t.Pick(theme.Brand300, theme.Brand600))
+		Justify(ui.Start).Radius(t.ControlRadius(6)).FocusRing(false).Background(fieldBg).
+		Border(t.HL, fieldBorder)
 	if p.ActionLabel != "" {
 		btn.Label(p.ActionLabel)
 	}
@@ -84,7 +85,7 @@ func TimeWheelInput(c *ui.Context, t *theme.Theme, key string, p TimeWheelInputP
 	ui.PopoverBase(c, btn, open, func(panel ui.Element) {
 		winW, _ := c.Size()
 		panel.AttachTo(btn, ui.AnchorBottomRight, ui.AnchorTopRight).Margin(8, 0, 0, 0).
-			Width(min(288, winW-32)).Padding(12).Radius(t.PanelRadius(12)).Background(t.Pick(theme.White, theme.Brand800)).
+			Width(min(288, winW-32)).Padding(12).Radius(t.PanelRadius(12)).Background(t.PanelBg).
 			Border(t.HL, t.Pick(theme.Brand200, theme.Brand700)).
 			Shadow(0, 20, 25, -5, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 8, 10, -6, ui.RGBA(0, 0, 0, 0.1)).
 			OnShortcut(0, ui.KeyEscape, func() { *open = false })

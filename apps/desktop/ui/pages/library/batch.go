@@ -270,7 +270,7 @@ func (l *Page) steamBatchModal(c *ui.Context, t *theme.Theme) {
 	}
 	busy := b.steamChecking || b.steamImporting
 	components.Modal(c, t, "steam-batch-import", components.ModalProps{Open: b.steamOpen, TopOffset: env.TopbarHeight, MaxWidth: 512}, func(p ui.Element) {
-		p.Radius(16).Padding(24).Background(t.Pick(theme.White, theme.Brand800)).Border(t.HL, t.Pick(theme.Brand200, theme.Brand700)).
+		p.Radius(16).Padding(24).Background(t.PanelBg).Border(t.HL, t.PanelBorder).
 			Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25))
 		p.Children(func() {
 			ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {

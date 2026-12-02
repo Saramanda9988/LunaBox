@@ -139,7 +139,7 @@ func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
 
 // glassCard 设置 glass-card bg-white dark:bg-brand-800 的底色，玻璃模式下加上 glass-card 的边框。
 func glassCard(t *theme.Theme, e ui.Element) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent)
 	if t.Glass {
 		e.Border(t.HL, border)
 	}
