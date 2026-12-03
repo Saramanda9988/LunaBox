@@ -358,7 +358,7 @@ func (h *handlers) processCard(c *ui.Context, t *theme.Theme) {
 			if g.Path != "" {
 				name = fileName(g.Path)
 			}
-			bg, border := t.GlassInput(t.Pick(theme.Brand50, theme.Brand700), t.Pick(theme.Brand300, theme.Brand600))
+			bg, border := t.GlassInput(t.Themed("inputBg", t.InputBg, t.Pick(theme.Brand50, theme.Brand700)), t.Themed("inputBorder", t.InputBorder, t.Pick(theme.Brand300, theme.Brand600)))
 			ui.Column(c.Key("executable")).Padding(8, 12).Radius(6).Border(t.HL, border).
 				Background(bg).Children(func() {
 				monoText(c, name, theme.TextSM, theme.WeightNormal, t.TextStrong)

@@ -172,7 +172,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, winW float32) {
 
 // card 是统计卡片：glass-card bg-white dark:bg-brand-800 rounded-xl border border-brand-200 dark:border-brand-700。
 func card(c *ui.Context, t *theme.Theme) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), t.Pick(theme.Brand200, theme.Brand700))
+	bg, border := t.GlassCard(t.CardBg, t.Themed("cardBorder", t.CardBorder, t.Pick(theme.Brand200, theme.Brand700)))
 	return ui.Column(c).Radius(12).Background(bg).Border(t.HL, border)
 }
 
@@ -489,7 +489,7 @@ func (p *Page) viewMoreButton(c *ui.Context, t *theme.Theme, count int) {
 // 右下角 -rotate-6 的 i-mdi-robot-happy 水印；标题行 mb-4 gap-3 带“思考中”或“联网增强”徽标，
 // 加载时是三行 animate-pulse 的占位条，否则是 whitespace-pre-wrap leading-relaxed 的总结。
 func (p *Page) aiCard(c *ui.Context, t *theme.Theme, summary string, winW float32) {
-	primary := t.Pick(theme.Primary500, theme.Primary400)
+	primary := t.Pick(t.Accent, t.AccentText)
 	// data-glass:bg-white/18 dark:bg-black/22（盖过 glass-card 的底色）
 	box := card(c.Key("ai-summary"), t).Padding(24).Clip()
 	if t.Glass {
@@ -515,7 +515,7 @@ func (p *Page) aiCard(c *ui.Context, t *theme.Theme, summary string, winW float3
 		if t.Glass {
 			primaryGlow = pickF(t, 0.2, 0.3)
 		}
-		glow("glow-primary", theme.Primary500.Alpha(primaryGlow), -48, -48, 0, 0, true, true)
+		glow("glow-primary", t.Accent.Alpha(primaryGlow), -48, -48, 0, 0, true, true)
 		glow("glow-accent", accent500.Alpha(pickF(t, 0.1, 0.2)), 0, 0, -48, -48, false, false)
 		// -right-4 -bottom-6 size-36 -rotate-6 text-primary-500 opacity-[0.06]（dark:text-primary-400 opacity-[0.08]），
 		// data-glass:opacity-[0.12] dark:opacity-[0.16]
@@ -534,7 +534,7 @@ func (p *Page) aiCard(c *ui.Context, t *theme.Theme, summary string, winW float3
 				case p.aiLoading:
 					b := badge(c.Key("thinking"), t.Pick(theme.Primary50, theme.Primary900.Alpha(0.3)), t.Pick(theme.Primary100, theme.Primary800))
 					b.Opacity(components.Pulse(b)).Children(func() {
-						components.Text(c, locales.StatsAiThinking(), theme.TextXS, theme.WeightMedium, t.Pick(theme.Primary600, theme.Primary400))
+						components.Text(c, locales.StatsAiThinking(), theme.TextXS, theme.WeightMedium, t.AccentText)
 					})
 				case p.webSearch:
 					fg := t.Pick(blue600, blue400)
@@ -594,7 +594,7 @@ func (p *Page) leaderboardModal(c *ui.Context, t *theme.Theme) {
 		Open: p.leaderboardOpen, TopOffset: env.TopbarHeight, MaxWidth: 896, OnClose: closeModal, Label: locales.CommonCancel(),
 	}, func(panel ui.Element) {
 		// rounded-xl bg-white shadow-2xl dark:bg-brand-800 overflow-hidden
-		panel.MaxHeight(maxH).Radius(12).Clip().Background(t.Pick(theme.White, theme.Brand800)).
+		panel.MaxHeight(maxH).Radius(12).Clip().Background(t.PanelBg).
 			Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25)).Children(func() {
 			ui.Row(c.Key("header")).Padding(20).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
@@ -604,7 +604,7 @@ func (p *Page) leaderboardModal(c *ui.Context, t *theme.Theme) {
 				})
 				// i-mdi-close rounded-lg p-1 text-2xl text-brand-500 hover:bg-brand-100 hover:text-brand-700
 				// dark:text-brand-400 dark:hover:bg-brand-700 dark:hover:text-brand-200
-				x := ui.ButtonBase(c.Key("close")).Padding(4).Radius(8).FocusRing(false).Label(locales.CommonCancel())
+				x := ui.ButtonBase(c.Key("close")).Padding(4).Radius(t.ControlRadius(8)).FocusRing(false).Label(locales.CommonCancel())
 				fg := t.Pick(theme.Brand500, theme.Brand400)
 				if x.Hovered() {
 					x.Background(t.Pick(theme.Brand100, theme.Brand700))
@@ -637,7 +637,7 @@ func (p *Page) leaderboardModal(c *ui.Context, t *theme.Theme) {
 			ui.Row(c.Key("footer")).Padding(16).Justify(ui.End).Children(func() {
 				// rounded-lg bg-brand-700 px-5 py-2 text-sm font-medium text-white hover:bg-brand-800
 				// dark:bg-brand-600 dark:hover:bg-brand-500
-				ok := ui.ButtonBase(c.Key("confirm")).Padding(8, 20).Radius(8).FocusRing(false)
+				ok := ui.ButtonBase(c.Key("confirm")).Padding(8, 20).Radius(t.ControlRadius(8)).FocusRing(false)
 				bg := t.Pick(theme.Brand700, theme.Brand600)
 				if ok.Hovered() {
 					bg = t.Pick(theme.Brand800, theme.Brand500)

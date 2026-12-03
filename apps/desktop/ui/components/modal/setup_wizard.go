@@ -81,7 +81,7 @@ func SetupWizardView(c *ui.Context, t *theme.Theme, m *SetupWizard, p SetupWizar
 	// 盖住顶栏下方的整个区域（侧边栏与内容区），排版同启动窗：左边是图标区，右边是当前这一步。
 	components.Overlay(c, t, func() {
 		host := ui.Row(c.Key("setup-wizard")).Absolute().Top(t.TopOffset(p.TopOffset)).Left(0).Right(0).Bottom(0).AlignItems(ui.Stretch).
-			Modal().Background(t.Pick(theme.White, theme.Brand800))
+			Modal().Background(t.PanelBg)
 		host.Children(func() {
 			winW, _ := c.Size()
 			components.BrandAside(c, t, min(600, max(340, winW*0.36))) //约窗口宽度的 36%
@@ -273,10 +273,10 @@ func setupStepHeader(c *ui.Context, t *theme.Theme, icon, title, desc string) {
 // （BetterButton primary）：bg-neutral-600 hover:bg-neutral-700 shadow-sm shadow-neutral-200 dark:shadow-none。
 // busy 时禁用并显示旋转图标。
 func setupPrimaryButton(c *ui.Context, t *theme.Theme, key, label string, busy bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Padding(10, 24).Radius(8).Gap(8).AlignItems(ui.Center).FocusRing(false)
-	bg := theme.Neutral600
+	btn := ui.ButtonBase(c.Key(key)).Padding(10, 24).Radius(t.ControlRadius(8)).Gap(8).AlignItems(ui.Center).FocusRing(false)
+	bg := t.PrimaryBtn
 	if btn.Hovered() && !busy {
-		bg = theme.Neutral700
+		bg = t.PrimaryBtnHover
 	}
 	btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond))
 	if !t.Dark {
@@ -287,9 +287,9 @@ func setupPrimaryButton(c *ui.Context, t *theme.Theme, key, label string, busy b
 	}
 	btn.Children(func() {
 		if busy {
-			components.Spinner(c, 16, theme.White)
+			components.Spinner(c, 16, t.PrimaryBtnText)
 		}
-		components.Text(c, label, theme.TextSM, theme.WeightMedium, theme.White).NoWrap()
+		components.Text(c, label, theme.TextSM, theme.WeightMedium, t.PrimaryBtnText).NoWrap()
 	})
 	return btn
 }

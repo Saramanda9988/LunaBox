@@ -176,7 +176,7 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Game) {
 	e.tickSourceSaves(c)
 
 	// glass-panel：玻璃模式下换成半透明底色并加边框
-	panelBg, panelBorder := t.GlassPanel(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	panelBg, panelBorder := t.GlassPanel(t.PanelBg, ui.Transparent)
 	root := ui.Column(c.Key("edit-panel")).FillWidth().MinWidth(0).Padding(32).Radius(8).Background(panelBg)
 	if t.Glass {
 		root.Border(t.HL, panelBorder)

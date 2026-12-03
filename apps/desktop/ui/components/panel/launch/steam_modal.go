@@ -57,7 +57,7 @@ func (l *Launcher) steamModal(c *ui.Context, t *theme.Theme, g models.Game) {
 	busy := f.checking || f.importing
 	showOptions := state == "needs_import" || (state == "steam_running" && canRestart)
 	components.Modal(c, t, "steam-import", components.ModalProps{Open: f.open, TopOffset: panel.TopOffset, MaxWidth: 512}, func(p ui.Element) {
-		p.Radius(16).Padding(24).Background(t.Pick(theme.White, theme.Brand800)).Border(t.HL, t.Pick(theme.Brand200, theme.Brand700)).
+		p.Radius(16).Padding(24).Background(t.PanelBg).Border(t.HL, t.PanelBorder).
 			Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25))
 		p.Children(func() {
 			ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {

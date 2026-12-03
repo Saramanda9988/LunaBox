@@ -5185,6 +5185,34 @@ func (msgs Messages) GameTabsReview() string {
 	return Catalog.Format(msgs.locale, "game_tabs_review", nil)
 }
 
+// GameTabsScrollPrev says "向前查看更多标签页"
+// in the language the app shows.
+//
+// game.tabs.scrollPrev
+func GameTabsScrollPrev() string { return In(i18n.Locale()).GameTabsScrollPrev() }
+
+// GameTabsScrollPrev says "向前查看更多标签页"
+// in the language of msgs.
+//
+// game.tabs.scrollPrev
+func (msgs Messages) GameTabsScrollPrev() string {
+	return Catalog.Format(msgs.locale, "game_tabs_scrollPrev", nil)
+}
+
+// GameTabsScrollNext says "向后查看更多标签页"
+// in the language the app shows.
+//
+// game.tabs.scrollNext
+func GameTabsScrollNext() string { return In(i18n.Locale()).GameTabsScrollNext() }
+
+// GameTabsScrollNext says "向后查看更多标签页"
+// in the language of msgs.
+//
+// game.tabs.scrollNext
+func (msgs Messages) GameTabsScrollNext() string {
+	return Catalog.Format(msgs.locale, "game_tabs_scrollNext", nil)
+}
+
 // GameToastLoadDataFailed says "加载游戏数据失败"
 // in the language the app shows.
 //
@@ -14231,6 +14259,22 @@ func SettingsAppearanceEnableBgHint() string {
 // settings.appearance.enableBgHint
 func (msgs Messages) SettingsAppearanceEnableBgHint() string {
 	return Catalog.Format(msgs.locale, "settings_appearance_enableBgHint", nil)
+}
+
+// SettingsAppearanceBgLockedByPlugin says "当前主题插件已锁定界面配色，自定义背景暂不生效；停用该插件后恢复。"
+// in the language the app shows.
+//
+// settings.appearance.bgLockedByPlugin
+func SettingsAppearanceBgLockedByPlugin() string {
+	return In(i18n.Locale()).SettingsAppearanceBgLockedByPlugin()
+}
+
+// SettingsAppearanceBgLockedByPlugin says "当前主题插件已锁定界面配色，自定义背景暂不生效；停用该插件后恢复。"
+// in the language of msgs.
+//
+// settings.appearance.bgLockedByPlugin
+func (msgs Messages) SettingsAppearanceBgLockedByPlugin() string {
+	return Catalog.Format(msgs.locale, "settings_appearance_bgLockedByPlugin", nil)
 }
 
 // SettingsAppearanceHideGameCover says "隐藏首页游戏封面"
@@ -25453,4 +25497,866 @@ func NativeMetadataUpdateFieldsTagsLabelReplace() string {
 // extra:native.metadataUpdateFields.tagsLabelReplace
 func (msgs Messages) NativeMetadataUpdateFieldsTagsLabelReplace() string {
 	return Catalog.Format(msgs.locale, "native_metadataUpdateFields_tagsLabelReplace", nil)
+}
+
+// NativeSettingsSectionsPlugins says "插件管理"
+// in the language the app shows.
+//
+// extra:native.settings.sections.plugins
+func NativeSettingsSectionsPlugins() string { return In(i18n.Locale()).NativeSettingsSectionsPlugins() }
+
+// NativeSettingsSectionsPlugins says "插件管理"
+// in the language of msgs.
+//
+// extra:native.settings.sections.plugins
+func (msgs Messages) NativeSettingsSectionsPlugins() string {
+	return Catalog.Format(msgs.locale, "native_settings_sections_plugins", nil)
+}
+
+// NativePluginsEmpty says "尚未安装任何插件"
+// in the language the app shows.
+//
+// extra:native.plugins.empty
+func NativePluginsEmpty() string { return In(i18n.Locale()).NativePluginsEmpty() }
+
+// NativePluginsEmpty says "尚未安装任何插件"
+// in the language of msgs.
+//
+// extra:native.plugins.empty
+func (msgs Messages) NativePluginsEmpty() string {
+	return Catalog.Format(msgs.locale, "native_plugins_empty", nil)
+}
+
+// NativePluginsEmptyHint says "可通过安装 .zip 插件包或添加本地开发目录加载插件。"
+// in the language the app shows.
+//
+// extra:native.plugins.emptyHint
+func NativePluginsEmptyHint() string { return In(i18n.Locale()).NativePluginsEmptyHint() }
+
+// NativePluginsEmptyHint says "可通过安装 .zip 插件包或添加本地开发目录加载插件。"
+// in the language of msgs.
+//
+// extra:native.plugins.emptyHint
+func (msgs Messages) NativePluginsEmptyHint() string {
+	return Catalog.Format(msgs.locale, "native_plugins_emptyHint", nil)
+}
+
+// NativePluginsInstallZip says "安装插件 (.zip)"
+// in the language the app shows.
+//
+// extra:native.plugins.installZip
+func NativePluginsInstallZip() string { return In(i18n.Locale()).NativePluginsInstallZip() }
+
+// NativePluginsInstallZip says "安装插件 (.zip)"
+// in the language of msgs.
+//
+// extra:native.plugins.installZip
+func (msgs Messages) NativePluginsInstallZip() string {
+	return Catalog.Format(msgs.locale, "native_plugins_installZip", nil)
+}
+
+// NativePluginsAddDevDir says "添加开发目录"
+// in the language the app shows.
+//
+// extra:native.plugins.addDevDir
+func NativePluginsAddDevDir() string { return In(i18n.Locale()).NativePluginsAddDevDir() }
+
+// NativePluginsAddDevDir says "添加开发目录"
+// in the language of msgs.
+//
+// extra:native.plugins.addDevDir
+func (msgs Messages) NativePluginsAddDevDir() string {
+	return Catalog.Format(msgs.locale, "native_plugins_addDevDir", nil)
+}
+
+// NativePluginsOpenDir says "打开插件目录"
+// in the language the app shows.
+//
+// extra:native.plugins.openDir
+func NativePluginsOpenDir() string { return In(i18n.Locale()).NativePluginsOpenDir() }
+
+// NativePluginsOpenDir says "打开插件目录"
+// in the language of msgs.
+//
+// extra:native.plugins.openDir
+func (msgs Messages) NativePluginsOpenDir() string {
+	return Catalog.Format(msgs.locale, "native_plugins_openDir", nil)
+}
+
+// NativePluginsStatusActive says "运行中"
+// in the language the app shows.
+//
+// extra:native.plugins.statusActive
+func NativePluginsStatusActive() string { return In(i18n.Locale()).NativePluginsStatusActive() }
+
+// NativePluginsStatusActive says "运行中"
+// in the language of msgs.
+//
+// extra:native.plugins.statusActive
+func (msgs Messages) NativePluginsStatusActive() string {
+	return Catalog.Format(msgs.locale, "native_plugins_statusActive", nil)
+}
+
+// NativePluginsStatusLoading says "加载中"
+// in the language the app shows.
+//
+// extra:native.plugins.statusLoading
+func NativePluginsStatusLoading() string { return In(i18n.Locale()).NativePluginsStatusLoading() }
+
+// NativePluginsStatusLoading says "加载中"
+// in the language of msgs.
+//
+// extra:native.plugins.statusLoading
+func (msgs Messages) NativePluginsStatusLoading() string {
+	return Catalog.Format(msgs.locale, "native_plugins_statusLoading", nil)
+}
+
+// NativePluginsStatusDisabled says "已停用"
+// in the language the app shows.
+//
+// extra:native.plugins.statusDisabled
+func NativePluginsStatusDisabled() string { return In(i18n.Locale()).NativePluginsStatusDisabled() }
+
+// NativePluginsStatusDisabled says "已停用"
+// in the language of msgs.
+//
+// extra:native.plugins.statusDisabled
+func (msgs Messages) NativePluginsStatusDisabled() string {
+	return Catalog.Format(msgs.locale, "native_plugins_statusDisabled", nil)
+}
+
+// NativePluginsStatusError says "出错"
+// in the language the app shows.
+//
+// extra:native.plugins.statusError
+func NativePluginsStatusError() string { return In(i18n.Locale()).NativePluginsStatusError() }
+
+// NativePluginsStatusError says "出错"
+// in the language of msgs.
+//
+// extra:native.plugins.statusError
+func (msgs Messages) NativePluginsStatusError() string {
+	return Catalog.Format(msgs.locale, "native_plugins_statusError", nil)
+}
+
+// NativePluginsStatusDiscovered says "已发现"
+// in the language the app shows.
+//
+// extra:native.plugins.statusDiscovered
+func NativePluginsStatusDiscovered() string { return In(i18n.Locale()).NativePluginsStatusDiscovered() }
+
+// NativePluginsStatusDiscovered says "已发现"
+// in the language of msgs.
+//
+// extra:native.plugins.statusDiscovered
+func (msgs Messages) NativePluginsStatusDiscovered() string {
+	return Catalog.Format(msgs.locale, "native_plugins_statusDiscovered", nil)
+}
+
+// NativePluginsStatusDisposing says "卸载中"
+// in the language the app shows.
+//
+// extra:native.plugins.statusDisposing
+func NativePluginsStatusDisposing() string { return In(i18n.Locale()).NativePluginsStatusDisposing() }
+
+// NativePluginsStatusDisposing says "卸载中"
+// in the language of msgs.
+//
+// extra:native.plugins.statusDisposing
+func (msgs Messages) NativePluginsStatusDisposing() string {
+	return Catalog.Format(msgs.locale, "native_plugins_statusDisposing", nil)
+}
+
+// NativePluginsReload says "重新加载"
+// in the language the app shows.
+//
+// extra:native.plugins.reload
+func NativePluginsReload() string { return In(i18n.Locale()).NativePluginsReload() }
+
+// NativePluginsReload says "重新加载"
+// in the language of msgs.
+//
+// extra:native.plugins.reload
+func (msgs Messages) NativePluginsReload() string {
+	return Catalog.Format(msgs.locale, "native_plugins_reload", nil)
+}
+
+// NativePluginsUninstall says "卸载"
+// in the language the app shows.
+//
+// extra:native.plugins.uninstall
+func NativePluginsUninstall() string { return In(i18n.Locale()).NativePluginsUninstall() }
+
+// NativePluginsUninstall says "卸载"
+// in the language of msgs.
+//
+// extra:native.plugins.uninstall
+func (msgs Messages) NativePluginsUninstall() string {
+	return Catalog.Format(msgs.locale, "native_plugins_uninstall", nil)
+}
+
+// NativePluginsMoveUp says "上移"
+// in the language the app shows.
+//
+// extra:native.plugins.moveUp
+func NativePluginsMoveUp() string { return In(i18n.Locale()).NativePluginsMoveUp() }
+
+// NativePluginsMoveUp says "上移"
+// in the language of msgs.
+//
+// extra:native.plugins.moveUp
+func (msgs Messages) NativePluginsMoveUp() string {
+	return Catalog.Format(msgs.locale, "native_plugins_moveUp", nil)
+}
+
+// NativePluginsMoveDown says "下移"
+// in the language the app shows.
+//
+// extra:native.plugins.moveDown
+func NativePluginsMoveDown() string { return In(i18n.Locale()).NativePluginsMoveDown() }
+
+// NativePluginsMoveDown says "下移"
+// in the language of msgs.
+//
+// extra:native.plugins.moveDown
+func (msgs Messages) NativePluginsMoveDown() string {
+	return Catalog.Format(msgs.locale, "native_plugins_moveDown", nil)
+}
+
+// NativePluginsLocalBadge says "本地"
+// in the language the app shows.
+//
+// extra:native.plugins.localBadge
+func NativePluginsLocalBadge() string { return In(i18n.Locale()).NativePluginsLocalBadge() }
+
+// NativePluginsLocalBadge says "本地"
+// in the language of msgs.
+//
+// extra:native.plugins.localBadge
+func (msgs Messages) NativePluginsLocalBadge() string {
+	return Catalog.Format(msgs.locale, "native_plugins_localBadge", nil)
+}
+
+// NativePluginsExclusiveDisabled says "已停用同类插件：{names}"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusiveDisabled
+func NativePluginsExclusiveDisabled(names string) string {
+	return In(i18n.Locale()).NativePluginsExclusiveDisabled(names)
+}
+
+// NativePluginsExclusiveDisabled says "已停用同类插件：{names}"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusiveDisabled
+func (msgs Messages) NativePluginsExclusiveDisabled(names string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusiveDisabled", map[string]any{"names": names})
+}
+
+// NativePluginsExclusiveHint says "同类插件同时只能启用一个，启用它会停用同类的其他插件"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusiveHint
+func NativePluginsExclusiveHint() string { return In(i18n.Locale()).NativePluginsExclusiveHint() }
+
+// NativePluginsExclusiveHint says "同类插件同时只能启用一个，启用它会停用同类的其他插件"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusiveHint
+func (msgs Messages) NativePluginsExclusiveHint() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusiveHint", nil)
+}
+
+// NativePluginsExclusiveTheme says "主题"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.theme
+func NativePluginsExclusiveTheme() string { return In(i18n.Locale()).NativePluginsExclusiveTheme() }
+
+// NativePluginsExclusiveTheme says "主题"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.theme
+func (msgs Messages) NativePluginsExclusiveTheme() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_theme", nil)
+}
+
+// NativePluginsExclusiveHome says "首页"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.home
+func NativePluginsExclusiveHome() string { return In(i18n.Locale()).NativePluginsExclusiveHome() }
+
+// NativePluginsExclusiveHome says "首页"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.home
+func (msgs Messages) NativePluginsExclusiveHome() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_home", nil)
+}
+
+// NativePluginsExclusiveLibrary says "游戏库"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.library
+func NativePluginsExclusiveLibrary() string { return In(i18n.Locale()).NativePluginsExclusiveLibrary() }
+
+// NativePluginsExclusiveLibrary says "游戏库"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.library
+func (msgs Messages) NativePluginsExclusiveLibrary() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_library", nil)
+}
+
+// NativePluginsExclusiveStats says "统计"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.stats
+func NativePluginsExclusiveStats() string { return In(i18n.Locale()).NativePluginsExclusiveStats() }
+
+// NativePluginsExclusiveStats says "统计"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.stats
+func (msgs Messages) NativePluginsExclusiveStats() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_stats", nil)
+}
+
+// NativePluginsExclusiveCategories says "收藏"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.categories
+func NativePluginsExclusiveCategories() string {
+	return In(i18n.Locale()).NativePluginsExclusiveCategories()
+}
+
+// NativePluginsExclusiveCategories says "收藏"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.categories
+func (msgs Messages) NativePluginsExclusiveCategories() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_categories", nil)
+}
+
+// NativePluginsExclusiveDownloads says "下载"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.downloads
+func NativePluginsExclusiveDownloads() string {
+	return In(i18n.Locale()).NativePluginsExclusiveDownloads()
+}
+
+// NativePluginsExclusiveDownloads says "下载"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.downloads
+func (msgs Messages) NativePluginsExclusiveDownloads() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_downloads", nil)
+}
+
+// NativePluginsExclusiveSettings says "设置"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.settings
+func NativePluginsExclusiveSettings() string {
+	return In(i18n.Locale()).NativePluginsExclusiveSettings()
+}
+
+// NativePluginsExclusiveSettings says "设置"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.settings
+func (msgs Messages) NativePluginsExclusiveSettings() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_settings", nil)
+}
+
+// NativePluginsExclusiveGame says "游戏详情页"
+// in the language the app shows.
+//
+// extra:native.plugins.exclusive.game
+func NativePluginsExclusiveGame() string { return In(i18n.Locale()).NativePluginsExclusiveGame() }
+
+// NativePluginsExclusiveGame says "游戏详情页"
+// in the language of msgs.
+//
+// extra:native.plugins.exclusive.game
+func (msgs Messages) NativePluginsExclusiveGame() string {
+	return Catalog.Format(msgs.locale, "native_plugins_exclusive_game", nil)
+}
+
+// NativePluginsInstallTitle says "确认安装插件"
+// in the language the app shows.
+//
+// extra:native.plugins.installTitle
+func NativePluginsInstallTitle() string { return In(i18n.Locale()).NativePluginsInstallTitle() }
+
+// NativePluginsInstallTitle says "确认安装插件"
+// in the language of msgs.
+//
+// extra:native.plugins.installTitle
+func (msgs Messages) NativePluginsInstallTitle() string {
+	return Catalog.Format(msgs.locale, "native_plugins_installTitle", nil)
+}
+
+// NativePluginsUpgradeTitle says "确认升级插件"
+// in the language the app shows.
+//
+// extra:native.plugins.upgradeTitle
+func NativePluginsUpgradeTitle() string { return In(i18n.Locale()).NativePluginsUpgradeTitle() }
+
+// NativePluginsUpgradeTitle says "确认升级插件"
+// in the language of msgs.
+//
+// extra:native.plugins.upgradeTitle
+func (msgs Messages) NativePluginsUpgradeTitle() string {
+	return Catalog.Format(msgs.locale, "native_plugins_upgradeTitle", nil)
+}
+
+// NativePluginsTrustWarning says "安全提示：插件以完全信任模式运行，拥有与 LunaBox …"
+// in the language the app shows.
+//
+// extra:native.plugins.trustWarning
+func NativePluginsTrustWarning() string { return In(i18n.Locale()).NativePluginsTrustWarning() }
+
+// NativePluginsTrustWarning says "安全提示：插件以完全信任模式运行，拥有与 LunaBox …"
+// in the language of msgs.
+//
+// extra:native.plugins.trustWarning
+func (msgs Messages) NativePluginsTrustWarning() string {
+	return Catalog.Format(msgs.locale, "native_plugins_trustWarning", nil)
+}
+
+// NativePluginsUpgradeFrom says "将从版本 {oldVersion} 升级至 {newVersion}"
+// in the language the app shows.
+//
+// extra:native.plugins.upgradeFrom
+func NativePluginsUpgradeFrom(oldVersion string, newVersion string) string {
+	return In(i18n.Locale()).NativePluginsUpgradeFrom(oldVersion, newVersion)
+}
+
+// NativePluginsUpgradeFrom says "将从版本 {oldVersion} 升级至 {newVersion}"
+// in the language of msgs.
+//
+// extra:native.plugins.upgradeFrom
+func (msgs Messages) NativePluginsUpgradeFrom(oldVersion string, newVersion string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_upgradeFrom", map[string]any{"oldVersion": oldVersion, "newVersion": newVersion})
+}
+
+// NativePluginsConfirmInstall says "信任并安装"
+// in the language the app shows.
+//
+// extra:native.plugins.confirmInstall
+func NativePluginsConfirmInstall() string { return In(i18n.Locale()).NativePluginsConfirmInstall() }
+
+// NativePluginsConfirmInstall says "信任并安装"
+// in the language of msgs.
+//
+// extra:native.plugins.confirmInstall
+func (msgs Messages) NativePluginsConfirmInstall() string {
+	return Catalog.Format(msgs.locale, "native_plugins_confirmInstall", nil)
+}
+
+// NativePluginsUninstallTitle says "卸载插件"
+// in the language the app shows.
+//
+// extra:native.plugins.uninstallTitle
+func NativePluginsUninstallTitle() string { return In(i18n.Locale()).NativePluginsUninstallTitle() }
+
+// NativePluginsUninstallTitle says "卸载插件"
+// in the language of msgs.
+//
+// extra:native.plugins.uninstallTitle
+func (msgs Messages) NativePluginsUninstallTitle() string {
+	return Catalog.Format(msgs.locale, "native_plugins_uninstallTitle", nil)
+}
+
+// NativePluginsUninstallMessage says "确定要卸载插件「{name}」吗？"
+// in the language the app shows.
+//
+// extra:native.plugins.uninstallMessage
+func NativePluginsUninstallMessage(name string) string {
+	return In(i18n.Locale()).NativePluginsUninstallMessage(name)
+}
+
+// NativePluginsUninstallMessage says "确定要卸载插件「{name}」吗？"
+// in the language of msgs.
+//
+// extra:native.plugins.uninstallMessage
+func (msgs Messages) NativePluginsUninstallMessage(name string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_uninstallMessage", map[string]any{"name": name})
+}
+
+// NativePluginsUninstallDeleteData says "同时删除该插件保存的数据与设置"
+// in the language the app shows.
+//
+// extra:native.plugins.uninstallDeleteData
+func NativePluginsUninstallDeleteData() string {
+	return In(i18n.Locale()).NativePluginsUninstallDeleteData()
+}
+
+// NativePluginsUninstallDeleteData says "同时删除该插件保存的数据与设置"
+// in the language of msgs.
+//
+// extra:native.plugins.uninstallDeleteData
+func (msgs Messages) NativePluginsUninstallDeleteData() string {
+	return Catalog.Format(msgs.locale, "native_plugins_uninstallDeleteData", nil)
+}
+
+// NativePluginsUiError says "{name}：界面出错"
+// in the language the app shows.
+//
+// extra:native.plugins.uiError
+func NativePluginsUiError(name string) string { return In(i18n.Locale()).NativePluginsUiError(name) }
+
+// NativePluginsUiError says "{name}：界面出错"
+// in the language of msgs.
+//
+// extra:native.plugins.uiError
+func (msgs Messages) NativePluginsUiError(name string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_uiError", map[string]any{"name": name})
+}
+
+// NativePluginsUnknownComponent says "未知组件类型：{type}"
+// in the language the app shows.
+//
+// extra:native.plugins.unknownComponent
+func NativePluginsUnknownComponent(type_ string) string {
+	return In(i18n.Locale()).NativePluginsUnknownComponent(type_)
+}
+
+// NativePluginsUnknownComponent says "未知组件类型：{type}"
+// in the language of msgs.
+//
+// extra:native.plugins.unknownComponent
+func (msgs Messages) NativePluginsUnknownComponent(type_ string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_unknownComponent", map[string]any{"type": type_})
+}
+
+// NativePluginsCopyCode says "复制"
+// in the language the app shows.
+//
+// extra:native.plugins.copyCode
+func NativePluginsCopyCode() string { return In(i18n.Locale()).NativePluginsCopyCode() }
+
+// NativePluginsCopyCode says "复制"
+// in the language of msgs.
+//
+// extra:native.plugins.copyCode
+func (msgs Messages) NativePluginsCopyCode() string {
+	return Catalog.Format(msgs.locale, "native_plugins_copyCode", nil)
+}
+
+// NativePluginsCopied says "已复制"
+// in the language the app shows.
+//
+// extra:native.plugins.copied
+func NativePluginsCopied() string { return In(i18n.Locale()).NativePluginsCopied() }
+
+// NativePluginsCopied says "已复制"
+// in the language of msgs.
+//
+// extra:native.plugins.copied
+func (msgs Messages) NativePluginsCopied() string {
+	return Catalog.Format(msgs.locale, "native_plugins_copied", nil)
+}
+
+// NativePluginsDrawerTitle says "插件面板"
+// in the language the app shows.
+//
+// extra:native.plugins.drawerTitle
+func NativePluginsDrawerTitle() string { return In(i18n.Locale()).NativePluginsDrawerTitle() }
+
+// NativePluginsDrawerTitle says "插件面板"
+// in the language of msgs.
+//
+// extra:native.plugins.drawerTitle
+func (msgs Messages) NativePluginsDrawerTitle() string {
+	return Catalog.Format(msgs.locale, "native_plugins_drawerTitle", nil)
+}
+
+// NativePluginsClose says "关闭"
+// in the language the app shows.
+//
+// extra:native.plugins.close
+func NativePluginsClose() string { return In(i18n.Locale()).NativePluginsClose() }
+
+// NativePluginsClose says "关闭"
+// in the language of msgs.
+//
+// extra:native.plugins.close
+func (msgs Messages) NativePluginsClose() string {
+	return Catalog.Format(msgs.locale, "native_plugins_close", nil)
+}
+
+// NativePluginsInstallSuccess says "插件「{name}」安装成功"
+// in the language the app shows.
+//
+// extra:native.plugins.installSuccess
+func NativePluginsInstallSuccess(name string) string {
+	return In(i18n.Locale()).NativePluginsInstallSuccess(name)
+}
+
+// NativePluginsInstallSuccess says "插件「{name}」安装成功"
+// in the language of msgs.
+//
+// extra:native.plugins.installSuccess
+func (msgs Messages) NativePluginsInstallSuccess(name string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_installSuccess", map[string]any{"name": name})
+}
+
+// NativePluginsUninstallSuccess says "插件已卸载"
+// in the language the app shows.
+//
+// extra:native.plugins.uninstallSuccess
+func NativePluginsUninstallSuccess() string { return In(i18n.Locale()).NativePluginsUninstallSuccess() }
+
+// NativePluginsUninstallSuccess says "插件已卸载"
+// in the language of msgs.
+//
+// extra:native.plugins.uninstallSuccess
+func (msgs Messages) NativePluginsUninstallSuccess() string {
+	return Catalog.Format(msgs.locale, "native_plugins_uninstallSuccess", nil)
+}
+
+// NativePluginsReloadSuccess says "插件已重新加载"
+// in the language the app shows.
+//
+// extra:native.plugins.reloadSuccess
+func NativePluginsReloadSuccess() string { return In(i18n.Locale()).NativePluginsReloadSuccess() }
+
+// NativePluginsReloadSuccess says "插件已重新加载"
+// in the language of msgs.
+//
+// extra:native.plugins.reloadSuccess
+func (msgs Messages) NativePluginsReloadSuccess() string {
+	return Catalog.Format(msgs.locale, "native_plugins_reloadSuccess", nil)
+}
+
+// NativePluginsActionFailed says "操作失败：{error}"
+// in the language the app shows.
+//
+// extra:native.plugins.actionFailed
+func NativePluginsActionFailed(error string) string {
+	return In(i18n.Locale()).NativePluginsActionFailed(error)
+}
+
+// NativePluginsActionFailed says "操作失败：{error}"
+// in the language of msgs.
+//
+// extra:native.plugins.actionFailed
+func (msgs Messages) NativePluginsActionFailed(error string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_actionFailed", map[string]any{"error": error})
+}
+
+// NativeSideBarPlugins says "插件"
+// in the language the app shows.
+//
+// extra:native.sideBar.plugins
+func NativeSideBarPlugins() string { return In(i18n.Locale()).NativeSideBarPlugins() }
+
+// NativeSideBarPlugins says "插件"
+// in the language of msgs.
+//
+// extra:native.sideBar.plugins
+func (msgs Messages) NativeSideBarPlugins() string {
+	return Catalog.Format(msgs.locale, "native_sideBar_plugins", nil)
+}
+
+// NativePluginsDetailSettings says "插件设置"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.settings
+func NativePluginsDetailSettings() string { return In(i18n.Locale()).NativePluginsDetailSettings() }
+
+// NativePluginsDetailSettings says "插件设置"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.settings
+func (msgs Messages) NativePluginsDetailSettings() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_settings", nil)
+}
+
+// NativePluginsDetailSourceInfo says "来源信息"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.sourceInfo
+func NativePluginsDetailSourceInfo() string { return In(i18n.Locale()).NativePluginsDetailSourceInfo() }
+
+// NativePluginsDetailSourceInfo says "来源信息"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.sourceInfo
+func (msgs Messages) NativePluginsDetailSourceInfo() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_sourceInfo", nil)
+}
+
+// NativePluginsDetailSourceType says "代码来源"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.sourceType
+func NativePluginsDetailSourceType() string { return In(i18n.Locale()).NativePluginsDetailSourceType() }
+
+// NativePluginsDetailSourceType says "代码来源"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.sourceType
+func (msgs Messages) NativePluginsDetailSourceType() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_sourceType", nil)
+}
+
+// NativePluginsDetailSourceDev says "本地开发"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.sourceDev
+func NativePluginsDetailSourceDev() string { return In(i18n.Locale()).NativePluginsDetailSourceDev() }
+
+// NativePluginsDetailSourceDev says "本地开发"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.sourceDev
+func (msgs Messages) NativePluginsDetailSourceDev() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_sourceDev", nil)
+}
+
+// NativePluginsDetailSourceInstalled says "已安装"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.sourceInstalled
+func NativePluginsDetailSourceInstalled() string {
+	return In(i18n.Locale()).NativePluginsDetailSourceInstalled()
+}
+
+// NativePluginsDetailSourceInstalled says "已安装"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.sourceInstalled
+func (msgs Messages) NativePluginsDetailSourceInstalled() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_sourceInstalled", nil)
+}
+
+// NativePluginsDetailVersion says "当前版本"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.version
+func NativePluginsDetailVersion() string { return In(i18n.Locale()).NativePluginsDetailVersion() }
+
+// NativePluginsDetailVersion says "当前版本"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.version
+func (msgs Messages) NativePluginsDetailVersion() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_version", nil)
+}
+
+// NativePluginsDetailPluginId says "插件 ID"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.pluginId
+func NativePluginsDetailPluginId() string { return In(i18n.Locale()).NativePluginsDetailPluginId() }
+
+// NativePluginsDetailPluginId says "插件 ID"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.pluginId
+func (msgs Messages) NativePluginsDetailPluginId() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_pluginId", nil)
+}
+
+// NativePluginsDetailAuthor says "作者"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.author
+func NativePluginsDetailAuthor() string { return In(i18n.Locale()).NativePluginsDetailAuthor() }
+
+// NativePluginsDetailAuthor says "作者"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.author
+func (msgs Messages) NativePluginsDetailAuthor() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_author", nil)
+}
+
+// NativePluginsDetailEngines says "兼容版本"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.engines
+func NativePluginsDetailEngines() string { return In(i18n.Locale()).NativePluginsDetailEngines() }
+
+// NativePluginsDetailEngines says "兼容版本"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.engines
+func (msgs Messages) NativePluginsDetailEngines() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_engines", nil)
+}
+
+// NativePluginsDetailLicense says "许可证"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.license
+func NativePluginsDetailLicense() string { return In(i18n.Locale()).NativePluginsDetailLicense() }
+
+// NativePluginsDetailLicense says "许可证"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.license
+func (msgs Messages) NativePluginsDetailLicense() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_license", nil)
+}
+
+// NativePluginsDetailHomepage says "主页"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.homepage
+func NativePluginsDetailHomepage() string { return In(i18n.Locale()).NativePluginsDetailHomepage() }
+
+// NativePluginsDetailHomepage says "主页"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.homepage
+func (msgs Messages) NativePluginsDetailHomepage() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_homepage", nil)
+}
+
+// NativePluginsDetailDirectory says "插件目录"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.directory
+func NativePluginsDetailDirectory() string { return In(i18n.Locale()).NativePluginsDetailDirectory() }
+
+// NativePluginsDetailDirectory says "插件目录"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.directory
+func (msgs Messages) NativePluginsDetailDirectory() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_directory", nil)
+}
+
+// NativePluginsDetailOrder says "执行顺序"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.order
+func NativePluginsDetailOrder() string { return In(i18n.Locale()).NativePluginsDetailOrder() }
+
+// NativePluginsDetailOrder says "执行顺序"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.order
+func (msgs Messages) NativePluginsDetailOrder() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_order", nil)
+}
+
+// NativePluginsDetailNotFound says "未找到该插件"
+// in the language the app shows.
+//
+// extra:native.plugins.detail.notFound
+func NativePluginsDetailNotFound() string { return In(i18n.Locale()).NativePluginsDetailNotFound() }
+
+// NativePluginsDetailNotFound says "未找到该插件"
+// in the language of msgs.
+//
+// extra:native.plugins.detail.notFound
+func (msgs Messages) NativePluginsDetailNotFound() string {
+	return Catalog.Format(msgs.locale, "native_plugins_detail_notFound", nil)
 }

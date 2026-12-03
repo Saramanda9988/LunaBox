@@ -100,8 +100,8 @@ func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
 	bodyH := min(544, max(320, winH*0.42)) // h-[clamp(20rem,42vh,34rem)]
 	period := periodLabel(s.period)
 
-	ui.Column(c.Key("stats-panel")).Gap(32).Children(func() {
-		ui.Grid(c).Columns(3).GapX(24).GapY(24).Children(func() {
+	ui.Column(c.Key("stats-panel")).Gap(24).Children(func() {
+		ui.Grid(c).Columns(3).GapX(20).GapY(20).Children(func() {
 			count, today, total := "-", "-", "-"
 			switch {
 			case s.stats != nil:
@@ -139,7 +139,7 @@ func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
 
 // glassCard 设置 glass-card bg-white dark:bg-brand-800 的底色，玻璃模式下加上 glass-card 的边框。
 func glassCard(t *theme.Theme, e ui.Element) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent)
 	if t.Glass {
 		e.Border(t.HL, border)
 	}
@@ -226,7 +226,7 @@ func sessionRow(c *ui.Context, t *theme.Theme, sess models.PlaySession, loc *tim
 			components.Text(c, locales.GameStatsDuration()+" "+timefmt.Duration(sess.Duration), theme.TextXS, theme.WeightNormal, t.TextMuted)
 		})
 		// p-1.5 text-brand-400 hover:text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded
-		del := ui.ButtonBase(c.Key("delete")).Padding(6).Radius(4).FocusRing(false).Label(locales.GameStatsModalDeleteSessionTitle())
+		del := ui.ButtonBase(c.Key("delete")).Padding(6).Radius(t.ControlRadius(4)).FocusRing(false).Label(locales.GameStatsModalDeleteSessionTitle())
 		color := theme.Brand400
 		if del.Hovered() {
 			color = theme.Error500

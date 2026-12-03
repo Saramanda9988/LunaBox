@@ -98,7 +98,9 @@ type Page struct {
 }
 
 // New 创建页面；配置在 Open 时读取。
-func New(e *env.Env) *Page { return &Page{env: e} }
+func New(e *env.Env) *Page {
+	return &Page{env: e}
+}
 
 // Open 进入页面：与原版重新挂载 SettingsPage 一致，重新读取配置（fetchConfig）与版本信息，分区回到默认的展开状态
 // （只有基础设置展开），账号卡片回到等宽，滚动回到顶部。从 env.SettingsPath 进入时（原版没有）只展开路径里的分区，

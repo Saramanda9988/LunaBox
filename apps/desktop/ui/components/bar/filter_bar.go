@@ -297,7 +297,7 @@ func searchInput(c *ui.Context, t *theme.Theme, p FilterBarProps) {
 		placeholder = locales.CommonSearch() + "..."
 	}
 	bg, border := t.GlassInput(t.InputBg, t.InputBorder) // glass-input
-	box := ui.Row(c.Key("search")).Grow(1).MaxWidth(448).AlignItems(ui.Center).Radius(8).
+	box := ui.Row(c.Key("search")).Grow(1).MaxWidth(448).AlignItems(ui.Center).Radius(t.ControlRadius(8)).
 		Background(bg).Border(t.HL, border)
 	box.Children(func() {
 		ui.Box(c).Absolute().Top(0).Bottom(0).Left(12).Center().PassThrough().Children(func() {
@@ -359,7 +359,7 @@ func filterButton(c *ui.Context, t *theme.Theme, f *Filters) {
 		ui.Box(c).Size(20, 20).Center().Shrink(0).Children(func() {
 			components.Icon(c, "filter-variant", 18, color)
 			if count > 0 {
-				ui.Box(c).Absolute().Top(0).Right(0).Size(8, 8).Radius(999).Background(theme.Primary500).
+				ui.Box(c).Absolute().Top(0).Right(0).Size(8, 8).Radius(999).Background(t.Accent).
 					Shadow(0, 0, 0, 2, t.Pick(theme.Brand150, theme.Brand700))
 			}
 		})

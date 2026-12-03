@@ -97,7 +97,7 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Game) {
 	s.toasts = nil
 	s.scheduleAutoSave(c, p)
 
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent)
 	root := ui.Column(c.Key("review-panel")).Padding(24).Radius(8).Background(bg)
 	if t.Glass {
 		root.Border(t.HL, border)
@@ -416,7 +416,7 @@ func (s *State) textarea(c *ui.Context, t *theme.Theme) {
 		ta := ui.TextAreaBase(c.Key("content"), &s.content).FillWidth().Height(240).Padding(16, 20, 40, 20).Radius(12).
 			FontSize(textSMLeading.Size).FixedLineHeight(textSMLeading.Line).TextColor(t.Pick(theme.Brand900, theme.White)).
 			Background(t.Pick(theme.Brand50, theme.Brand750)).Label(locales.GameReviewContentLabel()).
-			Placeholder(locales.GameReviewContentPlaceholder()).PlaceholderColor(t.Pick(theme.Brand400, theme.Brand500))
+			Placeholder(locales.GameReviewContentPlaceholder()).PlaceholderColor(t.FieldPlaceholder())
 		if theme.UIFont != "" {
 			ta.Font(theme.UIFont)
 		}

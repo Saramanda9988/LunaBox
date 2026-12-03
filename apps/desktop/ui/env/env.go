@@ -33,12 +33,23 @@ const (
 	PathHome       = "/"
 	PathLibrary    = "/library"
 	PathStats      = "/stats"
-	PathCategories = "/categories"
-	PathCategory   = "/categories/{id}" // 收藏详情，Route.Param("id") 是收藏夹 ID
-	PathDownloads  = "/downloads"
-	PathSettings   = "/settings"
-	PathGame       = "/game/{id}" // 游戏详情，Route.Param("id") 是游戏 ID
+	PathCategories   = "/categories"
+	PathCategory     = "/categories/{id}" // 收藏详情，Route.Param("id") 是收藏夹 ID
+	PathPlugins      = "/plugins"
+	PathPluginDetail = "/plugins/{id}" // 插件详情，Route.Param("id") 是插件 ID
+	PathDownloads    = "/downloads"
+	PathSettings     = "/settings"
+	PathGame         = "/game/{id}" // 游戏详情，Route.Param("id") 是游戏 ID
+	PathPluginPage   = "/plugin/{pluginId}/{id}"
 )
+
+// PluginDetailPath 返回插件详情页的路由路径。
+func PluginDetailPath(id string) string { return "/plugins/" + url.PathEscape(id) }
+
+// PluginPagePath 返回插件侧边栏页面的路由路径。
+func PluginPagePath(pluginID, id string) string {
+	return "/plugin/" + url.PathEscape(pluginID) + "/" + url.PathEscape(id)
+}
 
 // SettingsPath 返回只展开 section 分区（分区的 key，如 metadata）的设置页路径；focus 不为空时滚到分区里的这一组
 // （目前有 metadata 的 tags）。
@@ -77,6 +88,9 @@ type Env struct {
 	// 以下由 App.View 在每帧开始时更新。
 	Theme     *theme.Theme
 	MainWidth float32 // 主内容区（窗口减去侧边栏）的宽度，随侧边栏动画逐帧变化
+	// FullBleedTop 由页面在本帧构建时设置：内容（如首页的全屏封面、详情页的全出血头图）此刻贴着窗口顶部，
+	// 隐藏顶栏时 App 不叠加顶部渐隐，免得在头图上压出一条底色带、遮住左上角的返回按钮。
+	FullBleedTop bool
 
 	toasts []ui.Toast // 帧外调用 Toast 时排队，下一帧显示
 }

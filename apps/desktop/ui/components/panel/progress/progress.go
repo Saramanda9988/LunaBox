@@ -95,7 +95,7 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Game) {
 	s.toasts = nil
 
 	loc := timefmt.Location(p.Env.Config())
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent) // glass-card
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent) // glass-card
 	card := ui.Column(c.Key("progress-panel")).Padding(24).Radius(8).MinHeight(352).Background(bg)
 	if t.Glass {
 		card.Border(t.HL, border)

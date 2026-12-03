@@ -40,7 +40,7 @@ func (s *State) backupPassword(c *ui.Context, t *theme.Theme, p panel.Settings) 
 		if id := p.Config.BackupUserID; id != "" {
 			ui.Column(c.Key("set")).FillWidth().Gap(8).Children(func() {
 				// glass-panel rounded-md border border-brand-300 px-3 py-2 text-brand-600 dark:border-brand-600 dark:text-brand-300
-				bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand300, theme.Brand600))
+				bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand600)))
 				ui.Row(c).FillWidth().Padding(8, 12).Radius(6).Background(bg).Border(t.HL, border).Children(func() {
 					components.Text(c, "********", theme.TextBase, theme.WeightNormal, t.Pick(theme.Brand600, theme.Brand300)) // i18n:keep：遮住的密码
 				})
@@ -61,7 +61,7 @@ func (s *State) backupPassword(c *ui.Context, t *theme.Theme, p panel.Settings) 
 // setPasswordButton：glass-btn-neutral flex w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-4 py-2
 // text-white transition-colors hover:bg-brand-700，i-mdi-lock-plus text-lg。
 func setPasswordButton(c *ui.Context, t *theme.Theme) ui.Element {
-	btn := ui.ButtonBase(c.Key("set-password")).FillWidth().Padding(8, 16).Radius(6).Gap(8).Center().FocusRing(false)
+	btn := ui.ButtonBase(c.Key("set-password")).FillWidth().Padding(8, 16).Radius(t.ControlRadius(6)).Gap(8).Center().FocusRing(false)
 	g := glassButton(t, btn, theme.BtnColors{Bg: theme.Brand600, Hover: theme.Brand700, Text: theme.White}, false)
 	btn.Transition(theme.ColorsTransition(150 * time.Millisecond)).Children(func() {
 		components.Icon(c, "lock-plus", 18, g.Text)
@@ -73,7 +73,7 @@ func setPasswordButton(c *ui.Context, t *theme.Theme) ui.Element {
 // card：glass-card space-y-4 rounded-lg bg-brand-100 p-4 dark:bg-brand-800（各提供商的配置卡片），第一项是
 // text-sm font-semibold 的标题。
 func card(c *ui.Context, t *theme.Theme, key, title string, content func()) {
-	bg, border := t.GlassCard(t.Pick(theme.Brand100, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.Themed("cardBg", t.CardBg, t.Pick(theme.Brand100, theme.Brand800)), ui.Transparent)
 	e := ui.Column(c.Key(key)).FillWidth().Gap(16).Padding(16).Radius(8).Background(bg)
 	if t.Glass {
 		e.Border(t.HL, border)
@@ -285,7 +285,7 @@ func clientIDHint(c *ui.Context, t *theme.Theme) {
 
 // revokeOneDriveButton：rounded px-2 py-1 text-xs text-error-600 hover:bg-error-100 dark:hover:bg-error-900。
 func revokeOneDriveButton(c *ui.Context, t *theme.Theme) ui.Element {
-	btn := ui.ButtonBase(c.Key("revoke-onedrive")).Padding(4, 8).Radius(4).FocusRing(false)
+	btn := ui.ButtonBase(c.Key("revoke-onedrive")).Padding(4, 8).Radius(t.ControlRadius(4)).FocusRing(false)
 	if btn.Hovered() {
 		btn.Background(t.Pick(theme.Error100, theme.Error900))
 	}
@@ -367,7 +367,7 @@ func (s *State) umbraUnauthorized(c *ui.Context, t *theme.Theme, p panel.Setting
 // flex items-center gap-3 px-4 py-5 text-sm 的加载提示；读到后是头像、用户名与“已授权”徽标一行，
 // 下面 border-t px-4 py-3 space-y-2 的存储空间（用量、进度条与剩余）。
 func (s *State) profileCard(c *ui.Context, t *theme.Theme) {
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200, theme.Brand700)) // glass-panel
+	bg, border := t.GlassPanel(ui.Transparent, t.PanelBorder) // glass-panel
 	ui.Column(c.Key("profile")).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
 		pr := s.profile
 		if pr == nil {
@@ -460,7 +460,7 @@ func (s *State) profileErrorBox(c *ui.Context, t *theme.Theme, p panel.Settings)
 				components.Text(c, locales.SettingsCloudBackupUmbraProfileLoadFailed(s.profileError), theme.TextXS, theme.WeightNormal, fg)
 			})
 		})
-		btn := ui.ButtonBase(c.Key("retry")).Shrink(0).Padding(4, 8).Radius(4).FocusRing(false)
+		btn := ui.ButtonBase(c.Key("retry")).Shrink(0).Padding(4, 8).Radius(t.ControlRadius(4)).FocusRing(false)
 		if btn.Hovered() && !s.loadingProfile {
 			btn.Background(t.Pick(theme.Error100, theme.Error800))
 		}
@@ -479,7 +479,7 @@ func (s *State) profileErrorBox(c *ui.Context, t *theme.Theme, p panel.Settings)
 // i-mdi-tune-variant，右侧 i-mdi-chevron-down（展开时 rotate-180，duration-200）；内容是 space-y-2 border-t px-3 py-3 的
 // 服务地址。展开状态同 <details> 一样不受控，挂在元素上（切换提供商后收起）。
 func (s *State) advancedOptions(c *ui.Context, t *theme.Theme, p panel.Settings) {
-	bg, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200, theme.Brand700)) // glass-panel
+	bg, border := t.GlassPanel(ui.Transparent, t.PanelBorder) // glass-panel
 	box := ui.Column(c.Key("advanced")).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border)
 	open := ui.Local(box, "open", func() bool { return false })
 	box.Children(func() {
@@ -489,7 +489,7 @@ func (s *State) advancedOptions(c *ui.Context, t *theme.Theme, p panel.Settings)
 			sum.Background(t.Pick(theme.Brand200.Alpha(0.6), theme.Brand700.Alpha(0.6)))
 		}
 		if sum.FocusVisible() {
-			sum.Shadow(0, 0, 0, 2, theme.Neutral500)
+			sum.Shadow(0, 0, 0, 2, t.FieldFocus())
 		}
 		rot := sum.AnimateWith("chevron", 180*theme.Bool(*open), 200*time.Millisecond, theme.EaseTailwind)
 		sum.Transition(theme.ColorsTransition(150 * time.Millisecond)).OnClick(func() { *open = !*open }).Children(func() {
@@ -528,7 +528,7 @@ func (s *State) advancedOptions(c *ui.Context, t *theme.Theme, p panel.Settings)
 // disabled:opacity-50 dark:bg-brand-700 dark:text-brand-300 dark:hover:bg-brand-600（测试连接；刷新另有 flex items-center
 // gap-1.5 与图标，加载中是 i-mdi-loading animate-spin）。
 func secondaryButton(c *ui.Context, t *theme.Theme, key, label, icon string, spin, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Shrink(0).Padding(6, 12).Radius(6).Gap(6).AlignItems(ui.Center).FocusRing(false)
+	btn := ui.ButtonBase(c.Key(key)).Shrink(0).Padding(6, 12).Radius(t.ControlRadius(6)).Gap(6).AlignItems(ui.Center).FocusRing(false)
 	g := glassButton(t, btn, theme.BtnColors{Bg: t.Pick(theme.Brand100, theme.Brand700), Hover: t.Pick(theme.Brand200, theme.Brand600),
 		Text: t.Pick(theme.Brand700, theme.Brand300)}, disabled)
 	if disabled {
@@ -550,8 +550,8 @@ func secondaryButton(c *ui.Context, t *theme.Theme, key, label, icon string, spi
 // darkButton：glass-btn-neutral flex items-center gap-2 rounded-md bg-neutral-600 px-3 py-1.5 text-sm text-white
 // hover:bg-neutral-700 disabled:opacity-50（授权按钮），等待中图标换成 i-mdi-loading animate-spin。
 func darkButton(c *ui.Context, t *theme.Theme, key, label, icon string, spin, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Shrink(0).AlignSelf(ui.Start).Padding(6, 12).Radius(6).Gap(8).AlignItems(ui.Center).FocusRing(false)
-	g := glassButton(t, btn, theme.BtnColors{Bg: theme.Neutral600, Hover: theme.Neutral700, Text: theme.White}, disabled)
+	btn := ui.ButtonBase(c.Key(key)).Shrink(0).AlignSelf(ui.Start).Padding(6, 12).Radius(t.ControlRadius(6)).Gap(8).AlignItems(ui.Center).FocusRing(false)
+	g := glassButton(t, btn, theme.BtnColors{Bg: t.PrimaryBtn, Hover: t.PrimaryBtnHover, Text: t.PrimaryBtnText}, disabled)
 	if disabled {
 		components.Disable(btn, 0.5)
 	}
@@ -584,7 +584,7 @@ func glassButton(t *theme.Theme, btn ui.Element, normal theme.BtnColors, disable
 // dangerTextButton：rounded-md px-3 py-1.5 text-sm text-error-600 hover:bg-error-100 disabled:opacity-50
 // dark:text-error-400 dark:hover:bg-error-900（取消授权、取消等待）。
 func dangerTextButton(c *ui.Context, t *theme.Theme, key, label string, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Shrink(0).Padding(6, 12).Radius(6).FocusRing(false)
+	btn := ui.ButtonBase(c.Key(key)).Shrink(0).Padding(6, 12).Radius(t.ControlRadius(6)).FocusRing(false)
 	if btn.Hovered() && !disabled {
 		btn.Background(t.Pick(theme.Error100, theme.Error900))
 	}

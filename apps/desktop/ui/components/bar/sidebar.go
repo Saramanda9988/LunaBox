@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/appconf"
+	"lunabox/backend/plugin"
 	"lunabox/desktop/ui/assets"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/components/better"
@@ -100,6 +101,7 @@ var navItems = []navItem{
 	{env.PathLibrary, locales.SideBarLibrary, "gamepad-variant"},
 	{env.PathStats, locales.SideBarStats, "chart-bar"},
 	{env.PathCategories, locales.SideBarCategories, "format-list-bulleted"},
+	{env.PathPlugins, locales.NativeSideBarPlugins, "application-brackets-outline"},
 }
 
 // SideBarProps 是侧边栏的输入。导航用 Router：当前路径决定高亮，点击 Push 对应路径。
@@ -111,13 +113,17 @@ type SideBarProps struct {
 }
 
 // SideBar 对应 SideBar.tsx。开启自定义背景时底色是 rgba(var(--sidebar-bg-rgb), bgOpacity)，
-// 右边框 border-white/20 dark:border-white/10（没有 backdrop-blur）。
+// 右边框 border-white/20 dark:border-white/10（没有 backdrop-blur）。主题插件请求的窗口材质显示出来时
+// （t.MaterialOn），底色换成插件的有色半透明着色，透出后面的系统磨砂材质。
 func SideBar(c *ui.Context, t *theme.Theme, p SideBarProps) {
 	s := p.State
 	now := c.Now()
 
 	bg, border := t.SidebarBg, t.SidebarBorder
-	if t.Glass {
+	switch {
+	case t.MaterialOn:
+		bg = t.SidebarTint
+	case t.Glass:
 		bg, border = t.SidebarBg.Alpha(t.BgOpacity), t.Pick(theme.White.Alpha(0.2), theme.White.Alpha(0.1))
 	}
 	aside := ui.Column(c).Shrink(0).Background(bg).BorderWidth(0, t.HL, 0, 0).BorderColor(border)
@@ -155,6 +161,23 @@ func SideBar(c *ui.Context, t *theme.Theme, p SideBarProps) {
 		ui.Column(c).Grow(1).Padding(16, 8).Gap(8).Children(func() {
 			for _, item := range navItems {
 				navLink(c, t, p.Router, item, reveal)
+			}
+			if p.Env != nil && p.Env.Svc != nil && p.Env.Svc.Plugin != nil {
+				for _, slot := range p.Env.Svc.Plugin.Slots(plugin.SlotSidebarPage) {
+					if slot.Group == "bottom" {
+						continue
+					}
+					title := slot.Title
+					if title == "" {
+						title = slot.ID
+					}
+					icon := assets.SafeIcon(slot.Icon, "application-brackets-outline")
+					navLink(c, t, p.Router, navItem{
+						path:  env.PluginPagePath(slot.PluginID, slot.ID),
+						label: func() string { return title },
+						icon:  icon,
+					}, reveal)
+				}
 			}
 		})
 		sidebarFooter(c, t, p, fadeOpacity)
@@ -209,13 +232,19 @@ func sidebarHeader(c *ui.Context, t *theme.Theme, s *Sidebar, reveal float32) {
 		header.DragWindow()
 	}
 	header.Children(func() {
-		title := assets.Title(t.Dark)
-		tw, th := title.Size()
+		// 品牌标志可由主题插件替换或隐藏（brand），两者都隐藏时只留展开/收起按钮。
+		icon, wordmark := brandIcon(t), brandWordmark(t)
 		// opacity-100 max-w-[200px] pl-1 ↔ opacity-0 max-w-0 pl-0
-		ui.Row(c).Gap(4).Clip().MaxWidth(200*reveal).Padding(0, 0, 0, 4*reveal).Opacity(reveal).Shrink(1).Children(func() {
-			ui.Image(c, assets.AppIcon(t.Dark)).Size(32, 32).Shrink(0)
-			ui.Image(c, title).Size(24*float32(tw)/float32(th), 24).Shrink(0)
-		})
+		if icon != nil || wordmark != nil {
+			ui.Row(c).Gap(4).Clip().MaxWidth(200*reveal).Padding(0, 0, 0, 4*reveal).Opacity(reveal).Shrink(1).Children(func() {
+				if icon != nil {
+					brandImage(c, icon, 32).Shrink(0)
+				}
+				if wordmark != nil {
+					brandImage(c, wordmark, 24).Shrink(0)
+				}
+			})
+		}
 		justify := ui.Center
 		if s.Open {
 			justify = ui.End
@@ -239,7 +268,7 @@ func active(r *ui.Router, path string) bool {
 func navLink(c *ui.Context, t *theme.Theme, r *ui.Router, item navItem, reveal float32) {
 	on := active(r, item.path)
 	label := item.label()
-	link := ui.ButtonBase(c.Key(item.path)).Padding(8).Radius(12).AlignItems(ui.Center).
+	link := ui.ButtonBase(c.Key(item.path)).Padding(8).Radius(t.ControlRadius(12)).AlignItems(ui.Center).
 		Justify(ui.Start).FocusRing(false).Label(label)
 	color := t.NavText
 	switch {
@@ -272,6 +301,18 @@ func sidebarFooter(c *ui.Context, t *theme.Theme, p SideBarProps, opacity float3
 		}
 		op := row.AnimateWith("fade", opacity, 150*time.Millisecond, theme.EaseTailwind)
 		row.Opacity(op).Children(func() {
+			if p.Env != nil && p.Env.Svc != nil && p.Env.Svc.Plugin != nil {
+				for _, slot := range p.Env.Svc.Plugin.Slots(plugin.SlotSidebarPage) {
+					if slot.Group != "bottom" {
+						continue
+					}
+					s := slot
+					path := env.PluginPagePath(s.PluginID, s.ID)
+					icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+					pb := better.IconButton(c, t, "plugin-nav-"+s.PluginID+"-"+s.ID, icon, 10, active(p.Router, path), true)
+					pb.Label(s.Title).OnClick(func() { p.Router.Push(path) })
+				}
+			}
 			cloudSyncButton(c, t, p)
 
 			dl := better.IconButton(c, t, "downloads", "download", 10, active(p.Router, env.PathDownloads), true)
@@ -290,7 +331,7 @@ func cloudSyncButton(c *ui.Context, t *theme.Theme, p SideBarProps) {
 	serviceOn := cfg != nil && cfg.CloudBackupEnabled
 	syncOn := serviceOn && cfg.CloudSyncEnabled
 
-	btn := ui.ButtonBase(c.Key("cloud")).Padding(10).Radius(12).Center().FocusRing(false).Label(locales.SideBarCloudSync())
+	btn := ui.ButtonBase(c.Key("cloud")).Padding(10).Radius(t.ControlRadius(12)).Center().FocusRing(false).Label(locales.SideBarCloudSync())
 	s.track(p.Env, cfg, syncOn && btn.Hovered())
 	st := s.effective(cfg)
 	busy := s.busy(st)
@@ -336,7 +377,7 @@ func cloudSyncButton(c *ui.Context, t *theme.Theme, p SideBarProps) {
 	ui.Overlay(c, func() {
 		// glass-panel，data-glass:bg-white/78 data-glass:dark:bg-black/42
 		_, border := t.GlassPanel(ui.Transparent, t.Pick(theme.Brand200.Alpha(0.8), theme.Brand700.Alpha(0.8)))
-		panel := ui.Column(c).Width(176).Padding(10).Gap(8).Radius(8).
+		panel := ui.Column(c).Width(176).Padding(10).Gap(8).Radius(t.PanelRadius(8)).
 			Background(t.IfGlass(t.Pick(theme.White.Alpha(0.92), theme.Brand900.Alpha(0.88)), theme.White.Alpha(0.78), theme.Black.Alpha(0.42))).
 			Border(t.HL, border).Opacity(show).PassThrough()
 		if !t.Glass {

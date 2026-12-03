@@ -17,6 +17,26 @@ type Theme struct {
 	BgOpacity              float32 // background_opacity：玻璃模式下 main 与侧边栏底色的不透明度
 	TopbarHidden           bool    // hide_top_bar：隐藏顶部标题栏，浮层、虚拟网格与灵动岛不再让出顶栏高度
 	FloatingControlsHeight float32 // 隐藏顶栏且绘制右上角浮动窗口按钮时的占用高度（macOS 使用原生红绿灯，为 0）
+
+	// BgLocked 为 true 时有主题插件声明了 glass.enabled: false：本帧不使用用户的自定义背景与玻璃模式，
+	// 避免背景图破坏插件的设计配色（见 ApplyPluginOverrides）。
+	BgLocked bool
+
+	// ShapeControl / ShapePanel 是主题插件通过 shape.control / shape.panel 覆盖的圆角（DIP），
+	// 为负表示未覆盖、组件沿用自身的圆角（见 ControlRadius / PanelRadius）。
+	ShapeControl, ShapePanel float32
+
+	// BrandWordmark / BrandIcon 是主题插件通过 brand 替换的字标与图标（本地图片绝对路径，已按深浅色选好），
+	// 为空时使用内置的 LunaBox 标志；HideBrandWordmark / HideBrandIcon 隐藏侧边栏与顶栏里对应的部分。
+	BrandWordmark, BrandIcon         string
+	HideBrandWordmark, HideBrandIcon bool
+
+	// SidebarMaterial 是主题插件通过 material.sidebar 请求的侧边栏材质（"acrylic" | "mica"），空为不使用；
+	// SidebarTint 是叠在材质上的有色半透明层。窗口真正显示出材质时 App 置 MaterialOn：根布局不画底色、
+	// 侧边栏改画 SidebarTint，让系统材质从侧边栏透出来（见 ApplyPluginOverrides 与 App.syncMaterial）。
+	SidebarMaterial string
+	SidebarTint     ui.Color
+	MaterialOn      bool
 }
 
 // TopOffset 返回顶栏占用的偏移高度：隐藏顶栏时为 0，否则返回 offset。
@@ -27,12 +47,28 @@ func (t *Theme) TopOffset(offset float32) float32 {
 	return offset
 }
 
+// ControlRadius 返回工具栏图标按钮等控件的圆角：主题插件覆盖了 shape.control 时用覆盖值，否则用 def。
+func (t *Theme) ControlRadius(def float32) float32 {
+	if t.ShapeControl >= 0 {
+		return t.ShapeControl
+	}
+	return def
+}
+
+// PanelRadius 返回下拉菜单等浮层面板的圆角：主题插件覆盖了 shape.panel 时用覆盖值，否则用 def。
+func (t *Theme) PanelRadius(def float32) float32 {
+	if t.ShapePanel >= 0 {
+		return t.ShapePanel
+	}
+	return def
+}
+
 // New 按系统主题和显示器缩放创建 Theme。
 func New(dark bool, scale float64) *Theme {
 	if scale <= 0 {
 		scale = 1
 	}
-	return &Theme{Palette: NewPalette(dark), Scale: scale, HL: Hairline(scale)}
+	return &Theme{Palette: NewPalette(dark), Scale: scale, HL: Hairline(scale), ShapeControl: -1, ShapePanel: -1}
 }
 
 // Gutter 是 style.css 里 9px 滚动条槽吸附到设备像素后的宽度。

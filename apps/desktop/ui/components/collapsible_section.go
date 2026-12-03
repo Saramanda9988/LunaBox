@@ -22,7 +22,7 @@ type CollapsibleSectionProps struct {
 // 原版第一次展开之后才挂载内容（hasOpened），收起后仍保留；这里收起动画结束后就不再构建内容，面板的状态由页面持有，
 // 再次展开时不会丢失。content 构建 space-y-4 的列里的各项。返回 <section> 元素。
 func CollapsibleSection(c *ui.Context, t *theme.Theme, key string, p CollapsibleSectionProps, content func()) ui.Element {
-	bg, border := t.GlassSection(t.Pick(theme.Brand50, theme.Brand800), t.Pick(theme.Brand200, theme.Brand700)) // glass-settings-section
+	bg, border := t.GlassSection(t.Themed("cardBg", t.CardBg, t.Pick(theme.Brand50, theme.Brand800)), t.Themed("cardBorder", t.CardBorder, t.Pick(theme.Brand200, theme.Brand700))) // glass-settings-section
 	return ui.Column(c.Key(key)).FillWidth().Radius(12).Clip().Shrink(0).
 		Background(bg).Border(t.HL, border).
 		Children(func() {

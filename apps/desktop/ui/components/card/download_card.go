@@ -47,7 +47,7 @@ type downloadSample struct {
 func DownloadCard(c *ui.Context, t *theme.Theme, p DownloadCardProps) ui.Element {
 	task := p.Task
 	isImage := task.Request.DownloadSource == ImageDownloadSource
-	bg, border := t.GlassCard(t.Pick(theme.White.Alpha(0.9), theme.Brand800.Alpha(0.8)), t.Pick(theme.Brand200, theme.Brand700))
+	bg, border := t.GlassCard(t.Themed("cardBg", t.CardBg, t.Pick(theme.White.Alpha(0.9), theme.Brand800.Alpha(0.8))), t.Themed("cardBorder", t.CardBorder, t.Pick(theme.Brand200, theme.Brand700)))
 	card := ui.Column(c.Key(task.ID)).Gap(12).Padding(16).Radius(12).Border(t.HL, border).Background(bg)
 	// shadow-sm 到 hover:shadow-md 的过渡（transition-all duration-300）；glass-card 是 shadow-none。
 	h := card.AnimateWith("hover", theme.Bool(card.Hovered()), 300*time.Millisecond, theme.EaseTailwind)
@@ -255,7 +255,7 @@ func actionButton(c *ui.Context, t *theme.Theme, key, label string, colors actio
 	btn.Scale(s, s).Transition(theme.ColorsTransition(150 * time.Millisecond))
 	if btn.FocusVisible() {
 		btn.DrawOver(func(pt *ui.Painter, r ui.Rect) {
-			pt.Stroke(ui.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}, theme.Primary500.Alpha(0.6), r.H/2+1, 2)
+			pt.Stroke(ui.Rect{X: r.X - 1, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}, t.Accent.Alpha(0.6), r.H/2+1, 2)
 		})
 	}
 	if disabled {

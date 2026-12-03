@@ -10,6 +10,7 @@ import (
 
 	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
+	"lunabox/backend/plugin"
 	"lunabox/backend/utils/apputils"
 	"lunabox/desktop/ui/assets"
 	"lunabox/desktop/ui/components"
@@ -22,16 +23,19 @@ import (
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/metasource"
+	"lunabox/desktop/ui/pluginui"
 	"lunabox/desktop/ui/tagname"
 	"lunabox/desktop/ui/theme"
 	"lunabox/desktop/ui/timefmt"
 )
 
 const (
-	pagePadding = 32  // p-8
-	coverW      = 240 // grid-cols-[15rem_minmax(0,1fr)]
-	headerGap   = 24  // gap-6
-	toolbarGap  = 12  // gap-3
+	pagePadding       = 32   // p-8
+	detailContentMaxW = 1200 // Hero 前景与下方正文内容最大宽度，宽屏水平居中对齐
+	heroFadeScroll    = 16   // 隐藏顶栏时，全出血头图滚动超过此距离（返回胶囊快要碰到顶部 32px 渐隐区）才显示顶部渐隐
+	coverW            = 240  // grid-cols-[15rem_minmax(0,1fr)]
+	headerGap         = 24   // gap-6
+	toolbarGap        = 12   // gap-3
 )
 
 // View 构建页面。滚动容器是原版的 <main>（overflow-auto）：内容超出时才出现 9px 的滚动条槽。
@@ -61,18 +65,81 @@ func (p *Page) View(c *ui.Context) {
 	if p.scroll.Overflowing() {
 		gutter = t.Gutter()
 	}
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
-	components.ScrollArea(c, t, "game-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
-			// space-y-8 max-w-8xl mx-auto（max-w-8xl 在 UnoCSS 里没有定义，不限宽）
-			ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(32).Children(func() {
-				p.backButton(c, t)
-				p.header(c, t, contentW)
-				p.tabBar(c, t)
-				p.tabContent(c, t)
+	fullW := p.env.MainWidth - gutter
+	availW := fullW - 2*pagePadding
+	hidden := p.hiddenTabs()
+	if hidden[p.tab] || (strings.HasPrefix(p.tab, "plugin:") && !p.hasPluginTab(p.tab)) {
+		p.tab = p.defaultTab()
+	}
+	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
+	hasHeroSlot := p.plugins != nil && len(heroSlots) > 0
+	asideSlots := p.pluginSlots(plugin.SlotGameDetailAside)
+	hasAside := p.plugins != nil && len(asideSlots) > 0
+	contentW := availW
+	if hasHeroSlot || hasAside {
+		contentW = min(availW, detailContentMaxW)
+	}
+
+	renderBody := func() {
+		if hasAside && contentW >= 920 {
+			ui.Row(c.Key("detail-body-split")).FillWidth().Gap(32).AlignItems(ui.Start).Children(func() {
+				ui.Column(c.Key("detail-main-col")).Grow(1).Basis(0).MinWidth(0).Gap(24).Children(func() {
+					p.tabBar(c, t, hidden)
+					p.tabContent(c, t, contentW)
+				})
+				ui.Column(c.Key("detail-aside-col")).Width(308).Shrink(0).Gap(16).
+					BorderWidth(0, 0, 0, t.HL).BorderColor(t.Divider.Alpha(0.45)).
+					Padding(4, 0, 0, 24).Children(func() {
+					p.asideColumn(c, t, asideSlots, contentW)
+				})
 			})
-		})
+		} else {
+			p.tabBar(c, t, hidden)
+			p.tabContent(c, t, contentW)
+			if hasAside {
+				ui.Column(c.Key("detail-aside-stack")).FillWidth().Gap(16).
+					BorderWidth(t.HL, 0, 0, 0).BorderColor(t.Divider.Alpha(0.45)).
+					Padding(20, 0, 0, 0).Children(func() {
+					p.asideColumn(c, t, asideSlots, contentW)
+				})
+			}
+		}
+	}
+
+	components.ScrollArea(c, t, "game-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
+		if hasHeroSlot {
+			// 全出血 Hero 布局：顶部与左右紧贴边缘，底部渐变融入页面，正文区再加水平内边距对齐
+			sc.Padding(0, gutter, pagePadding, 0)
+			sc.Children(func() {
+				ui.Column(c).Width(fullW).Gap(0).Children(func() {
+					hasHero := p.renderHero(c, t, contentW)
+					// 全出血头图贴着窗口顶部：未滚动时隐藏顶栏的顶部渐隐，避免盖住头图和返回按钮
+					if hasHero && p.scroll.State.Y < heroFadeScroll {
+						p.env.FullBleedTop = true
+					}
+					if !hasHero {
+						ui.Column(c).FillWidth().Padding(pagePadding, pagePadding, 24, pagePadding).Children(func() {
+							ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
+								p.backButton(c, t)
+								p.header(c, t, contentW)
+							})
+						})
+					}
+					ui.Column(c.Key("detail-body-wrap")).FillWidth().Padding(8, pagePadding, 0, pagePadding).Children(func() {
+						ui.Column(c.Key("detail-body-inner")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(renderBody)
+					})
+				})
+			})
+		} else {
+			sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
+			sc.Children(func() {
+				ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(28).Children(func() {
+					p.backButton(c, t)
+					p.header(c, t, contentW)
+					renderBody()
+				})
+			})
+		}
 	})
 	p.launcher.Modals(c, t, p.panel())
 	p.coverViewer(c, t)
@@ -123,7 +190,7 @@ func (p *Page) coverViewer(c *ui.Context, t *theme.Theme) {
 }
 
 // tabContent 是当前标签页：游戏统计在本包，其余在 ui/components/panel 的子包。
-func (p *Page) tabContent(c *ui.Context, t *theme.Theme) {
+func (p *Page) tabContent(c *ui.Context, t *theme.Theme, contentW float32) {
 	switch p.tab {
 	case "stats":
 		p.statsView(c, t)
@@ -137,12 +204,164 @@ func (p *Page) tabContent(c *ui.Context, t *theme.Theme) {
 		progress.View(c, t, &p.progress, p.panel())
 	case "review":
 		review.View(c, t, &p.review, p.panel())
+	default:
+		if strings.HasPrefix(p.tab, "plugin:") && p.plugins != nil && p.game != nil {
+			rest := strings.TrimPrefix(p.tab, "plugin:")
+			if pid, regID, ok := strings.Cut(rest, "/"); ok {
+				p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailTab, pid, regID, p.game.ID, map[string]any{
+					"gameId":   p.game.ID,
+					"game":     p.game,
+					"blurNsfw": blurNSFW(p.env),
+				}, p.detailNatives(contentW))
+			}
+		}
+	}
+}
+
+func (p *Page) pluginSlots(slotName string) []plugin.SlotRegistration {
+	if p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return nil
+	}
+	return p.env.Svc.Plugin.Slots(slotName)
+}
+
+func (p *Page) defaultTab() string {
+	var best *plugin.SlotRegistration
+	for _, s := range p.pluginSlots(plugin.SlotGameDetailTab) {
+		if s.Order < 0 {
+			if best == nil || s.Order < best.Order {
+				cp := s
+				best = &cp
+			}
+		}
+	}
+	if best != nil {
+		return "plugin:" + best.PluginID + "/" + best.ID
+	}
+	return "stats"
+}
+
+func (p *Page) hasPluginTab(tabKey string) bool {
+	rest := strings.TrimPrefix(tabKey, "plugin:")
+	pid, regID, ok := strings.Cut(rest, "/")
+	if !ok {
+		return false
+	}
+	for _, s := range p.pluginSlots(plugin.SlotGameDetailTab) {
+		if s.PluginID == pid && s.ID == regID {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Page) hiddenTabs() map[string]bool {
+	out := make(map[string]bool)
+	for _, slotName := range []string{
+		plugin.SlotGameDetailHero,
+		plugin.SlotGameDetailHeader,
+		plugin.SlotGameDetailTab,
+		plugin.SlotGameDetailAside,
+	} {
+		for _, s := range p.pluginSlots(slotName) {
+			for _, key := range s.HideTabs {
+				if k := strings.TrimSpace(key); k != "" {
+					out[k] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+func nativePropFloat(props map[string]any, key string, fallback float32) float32 {
+	if props == nil {
+		return fallback
+	}
+	switch v := props[key].(type) {
+	case float64:
+		if v > 0 {
+			return float32(v)
+		}
+	case float32:
+		if v > 0 {
+			return v
+		}
+	case int:
+		if v > 0 {
+			return float32(v)
+		}
+	}
+	return fallback
+}
+
+func (p *Page) detailNatives(contentW float32) pluginui.NativeSlots {
+	g := p.game
+	if g == nil {
+		return nil
+	}
+	return pluginui.NativeSlots{
+		"back": func(c *ui.Context, t *theme.Theme, _ map[string]any) { p.backButton(c, t) },
+		"cover": func(c *ui.Context, t *theme.Theme, props map[string]any) {
+			w := nativePropFloat(props, "width", coverW)
+			p.coverSized(c, t, g, w)
+		},
+		"toolbar": func(c *ui.Context, t *theme.Theme, props map[string]any) {
+			w := nativePropFloat(props, "maxWidth", contentW)
+			p.toolbar(c, t, w)
+		},
+		"tags":    func(c *ui.Context, t *theme.Theme, _ map[string]any) { p.gameTags(c, t) },
+		"summary": func(c *ui.Context, t *theme.Theme, _ map[string]any) { p.summary(c, t) },
+	}
+}
+
+func (p *Page) renderHero(c *ui.Context, t *theme.Theme, contentW float32) bool {
+	if p.plugins == nil || p.game == nil {
+		return false
+	}
+	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
+	if len(heroSlots) == 0 {
+		return false
+	}
+	slot := heroSlots[0]
+	g := p.game
+	ready := p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailHero, slot.PluginID, slot.ID, g.ID, map[string]any{
+		"gameId":          g.ID,
+		"game":            g,
+		"blurNsfw":        blurNSFW(p.env),
+		"contentMaxWidth": detailContentMaxW,
+		// 隐藏顶栏时窗口顶部 28px 是拖动区与窗口按钮，头图的返回胶囊按此下移避让
+		"safeTop": env.TopbarHeight - t.TopOffset(env.TopbarHeight),
+	}, p.detailNatives(contentW))
+	return ready
+}
+
+func (p *Page) asideColumn(c *ui.Context, t *theme.Theme, slots []plugin.SlotRegistration, contentW float32) {
+	if p.plugins == nil || p.game == nil {
+		return
+	}
+	natives := p.detailNatives(contentW)
+	for _, slot := range slots {
+		s := slot
+		props := map[string]any{
+			"gameId":   p.game.ID,
+			"game":     p.game,
+			"blurNsfw": blurNSFW(p.env),
+		}
+		if s.Title != "" {
+			ui.Column(c.Key("aside-" + s.PluginID + "-" + s.ID)).FillWidth().Gap(12).Children(func() {
+				components.Text(c, s.Title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
+				p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailAside, s.PluginID, s.ID, p.game.ID, props, natives)
+			})
+		} else {
+			p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailAside, s.PluginID, s.ID, p.game.ID, props, natives)
+		}
 	}
 }
 
 // backButton：flex items-center rounded-md text-brand-750 hover:text-brand-900，i-mdi-arrow-left text-2xl mr-1。
 func (p *Page) backButton(c *ui.Context, t *theme.Theme) {
-	btn := ui.ButtonBase(c.Key("back")).AlignSelf(ui.Start).AlignItems(ui.Center).Radius(6).FocusRing(false)
+	btn := ui.ButtonBase(c.Key("back")).AlignSelf(ui.Start).AlignItems(ui.Center).Radius(t.ControlRadius(6)).FocusRing(false)
 	color := t.Pick(theme.Brand750, theme.Brand400)
 	if btn.Hovered() {
 		color = t.Pick(theme.Brand900, theme.Brand200)
@@ -180,6 +399,14 @@ func (p *Page) header(c *ui.Context, t *theme.Theme, contentW float32) {
 					better.Tooltip(c, t, anchor, tagSourcesText(g))
 				},
 			})
+			if p.plugins != nil && p.env.Svc != nil && p.env.Svc.Plugin != nil {
+				for _, slot := range p.env.Svc.Plugin.Slots(plugin.SlotGameDetailHeader) {
+					p.plugins.RenderSlot(c, t, plugin.SlotGameDetailHeader, slot.PluginID, slot.ID, g.ID, map[string]any{
+						"gameId": g.ID,
+						"game":   g,
+					})
+				}
+			}
 		})
 	})
 }
@@ -254,14 +481,32 @@ func (p *Page) deleteTags(c *ui.Context, groups []components.TagGroup) {
 	})
 }
 
+func (p *Page) gameTags(c *ui.Context, t *theme.Theme) {
+	components.GameTags(c, t, components.GameTagsProps{
+		Groups:    p.tags,
+		Translate: tagname.ModeOf(p.env.Config()),
+		Editor:    &p.tagEditor,
+		OnClick:   func(g components.TagGroup) { p.links.FilterByTag(g.Name) },
+		OnDelete:  func(g components.TagGroup) { p.deleteTags(c, []components.TagGroup{g}) },
+		OnAdd:     func(name string) { p.addTag(c, name) },
+		Tooltip: func(anchor ui.Element, g components.TagGroup) {
+			better.Tooltip(c, t, anchor, tagSourcesText(g))
+		},
+	})
+}
+
 // cover 是 GameCoverImage（w-full h-auto rounded-lg），点击打开大图；没有封面时显示“没有封面”。
 func (p *Page) cover(c *ui.Context, t *theme.Theme, g *models.Game) {
+	p.coverSized(c, t, g, coverW)
+}
+
+func (p *Page) coverSized(c *ui.Context, t *theme.Theme, g *models.Game, wTarget float32) {
 	bmp := p.env.Covers.Get(g)
 	switch {
 	case bmp != nil:
 		w, h := bmp.Size()
 		// cursor-zoom-in：MyGo 没有放大镜光标，用手形。
-		btn := ui.ButtonBase(c.Key("cover")).Width(coverW).Height(coverW * float32(h) / float32(max(1, w))).
+		btn := ui.ButtonBase(c.Key("cover")).Width(wTarget).Height(wTarget * float32(h) / float32(max(1, w))).
 			Radius(8).Clip().FocusRing(false).Cursor(ui.CursorPointer).Label(locales.GameImageViewerOpen(g.Name))
 		btn.OnClick(func() { p.openViewer() }).Children(func() {
 			img := ui.Image(c, bmp).Fill().Fit(ui.Cover)
@@ -270,7 +515,7 @@ func (p *Page) cover(c *ui.Context, t *theme.Theme, g *models.Game) {
 			}
 		})
 	case p.env.Covers.Missing(g):
-		ui.Box(c).FillWidth().Grow(1).MinHeight(256).Center().Children(func() {
+		ui.Box(c).Width(wTarget).MinHeight(min(256, wTarget*1.35)).Center().Children(func() {
 			components.Text(c, locales.GameNoCover(), theme.TextBase, theme.WeightNormal, theme.Brand400)
 		})
 	}
@@ -336,6 +581,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, width float32) {
 				}
 				actionButton(c, t, "guide", guideIcon, locales.GameEditOpenGuide(), dir == "" || p.guide.loading, func() { p.openGuides(c) })
 				actionButton(c, t, "category", "folder-plus-outline", locales.AddToCategoryTitle(), false, func() { p.openCategories(c) })
+				p.pluginMoreActions(c, t, g)
 			})
 		})
 	})
@@ -372,16 +618,16 @@ func (p *Page) statusButtons(c *ui.Context, t *theme.Theme, current enums.GameSt
 		for _, s := range components.GameStatuses {
 			label := components.GameStatusLabel(s)
 			active := s == current
-			btn := ui.ButtonBase(c.Key(string(s))).Height(32).Padding(0, 12).Radius(999).Gap(6).
+			btn := ui.ButtonBase(c.Key(string(s))).Height(32).Padding(0, 12).Radius(t.ControlRadius(999)).Gap(6).
 				AlignItems(ui.Center).FocusRing(false).Label(label)
 			icon, bg, fg := components.GameStatusStyle(t, s)
 			if active {
 				// 阴影按添加顺序绘制、后加的盖在上面（与 CSS 相反）：先画 ring，再画 ring-offset 盖住内侧 1px。
-				btn.Shadow(0, 0, 0, 3, theme.Brand400).Shadow(0, 0, 0, 1, t.Pick(theme.White, theme.Brand900))
+				btn.Shadow(0, 0, 0, 3, t.ActionBtnRing).Shadow(0, 0, 0, 1, t.ActionBtnRingOffset)
 			} else {
-				bg, fg = t.Pick(theme.Brand150, theme.Brand700), t.Pick(theme.Brand500, theme.Brand400)
+				bg, fg = t.ActionBtnBg, t.ActionBtnIcon
 				if btn.Hovered() {
-					bg = t.Pick(theme.Brand200, theme.Brand600)
+					bg = t.ActionBtnHover
 				}
 			}
 			btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond))
@@ -401,8 +647,8 @@ func (p *Page) statusButtons(c *ui.Context, t *theme.Theme, current enums.GameSt
 func (p *Page) statusMenu(c *ui.Context, t *theme.Theme, current enums.GameStatus) {
 	label := components.GameStatusLabel(current)
 	icon, bg, fg := components.GameStatusStyle(t, current)
-	trigger := ui.ButtonBase(c.Key("status-menu")).Height(32).Padding(0, 12).Radius(999).Gap(6).AlignItems(ui.Center).
-		InsetShadow(0, 0, 0, 1, theme.Brand400.Alpha(0.5)).FocusRing(false).Label(locales.CommonStatus() + ": " + label)
+	trigger := ui.ButtonBase(c.Key("status-menu")).Height(32).Padding(0, 12).Radius(t.ControlRadius(999)).Gap(6).AlignItems(ui.Center).
+		InsetShadow(0, 0, 0, 1, t.ActionBtnRing.Alpha(0.5)).FocusRing(false).Label(locales.CommonStatus() + ": " + label)
 	if t.Glass {
 		g := t.GlassButton(theme.GlassNeutral, theme.BtnColors{})
 		bg, fg = g.Bg, g.Text
@@ -499,6 +745,7 @@ func (p *Page) sourceButton(c *ui.Context, t *theme.Theme, links []metadataSourc
 }
 
 // actionButton：h-8 w-8 rounded-full bg-brand-150 text-brand-500 的图标按钮，disabled:opacity-45。
+// 颜色取 ActionBtn* 色板，圆角取 ControlRadius（主题插件可改成圆角方形）。
 func actionButton(c *ui.Context, t *theme.Theme, key, icon, label string, disabled bool, onClick func()) {
 	btn := actionBase(c, t, key, disabled).Width(32).Label(label)
 	fg := actionColor(t, btn.Hovered() && !disabled)
@@ -516,10 +763,10 @@ func actionButton(c *ui.Context, t *theme.Theme, key, icon, label string, disabl
 }
 
 func actionBase(c *ui.Context, t *theme.Theme, key string, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Height(32).Radius(999).AlignItems(ui.Center).Justify(ui.Center).FocusRing(false)
-	bg := t.Pick(theme.Brand150, theme.Brand700)
+	btn := ui.ButtonBase(c.Key(key)).Height(32).Radius(t.ControlRadius(999)).AlignItems(ui.Center).Justify(ui.Center).FocusRing(false)
+	bg := t.ActionBtnBg
 	if btn.Hovered() && !disabled {
-		bg = t.Pick(theme.Brand200, theme.Brand600)
+		bg = t.ActionBtnHover
 	}
 	btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond))
 	if disabled {
@@ -530,9 +777,9 @@ func actionBase(c *ui.Context, t *theme.Theme, key string, disabled bool) ui.Ele
 
 func actionColor(t *theme.Theme, hovered bool) ui.Color {
 	if hovered {
-		return t.Pick(theme.Brand900, theme.Brand100)
+		return t.ActionBtnIconHover
 	}
-	return t.Pick(theme.Brand500, theme.Brand400)
+	return t.ActionBtnIcon
 }
 
 // infoGrid：grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 text-sm（断点按窗口宽度）。
@@ -600,37 +847,197 @@ func (p *Page) summary(c *ui.Context, t *theme.Theme) {
 }
 
 // tabBar：border-b 下的 nav（-mb-px space-x-8），按钮 py-4 px-1 border-b-2 text-sm font-medium。
-func (p *Page) tabBar(c *ui.Context, t *theme.Theme) {
-	bar := ui.Row(c.Key("tabs")).Gap(32)
+// tabBar 是详情页的标签栏：标签排成一行，放不下时横向滚动（隐藏滚动条），参照 HeroUI Tabs 的溢出处理：
+// 还能滚动的一侧边缘渐隐，并浮出圆形箭头按钮，点击后以弹簧动画滚动大约一屏；点到被边缘遮住的标签时把它滚进来。
+func (p *Page) tabBar(c *ui.Context, t *theme.Theme, hidden map[string]bool) {
+	st := &p.tabScroll
+	wrap := ui.Box(c.Key("tabs-wrap")).FillWidth()
+	view := wrap.Bounds()
 	hl, line := t.HL, t.Divider
-	// 底边框画在标签下面，选中标签的 2px 下划线盖住它（-mb-px）。
-	bar.Draw(func(pt *ui.Painter, r ui.Rect) {
+	// 底边框画在外层、铺满整行（标签少时滚动内容比栏窄），选中标签的 2px 下划线盖住它（-mb-px）。
+	wrap.Draw(func(pt *ui.Painter, r ui.Rect) {
 		pt.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - hl, W: r.W, H: hl}, line, 0)
 	})
-	bar.Children(func() {
-		for _, tab := range tabs {
-			label := tab.label()
-			btn := ui.ButtonBase(c.Key(tab.key)).Column().Padding(16, 0, 0, 0).FocusRing(false).Label(label)
-			active := tab.key == p.tab
-			color, border := t.Pick(theme.Brand700, theme.Brand400), ui.Transparent
-			switch {
-			case active:
-				color, border = t.Pick(theme.Brand700, theme.Neutral400), theme.Neutral500
-			case btn.Hovered():
-				color, border = t.Pick(theme.Brand750, theme.Brand300), theme.Brand300
+	canPrev := st.X > 1
+	canNext := st.X < st.MaxX-1
+
+	// revealTab 把上一帧落在渐隐边缘里的标签滚到完全可见。
+	revealTab := func(b ui.Rect) {
+		if view.W <= 0 || b.W <= 0 {
+			return
+		}
+		lo, hi := view.X+tabFadeW, view.X+view.W-tabFadeW
+		switch {
+		case b.X < lo && canPrev:
+			st.ScrollTo(max(st.X-(lo-b.X), 0), 0, tabScrollSpring)
+		case b.X+b.W > hi && canNext:
+			st.ScrollTo(min(st.X+(b.X+b.W-hi), st.MaxX), 0, tabScrollSpring)
+		}
+	}
+
+	renderTabBtn := func(tabKey, label string) {
+		btn := ui.ButtonBase(c.Key(tabKey)).Column().Padding(14, 0, 0, 0).Shrink(0).FocusRing(false).Label(label)
+		active := tabKey == p.tab
+		color, border := t.TabText, ui.Transparent
+		switch {
+		case active:
+			color, border = t.TabActive, t.TabIndicator
+		case btn.Hovered():
+			color, border = t.TabHover, theme.Brand300
+		}
+		bounds := btn.Bounds()
+		btn.OnClick(func() {
+			p.tab = tabKey
+			revealTab(bounds)
+		}).Children(func() {
+			components.TextMargin(c, label, theme.TextSM, theme.WeightMedium, color, 0, 4, 14, 4).NoWrap()
+			ui.Box(c).Height(2).FillWidth().Background(border)
+		})
+	}
+
+	var leadingPluginTabs, earlyPluginTabs, latePluginTabs []plugin.SlotRegistration
+	for _, s := range p.pluginSlots(plugin.SlotGameDetailTab) {
+		switch {
+		case s.Order < 0:
+			leadingPluginTabs = append(leadingPluginTabs, s)
+		case s.Order > 0:
+			earlyPluginTabs = append(earlyPluginTabs, s)
+		default:
+			latePluginTabs = append(latePluginTabs, s)
+		}
+	}
+	slices.SortStableFunc(leadingPluginTabs, func(a, b plugin.SlotRegistration) int {
+		return a.Order - b.Order
+	})
+	slices.SortStableFunc(earlyPluginTabs, func(a, b plugin.SlotRegistration) int {
+		return a.Order - b.Order
+	})
+
+	renderPluginTabs := func(list []plugin.SlotRegistration) {
+		for _, s := range list {
+			tabKey := "plugin:" + s.PluginID + "/" + s.ID
+			label := s.Title
+			if label == "" {
+				label = s.ID
 			}
-			btn.OnClick(func() { p.tab = tab.key }).Children(func() {
-				components.TextMargin(c, label, theme.TextSM, theme.WeightMedium, color, 0, 4, 16, 4).NoWrap()
-				ui.Box(c).Height(2).FillWidth().Background(border)
-			})
+			renderTabBtn(tabKey, label)
+		}
+	}
+
+	wrap.Children(func() {
+		sc := ui.ScrollHorizontal(c.Key("tabs")).FillWidth().Gap(28).TrackScroll(st).Scrollbars(false)
+		if view.W > 0 && (canPrev || canNext) {
+			// mask-image 渐隐：能继续滚动的那一侧从透明过渡到不透明
+			solid := ui.RGB(0, 0, 0)
+			left, right := solid, solid
+			if canPrev {
+				left = ui.Transparent
+			}
+			if canNext {
+				right = ui.Transparent
+			}
+			f := min(tabFadeW/view.W, 0.4)
+			sc.MaskLinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+				{Color: left, At: 0}, {Color: solid, At: f}, {Color: solid, At: 1 - f}, {Color: right, At: 1},
+			}})
+		}
+		// 顺序：排在最前的插件标签 → 第一个内置标签 → order > 0 的插件标签 → 其余内置标签 → 其余插件标签
+		sc.Children(func() {
+			renderPluginTabs(leadingPluginTabs)
+			insertedEarly := false
+			for _, tab := range tabs {
+				if hidden[tab.key] {
+					continue
+				}
+				renderTabBtn(tab.key, tab.label())
+				if !insertedEarly {
+					insertedEarly = true
+					renderPluginTabs(earlyPluginTabs)
+				}
+			}
+			if !insertedEarly {
+				renderPluginTabs(earlyPluginTabs)
+			}
+			renderPluginTabs(latePluginTabs)
+		})
+
+		step := max(view.W-2*tabFadeW-40, 160)
+		if canPrev {
+			tabArrow(c, t, "tabs-prev", true, func() { st.ScrollTo(max(st.X-step, 0), 0, tabScrollSpring) })
+		}
+		if canNext {
+			tabArrow(c, t, "tabs-next", false, func() { st.ScrollTo(min(st.X+step, st.MaxX), 0, tabScrollSpring) })
 		}
 	})
+}
+
+const tabFadeW = 48 // 标签栏两侧渐隐的宽度，箭头按钮浮在这里
+
+// tabScrollSpring 是点箭头后滚动用的弹簧：略带回弹，像 HeroUI 的翻页手感。
+var tabScrollSpring = ui.Animation{Spring: ui.SpringOptions{Duration: 450 * time.Millisecond, Bounce: 0.22}}
+
+// tabArrow 是标签栏边缘的圆形箭头按钮：竖直居中在标签文字上（不含底部 2px 下划线），按下时弹簧缩放。
+func tabArrow(c *ui.Context, t *theme.Theme, key string, prev bool, onClick func()) {
+	holder := ui.Column(c.Key(key)).Absolute().Top(0).Bottom(2).Justify(ui.Center).PassThrough()
+	icon, label := "chevron-right", locales.GameTabsScrollNext()
+	if prev {
+		holder.Left(0)
+		icon, label = "chevron-left", locales.GameTabsScrollPrev()
+	} else {
+		holder.Right(0)
+	}
+	holder.Children(func() {
+		btn := ui.ButtonBase(c.Key("btn")).Size(28, 28).Radius(14).Center().FocusRing(false).Label(label).OnClick(onClick)
+		bg, fg := t.ActionBtnBg, t.ActionBtnIcon
+		if btn.Hovered() {
+			bg, fg = t.ActionBtnHover, t.ActionBtnIconHover
+		}
+		scale := float32(1)
+		if btn.Pressed() {
+			scale = 0.82
+		}
+		sc := btn.AnimateTo("press", scale, ui.Bouncy)
+		btn.Scale(sc, sc).Background(btn.AnimateColor("bg", bg, theme.Tween(150*time.Millisecond))).
+			Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.12))
+		btn.Children(func() {
+			components.Icon(c, icon, 18, btn.AnimateColor("fg", fg, theme.Tween(150*time.Millisecond)))
+		})
+	})
+}
+
+func (p *Page) pluginMoreActions(c *ui.Context, t *theme.Theme, g *models.Game) {
+	if p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil || g == nil {
+		return
+	}
+	svc := p.env.Svc.Plugin
+	slots := svc.Slots(plugin.SlotGameActions)
+	if len(slots) == 0 {
+		return
+	}
+	items := make([]better.MenuItem, 0, len(slots))
+	for _, slot := range slots {
+		s := slot
+		icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+		gameCopy := *g
+		items = append(items, better.MenuItem{
+			Key:   s.PluginID + "/" + s.ID,
+			Label: s.Title,
+			Icon:  icon,
+			OnClick: func() {
+				svc.InvokeAction(s.PluginID, plugin.SlotGameActions, s.ID, gameCopy)
+			},
+		})
+	}
+	btn := actionBase(c, t, "plugin-more", false).Width(32).Label(locales.NativeSettingsSectionsPlugins())
+	fg := actionColor(t, btn.Hovered())
+	btn.Children(func() { components.Icon(c, "dots-horizontal", 16, fg) })
+	better.DropdownMenu(c, t, btn, better.MenuProps{Items: items, MinWidth: 180})
 }
 
 // skeleton 对应 GameDetailSkeleton（animate-pulse），玻璃模式下各块是 data-glass:bg-white/2 dark:bg-black/2。
 func (p *Page) skeleton(c *ui.Context, t *theme.Theme) {
 	bg := t.IfGlass(t.Pick(theme.Brand200, theme.Brand800), theme.White.Alpha(0.02), theme.Black.Alpha(0.02))
-	contentW := p.env.MainWidth - 2*pagePadding
+	contentW := min(p.env.MainWidth-2*pagePadding, detailContentMaxW)
 	wrap := ui.Column(c.Key("skeleton")).Fill().Clip().Padding(pagePadding).PassThrough()
 	wrap.Opacity(components.Pulse(wrap)).Children(func() {
 		ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(32).Children(func() {

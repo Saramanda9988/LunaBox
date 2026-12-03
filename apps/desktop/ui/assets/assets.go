@@ -7,6 +7,8 @@ import (
 	"embed"
 	"image"
 	_ "image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -24,6 +26,32 @@ var (
 	iconsMu sync.Mutex
 	icons   = map[string]*ui.SVG{}
 )
+
+// HasIcon 报告 name 是否在内嵌的 MDI 图标集中。
+func HasIcon(name string) bool {
+	if name == "" {
+		return false
+	}
+	iconsMu.Lock()
+	_, ok := icons[name]
+	iconsMu.Unlock()
+	if ok {
+		return true
+	}
+	_, err := files.ReadFile("icons/" + name + ".svg")
+	return err == nil
+}
+
+// SafeIcon 返回内嵌存在的图标名，不存在时回退到存在的 fallback（供插件动态图标名使用）。
+func SafeIcon(name, fallback string) string {
+	if HasIcon(name) {
+		return name
+	}
+	if fallback != "" && HasIcon(fallback) {
+		return fallback
+	}
+	return ""
+}
 
 // Icon 按 i-mdi-* 的名字（不含前缀）返回图标，例如 Icon("gamepad-variant")。
 func Icon(name string) *ui.SVG {
@@ -126,7 +154,21 @@ func Provider(source string, compact bool) ui.ImageSource {
 		return img
 	}
 	var img ui.ImageSource
-	if strings.HasSuffix(name, ".svg") {
+	if filepath.IsAbs(name) {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			return nil
+		}
+		if strings.HasSuffix(strings.ToLower(name), ".svg") {
+			img = ui.MustParseSVG(data)
+		} else {
+			decoded, _, derr := image.Decode(bytes.NewReader(data))
+			if derr != nil {
+				return nil
+			}
+			img = ui.NewBitmap(Downscale(decoded, 96))
+		}
+	} else if strings.HasSuffix(name, ".svg") {
 		data, err := files.ReadFile("providers/" + name)
 		if err != nil {
 			panic(err)
@@ -142,3 +184,33 @@ func Provider(source string, compact bool) ui.ImageSource {
 // ProviderFile 返回来源图标的原始文件（providers/ 下的文件名），给需要自己处理图片的地方用
 // （编辑页把 logo 做成 brightness-0 的黑白轮廓）。
 func ProviderFile(name string) ([]byte, error) { return files.ReadFile("providers/" + name) }
+
+var (
+	localMu sync.Mutex
+	local   = map[string]ui.ImageSource{}
+)
+
+// LocalImage 加载并缓存磁盘上的图片（主题插件替换的品牌标志等）：.svg 按原色绘制，其余格式解码后缩到 maxWidth 像素宽。
+// 读取或解码失败时返回 nil（并缓存失败结果，避免每帧重复读盘）。
+func LocalImage(path string, maxWidth int) ui.ImageSource {
+	if path == "" {
+		return nil
+	}
+	localMu.Lock()
+	defer localMu.Unlock()
+	if img, ok := local[path]; ok {
+		return img
+	}
+	var img ui.ImageSource
+	if data, err := os.ReadFile(path); err == nil {
+		if strings.HasSuffix(strings.ToLower(path), ".svg") {
+			if s, perr := ui.ParseSVG(data); perr == nil {
+				img = s
+			}
+		} else if decoded, _, derr := image.Decode(bytes.NewReader(data)); derr == nil {
+			img = ui.NewBitmap(Downscale(decoded, maxWidth))
+		}
+	}
+	local[path] = img
+	return img
+}

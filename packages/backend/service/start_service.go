@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"lunabox/backend/appconf"
 	"lunabox/backend/applog"
+	"lunabox/backend/common/hooks"
 	"lunabox/backend/common/vo"
 	"lunabox/backend/models"
 	"lunabox/backend/service/cloudprovider"
@@ -68,6 +69,7 @@ type StartService struct {
 	gameService        *GameService
 	integrationService *IntegrationService
 	sessionService     *SessionService
+	hookBus            hooks.Bus
 	activeTimeTracker  *timerutils.ActiveTimeTracker
 	runtime            appruntime.Runtime
 
@@ -193,6 +195,11 @@ func (s *StartService) SetSessionService(sessionService *SessionService) {
 	s.sessionService = sessionService
 }
 
+//wails:ignore
+func (s *StartService) SetHookBus(bus hooks.Bus) {
+	s.hookBus = hooks.SafeBus(bus)
+}
+
 // StartGameWithTracking 启动游戏并自动追踪游玩时长
 // 当游戏进程退出时，自动保存游玩记录到数据库
 func (s *StartService) StartGameWithTracking(gameID string) (bool, error) {
@@ -252,6 +259,13 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 	if err != nil {
 		applog.LogErrorf(s.ctx, "failed to get game path: %v", err)
 		return false, fmt.Errorf("failed to get game path: %w", err)
+	}
+	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventLaunchPrepare) {
+		next, cancelled, reason := s.interceptLaunchPrepare(bus, game, options)
+		if cancelled {
+			return false, errors.New(reason)
+		}
+		options = next
 	}
 	path := game.Path
 	processName := game.ProcessName
@@ -327,6 +341,12 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 		applog.LogErrorf(s.ctx, "failed to build launch plan: %v", err)
 		return false, err
 	}
+	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventLaunchPlan) {
+		cancelled, reason := s.interceptLaunchPlan(bus, game, &plan)
+		if cancelled {
+			return false, errors.New(reason)
+		}
+	}
 	if strings.TrimSpace(plan.DisplayName) == "" {
 		plan.DisplayName = filepath.Base(plan.File)
 	}
@@ -337,6 +357,13 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 		plan.ExitWatch.DetectionDir = plan.DetectionDir
 	}
 	launcherExeName := filepath.Base(plan.File)
+
+	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventGameBeforeLaunch) {
+		bus.Emit(hooks.EventGameBeforeLaunch, hooks.GameBeforeLaunchPayload{
+			Game: game,
+			Plan: toHookLaunchPlan(plan),
+		})
+	}
 
 	var startedProcess *processutils.StartedProcess
 	if plan.RunAsAdmin {
@@ -394,6 +421,13 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 
 	// 启动进程检测和监控 goroutine
 	go s.detectAndMonitorProcess(session, launcher, launcherExeName, plan.DetectionDir, processName, plan)
+
+	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventGameLaunched) {
+		bus.Emit(hooks.EventGameLaunched, hooks.GameLaunchedPayload{
+			Game:      game,
+			SessionID: sessionID,
+		})
+	}
 
 	// pending session 已创建，Home 数据已发生变化，立即通知前端刷新
 	s.requestHomeRefresh()
@@ -472,6 +506,7 @@ func (s *StartService) detectAndMonitorProcess(session *activePlaySession, launc
 	}
 
 	s.emitGameRuntimePlaying(session, "process-detected")
+	s.emitGameRunning(session, result.ProcessID, result.ProcessName, "process-detected")
 	s.startGameFocusTracking(sessionID, gameID, result.ProcessID, plan.ActiveTrack)
 
 	if result.UseLauncherHandle && launcher.Handle != 0 {
@@ -504,6 +539,7 @@ func (s *StartService) closeLauncherHandle(launcher launchedProcess) {
 
 func (s *StartService) monitorLauncherOnly(session *activePlaySession, launcher launchedProcess, plan launcherpkg.LaunchPlan) {
 	s.emitGameRuntimePlaying(session, "launcher-monitoring")
+	s.emitGameRunning(session, launcher.PID, launcher.Name, "launcher-monitoring")
 	s.startGameFocusTracking(session.sessionID, session.gameID, launcher.PID, plan.ActiveTrack)
 	var handoff *processHandoffState
 	if plan.EnableProcessHandoff {
@@ -759,6 +795,7 @@ func (s *StartService) continueMonitoringProcess(session *activePlaySession, nex
 	}
 
 	s.emitGameRuntimePlaying(session, reason)
+	s.emitGameRunning(session, next.PID, next.Name, reason)
 	s.monitorProcessByPID(session, next.PID, next.Name, handoff)
 }
 
@@ -816,6 +853,13 @@ func (s *StartService) finalizePlaySessionOnce(session *activePlaySession, reaso
 			s.emitGameRuntimeIdle(session, "short-session-deleted")
 			s.requestHomeRefresh()
 		}
+		if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventSessionEnded) {
+			bus.Emit(hooks.EventSessionEnded, hooks.SessionEndedPayload{
+				GameID:    gameID,
+				SessionID: sessionID,
+				Duration:  duration,
+			})
+		}
 		return
 	}
 
@@ -836,6 +880,14 @@ func (s *StartService) finalizePlaySessionOnce(session *activePlaySession, reaso
 
 	s.emitGameRuntimeIdle(session, "session-finalized")
 	s.requestHomeRefresh()
+
+	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventSessionEnded) {
+		bus.Emit(hooks.EventSessionEnded, hooks.SessionEndedPayload{
+			GameID:    gameID,
+			SessionID: sessionID,
+			Duration:  duration,
+		})
+	}
 
 	if s.gameService != nil {
 		go s.gameService.pushExternalPlaytimeForGame(gameID)
@@ -948,6 +1000,13 @@ func (s *StartService) deleteShortOrCancelledSession(session *activePlaySession,
 		s.activeTimeTracker.StopTracking(session.gameID)
 		s.emitGameRuntimeIdle(session, reason)
 		s.requestHomeRefresh()
+		if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventSessionEnded) {
+			bus.Emit(hooks.EventSessionEnded, hooks.SessionEndedPayload{
+				GameID:    session.gameID,
+				SessionID: session.sessionID,
+				Duration:  0,
+			})
+		}
 	})
 }
 

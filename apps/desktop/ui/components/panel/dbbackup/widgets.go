@@ -16,7 +16,7 @@ import (
 
 // card：glass-card bg-white dark:bg-brand-800 p-6 rounded-lg shadow-sm。
 func card(c *ui.Context, t *theme.Theme, key string) ui.Element {
-	bg, border := t.GlassCard(t.Pick(theme.White, theme.Brand800), ui.Transparent)
+	bg, border := t.GlassCard(t.CardBg, ui.Transparent)
 	e := ui.Column(c.Key(key)).FillWidth().Padding(24).Radius(8).Background(bg)
 	if t.Glass {
 		return e.Border(t.HL, border) // glass-card 的 shadow-none
@@ -52,8 +52,8 @@ func (s *State) actionsCard(c *ui.Context, t *theme.Theme, p panel.Settings, cfg
 // backupButton：glass-btn-neutral px-4 py-2 bg-neutral-600 text-white rounded-md hover:bg-neutral-700
 // disabled:opacity-50 flex items-center gap-2，备份中前面是 i-mdi-loading animate-spin（1em）。
 func backupButton(c *ui.Context, t *theme.Theme, busy, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key("backup-now")).Padding(8, 16).Radius(6).Gap(8).AlignItems(ui.Center).Shrink(0).FocusRing(false)
-	g := t.GlassButton(theme.GlassNeutral, theme.BtnColors{Bg: theme.Neutral600, Hover: theme.Neutral700, Text: theme.White})
+	btn := ui.ButtonBase(c.Key("backup-now")).Padding(8, 16).Radius(t.ControlRadius(6)).Gap(8).AlignItems(ui.Center).Shrink(0).FocusRing(false)
+	g := t.GlassButton(theme.GlassNeutral, theme.BtnColors{Bg: t.PrimaryBtn, Hover: t.PrimaryBtnHover, Text: t.PrimaryBtnText})
 	bg := g.Bg
 	if btn.Hovered() && !disabled {
 		bg = g.Hover
@@ -164,7 +164,7 @@ func (s *State) backupRow(c *ui.Context, t *theme.Theme, p panel.Settings, b vo.
 // iconButton：p-2 rounded transition-colors 的图标按钮，i-mdi-* text-xl（进行中是 i-mdi-loading animate-spin），
 // 悬停换背景，disabled:opacity-50。原版的按钮没有文字，无障碍名称用对应弹窗的标题。
 func iconButton(c *ui.Context, t *theme.Theme, key, label, icon string, busy bool, color, hover ui.Color, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Padding(8).Radius(4).FocusRing(false).Label(label)
+	btn := ui.ButtonBase(c.Key(key)).Padding(8).Radius(t.ControlRadius(4)).FocusRing(false).Label(label)
 	if btn.Hovered() && !disabled {
 		btn.Background(hover)
 	}
@@ -193,7 +193,7 @@ func (s *State) cloudCard(c *ui.Context, t *theme.Theme, p panel.Settings, cfg *
 			})
 			// p-2 text-brand-600 hover:bg-brand-100 dark:hover:bg-brand-700 rounded disabled:opacity-50
 			disabled := s.loadingCloud || s.disabled()
-			btn := ui.ButtonBase(c.Key("refresh")).Padding(8).Radius(4).FocusRing(false).Label(locales.NativeBackupRefreshCloud())
+			btn := ui.ButtonBase(c.Key("refresh")).Padding(8).Radius(t.ControlRadius(4)).FocusRing(false).Label(locales.NativeBackupRefreshCloud())
 			if btn.Hovered() && !disabled {
 				btn.Background(t.Pick(theme.Brand100, theme.Brand700))
 			}
@@ -253,7 +253,7 @@ func (s *State) cloudRow(c *ui.Context, t *theme.Theme, p panel.Settings, item v
 // cloudHint 是云备份未启用提示：glass-card bg-brand-50 dark:bg-brand-800 p-4 rounded-lg border border-brand-200
 // dark:border-brand-700，flex items-center gap-3，i-mdi-cloud-off-outline text-2xl text-brand-400。
 func cloudHint(c *ui.Context, t *theme.Theme) {
-	bg, border := t.GlassCard(t.Pick(theme.Brand50, theme.Brand800), t.Pick(theme.Brand200, theme.Brand700))
+	bg, border := t.GlassCard(t.Themed("cardBg", t.CardBg, t.Pick(theme.Brand50, theme.Brand800)), t.Themed("cardBorder", t.CardBorder, t.Pick(theme.Brand200, theme.Brand700)))
 	ui.Row(c.Key("cloud-hint")).FillWidth().Padding(16).Radius(8).Gap(12).AlignItems(ui.Center).
 		Background(bg).Border(t.HL, border).Children(func() {
 		components.Icon(c, "cloud-off-outline", 24, theme.Brand400)
