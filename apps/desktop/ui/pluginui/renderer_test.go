@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/theme"
@@ -440,4 +441,74 @@ func TestRenderStackFullBleedWithCenteredMaxWidthAndNativeProps(t *testing.T) {
 		t.Fatalf("expected back button to align with body left edge (+8px pill pad): backX=%v bodyX=%v", backRect.X, bodyRect.X)
 	}
 }
+
+func TestScrollAreaNumericPaddingAndCanvasWheelPan(t *testing.T) {
+	e := &env.Env{MainWidth: 800}
+	mgr := New(e, HostCallbacks{})
+
+	inst := newInstance("inst-canvas", "kungal-detail", plugin.SlotGameDetailTab, "walkthrough", "g-1")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type:  "Row",
+		Key:   "wrap",
+		Props: map[string]any{"width": "full"},
+		Children: []*plugin.UINode{
+			{
+				Type:   "Stack",
+				Key:    "canvas",
+				Props:  map[string]any{"width": 300.0, "height": 200.0, "label": "flow-canvas"},
+				Events: map[string]string{"wheel": "on-wheel", "pan": "on-pan"},
+			},
+			{
+				Type:  "ScrollArea",
+				Key:   "inspector",
+				Props: map[string]any{"height": 200.0, "padding": 16.0, "gap": 10.0},
+				Children: []*plugin.UINode{
+					{Type: "Text", Props: map[string]any{"text": "详情内容", "label": "inspector-text"}},
+				},
+			},
+		},
+	}
+
+	var outerSB components.ScrollBar
+	tt := ui.NewTester(func(c *ui.Context) {
+		th := theme.New(true, 1)
+		components.ScrollArea(c, th, "outer-scroll", &outerSB, func(w ui.Element) {
+			w.Fill()
+		}, func(sc ui.Element) {
+			sc.Children(func() {
+				ui.Column(c).FillWidth().Gap(8).Children(func() {
+					mgr.RenderInstance(c, th, inst)
+					ui.Box(c).FillWidth().Height(600)
+				})
+			})
+		})
+	}, 600, 240)
+	tt.Frame()
+
+	// 验证 ScrollArea 数值 padding=16 生效（文本左边距相对右侧栏起点 >= 16）
+	canvasRect, ok := tt.Find("flow-canvas")
+	if !ok {
+		t.Fatalf("flow-canvas not found")
+	}
+	textRect, ok := tt.Find("inspector-text")
+	if !ok {
+		t.Fatalf("inspector-text not found")
+	}
+	leftPad := textRect.X - (canvasRect.X + canvasRect.W)
+	if leftPad < 15 || leftPad > 17 {
+		t.Fatalf("expected ScrollArea numeric padding=16, got leftPad=%v (canvasRight=%v textX=%v)", leftPad, canvasRect.X+canvasRect.W, textRect.X)
+	}
+	if textRect.Y < 15 || textRect.Y > 17 {
+		t.Fatalf("expected ScrollArea numeric top padding=16, got textY=%v", textRect.Y)
+	}
+
+	// 验证画布消费滚轮事件，不会穿透滚动外层页面
+	tt.Scroll(canvasRect.X+50, canvasRect.Y+50, 0, 80)
+	tt.Frame()
+	if outerSB.State.Y != 0 {
+		t.Fatalf("expected onWheel canvas to consume scroll event, but outerSB.State.Y=%v", outerSB.State.Y)
+	}
+}
+
 

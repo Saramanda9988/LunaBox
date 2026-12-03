@@ -217,6 +217,10 @@ export interface LayoutProps {
   disabled?: boolean;
   onPress?: () => void;
   onContextMenu?: () => void;
+  /** 滚轮与触控板捏合缩放事件（消费后阻止外层滚动容器跟随滚动） */
+  onWheel?: (ev: { dx: number; dy: number; precise?: boolean; scale?: number }) => void;
+  /** 左键按住拖拽平移增量（DIP） */
+  onPan?: (ev: { dx: number; dy: number }) => void;
 }
 
 export type ColumnProps = LayoutProps;

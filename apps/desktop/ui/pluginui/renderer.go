@@ -199,7 +199,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 
 	case "ScrollArea":
 		sb := m.getScrollBar(inst, key)
-		pad := mapSpacing(propStr(p, "padding"))
+		pad := propSpacing(p, "padding")
 		h := propFloat(p, "height")
 		autoBottom := propBool(p, "autoScrollBottom")
 		var outer ui.Element
@@ -218,7 +218,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 				sc.Padding(pad)
 			}
 			sc.Children(func() {
-				ui.Column(c).FillWidth().Gap(mapSpacing(propStr(p, "gap"))).Children(func() {
+				ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
 					for i, child := range n.Children {
 						m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
 					}
@@ -240,7 +240,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		return outer
 
 	case "Grid":
-		gap := mapSpacing(propStr(p, "gap"))
+		gap := propSpacing(p, "gap")
 		if gap == 0 {
 			gap = 12
 		}
@@ -952,6 +952,77 @@ func (m *Manager) applyLayoutProps(el ui.Element, t *theme.Theme, p map[string]a
 	if ctxID := events["contextMenu"]; ctxID != "" && !disabled && el.RightClicked() {
 		m.dispatch(inst, ctxID, nil)
 	}
+	wheelID := events["wheel"]
+	panID := events["pan"]
+	if !disabled && (wheelID != "" || panID != "") {
+		var panState *panDragState
+		if panID != "" {
+			panState = ui.Local(el, "pan-state", func() panDragState { return panDragState{} })
+			if panState.active {
+				el.Cursor(ui.CursorGrabbing)
+			} else {
+				el.Cursor(ui.CursorGrab)
+			}
+		}
+		el.HandleInput(func(ev ui.InputEvent) bool {
+			if wheelID != "" {
+				switch ev.Kind {
+				case ui.InputScroll:
+					if ev.DX != 0 || ev.DY != 0 {
+						m.dispatch(inst, wheelID, map[string]any{
+							"dx":      ev.DX,
+							"dy":      ev.DY,
+							"precise": ev.Precise,
+						})
+						return true
+					}
+				case ui.InputZoom:
+					if ev.Scale != 0 {
+						m.dispatch(inst, wheelID, map[string]any{
+							"dx":    float32(0),
+							"dy":    float32(0),
+							"scale": ev.Scale,
+						})
+						return true
+					}
+				}
+			}
+			if panState != nil {
+				switch ev.Kind {
+				case ui.InputPointerDown:
+					if ev.Button == 0 {
+						panState.active = true
+						panState.lastX = ev.X
+						panState.lastY = ev.Y
+						return true
+					}
+				case ui.InputPointerMove:
+					if panState.active {
+						dx := ev.X - panState.lastX
+						dy := ev.Y - panState.lastY
+						if dx != 0 || dy != 0 {
+							panState.lastX = ev.X
+							panState.lastY = ev.Y
+							m.dispatch(inst, panID, map[string]any{"dx": dx, "dy": dy})
+						}
+						return true
+					}
+				case ui.InputPointerUp:
+					if panState.active {
+						panState.active = false
+						return true
+					}
+				}
+			}
+			return false
+		})
+	}
+}
+
+type panDragState struct {
+	active bool
+	lastX  float32
+	lastY  float32
 }
 
 func applyPaddingProps(el ui.Element, p map[string]any) {
