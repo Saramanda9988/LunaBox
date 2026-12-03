@@ -2,6 +2,7 @@ package api
 
 import (
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/launcher"
 )
 
 // PluginService 是界面调用插件系统的后端接口（不暴露 moejs）。
@@ -25,6 +26,7 @@ type PluginService interface {
 
 	// Started 报告启动时启用的插件是否已全部加载（之前读到的主题覆盖还不完整）。
 	Started() bool
+	LaunchRunners(goos string) []launcher.RunnerMeta
 	Slots(slotName string) []plugin.SlotRegistration
 	ThemeOverrides() []plugin.ThemeOverride
 	Fonts() []plugin.FontRegistration

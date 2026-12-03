@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/launcher"
 	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
@@ -18,6 +19,8 @@ type stubPluginService struct {
 	devPaths []string
 	slots    []plugin.SlotRegistration
 }
+
+func (s *stubPluginService) LaunchRunners(string) []launcher.RunnerMeta { return nil }
 
 func (s *stubPluginService) List() []plugin.PluginInfo                  { return s.list }
 func (s *stubPluginService) DevPaths() []string                         { return s.devPaths }

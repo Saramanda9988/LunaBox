@@ -6,6 +6,7 @@
 package launch
 
 import (
+	"cmp"
 	"regexp"
 	"strings"
 
@@ -13,7 +14,9 @@ import (
 
 	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
+	"lunabox/backend/plugin"
 	"lunabox/backend/service"
+	"lunabox/backend/service/launcher"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/components/panel"
@@ -50,6 +53,10 @@ type State struct {
 	toolsKey     string
 	toolsSeq     int
 	opening      string // openingCompatibilityAction
+
+	compatWhenKey string
+	compatWhenSeq int
+	compatWhen    map[string]bool
 
 	process processModal // ProcessSelectModal（原版由详情页持有）
 }
@@ -205,6 +212,24 @@ func (h *handlers) edit(fn func(g *models.Game)) {
 
 func (h *handlers) linux() bool { return h.l.goos == "linux" }
 
+func (h *handlers) pluginRunners() []launcher.RunnerMeta {
+	if h.p.Env == nil || h.p.Env.Svc == nil || h.p.Env.Svc.Plugin == nil || !h.l.SupportsWine() {
+		return nil
+	}
+	return h.p.Env.Svc.Plugin.LaunchRunners(h.l.goos)
+}
+
+func (h *handlers) findPluginRunner(id string) (launcher.RunnerMeta, bool) {
+	if strings.HasPrefix(id, "plugin:") {
+		for _, runner := range h.pluginRunners() {
+			if runner.ID == id {
+				return runner, true
+			}
+		}
+	}
+	return launcher.RunnerMeta{}, false
+}
+
 // wineState 是 Wine / Proton 启动的派生值（面板里的 selectedWineRunner 等）。
 type wineState struct {
 	defaultsToSystem bool   // defaultsToSystemWineRunner：macOS，或 Linux 上的 Windows 可执行程序
@@ -227,17 +252,26 @@ func (h *handlers) wine() wineState {
 	w.proton = isProtonRunner(w.runner)
 	if w.runner != "crossover" {
 		w.prefix = g.WinePrefix
-		if cfg := h.p.Env.Config(); w.prefix == "" && cfg != nil {
-			w.prefix = cfg.WinePrefix
+		if w.prefix == "" && !strings.HasPrefix(w.runner, "plugin:") {
+			if cfg := h.p.Env.Config(); cfg != nil {
+				w.prefix = cfg.WinePrefix
+			}
 		}
 	}
 	return w
 }
 
-// shouldLoadTools 对应 shouldLoadCompatibilityTools：Linux 上 Steam 启动或选了兼容层时读取快捷工具。
+// shouldLoadTools 对应 shouldLoadCompatibilityTools：Linux 上 Steam 启动或选了内置 Wine / Proton 兼容层时读取快捷工具。
 func (h *handlers) shouldLoadTools() bool {
+	if !h.linux() {
+		return false
+	}
 	g := h.p.Game
-	return h.linux() && (h.l.EffectiveMode(g.LaunchMode, g) == enums.LaunchModeSteam || h.wine().runner != "")
+	if h.l.EffectiveMode(g.LaunchMode, g) == enums.LaunchModeSteam {
+		return true
+	}
+	runner := h.wine().runner
+	return runner != "" && !strings.HasPrefix(runner, "plugin:")
 }
 
 // effects 对应面板的 useEffect：依赖变化时（重新）读取 Steam 兼容工具、本机 Proton 与快捷工具；Linux 上把
@@ -477,9 +511,79 @@ func (h *handlers) compatCard(c *ui.Context, t *theme.Theme, showSteam, showWine
 		}
 		if showWine {
 			h.wineConfig(c, t)
+			h.compatSlots(c, t)
 		}
 		if linux && h.shouldLoadTools() {
 			h.quickTools(c, t)
+		}
+	})
+}
+
+func (h *handlers) compatSlots(c *ui.Context, t *theme.Theme) {
+	if h.p.Plugins == nil || h.p.Env == nil || h.p.Env.Svc == nil || h.p.Env.Svc.Plugin == nil {
+		return
+	}
+	svc, g := h.p.Env.Svc.Plugin, h.p.Game
+	slots := svc.Slots(plugin.SlotGameLaunchCompat)
+	if len(slots) == 0 {
+		h.s.compatWhenKey, h.s.compatWhen = "", nil
+		return
+	}
+	runner := h.wine().runner
+	props := map[string]any{"gameId": g.ID, "game": g, "runner": runner, "goos": h.l.goos}
+	h.syncCompatSlotWhen(slots, props, runner)
+	for _, slot := range slots {
+		if !slot.HasRender {
+			continue
+		}
+		if slot.HasWhen && !h.s.compatWhen[slot.PluginID+"::"+slot.ID] {
+			continue
+		}
+		ui.Column(c.Key("compat-" + slot.PluginID + "-" + slot.ID)).FillWidth().Gap(12).Children(func() {
+			if slot.Title != "" {
+				components.Text(c, slot.Title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
+			}
+			h.p.Plugins.RenderSlot(c, t, plugin.SlotGameLaunchCompat, slot.PluginID, slot.ID, g.ID, props)
+		})
+	}
+}
+
+// syncCompatSlotWhen 在后台线程异步评估 game.launch.compat 的 when 条件，避免在 UI 渲染帧里同步阻塞等待 JS。
+func (h *handlers) syncCompatSlotWhen(slots []plugin.SlotRegistration, props map[string]any, runner string) {
+	var parts []string
+	var whenSlots []plugin.SlotRegistration
+	for _, slot := range slots {
+		if slot.HasRender && slot.HasWhen {
+			whenSlots = append(whenSlots, slot)
+			parts = append(parts, slot.PluginID+"::"+slot.ID)
+		}
+	}
+	if len(whenSlots) == 0 {
+		h.s.compatWhenKey, h.s.compatWhen = "", nil
+		return
+	}
+	g, s, e := h.p.Game, h.s, h.p.Env
+	key := strings.Join(append([]string{g.ID, g.Path, runner, h.l.goos}, parts...), "\x00")
+	if key == s.compatWhenKey {
+		return
+	}
+	s.compatWhenKey = key
+	s.compatWhenSeq++
+	seq := s.compatWhenSeq
+	id := g.ID
+	svc := e.Svc.Plugin
+	gameCopy := *g
+	evalProps := map[string]any{"gameId": gameCopy.ID, "game": &gameCopy, "runner": runner, "goos": h.l.goos}
+	e.Async(func() func() {
+		res := make(map[string]bool, len(whenSlots))
+		for _, slot := range whenSlots {
+			res[slot.PluginID+"::"+slot.ID] = svc.CheckActionWhen(slot.PluginID, plugin.SlotGameLaunchCompat, slot.ID, evalProps)
+		}
+		return func() {
+			if !h.current(id) || s.compatWhenSeq != seq {
+				return
+			}
+			s.compatWhen = res
 		}
 	})
 }
@@ -659,6 +763,14 @@ func (h *handlers) wineRunnerOptions(w wineState) []better.SelectOption {
 			opts = append(opts, better.SelectOption{Value: w.runner, Label: w.runner})
 		}
 	}
+	found := false
+	for _, r := range h.pluginRunners() {
+		opts = append(opts, better.SelectOption{Value: r.ID, Label: r.Name})
+		found = found || r.ID == w.runner
+	}
+	if h.l.SupportsWine() && !found && strings.HasPrefix(w.runner, "plugin:") {
+		opts = append(opts, better.SelectOption{Value: w.runner, Label: locales.GameLaunchWineRunnerPluginUnavailable(w.runner)})
+	}
 	return opts
 }
 
@@ -667,6 +779,8 @@ func (h *handlers) wineRunnerOptions(w wineState) []better.SelectOption {
 // 原版 GetLocalProtonTools 失败时的 localProtonToolsError 这里没有：服务方法不返回错误。
 func (h *handlers) wineConfig(c *ui.Context, t *theme.Theme) {
 	g, w := h.p.Game, h.wine()
+	pluginRunner, isPlugin := h.findPluginRunner(w.runner)
+	isMissingPlugin := strings.HasPrefix(w.runner, "plugin:") && !isPlugin
 	ui.Column(c.Key("wine-runner")).Gap(8).Children(func() {
 		fieldLabel(c, t, locales.GameLaunchCompatibilityEngine(), 0)
 		better.Select(c, t, "select", better.SelectProps{
@@ -682,38 +796,58 @@ func (h *handlers) wineConfig(c *ui.Context, t *theme.Theme) {
 			},
 		})
 		hint := locales.GameLaunchWineRunnerHint()
-		if w.proton {
+		switch {
+		case isPlugin && pluginRunner.Description != "":
+			hint = pluginRunner.Description
+		case isMissingPlugin:
+			hint = locales.GameLaunchWineRunnerPluginUnavailableHint()
+		case w.proton:
 			hint = locales.GameLaunchWineRunnerProtonHint()
 		}
 		components.Text(c, hint, theme.TextXS, theme.WeightNormal, t.TextMuted)
 	})
-	if w.runner == "" {
+	if w.runner == "" || isMissingPlugin {
 		return
 	}
 
-	ui.Column(c.Key("wine-args")).Gap(8).Children(func() {
-		fieldLabel(c, t, locales.GameLaunchWineArgs(), 0)
-		v := g.WineArgs
-		if better.Input(c, t, "input", &v, better.InputProps{Placeholder: locales.GameLaunchWineArgsPlaceholder()}).Font(monoFont).Changed() {
-			h.edit(func(pg *models.Game) { pg.WineArgs = v })
-		}
-		presets := localeLaunchOptionPresets
-		if w.proton {
-			presets = steamLaunchOptionPresets
-		}
-		ui.Row(c).Wrap().GapX(8).GapY(8).Children(func() {
-			for _, preset := range presets {
-				better.Button(c, t, "preset-"+preset.key, better.ButtonProps{
-					Variant: better.ButtonGhost, Size: better.ButtonSM, Icon: "plus-circle-outline",
-					Label: locales.Key("gameLaunch.steamLaunchOptionsPresets." + preset.key),
-				}).OnClick(func() { h.edit(func(pg *models.Game) { pg.WineArgs = preset.value }) })
+	if !isPlugin || pluginRunner.SupportsArgs {
+		ui.Column(c.Key("wine-args")).Gap(8).Children(func() {
+			label, placeholder := locales.GameLaunchWineArgs(), locales.GameLaunchWineArgsPlaceholder()
+			if isPlugin {
+				label, placeholder = locales.NativePluginRunnerArgs(), ""
 			}
+			fieldLabel(c, t, label, 0)
+			v := g.WineArgs
+			if better.Input(c, t, "input", &v, better.InputProps{Placeholder: placeholder}).Font(monoFont).Changed() {
+				h.edit(func(pg *models.Game) { pg.WineArgs = v })
+			}
+			if isPlugin {
+				components.Text(c, locales.NativePluginRunnerArgsHint(), textXSRelax, theme.WeightNormal, t.TextMuted)
+				return
+			}
+			presets := localeLaunchOptionPresets
+			if w.proton {
+				presets = steamLaunchOptionPresets
+			}
+			ui.Row(c).Wrap().GapX(8).GapY(8).Children(func() {
+				for _, preset := range presets {
+					better.Button(c, t, "preset-"+preset.key, better.ButtonProps{
+						Variant: better.ButtonGhost, Size: better.ButtonSM, Icon: "plus-circle-outline",
+						Label: locales.Key("gameLaunch.steamLaunchOptionsPresets." + preset.key),
+					}).OnClick(func() { h.edit(func(pg *models.Game) { pg.WineArgs = preset.value }) })
+				}
+			})
+			components.Text(c, locales.GameLaunchWineArgsHint(), textXSRelax, theme.WeightNormal, t.TextMuted)
 		})
-		components.Text(c, locales.GameLaunchWineArgsHint(), textXSRelax, theme.WeightNormal, t.TextMuted)
-	})
+	}
 
+	if isPlugin && !pluginRunner.SupportsPrefix {
+		return
+	}
 	label, placeholder, hint := locales.GameLaunchWinePrefix(), locales.GameLaunchWinePrefixPlaceholder(), locales.GameLaunchWinePrefixHint()
 	switch {
+	case isPlugin:
+		label, placeholder, hint = cmp.Or(pluginRunner.PrefixLabel, label), "", cmp.Or(pluginRunner.PrefixHint, hint)
 	case w.runner == "crossover":
 		label, placeholder, hint = locales.GameLaunchCrossoverBottle(), locales.GameLaunchCrossoverBottlePlaceholder(), locales.GameLaunchCrossoverBottleHint()
 	case w.proton:
@@ -862,13 +996,13 @@ func (h *handlers) toolRow(c *ui.Context, t *theme.Theme, key, name, desc, missi
 }
 
 // launchModeChange 对应 handleDefaultLaunchModeChange：Steam 要先确认 Steam 关联，其余直接改游戏；改成兼容层启动时
-// 兼容层取 CrossOver（已经是）或系统 Wine。
+// 保留原有的 CrossOver 或插件运行器，其他情况使用系统 Wine。
 func (h *handlers) launchModeChange(c *ui.Context, mode enums.LaunchMode) {
 	g := h.p.Game
 	if mode != enums.LaunchModeSteam {
 		h.edit(func(pg *models.Game) {
 			pg.LaunchMode = mode
-			if mode == enums.LaunchModeCompatibility && pg.WineRunner != "crossover" {
+			if mode == enums.LaunchModeCompatibility && pg.WineRunner != "crossover" && !strings.HasPrefix(pg.WineRunner, "plugin:") {
 				pg.WineRunner = "system"
 			}
 		})

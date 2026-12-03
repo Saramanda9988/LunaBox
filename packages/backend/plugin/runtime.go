@@ -511,10 +511,10 @@ func (p *Plugin) shutdownRuntime() {
 		p.nodeAPI.Close()
 		p.nodeAPI = nil
 	}
+	// Pending calls may still interrupt the loop when their context is cancelled.
 	if p.loop != nil {
 		p.loop.Terminate()
 		_ = p.loop.Stop()
-		p.loop = nil
 	}
 }
 
@@ -768,6 +768,7 @@ func (p *Plugin) buildContextObject(rt *moejs.Runtime) (moejs.Value, error) {
 		"games":      p.buildGamesAPI(),
 		"categories": p.buildCategoriesAPI(),
 		"metadata":   p.buildMetadataAPI(),
+		"launchers":  p.buildLaunchersAPI(),
 		"downloads":  p.buildDownloadsAPI(),
 		"import":     p.buildImportAPI(),
 		"theme":      p.buildThemeAPI(),

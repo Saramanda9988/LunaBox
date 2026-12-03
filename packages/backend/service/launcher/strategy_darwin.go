@@ -34,7 +34,29 @@ func supportsPlatformSteamLaunch(_ *models.Game) bool {
 	return true
 }
 
-func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig) (LauncherStrategy, error) {
+func builtinCompatibilityRunners() []CompatibilityRunner {
+	return []CompatibilityRunner{wineSystemRunner{}, wineCrossoverRunner{}}
+}
+
+type wineSystemRunner struct{}
+
+func (wineSystemRunner) Meta() RunnerMeta     { return builtinWineMeta(wineRunnerSystem, "Wine", "darwin") }
+func (wineSystemRunner) Match(id string) bool { return id == wineRunnerSystem }
+func (wineSystemRunner) Strategy(_ string, cfg *appconf.AppConfig) LauncherStrategy {
+	return wineSystemStrategy{cfg: cfg}
+}
+
+type wineCrossoverRunner struct{}
+
+func (wineCrossoverRunner) Meta() RunnerMeta {
+	return builtinWineMeta(wineRunnerCrossover, "CrossOver", "darwin")
+}
+func (wineCrossoverRunner) Match(id string) bool { return id == wineRunnerCrossover }
+func (wineCrossoverRunner) Strategy(_ string, cfg *appconf.AppConfig) LauncherStrategy {
+	return wineCrossoverStrategy{cfg: cfg}
+}
+
+func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig, runners RunnerRegistry) (LauncherStrategy, error) {
 	if ShouldUseSteamLaunch(game, opts) {
 		return steamDarwinStrategy{}, nil
 	}
@@ -49,20 +71,23 @@ func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *
 	}
 
 	if useCompatibility {
-		if ext != ".exe" && ext != ".bat" {
-			return nil, newStrategyError("invalid-config", "launch_mode", "兼容层启动仅支持 Windows 可执行文件", fmt.Sprintf("path=%s", path))
-		}
-		wineRunner := EffectiveString(opts.WineRunner, game.WineRunner)
-		switch wineRunner {
-		case "":
+		runnerID := EffectiveString(opts.WineRunner, game.WineRunner)
+		if runnerID == "" {
 			return nil, newStrategyError("missing-config", "wine_runner", "请选择 Wine 或 CrossOver 启动器", fmt.Sprintf("path=%s", path))
-		case wineRunnerCrossover:
-			return wineCrossoverStrategy{cfg: cfg}, nil
-		case wineRunnerSystem:
-			return wineSystemStrategy{cfg: cfg}, nil
-		default:
-			return nil, newStrategyError("invalid-config", "wine_runner", "未知的兼容层启动器类型", fmt.Sprintf("wine_runner=%s", wineRunner))
 		}
+		runner, ok := ResolveCompatibilityRunner("darwin", runnerID, runners)
+		if !ok {
+			return nil, newStrategyError("invalid-config", "wine_runner", "未知的兼容层启动器类型", fmt.Sprintf("wine_runner=%s", runnerID))
+		}
+		meta := runner.Meta()
+		if !meta.SupportsExtension(ext) {
+			message := "兼容层启动仅支持 Windows 可执行文件"
+			if len(meta.Extensions) > 0 {
+				message = fmt.Sprintf("%s 支持的扩展名为 %s", meta.Name, strings.Join(meta.Extensions, ", "))
+			}
+			return nil, newStrategyError("invalid-config", "launch_mode", message, fmt.Sprintf("path=%s", path))
+		}
+		return runner.Strategy(runnerID, cfg), nil
 	}
 
 	if ext == ".app" {

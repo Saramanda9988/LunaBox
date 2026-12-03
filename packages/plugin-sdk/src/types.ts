@@ -709,6 +709,53 @@ export interface InterceptCancel {
 export type LaunchPrepareResult = { options?: LaunchOptions } | InterceptCancel | undefined;
 export type LaunchPlanResult = { plan?: Partial<LaunchPlan> } | InterceptCancel | undefined;
 
+export type RunnerPlatform = 'darwin' | 'linux';
+export type RunnerTracking = 'launcher' | 'process-tree' | 'wine';
+
+export interface LaunchRunnerPlan {
+  /** 要启动的兼容层/运行时可执行文件绝对路径 */
+  file: string;
+  /** 命令行参数 */
+  args?: string[];
+  /** 工作目录（省略时默认为游戏可执行文件所在目录） */
+  dir?: string;
+  /** 追加的环境变量 */
+  env?: Record<string, string>;
+  /** 进程监控与灵动岛显示名（省略时默认取游戏可执行文件名） */
+  displayName?: string;
+  /** 兼容 snake_case 字段 */
+  display_name?: string;
+}
+
+export type LaunchRunnerPlanResult = LaunchRunnerPlan | InterceptCancel;
+
+export interface LaunchRunnerDefinition {
+  /** 插件内唯一 ID，宿主注册后的全局 ID 为 `plugin:<pluginId>/<id>` */
+  id: string;
+  /** 下拉框显示的运行器名称 */
+  name: LocalizedString;
+  /** 选中该运行器时展示在下拉框下方的说明文字 */
+  description?: LocalizedString;
+  /** 支持的桌面平台，仅限 `'darwin'` / `'linux'`；省略时默认两者都支持 */
+  platforms?: RunnerPlatform[];
+  /** 支持的可执行文件扩展名（如 `['.exe', '.bat']`），省略时默认 `['.exe', '.bat']` */
+  extensions?: string[];
+  /** 是否在启动配置卡片显示“启动参数”输入框（默认 true） */
+  supportsArgs?: boolean;
+  /** 是否在启动配置卡片显示容器/Prefix 路径输入框（默认 false） */
+  supportsPrefix?: boolean;
+  /** 自定义容器/Prefix 输入框标题（supportsPrefix 为 true 时生效） */
+  prefixLabel?: LocalizedString;
+  /** 自定义容器/Prefix 输入框提示文案（supportsPrefix 为 true 时生效） */
+  prefixHint?: LocalizedString;
+  /** 进程监控与活跃计时策略，默认 `'launcher'` */
+  tracking?: RunnerTracking;
+  /** `plan()` 执行超时（毫秒，默认 10000，最多 600000） */
+  timeout?: number;
+  /** 生成最终启动计划；支持异步（例如弹窗或首次检查依赖），可返回 `{ cancel: true, reason }` 取消启动 */
+  plan(payload: { game: Game; options: LaunchOptions }): LaunchRunnerPlanResult | Promise<LaunchRunnerPlanResult>;
+}
+
 export interface TagItem {
   name: string;
   source?: string;
@@ -1022,10 +1069,25 @@ export type SlotName =
   | 'game.detail.hero'
   | 'game.detail.header'
   | 'game.detail.aside'
+  | 'game.launch.compat'
   | 'game.actions'
   | 'downloads.header'
   | 'app.decoration'
   | 'settings.section';
+
+export interface LaunchCompatSlotProps {
+  gameId: string;
+  game: Game;
+  runner: string;
+  goos: 'darwin' | 'linux' | string;
+}
+
+export interface LaunchCompatSlotDef {
+  id: string;
+  title?: string;
+  when?(props: LaunchCompatSlotProps): boolean;
+  render(props: LaunchCompatSlotProps): VNode;
+}
 
 export interface SlotDef {
   id: string;
@@ -1208,6 +1270,10 @@ export interface Context {
       save(review: GameReview): Promise<GameReview>;
     };
   };
+  launchers: {
+    /** 注册兼容层运行器（macOS / Linux，与内置 Wine / CrossOver / Proton 平级），卸载时自动撤销 */
+    register(def: LaunchRunnerDefinition): Disposer;
+  };
   categories: {
     list(): Promise<Category[]>;
     get(id: string): Promise<Category>;
@@ -1274,7 +1340,8 @@ export interface Context {
    */
   on<K extends keyof EventMap>(event: K, listener: EventMap[K], opts?: { prepend?: boolean; timeout?: number }): Disposer;
   ui: {
-    slot(name: SlotName, def: SlotDef | DecorationOptions): Disposer;
+    slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer;
+    slot(name: Exclude<SlotName, 'game.launch.compat'>, def: SlotDef | DecorationOptions): Disposer;
     toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void;
     navigate(path: string, params?: Record<string, unknown>): void;
     openDrawer(id: string, props?: Record<string, unknown>): void;

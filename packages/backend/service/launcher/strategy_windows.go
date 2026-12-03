@@ -29,7 +29,9 @@ func supportsPlatformSteamLaunch(_ *models.Game) bool {
 	return true
 }
 
-func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig) (LauncherStrategy, error) {
+func builtinCompatibilityRunners() []CompatibilityRunner { return nil }
+
+func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig, _ RunnerRegistry) (LauncherStrategy, error) {
 	if ShouldUseSteamLaunch(game, opts) {
 		return steamWindowsStrategy{}, nil
 	}

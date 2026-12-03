@@ -12,6 +12,8 @@ func supportsPlatformSteamLaunch(_ *models.Game) bool {
 	return false
 }
 
-func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig) (LauncherStrategy, error) {
+func builtinCompatibilityRunners() []CompatibilityRunner { return nil }
+
+func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig, _ RunnerRegistry) (LauncherStrategy, error) {
 	return nil, fmt.Errorf("launcher strategies are only supported on Windows, macOS and Linux")
 }
