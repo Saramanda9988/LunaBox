@@ -43,7 +43,7 @@ func TestMaximisationEventsUpdateTopBarBeforeProperty(t *testing.T) {
 	w := &delayedMaximisation{}
 	tt := ui.NewTester(func(c *ui.Context) {
 		bar.TopBar(c, theme.New(false, 1), bar.TopBarProps{Maximised: a.maximised})
-	}, 400, 28)
+	}, 400, env.TopbarHeight)
 	var refreshed []bool
 	a.trackMaximisation(w, func() {
 		refreshed = append(refreshed, a.maximised)

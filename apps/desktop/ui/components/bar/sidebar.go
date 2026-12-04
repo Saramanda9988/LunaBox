@@ -2,6 +2,7 @@ package bar
 
 import (
 	"log"
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -33,8 +34,9 @@ type Sidebar struct {
 	toggled     bool      // 刚切换，下一次构建时以 c.Now() 作为 fadeAt
 	width       float32   // 当前动画中的宽度
 
-	openWidth float32 // 展开时的宽度（sidebar_width），用户拖动右边缘调整
-	maxWidth  float32 // 当前窗口下展开宽度的上限
+	openWidth   float32 // 展开时的宽度（sidebar_width），用户拖动右边缘调整
+	closedWidth float32 // 收起时的宽度：默认 sidebarClosedWidth，macOS 隐藏顶栏时按红绿灯宽度对称撑开
+	maxWidth    float32 // 当前窗口下展开宽度的上限
 	resizing  bool    // 正在拖动右边缘
 	dragWidth float32 // 拖动中指针所在的宽度，不受上下限约束，拖出范围再拖回来时边缘仍跟着指针
 
@@ -74,9 +76,13 @@ func (s *Sidebar) Width() float32 {
 	return s.width
 }
 
-// target 是当前状态下侧边栏应有的宽度：收起时固定，展开时取用户调整的宽度（受当前窗口的上限约束）。
+// target 是当前状态下侧边栏应有的宽度：收起时取 closedWidth（默认 64，macOS 隐藏顶栏时按红绿灯对称撑开），
+// 展开时取用户调整的宽度（受当前窗口的上限约束）。
 func (s *Sidebar) target() float32 {
 	if !s.Open {
+		if s.closedWidth > sidebarClosedWidth {
+			return s.closedWidth
+		}
 		return sidebarClosedWidth
 	}
 	return s.clampWidth(s.openWidth)
@@ -150,15 +156,30 @@ func SideBar(c *ui.Context, t *theme.Theme, p SideBarProps) {
 		}
 	}
 
+	var tb ui.TitleBar
+	if t.TopbarHidden {
+		tb = c.TitleBar()
+	}
+	macInset := tb.Bottom > 0
+	if macInset {
+		s.closedWidth = trafficLightClosedWidth(tb)
+	} else {
+		s.closedWidth = sidebarClosedWidth
+	}
+
 	aside.Children(func() {
-		// 隐藏顶栏时，macOS 原生红绿灯留在窗口左上角（全屏时 c.TitleBar() 自动归零），侧边栏顶部按其高度下移避让。
-		if t.TopbarHidden {
-			if tb := c.TitleBar(); tb.Bottom > 0 {
-				ui.Box(c.Key("traffic-light-space")).Height(max(tb.Height, tb.Bottom)).Shrink(0).DragWindow()
-			}
+		if macInset {
+			ui.Box(c.Key("traffic-light-space")).Height(max(tb.Height, tb.Bottom)).Shrink(0).DragWindow()
 		}
-		sidebarHeader(c, t, s, reveal)
-		ui.Column(c).Grow(1).Padding(16, 8).Gap(8).Children(func() {
+		headerH := float32(64)
+		navPadTop := float32(16)
+		if macInset {
+			headerH, navPadTop = 48, 12
+		}
+		sidebarHeader(c, t, s, reveal, headerH)
+		// 收起态宽度大于 64px（macOS 隐藏顶栏）时增大导航列左右内边距，使 48px 图标按钮在收起栏内水平居中。
+		navPadX := float32(8) + max(0, s.closedWidth-sidebarClosedWidth)/2*(1-reveal)
+		ui.Column(c).Grow(1).Padding(navPadTop, navPadX, 16, navPadX).Gap(8).Children(func() {
 			for _, item := range navItems {
 				navLink(c, t, p.Router, item, reveal)
 			}
@@ -226,8 +247,18 @@ func sidebarResizer(c *ui.Context, p SideBarProps) {
 	}
 }
 
-func sidebarHeader(c *ui.Context, t *theme.Theme, s *Sidebar, reveal float32) {
-	header := ui.Row(c).Height(64).PaddingX(12).Shrink(0)
+// trafficLightClosedWidth 计算 macOS 隐藏顶栏时侧边栏收起态的最小宽度：
+// 红绿灯左上边距相等（tb.Height - tb.Bottom，已由框架按 zoom 换算），右侧留同等宽度让三枚圆点水平居中、不戳出侧边栏边界。
+func trafficLightClosedWidth(tb ui.TitleBar) float32 {
+	if tb.Left <= 0 {
+		return sidebarClosedWidth
+	}
+	symPad := max(float32(0), tb.Height-tb.Bottom)
+	return max(float32(sidebarClosedWidth), float32(math.Ceil(float64(tb.Left+symPad))))
+}
+
+func sidebarHeader(c *ui.Context, t *theme.Theme, s *Sidebar, reveal, height float32) {
+	header := ui.Row(c).Height(height).PaddingX(12).Shrink(0)
 	if t.TopbarHidden {
 		header.DragWindow()
 	}
