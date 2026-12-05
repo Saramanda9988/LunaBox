@@ -10,6 +10,7 @@ on:
 
 env:
   LUNABOX_UPDATE_SERVICE_URL: ${{ vars.UPDATE_PUBLIC_BASE_URL }}
+  LUNABOX_UPDATE_SIGNING_PUBLIC_KEY: ${{ vars.LUNABOX_UPDATE_SIGNING_PUBLIC_KEY }}
 
 jobs:
   prepare-release:
@@ -509,7 +510,7 @@ jobs:
           mkdir -p "$mount_dir"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "$artifact" >/dev/null
           trap 'hdiutil detach "$mount_dir" >/dev/null || true' EXIT
-          for path in LunaBox.app/Contents/MacOS/LunaBox LunaBox.app/Contents/Resources/bin/lunacli LunaBox.app/Contents/Resources/bin/7zz; do
+          for path in LunaBox.app/Contents/MacOS/LunaBox LunaBox.app/Contents/Resources/bin/LunaBoxUpdater LunaBox.app/Contents/Resources/bin/lunacli LunaBox.app/Contents/Resources/bin/7zz; do
             if [[ ! -x "$mount_dir/$path" ]]; then
               echo "DMG is missing executable $path." >&2
               exit 1
@@ -518,6 +519,13 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$mount_dir/LunaBox.app/Contents/Info.plist")" = 'io.github.saramanda9988.lunabox'
           test -L "$mount_dir/Applications"
           codesign --verify --deep --strict "$mount_dir/LunaBox.app"
+
+      - name: Upload macOS update runtime input
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-runtime-${{ needs.prepare-release.outputs.version }}-darwin-${{ matrix.arch }}-installer
+          path: apps/desktop/build/release/LunaBox-${{ needs.prepare-release.outputs.version }}-macos-${{ matrix.arch }}/LunaBox.app/
+          if-no-files-found: error
 
       - name: Upload DMG
         uses: actions/upload-artifact@v4
@@ -715,6 +723,7 @@ jobs:
               --recursive \
               --exclude "*" \
               --include "LunaBox-${PREVIOUS_VERSION}-windows-*-LunaBox.exe.zst" \
+              --include "LunaBox-${PREVIOUS_VERSION}-darwin-*-Contents_MacOS_LunaBox.zst" \
               --endpoint-url "$UPDATE_S3_ENDPOINT" || true
           fi
 
@@ -728,8 +737,10 @@ jobs:
           VERSION: ${{ steps.get_version.outputs.VERSION }}
           PREVIOUS_VERSION: ${{ steps.previous_release.outputs.version }}
           UPDATE_PUBLIC_BASE_URL: ${{ vars.UPDATE_PUBLIC_BASE_URL }}
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
         run: |
           test -n "$UPDATE_PUBLIC_BASE_URL"
+          test -n "$UPDATE_SIGNING_PRIVATE_KEY"
           ASSET_BASE_URL="${UPDATE_PUBLIC_BASE_URL%/}/v1/releases/${VERSION}/assets"
           ARGS=(
             --input-root "$GITHUB_WORKSPACE/update-runtime-artifacts"
@@ -738,6 +749,8 @@ jobs:
             --version "$VERSION"
             --asset-base-url "$ASSET_BASE_URL"
             --event-url "${UPDATE_PUBLIC_BASE_URL%/}/v1/events"
+            --platforms windows,darwin
+            --signing-key-env UPDATE_SIGNING_PRIVATE_KEY
           )
           if [ -n "$PREVIOUS_VERSION" ]; then
             ARGS+=(--previous-version "$PREVIOUS_VERSION")

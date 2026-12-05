@@ -22,7 +22,7 @@ func testUpdateInfo() *service.UpdateCheckResult {
 	}
 }
 
-// macOS、Linux：没有应用内更新，GitHub 与 Gitee 两个下载按钮打开下载页。
+// Linux：没有应用内更新，GitHub 与 Gitee 两个下载按钮打开下载页。
 func TestUpdateDialogManualDownload(t *testing.T) {
 	var st UpdateDialogState
 	info := testUpdateInfo()
@@ -31,7 +31,7 @@ func TestUpdateDialogManualDownload(t *testing.T) {
 	closed := 0
 	tt := ui.NewTester(func(c *ui.Context) {
 		UpdateDialog(c, th, "update", &st, UpdateDialogProps{
-			Info: info, Platform: "darwin",
+			Info: info, Platform: "linux",
 			OnSkip:  func(v string) { skipped = append(skipped, v) },
 			OnClose: func() { closed++ },
 		})
@@ -44,7 +44,7 @@ func TestUpdateDialogManualDownload(t *testing.T) {
 		}
 	}
 	if tt.HasText(locales.UpdateDialogUpdateNow()) {
-		t.Error("in-app update shown on macOS")
+		t.Error("in-app update shown on Linux")
 	}
 	if err := tt.Click(locales.UpdateDialogGiteeDownload()); err != nil {
 		t.Fatal(err)
@@ -63,6 +63,54 @@ func TestUpdateDialogManualDownload(t *testing.T) {
 	}
 	if tt.HasText(locales.UpdateDialogSkipVersion()) {
 		t.Error("dialog still shown after closing")
+	}
+}
+
+// macOS：有更新清单时显示应用内更新；失败或缺少清单时露出手动下载兜底按钮。
+func TestUpdateDialogMacOSInAppAndManualFallback(t *testing.T) {
+	var st UpdateDialogState
+	info := testUpdateInfo()
+	th := theme.New(true, 1)
+	var updates []string
+	tt := ui.NewTester(func(c *ui.Context) {
+		UpdateDialog(c, th, "update", &st, UpdateDialogProps{
+			Info:          info,
+			Platform:      "darwin",
+			OnInAppUpdate: func(u string) { updates = append(updates, u) },
+		})
+	}, 800, 800)
+	tt.Frame()
+	tt.Advance(400 * time.Millisecond)
+	if !tt.HasText(locales.UpdateDialogUpdateNow()) {
+		t.Fatalf("missing in-app update button on macOS: %q", tt.Texts())
+	}
+	if tt.HasText(locales.UpdateDialogGithubDownload()) {
+		t.Fatal("manual download should stay hidden before failure when manifest is present")
+	}
+	if err := tt.Click(locales.UpdateDialogUpdateNow()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Equal(updates, []string{"https://example.invalid/manifest.json"}) {
+		t.Fatalf("updates = %q", updates)
+	}
+
+	st.Error = "LunaBox.app is not writable"
+	tt.Frame()
+	for _, s := range []string{locales.UpdateDialogUpdateFailed(), locales.UpdateDialogManualFallback(), locales.UpdateDialogGithubDownload(), locales.UpdateDialogGiteeDownload()} {
+		if !tt.HasText(s) {
+			t.Errorf("missing fallback text %q in %q", s, tt.Texts())
+		}
+	}
+
+	st.Error = ""
+	info.UpdateManifestURL = ""
+	tt.Frame()
+	if tt.HasText(locales.UpdateDialogUpdateNow()) {
+		t.Fatal("in-app update button should hide without manifest URL")
+	}
+	if !tt.HasText(locales.UpdateDialogGithubDownload()) {
+		t.Fatal("manual download should show when manifest URL is absent")
 	}
 }
 

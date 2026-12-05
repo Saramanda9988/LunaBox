@@ -448,7 +448,7 @@ jobs:
           mkdir -p "$mount_dir"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount_dir" "$artifact" >/dev/null
           trap 'hdiutil detach "$mount_dir" >/dev/null || true' EXIT
-          for path in LunaBox.app/Contents/MacOS/LunaBox LunaBox.app/Contents/Resources/bin/lunacli LunaBox.app/Contents/Resources/bin/7zz; do
+          for path in LunaBox.app/Contents/MacOS/LunaBox LunaBox.app/Contents/Resources/bin/LunaBoxUpdater LunaBox.app/Contents/Resources/bin/lunacli LunaBox.app/Contents/Resources/bin/7zz; do
             if [[ ! -x "$mount_dir/$path" ]]; then
               echo "DMG is missing executable $path." >&2
               exit 1

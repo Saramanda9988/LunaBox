@@ -5,9 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -118,7 +116,7 @@ func Commit(task *Task) error {
 		}
 
 		stagedPath := localPath(stagingDir(task), entry.Path)
-		if err := copyFile(stagedPath, entry.SwapPath); err != nil {
+		if err := copyFileWithMode(stagedPath, entry.SwapPath, ManagedFileMode(entry.Path)); err != nil {
 			return rollbackOrError(task, journal, withFailureKind(FailureKindReplace, fmt.Errorf("stage replacement for %s: %w", entry.Path, err)))
 		}
 
@@ -154,6 +152,12 @@ func Commit(task *Task) error {
 	if err := updateInstallMetadata(task.BuildMode, task.TargetVersion); err != nil {
 		metadataWarning = fmt.Sprintf("files updated but install metadata failed: %v", err)
 	}
+	if err := finalizeCommittedTarget(task); err != nil {
+		if metadataWarning != "" {
+			metadataWarning += "; "
+		}
+		metadataWarning += fmt.Sprintf("finalize target warning: %v", err)
+	}
 	cleanupTransaction(journal)
 	_ = os.Remove(journalPath)
 	cleanupPreparedFiles(task)
@@ -183,16 +187,10 @@ func Restart(task *Task) error {
 	if task == nil {
 		return fmt.Errorf("update task is nil")
 	}
-	restartPath := localPath(task.AppDir, task.RestartPath)
-	command := exec.Command(restartPath, task.RestartArgs...)
-	command.Dir = task.AppDir
-	if err := configureRestartCommand(command); err != nil {
+	if err := restartTarget(task); err != nil {
 		return withFailureKind(FailureKindRestart, err)
 	}
-	if err := command.Start(); err != nil {
-		return withFailureKind(FailureKindRestart, fmt.Errorf("restart LunaBox: %w", err))
-	}
-	return command.Process.Release()
+	return nil
 }
 
 type UpdateResult struct {
@@ -255,14 +253,14 @@ func newTransactionJournal(task *Task) (*transactionJournal, error) {
 		return nil
 	}
 	for _, file := range task.Files {
-		if !stringsEqualFold(file.Path, "LunaBox.exe") {
+		if !IsPrimaryExecutablePath(file.Path) {
 			if err := appendEntry(file); err != nil {
 				return nil, err
 			}
 		}
 	}
 	for _, file := range task.Files {
-		if stringsEqualFold(file.Path, "LunaBox.exe") {
+		if IsPrimaryExecutablePath(file.Path) {
 			if err := appendEntry(file); err != nil {
 				return nil, err
 			}
@@ -360,8 +358,4 @@ func validateRecoveryJournal(expected *transactionJournal, actual *transactionJo
 		}
 	}
 	return nil
-}
-
-func stringsEqualFold(a string, b string) bool {
-	return strings.EqualFold(a, b)
 }

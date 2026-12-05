@@ -23,10 +23,122 @@ func TestNormalizeManagedPath(t *testing.T) {
 		t.Fatalf("unexpected normalized path: %s", valid)
 	}
 
-	for _, value := range []string{"../LunaBox.exe", "/LunaBox.exe", `C:\LunaBox.exe`, "data/lunabox.db", "7z/../../lunabox.db"} {
+	for _, value := range []string{"../LunaBox.exe", "/LunaBox.exe", `C:\LunaBox.exe`, "data/lunabox.db", "7z/../../lunabox.db", "Contents/Resources/../../etc/passwd", "Contents/Resources/bad/dir.lproj/InfoPlist.strings", "Contents/MacOS/Other"} {
 		if _, err := NormalizeManagedPath(value); err == nil {
 			t.Errorf("expected path %q to be rejected", value)
 		}
+	}
+
+	for _, value := range []string{
+		"Contents/MacOS/LunaBox",
+		"Contents/Resources/bin/LunaBoxUpdater",
+		"Contents/Resources/bin/lunacli",
+		"Contents/Resources/bin/7zz",
+		"Contents/Info.plist",
+		"Contents/PkgInfo",
+		"Contents/_CodeSignature/CodeResources",
+		"Contents/Resources/AppIcon.icns",
+		"Contents/Resources/zh-Hans.lproj/InfoPlist.strings",
+		"Contents/Resources/en-US.lproj/InfoPlist.strings",
+	} {
+		got, err := NormalizeManagedPath(value)
+		if err != nil {
+			t.Fatalf("expected macOS managed path %q to be valid: %v", value, err)
+		}
+		if got != value {
+			t.Fatalf("unexpected normalized macOS path: got %q, want %q", got, value)
+		}
+	}
+}
+
+func TestManifestEd25519SignAndVerify(t *testing.T) {
+	t.Parallel()
+
+	pub, priv, err := GenerateSigningKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := ReleaseManifest{
+		SchemaVersion: ManifestSchemaVersion,
+		Version:       "2.2.0",
+		EventURL:      "https://updates.example.com/v1/events",
+		Channels: map[string]ReleaseChannel{
+			"darwin-arm64-installer": {
+				Files: []ReleaseFile{{
+					Path:          MacOSPrimaryExecutablePath,
+					InstallPolicy: InstallPolicyAlways,
+					TargetSHA256:  strings.Repeat("a", 64),
+					TargetSize:    1024,
+					Full: Artifact{
+						URL:         "https://updates.example.com/v1/releases/2.2.0/assets/main.zst",
+						Size:        512,
+						SHA256:      strings.Repeat("b", 64),
+						Compression: ArtifactCompressionZstd,
+					},
+				}},
+			},
+		},
+	}
+
+	if err := VerifyManifestSignature(&manifest, pub); err == nil {
+		t.Fatal("expected unsigned manifest to be rejected")
+	} else if FailureKindOf(err) != FailureKindSignature {
+		t.Fatalf("expected %s, got %s", FailureKindSignature, FailureKindOf(err))
+	}
+
+	sig, err := SignManifest(&manifest, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest.Signature = sig
+
+	if err := VerifyManifestSignature(&manifest, pub); err != nil {
+		t.Fatalf("expected valid signature, got %v", err)
+	}
+
+	// Tampering with any signed field invalidates the signature.
+	tampered := manifest
+	tampered.Version = "2.2.1"
+	if err := VerifyManifestSignature(&tampered, pub); err == nil {
+		t.Fatal("expected tampered manifest to fail verification")
+	}
+
+	otherPub, _, err := GenerateSigningKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyManifestSignature(&manifest, otherPub); err == nil {
+		t.Fatal("expected wrong public key to fail verification")
+	}
+}
+
+func TestTaskRejectsMixedPlatformPaths(t *testing.T) {
+	t.Parallel()
+
+	appDir := t.TempDir()
+	workDir := t.TempDir()
+	artifactPath := filepath.Join(workDir, "a.zst")
+	task := &Task{
+		SchemaVersion: TaskSchemaVersion,
+		TransactionID: "mixed-test",
+		TargetVersion: "2.2.0",
+		BuildMode:     "installer",
+		AppDir:        appDir,
+		WorkDir:       workDir,
+		WaitPID:       999999,
+		RestartPath:   MacOSPrimaryExecutablePath,
+		Files: []TaskFile{{
+			Path:           "LunaBox.exe",
+			Kind:           TaskFileKindFull,
+			ArtifactPath:   artifactPath,
+			ArtifactSize:   1,
+			ArtifactSHA256: strings.Repeat("1", 64),
+			TargetSHA256:   strings.Repeat("2", 64),
+			TargetSize:     1,
+		}},
+	}
+	if err := task.Validate(); err == nil || !strings.Contains(err.Error(), "macOS") {
+		t.Fatalf("expected mixed platform rejection, got %v", err)
 	}
 }
 

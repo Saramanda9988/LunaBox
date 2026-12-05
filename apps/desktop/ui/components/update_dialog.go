@@ -116,7 +116,7 @@ type UpdateDialogProps struct {
 	OnClose   func()                     // 淡出结束后调用
 	OnSkip    func(version string)
 	// OnInAppUpdate 对应 handleInAppUpdate 里的 DownloadAndApplyUpdate(update_manifest_url)，调用方一般交给
-	// UpdateDialogState.StartInAppUpdate。只在 Windows 且有更新清单时调用。
+	// UpdateDialogState.StartInAppUpdate。在 Windows 与 macOS 且有更新清单时调用。
 	OnInAppUpdate func(manifestURL string)
 }
 
@@ -156,8 +156,8 @@ func UpdateDialog(c *ui.Context, t *theme.Theme, key string, s *UpdateDialogStat
 	if platform == "" {
 		platform = runtime.GOOS
 	}
-	supportsInAppUpdate := platform == "windows"
-	usesManualUpdate := platform == "darwin" || platform == "linux"
+	supportsInAppUpdate := platform == "windows" || platform == "darwin"
+	usesManualUpdate := platform == "linux" || (supportsInAppUpdate && (info.UpdateManifestURL == "" || s.Error != ""))
 	showGitHub := usesManualUpdate && info.Downloads["github"] != ""
 	showGitee := usesManualUpdate && info.Downloads["gitee"] != ""
 

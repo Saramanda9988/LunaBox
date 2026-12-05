@@ -1,40 +1,45 @@
-# Windows 应用内更新
+# Windows 与 macOS 应用内更新
 
-LunaBox 使用独立的 `LunaBoxUpdater.exe` 完成伪应用内更新，不依赖 Velopack 的目录结构或运行时 SDK。便携版和安装版都保持现有平铺目录，数据路径不迁移；下载、重建和 journal 放在系统临时目录，不在便携版根目录新增更新工作目录。
+LunaBox 使用独立的更新器（Windows 为程序目录旁的 `LunaBoxUpdater.exe`，macOS 为 `LunaBox.app/Contents/Resources/bin/LunaBoxUpdater`）完成应用内增量更新，不依赖 Velopack 或 Sparkle 运行时 SDK。Windows 便携版/安装版与 macOS `.app` bundle 都保持现有目录布局，数据路径不迁移；下载、重建和 journal 放在系统临时目录，不在应用目录新增更新工作目录。
 
 更新器与资产生成器位于独立 Go module `packages/updater/`（桌面应用通过 `apps/desktop/go.mod` 中的 `replace` 引用）。LunaBox 侧的清单获取、下载和任务调度位于 `packages/backend/updateclient/`，`UpdateService` 只负责接口适配、进度事件与退出调度。
 
 ## 更新模型
 
 - LunaBox 继续负责版本检测、代理配置、下载进度和退出前同步。
-- `LunaBoxUpdater.exe prepare` 在 LunaBox 运行时重建并验证新文件，不修改应用目录。
-- `LunaBoxUpdater.exe commit` 等待 LunaBox 退出，再事务性替换发生变化的文件并重启应用。
-- 只为上一稳定版本的 `LunaBox.exe` 生成 Zstandard dictionary patch（`.zsdiff`）。源版本或源 SHA-256 不完全匹配时直接选择完整 `.zst`。
-- CLI、updater、7z 和 DuckDB 不做 patch；它们未变化时不下载，变化时使用各自的完整 `.zst`。
-- patch 重建或验证失败时，LunaBox 保持运行并下载 `LunaBox.exe` 的完整 `.zst` 后重新 prepare。
+- `LunaBoxUpdater prepare` 在 LunaBox 运行时重建并验证新文件，不修改应用目录。
+- `LunaBoxUpdater commit` 等待 LunaBox 退出，再事务性替换发生变化的文件并重启应用（macOS 通过 `open -n <LunaBox.app>` 重启，并在替换后刷新 bundle 时间戳与清理 `com.apple.quarantine`）。
+- 只为上一稳定版本的主二进制（Windows 的 `LunaBox.exe`、macOS 的 `Contents/MacOS/LunaBox`）生成 Zstandard dictionary patch（`.zsdiff`）。源版本或源 SHA-256 不完全匹配时直接选择完整 `.zst`（客户端在连续小版本之间也支持多跳 patch chain）。
+- CLI、updater、7z、DuckDB 以及 macOS bundle 内的资源文件不做 patch；它们未变化时不下载，变化时使用各自的完整 `.zst`。
+- patch 重建或验证失败时，LunaBox 保持运行并下载主二进制的完整 `.zst` 后重新 prepare。
 
-发布清单包含四个独立 channel：
+发布清单包含六个独立 channel：
 
 ```text
 windows-amd64-portable
 windows-amd64-installer
 windows-arm64-portable
 windows-arm64-installer
+darwin-amd64-installer
+darwin-arm64-installer
 ```
 
 ## 安全与失败处理
 
 - 清单和每个下载产物必须使用 HTTPS，并记录大小和 SHA-256。
+- 清单支持 **Ed25519 签名**（`ReleaseManifest.signature`，覆盖 domain-separated canonical manifest）。正式构建通过 `LUNABOX_UPDATE_SIGNING_PUBLIC_KEY` 注入公钥；macOS 强制要求验签通过（Windows 在注入公钥时也会验签），防止更新源/R2 凭据泄露时被投毒。
 - prepare 标记绑定完整 task；prepare 后修改路径、哈希、重启参数等都会使 commit 拒绝执行。
-- `LunaBox.exe`、`LunaBoxUpdater.exe` 和 `lunacli.exe` 在替换前通过 Windows Authenticode 校验。
-- updater 只允许修改代码内列出的运行时文件，拒绝绝对路径、目录穿越和任意数据文件。
-- 每次替换都有 journal 和备份。文件被 CLI/7z 等进程短暂锁定时会在 10 秒内重试，仍无法替换则按逆序回滚，但不会强杀用户进程；LunaBox 尚未退出时发生的验证/等待错误不会启动第二个实例，回滚本身失败时也不会冒险启动混合版本。
-- 安装版 commit 通过 UAC 提权，仅更新文件和卸载项中的 `DisplayVersion`，不会重建 NSIS uninstaller。
-- `duckdb.dll` 和 `7z.dll` 本身没有 LunaBox Authenticode 校验，其真实性依赖更新清单、S3 发布凭据和发布任务权限。自定义更新源的维护者需要承担同等的发布安全责任。
+- Windows 的 `LunaBox.exe`、`LunaBoxUpdater.exe` 和 `lunacli.exe` 在替换前通过 Windows Authenticode 校验。
+- macOS 在 `prepare` 阶段会将变更文件覆盖到临时克隆的 `LunaBox.app` 上，校验 `Info.plist` 的 `CFBundleIdentifier`（`io.github.saramanda9988.lunabox`）并通过 `codesign --verify --deep --strict` 整包校验，不通过则拒绝进入 `commit`。
+- macOS 在开始下载前会检查应用是否位于可写的 `.app` bundle 中，拒绝从 DMG（`/Volumes/`）或 `AppTranslocation` 直接执行自动更新；失败时弹窗会露出 GitHub/Gitee 手动下载兜底按钮。
+- updater 只允许修改代码内列出的受管路径（Windows 运行时文件与 macOS `Contents/` 下的已知受管文件），拒绝绝对路径、目录穿越和任意数据文件。
+- 每次替换都有 journal 和备份（主二进制最后一个替换）。文件被占用时会在 10 秒内重试，仍无法替换则按逆序回滚，不会强杀用户进程；LunaBox 尚未退出时发生的验证/等待错误不会启动第二个实例，回滚本身失败时也不会冒险启动混合版本。
+- Windows 安装版 commit 通过 UAC 提权，仅更新文件和卸载项中的 `DisplayVersion`，不会重建 NSIS uninstaller。
+- `duckdb.dll` 和 `7z.dll` 本身没有 Authenticode 签名，其真实性由已签名清单的 SHA-256 约束。
 
 ## 发布流程
 
-`apps/desktop/tools/release` 会把 updater 放入便携包和 NSIS 安装目录。SignPath 的 portable 和 installer-payload artifact configuration 必须同时签名：
+`apps/desktop/tools/release` 会把 updater 放入 Windows 便携包、NSIS 安装目录以及 macOS `LunaBox.app/Contents/Resources/bin/LunaBoxUpdater`（随后执行 `codesign --force --deep --sign -`）。SignPath 的 portable 和 installer-payload artifact configuration 必须同时签名：
 
 ```text
 LunaBox.exe
@@ -42,7 +47,20 @@ lunacli.exe
 LunaBoxUpdater.exe
 ```
 
-release workflow 会验证三者的 Authenticode 签名，收集每个 channel 的实际运行时文件，生成完整 `.zst` 和 JSON 清单。若能从 S3 取得上一稳定版的 `LunaBox.exe.zst`，还会调用官方 `zstd --patch-from` 生成 patch，并用 updater 自己的解码器重建、校验后再发布。
+release workflow 会验证 Windows 三者的 Authenticode 签名与 macOS `.app` 的 `codesign --verify --deep --strict`，收集各 channel 的实际运行时文件，生成完整 `.zst`、可选 `.zsdiff` 与 Ed25519 签名的 JSON 清单。若能从 S3 取得上一稳定版的 `LunaBox.exe.zst` 或 `Contents_MacOS_LunaBox.zst`，还会调用官方 `zstd --patch-from` 生成 patch，并用 updater 自己的解码器重建、校验后再发布。
+
+### Ed25519 更新签名密钥配置
+
+生成一对 Ed25519 更新签名密钥：
+
+```bash
+go -C packages/updater run ./cmd/lunabox-update-builder --keygen
+```
+
+将输出的两项配置到 GitHub Repository Settings → Secrets and variables → Actions：
+
+- **Variable** `LUNABOX_UPDATE_SIGNING_PUBLIC_KEY`：编译期注入客户端 `packages/backend/version.UpdateSigningPublicKey`。
+- **Secret** `UPDATE_SIGNING_PRIVATE_KEY`：仅在 `release.yml` 与 `update-test.yml` 生成 manifest 时用于签名。
 
 签名后的便携包和安装包发布到 GitHub Release。完整 `.zst`、可用的 `.zsdiff`、manifest 与版本信息发布到 S3。版本资产先上传，manifest 随后上传，channel 版本信息最后上传。
 
@@ -70,8 +88,9 @@ release workflow 会验证三者的 Authenticode 签名，收集每个 channel �
 
 每个测试版本的 version JSON 与更新资产保存在 S3，GitHub pre-release 只包含签名后的公开发行包。不要修改正式的 `sync/version.json`；关闭待测试客户端后，在其 `appconf.json` 中将 `update_check_url` 设置为 release notes 给出的测试地址：
 
-- 便携版：程序目录旁的 `appconf.json`
-- 安装版：`%APPDATA%\LunaBox\appconf.json`
+- Windows 便携版：程序目录旁的 `appconf.json`
+- Windows 安装版：`%APPDATA%\LunaBox\appconf.json`
+- macOS：`~/Library/Application Support/LunaBox/appconf.json`
 
 测试 JSON 已显式包含 `update_manifest_url`。测试结束后删除 `update_check_url` 或设为空字符串，即可恢复正式 Cloudflare/Netlify 更新源。
 
@@ -87,7 +106,8 @@ release workflow 会验证三者的 Authenticode 签名，收集每个 channel �
 | `UPDATE_S3_ENDPOINT` | S3 兼容 API 地址 |
 | `UPDATE_S3_BUCKET` | 更新资产 bucket |
 | `UPDATE_S3_REGION` | S3 region，R2 使用 `auto` |
+| `LUNABOX_UPDATE_SIGNING_PUBLIC_KEY` | 更新清单 Ed25519 公钥（base64），注入客户端用于验签 |
 
-发布任务还需要 `UPDATE_S3_ACCESS_KEY_ID` 与 `UPDATE_S3_SECRET_ACCESS_KEY` 两项 GitHub Secrets。
+发布任务还需要 `UPDATE_S3_ACCESS_KEY_ID`、`UPDATE_S3_SECRET_ACCESS_KEY` 与 `UPDATE_SIGNING_PRIVATE_KEY` 三项 GitHub Secrets。
 
 Windows、macOS 与 Linux 正式包会把 `UPDATE_PUBLIC_BASE_URL` 注入 `packages/backend/version.UpdateServiceURL`。客户端会优先请求 Worker 的 `/version.json`，原有 Pages 与 Netlify 地址继续作为备用来源。Worker 的 `/version.json` 与 `/v1/channels/stable` 读取同一个 R2 对象。

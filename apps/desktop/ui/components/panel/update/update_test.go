@@ -151,15 +151,15 @@ func TestNewVersionDialog(t *testing.T) {
 	if h.tt.HasText(locales.SettingsUpdateNewVersion() + " ") {
 		t.Error("hint shown while the dialog is open")
 	}
-	// Windows 是应用内更新，macOS、Linux 才有手动下载按钮。
-	if runtime.GOOS == "windows" {
+	// Windows 与 macOS 是应用内更新，Linux 才默认直接显示手动下载按钮。
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		if h.tt.HasText(locales.UpdateDialogGithubDownload()) {
-			t.Error("manual download shown on Windows")
+			t.Errorf("manual download shown before failure on %s", runtime.GOOS)
 		}
-		// 失败：显示错误，可以再试。
+		// 失败：显示错误，同时露出手动下载兜底按钮，且可以再试。
 		h.fake.applyErr = errors.New("network down")
 		h.click(t, locales.UpdateDialogUpdateNow())
-		h.expect(t, locales.UpdateDialogUpdateFailed(), "network down")
+		h.expect(t, locales.UpdateDialogUpdateFailed(), "network down", locales.UpdateDialogGithubDownload())
 		// 没有要更新的文件同样是失败。
 		h.fake.applyErr, h.fake.applyResult = nil, &service.UpdateApplyResult{}
 		h.click(t, locales.UpdateDialogUpdateNow())

@@ -45,12 +45,13 @@ func (s *UpdateService) DownloadAndApplyUpdate(manifestURL string) (*UpdateApply
 	}
 
 	result, err := updateclient.Apply(s.ctx, updateclient.Options{
-		ManifestURL:     manifestURL,
-		CurrentVersion:  version.Version,
-		BuildMode:       version.BuildMode,
-		UserAgent:       version.UserAgent(),
-		Config:          &appConfig,
-		CompareVersions: compareVersions,
+		ManifestURL:      manifestURL,
+		CurrentVersion:   version.Version,
+		BuildMode:        version.BuildMode,
+		SigningPublicKey: version.UpdateSigningPublicKey,
+		UserAgent:        version.UserAgent(),
+		Config:           &appConfig,
+		CompareVersions:  compareVersions,
 		Progress: func(progress updateclient.Progress) {
 			s.runtime.Emit("update:progress", UpdateProgress{
 				Phase:      progress.Phase,

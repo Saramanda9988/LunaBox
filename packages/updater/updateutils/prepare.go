@@ -40,14 +40,20 @@ func Prepare(task *Task) error {
 		_ = os.Remove(tempOutput)
 
 		var err error
+		fileMode := ManagedFileMode(file.Path)
 		switch file.Kind {
 		case TaskFileKindPatch:
-			err = preparePatchChain(task, file, tempOutput)
+			err = preparePatchChain(task, file, tempOutput, fileMode)
 		case TaskFileKindFull:
 			if err := verifyFile(file.ArtifactPath, file.ArtifactSize, file.ArtifactSHA256); err != nil {
 				return withFailureKind(FailureKindArtifact, fmt.Errorf("verify artifact for %s: %w", file.Path, err))
 			}
-			err = materializeFullArtifact(file.ArtifactPath, file.Compression, tempOutput)
+			err = materializeFullArtifact(file.ArtifactPath, file.Compression, tempOutput, fileMode)
+			if err == nil {
+				if verifyErr := verifyFile(tempOutput, file.TargetSize, file.TargetSHA256); verifyErr != nil {
+					err = withFailureKind(FailureKindDecode, fmt.Errorf("verify decoded target: %w", verifyErr))
+				}
+			}
 		default:
 			err = fmt.Errorf("unsupported task file kind: %s", file.Kind)
 		}
@@ -67,10 +73,14 @@ func Prepare(task *Task) error {
 		}
 	}
 
+	if err := verifyStagedTarget(task); err != nil {
+		return withFailureKind(FailureKindSignature, err)
+	}
+
 	return writePreparedMarker(task)
 }
 
-func preparePatchChain(task *Task, file TaskFile, firstOutput string) error {
+func preparePatchChain(task *Task, file TaskFile, firstOutput string, fileMode os.FileMode) error {
 	steps := file.PatchChain
 	if len(steps) == 0 {
 		steps = []TaskPatch{{
@@ -101,6 +111,10 @@ func preparePatchChain(task *Task, file TaskFile, firstOutput string) error {
 		if err := ReconstructZstdPatch(sourcePath, step.ArtifactPath, outputPath); err != nil {
 			_ = os.Remove(outputPath)
 			return withFailureKind(FailureKindPatchApply, fmt.Errorf("reconstruct patch step %d: %w", index+1, err))
+		}
+		if err := os.Chmod(outputPath, fileMode); err != nil {
+			_ = os.Remove(outputPath)
+			return withFailureKind(FailureKindStaging, fmt.Errorf("set permissions after patch step %d: %w", index+1, err))
 		}
 		if err := verifyFile(outputPath, step.TargetSize, step.TargetSHA256); err != nil {
 			_ = os.Remove(outputPath)
@@ -166,9 +180,9 @@ func ReconstructZstdPatch(sourcePath string, patchPath string, outputPath string
 	return writeDecodedFile(decoder, outputPath)
 }
 
-func materializeFullArtifact(artifactPath string, compression string, outputPath string) error {
+func materializeFullArtifact(artifactPath string, compression string, outputPath string, mode os.FileMode) error {
 	if compression == ArtifactCompressionNone {
-		return withFailureKind(FailureKindStaging, copyFile(artifactPath, outputPath))
+		return withFailureKind(FailureKindStaging, copyFileWithMode(artifactPath, outputPath, mode))
 	}
 	if compression != ArtifactCompressionZstd {
 		return withFailureKind(FailureKindArtifact, fmt.Errorf("unsupported full artifact compression: %s", compression))
@@ -184,19 +198,27 @@ func materializeFullArtifact(artifactPath string, compression string, outputPath
 		return withFailureKind(FailureKindDecode, fmt.Errorf("open zstd decoder: %w", err))
 	}
 	defer decoder.Close()
-	return withFailureKind(FailureKindDecode, writeDecodedFile(decoder, outputPath))
+	return withFailureKind(FailureKindDecode, writeDecodedFileWithMode(decoder, outputPath, mode))
 }
 
 func writeDecodedFile(reader io.Reader, outputPath string) error {
-	output, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0755)
+	return writeDecodedFileWithMode(reader, outputPath, 0755)
+}
+
+func writeDecodedFileWithMode(reader io.Reader, outputPath string, mode os.FileMode) error {
+	output, err := os.OpenFile(outputPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
 	if err != nil {
 		return err
 	}
 	_, copyErr := io.Copy(output, reader)
+	chmodErr := output.Chmod(mode)
 	syncErr := output.Sync()
 	closeErr := output.Close()
 	if copyErr != nil {
 		return copyErr
+	}
+	if chmodErr != nil {
+		return chmodErr
 	}
 	if syncErr != nil {
 		return syncErr

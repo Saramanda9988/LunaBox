@@ -14,6 +14,7 @@ var (
 	BuildTime                   = "unknown"              // 构建时间
 	BuildMode                   = "portable"             // 构建模式：portable、installer 或 appimage
 	UpdateServiceURL            = ""                     // 更新服务根地址，由正式构建注入
+	UpdateSigningPublicKey      = ""                     // 更新清单 Ed25519 公钥（base64），由正式构建注入
 	BangumiOAuthClientID        = ""                     // Bangumi OAuth Client ID
 	BangumiOAuthClientSecret    = ""                     // Bangumi OAuth Client Secret
 	HikarinagiOAuthClientID     = "hkn_r3H8xRovRYSSbwP0" // Hikarinagi public/native OAuth Client ID
