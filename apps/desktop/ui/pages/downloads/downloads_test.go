@@ -113,6 +113,30 @@ func (h *harness) expectToast(t *testing.T, msg string) {
 func TestEmpty(t *testing.T) {
 	h := newHarness(t)
 	h.expect(t, locales.DownloadsTitle(), locales.DownloadsNoActive(), locales.DownloadsEmpty())
+
+	subRect, ok := h.tt.Find(locales.DownloadsNoActive())
+	if !ok {
+		t.Fatalf("expected subtitle %q", locales.DownloadsNoActive())
+	}
+	emptyRect, ok := h.tt.Find(locales.DownloadsEmpty())
+	if !ok {
+		t.Fatalf("expected empty text %q", locales.DownloadsEmpty())
+	}
+
+	// Harness window height is 800, topbar=28, pagePadding=32 => pageBottom = 740.
+	// Empty area starts below header (+24 gap) and stretches to pageBottom.
+	pageBottom := float32(800) - h.env.Theme.TopOffset(env.TopbarHeight) - pagePadding
+	emptyTop := subRect.Y + subRect.H + 24
+	expectedCenterY := (emptyTop + pageBottom) / 2
+	// Content block spans icon (48) + gap (12) + text.
+	contentCenterY := (emptyRect.Y - 60 + emptyRect.Y + emptyRect.H) / 2
+	if diff := contentCenterY - expectedCenterY; diff < -20 || diff > 20 {
+		t.Fatalf("empty state content center y=%.1f (text y=%.1f), want near %.1f (emptyTop=%.1f, pageBottom=%.1f)",
+			contentCenterY, emptyRect.Y, expectedCenterY, emptyTop, pageBottom)
+	}
+	if h.scroll.Overflowing() {
+		t.Fatalf("empty downloads page should not overflow vertically (maxY=%.2f)", h.scroll.State.MaxY)
+	}
 }
 
 func TestShowsTasksByDate(t *testing.T) {

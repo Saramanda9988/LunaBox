@@ -273,3 +273,58 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 		t.Fatalf("open-dir button (right=%.1f) should align inside centered body right (%.1f)", openDirRect.X+openDirRect.W, bodyRight)
 	}
 }
+
+func TestEmptyPluginsFillsRemainingHeightAndCentersContent(t *testing.T) {
+	stub := &stubPluginService{}
+	const (
+		winW = 1280
+		winH = 900
+	)
+	e := &env.Env{
+		Theme:     theme.New(true, 1.5),
+		MainWidth: winW,
+		Router:    ui.NewRouter(env.PathPlugins),
+		Svc:       &api.Services{Plugin: stub},
+	}
+	page := New(e)
+	page.Open()
+
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			ui.Box(c).Height(env.TopbarHeight).Shrink(0)
+			ui.Box(c).Grow(1).Basis(0).Clip().Children(func() {
+				page.View(c)
+			})
+		})
+	}, winW, winH)
+	tt.SetScale(1.5)
+	tt.Frame()
+	tt.Frame()
+
+	toolbarRect, ok := tt.Find(locales.NativePluginsInstallZip())
+	if !ok {
+		t.Fatalf("expected toolbar button %q", locales.NativePluginsInstallZip())
+	}
+	emptyTitleRect, ok := tt.Find(locales.NativePluginsEmpty())
+	if !ok {
+		t.Fatalf("expected empty title %q", locales.NativePluginsEmpty())
+	}
+	emptyHintRect, ok := tt.Find(locales.NativePluginsEmptyHint())
+	if !ok {
+		t.Fatalf("expected empty hint %q", locales.NativePluginsEmptyHint())
+	}
+
+	// Empty area stretches from below toolbar (+16 gap) down to window bottom minus pagePadding.
+	pageBottom := float32(winH) - pagePadding
+	emptyTop := toolbarRect.Y + toolbarRect.H + 16
+	expectedCenterY := (emptyTop + pageBottom) / 2
+	// Content block spans icon (48) + gap (10) + title + gap (10) + hint.
+	contentCenterY := (emptyTitleRect.Y - 58 + emptyHintRect.Y + emptyHintRect.H) / 2
+	if diff := contentCenterY - expectedCenterY; diff < -12 || diff > 12 {
+		t.Fatalf("empty state content center y=%.1f (title y=%.1f, hint bottom=%.1f), want near %.1f (emptyTop=%.1f, pageBottom=%.1f)",
+			contentCenterY, emptyTitleRect.Y, emptyHintRect.Y+emptyHintRect.H, expectedCenterY, emptyTop, pageBottom)
+	}
+	if page.scroll.Overflowing() {
+		t.Fatalf("empty plugins page should not overflow vertically at height %d (maxY=%.2f)", winH, page.scroll.State.MaxY)
+	}
+}

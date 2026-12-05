@@ -8,6 +8,7 @@ import (
 	"lunabox/backend/plugin"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/components/card"
+	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/theme"
 	"lunabox/desktop/ui/timefmt"
@@ -27,13 +28,15 @@ func (p *Page) View(c *ui.Context) {
 	}
 	p.toasts = nil
 
+	_, winH := c.Size()
 	gutter := t.Gutter()
 	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	minPageH := max(0, winH-t.TopOffset(env.TopbarHeight)-2*pagePadding)
 	services := c.Services()
 	components.ScrollArea(c, t, "downloads-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
 		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
 		sc.Children(func() {
-			ui.Column(c).Width(contentW).Gap(24).Children(func() {
+			ui.Column(c).Width(contentW).MinHeight(minPageH).Gap(24).Children(func() {
 				p.header(c, t)
 				listW := min(listMaxW, contentW)
 				gs := groups(p.tasks, c.Now(), timefmt.Location(p.env.Config()))
@@ -77,16 +80,14 @@ func (p *Page) header(c *ui.Context, t *theme.Theme) {
 	})
 }
 
-// emptyState：glass-panel mx-auto flex min-h-[24rem] w-full max-w-5xl flex-col items-center justify-center gap-3
-// rounded-2xl border border-dashed border-brand-300 text-brand-400 select-none（dark:border-brand-700 dark:text-brand-500），
-// i-mdi-download-off text-5xl 与 text-sm 的提示。
+// emptyState：自然占满剩余高度（过矮窗口下保留最小高度），图标与提示文案在虚线面板内居中。
 func emptyState(c *ui.Context, t *theme.Theme, width float32) {
 	fg := t.Pick(theme.Brand400, theme.Brand500)
 	bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand700)))
-	ui.Column(c.Key("empty")).Width(width).Margin(0, ui.Auto).MinHeight(384).Gap(12).Center().Radius(16).Background(bg).
+	ui.Column(c.Key("empty")).Width(width).Margin(0, ui.Auto).Grow(1).MinHeight(240).Padding(32, 24).Gap(12).Center().Radius(16).Background(bg).
 		Border(t.HL, border).BorderStyle(ui.BorderDashed).Children(func() {
 		components.Icon(c, "download-off", 48, fg)
-		components.Text(c, locales.DownloadsEmpty(), theme.TextSM, theme.WeightNormal, fg)
+		components.Text(c, locales.DownloadsEmpty(), theme.TextSM, theme.WeightNormal, fg).TextAlign(ui.Center)
 	})
 }
 
