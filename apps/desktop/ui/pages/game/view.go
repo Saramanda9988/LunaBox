@@ -1017,7 +1017,7 @@ func (p *Page) pluginMoreActions(c *ui.Context, t *theme.Theme, g *models.Game) 
 	items := make([]better.MenuItem, 0, len(slots))
 	for _, slot := range slots {
 		s := slot
-		icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+		icon := assets.SafeIcon(s.Icon, "puzzle")
 		gameCopy := *g
 		items = append(items, better.MenuItem{
 			Key:   s.PluginID + "/" + s.ID,

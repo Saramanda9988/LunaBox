@@ -474,7 +474,7 @@ func (p *Plugin) buildConfigAPI() map[string]any {
 				if ic := strings.TrimSpace(p.Manifest.Icon); ic != "" && !strings.ContainsAny(ic, "/\\.") {
 					schema.Icon = ic
 				} else {
-					schema.Icon = "application-brackets-outline"
+					schema.Icon = "puzzle-outline"
 				}
 			}
 			p.configMgr.mu.Lock()

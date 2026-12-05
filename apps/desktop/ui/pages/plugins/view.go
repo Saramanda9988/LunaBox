@@ -154,7 +154,7 @@ func (p *Page) emptyState(c *ui.Context, t *theme.Theme, width float32) {
 	bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand700)))
 	ui.Column(c.Key("empty")).Width(width).Grow(1).MinHeight(240).Padding(32, 24).Gap(10).Center().Radius(16).Background(bg).
 		Border(t.HL, border).BorderStyle(ui.BorderDashed).Children(func() {
-		components.Icon(c, "application-brackets-outline", 48, fg)
+		components.Icon(c, "puzzle-outline", 48, fg)
 		components.Text(c, locales.NativePluginsEmpty(), theme.TextBase, theme.WeightMedium, fg).TextAlign(ui.Center)
 		components.Text(c, locales.NativePluginsEmptyHint(), theme.TextSM, theme.WeightNormal, t.TextFaint).TextAlign(ui.Center)
 	})
@@ -302,7 +302,7 @@ func (p *Page) pluginIcon(c *ui.Context, t *theme.Theme, info plugin.PluginInfo,
 				return
 			}
 		}
-		iconName := assets.SafeIcon(info.Icon, "application-brackets-outline")
+		iconName := assets.SafeIcon(info.Icon, "puzzle")
 		iconSize := size * 0.52
 		components.Icon(c, iconName, iconSize, t.TextStrong)
 	})

@@ -107,7 +107,7 @@ var navItems = []navItem{
 	{env.PathLibrary, locales.SideBarLibrary, "gamepad-variant"},
 	{env.PathStats, locales.SideBarStats, "chart-bar"},
 	{env.PathCategories, locales.SideBarCategories, "format-list-bulleted"},
-	{env.PathPlugins, locales.NativeSideBarPlugins, "application-brackets-outline"},
+	{env.PathPlugins, locales.NativeSideBarPlugins, "puzzle"},
 }
 
 // SideBarProps 是侧边栏的输入。导航用 Router：当前路径决定高亮，点击 Push 对应路径。
@@ -192,7 +192,7 @@ func SideBar(c *ui.Context, t *theme.Theme, p SideBarProps) {
 					if title == "" {
 						title = slot.ID
 					}
-					icon := assets.SafeIcon(slot.Icon, "application-brackets-outline")
+					icon := assets.SafeIcon(slot.Icon, "puzzle")
 					navLink(c, t, p.Router, navItem{
 						path:  env.PluginPagePath(slot.PluginID, slot.ID),
 						label: func() string { return title },
@@ -339,7 +339,7 @@ func sidebarFooter(c *ui.Context, t *theme.Theme, p SideBarProps, opacity float3
 					}
 					s := slot
 					path := env.PluginPagePath(s.PluginID, s.ID)
-					icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+					icon := assets.SafeIcon(s.Icon, "puzzle")
 					pb := better.IconButton(c, t, "plugin-nav-"+s.PluginID+"-"+s.ID, icon, 10, active(p.Router, path), true)
 					pb.Label(s.Title).OnClick(func() { p.Router.Push(path) })
 				}

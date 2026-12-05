@@ -76,7 +76,7 @@ func (p *Page) detailBackButton(c *ui.Context, t *theme.Theme) {
 func (p *Page) detailNotFound(c *ui.Context, t *theme.Theme) {
 	fg := t.Pick(theme.Brand400, theme.Brand500)
 	ui.Column(c.Key("detail-not-found")).FillWidth().MinHeight(240).Center().Gap(10).Children(func() {
-		components.Icon(c, "application-brackets-outline", 44, fg)
+		components.Icon(c, "puzzle-outline", 44, fg)
 		components.Text(c, locales.NativePluginsDetailNotFound(), theme.TextBase, theme.WeightMedium, fg)
 	})
 }
@@ -180,7 +180,7 @@ func (p *Page) detailSettingsSection(c *ui.Context, t *theme.Theme, info plugin.
 				Background(bg).Border(t.HL, border).Children(func() {
 				if len(sections) > 1 && s.Title != "" {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						components.Icon(c, assets.SafeIcon(s.Icon, "application-brackets-outline"), 18, t.TextMuted)
+						components.Icon(c, assets.SafeIcon(s.Icon, "puzzle-outline"), 18, t.TextMuted)
 						components.Text(c, s.Title, theme.TextSM, theme.WeightSemibold, t.TextStrong)
 					})
 				}

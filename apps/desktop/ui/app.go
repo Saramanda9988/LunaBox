@@ -569,7 +569,7 @@ func (a *App) topbarPluginItems(c *ui.Context, t *theme.Theme) {
 	svc := a.env.Svc.Plugin
 	for _, slot := range svc.Slots(plugin.SlotTopbarItem) {
 		s := slot
-		icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+		icon := assets.SafeIcon(s.Icon, "puzzle")
 		btn := ui.ButtonBase(c.Key("tb-plugin-"+s.PluginID+"-"+s.ID)).Size(32, env.TopbarHeight).Center().FocusRing(false).Label(s.Title)
 		col := t.ControlIcon
 		if btn.Hovered() {

@@ -69,7 +69,7 @@ func (l *Page) pluginToolbarButtons(c *ui.Context, t *theme.Theme) {
 			continue
 		}
 		s := slot
-		icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+		icon := assets.SafeIcon(s.Icon, "puzzle")
 		better.Button(c, t, "plugin-tb-"+s.PluginID+"-"+s.ID, better.ButtonProps{
 			Label:   s.Title,
 			Icon:    icon,

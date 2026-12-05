@@ -137,7 +137,7 @@ func (l *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 					menuItems := make([]better.MenuItem, 0, len(slots))
 					for _, slot := range slots {
 						s := slot
-						icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+						icon := assets.SafeIcon(s.Icon, "puzzle")
 						menuItems = append(menuItems, better.MenuItem{
 							Key:   s.PluginID + "/" + s.ID,
 							Label: s.Title,
