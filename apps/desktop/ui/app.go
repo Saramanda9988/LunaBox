@@ -147,6 +147,11 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 	cfg := list.Config()
 	p := perf.New()
 	lib := library.New(e)
+	cat := category.New(e)
+	refreshLists := func() {
+		lib.Reload()
+		cat.Refresh()
+	}
 	a := &App{
 		env:      e,
 		opts:     opts,
@@ -160,13 +165,13 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 		detail: game.New(e, game.Links{
 			SearchLibrary:  func(q string) { lib.SearchFor(q); router.Push(env.PathLibrary) },
 			FilterByTag:    func(tag string) { lib.FilterByTag(tag); router.Push(env.PathLibrary) },
-			LibraryChanged: lib.Reload,
+			LibraryChanged: refreshLists,
 		}),
 		categories:  categories.New(e),
-		category:    category.New(e),
+		category:    cat,
 		pluginsPage: plugins.New(e),
 		settings:    settings.New(e),
-		downloads:  downloads.New(e, lib.Reload),
+		downloads:  downloads.New(e, refreshLists),
 		stats:      stats.New(e),
 		dragDrop:   importer.NewDragDrop(e),
 		scale:      1,
@@ -364,6 +369,7 @@ func (a *App) View(c *ui.Context) {
 	}
 	a.dragDrop.View(c, t, func() { // handleImportComplete
 		a.library.Reload()
+		a.category.Refresh()
 		a.home.Refresh()
 	})
 	for _, n := range a.notices {

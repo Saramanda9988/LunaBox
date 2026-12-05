@@ -105,10 +105,12 @@ func (a *App) subscribe() {
 	svc.Events.On(eventDownloadProgress, a.downloadProgress)
 	svc.Events.On(eventDownloadImported, func(any) {
 		a.library.Reload()
+		a.category.Refresh()
 		a.home.Refresh()
 	})
 	svc.Events.On(eventPluginLibrary, func(any) {
 		a.library.Reload()
+		a.category.Refresh()
 		a.home.Refresh()
 	})
 	svc.Events.On(eventDownloadImportFailed, func(data any) { a.downloadTaskError(data, false) })
@@ -352,6 +354,7 @@ func (a *App) coverImageDownload(data any) {
 		a.notify(env.Notice{Type: "loading", ID: id, Msg: locales.CoverImageDownloadToastStarted()})
 	case "done":
 		a.library.Reload()
+		a.category.Refresh()
 		a.notify(env.Notice{Type: "success", ID: id, Msg: locales.CoverImageDownloadToastSuccess()})
 	case "cancelled":
 		a.dismiss(id)

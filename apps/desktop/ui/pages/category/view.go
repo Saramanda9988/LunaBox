@@ -62,6 +62,12 @@ func (p *Page) View(c *ui.Context) {
 	gutter := t.Gutter()
 	contentW := p.env.MainWidth - 2*pagePadding - gutter
 	p.geometry = grid.NewGeometry(contentW, p.landscape)
+	if p.pendingScrollY > 0 && !p.pages.Loading && !p.pages.Waiting(p.filters.Settling()) {
+		if p.pages.Total > 0 {
+			p.scroll.State.Y = p.pendingScrollY
+		}
+		p.pendingScrollY = 0
+	}
 	components.ScrollArea(c, t, "category-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
 		sc.Padding(pagePadding, pagePadding+gutter, pagePadding+bar.BatchIslandInset(p.filters.Batch), pagePadding)
 		sc.Children(func() {

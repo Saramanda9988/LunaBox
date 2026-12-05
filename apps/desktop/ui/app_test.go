@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -261,6 +262,97 @@ func TestCategoriesNavigation(t *testing.T) {
 	tt.Frame()
 	if a.router.Path() != env.PathCategories {
 		t.Fatalf("back went to %q", a.router.Path())
+	}
+}
+
+func TestCategoryScrollRestoresAfterGameDetail(t *testing.T) {
+	b := envtest.NewBackend(48)
+	// 给每个游戏唯一名称，确保点击和定位的是滚动后实际处于视口内的卡片。
+	for i := range b.Games {
+		b.Games[i].Name = "CategoryGame-" + b.Games[i].ID
+	}
+	svc := newServices(t)
+	for _, g := range b.Games {
+		hosttest.AddGame(t, svc, g)
+	}
+	if err := svc.Category.AddCategory("长收藏夹", ""); err != nil {
+		t.Fatal(err)
+	}
+	cats, err := svc.Category.GetCategories()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catID string
+	for _, c := range cats {
+		if c.Name == "长收藏夹" {
+			catID = c.ID
+		}
+	}
+	for _, g := range b.Games {
+		if err := svc.Category.AddGameToCategory(g.ID, catID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a := New(b, svc.API(), Options{Route: env.CategoryPath(catID)})
+	a.SetScale(1.5)
+	tt := ui.NewTester(a.View, 1280, 800)
+	tt.SetScale(1.5)
+	tt.SetDark(true)
+	for range 3 {
+		tt.Frame()
+	}
+
+	// 向下滚动列表，直到“回到顶部”按钮可见（说明滚动偏移已超过 scrollTopMin）。
+	for range 6 {
+		tt.Scroll(640, 400, 0, 120)
+		tt.Frame()
+	}
+	tt.Advance(300 * time.Millisecond)
+	scrollTopRect, ok := tt.Find(locales.CommonBackToTop())
+	if !ok || scrollTopRect.W == 0 {
+		t.Fatalf("expected scroll-to-top button after scrolling category list")
+	}
+	// 找到一张完整落在视口中间区域的卡片，记录它的纵坐标。
+	var cardName string
+	var cardBefore ui.Rect
+	for _, g := range b.Games {
+		if r, found := tt.Find(g.Name); found && r.Y >= 200 && r.Y <= 600 {
+			cardName, cardBefore = g.Name, r
+			break
+		}
+	}
+	if cardName == "" {
+		t.Fatalf("no scrolled game card found inside viewport: %q", tt.Texts())
+	}
+
+	// 悬停卡片并点击“查看详情”进入游戏详情页。
+	tt.Move(cardBefore.X+cardBefore.W/2, cardBefore.Y-40)
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click(locales.NativeViewDetails()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.router.Path() == env.CategoryPath(catID) {
+		t.Fatalf("did not navigate to game detail, still at %q", a.router.Path())
+	}
+
+	// 从游戏详情返回收藏夹，滚动位置与卡片位置应保持不变（不回退到顶部）。
+	if err := tt.Click("返回"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.router.Path() != env.CategoryPath(catID) {
+		t.Fatalf("back went to %q, want %q", a.router.Path(), env.CategoryPath(catID))
+	}
+	cardAfter, ok := tt.Find(cardName)
+	if !ok {
+		t.Fatalf("card %q not visible after returning from game detail (scrolled to top?): %q", cardName, tt.Texts())
+	}
+	if diff := cardAfter.Y - cardBefore.Y; diff < -1 || diff > 1 {
+		t.Fatalf("card Y shifted after returning from game detail: before=%.1f after=%.1f", cardBefore.Y, cardAfter.Y)
 	}
 }
 
