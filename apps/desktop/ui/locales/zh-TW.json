@@ -998,6 +998,8 @@
   "settings_appearance_toast_cropFailed": "裁剪儲存失敗: {error}",
   "settings_game_recordActiveOnly": "僅記錄活躍遊玩時長",
   "settings_game_recordActiveOnlyHint": "啟用後，僅當遊戲視窗處於前臺焦點時才會記錄遊玩時間。這可以更準確地統計實際遊玩時長，排除掛機和後臺執行時間。",
+  "settings_game_detectExternalLaunches": "偵測在 LunaBox 外啟動的遊戲",
+  "settings_game_detectExternalLaunchesHint": "LunaBox 執行時（包括最小化到系統匣）會定期檢查庫中的遊戲是否透過 Steam、其他啟動器或捷徑啟動，並自動記錄遊玩時長。依啟動路徑比對處理程序。",
   "settings_game_pauseWhenIdle": "長時間無操作時暫停計時",
   "settings_game_pauseWhenIdleHint": "啟用後，遊戲視窗在前臺但連續 5 分鐘沒有鍵盤、滑鼠或手把輸入時暫停計時，有輸入後自動恢復；暫停前的這 5 分鐘仍會計入。視覺小說開啟自動播放時同樣會被暫停。手把僅支援 XInput。",
   "settings_game_pauseWhenIdleHintMacOS": "啟用後，遊戲視窗在前臺但連續 5 分鐘沒有鍵盤或滑鼠輸入時暫停計時，有輸入後自動恢復；暫停前的這 5 分鐘仍會計入。視覺小說開啟自動播放或只用手把遊玩時同樣會被暫停。",

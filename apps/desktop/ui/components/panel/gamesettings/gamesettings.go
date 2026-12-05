@@ -101,6 +101,14 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 		}
 	})
 
+	// 检测在 LunaBox 外启动的游戏（Steam、其他启动器、快捷方式），自动记录游玩时长。
+	panel.Divided(c, t, "external-launch", 24, func() {
+		switchRow(c, t, "row", locales.SettingsGameDetectExternalLaunches(), locales.SettingsGameDetectExternalLaunchesHint(),
+			cfg.DetectExternalLaunches, func(v bool) {
+				p.Change(func(cfg *appconf.AppConfig) { cfg.DetectExternalLaunches = v })
+			})
+	})
+
 	if s.muteSupported {
 		// mt-6 border-t border-brand-200 dark:border-brand-700 pt-6：后台静音。
 		panel.Divided(c, t, "mute", 24, func() {
