@@ -239,6 +239,13 @@ func QueryGameList(ctx context.Context, db *sql.DB, req vo.GameListRequest, scop
 		}
 		whereParts = append(whereParts, metadataSourceClause)
 	}
+	if req.Installed != nil {
+		if *req.Installed {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.path, '')) <> ''")
+		} else {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.path, '')) = ''")
+		}
+	}
 	if len(req.Tags) > 0 {
 		// 标签不区分大小写：不同来源可能给出只差大小写的同一个标签。
 		tagKeys := make([]string, 0, len(req.Tags))
