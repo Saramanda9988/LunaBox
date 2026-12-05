@@ -182,6 +182,9 @@ type AppConfig struct {
 	PauseActiveTimeWhenIdle    bool `json:"pause_active_time_when_idle"`   // 仅记录活跃时长时，长时间无输入也暂停计时
 	MuteGameInBackground       bool `json:"mute_game_in_background"`       // 游戏窗口进入后台时静音
 	ProcessDetectionTimeoutSec int  `json:"process_detection_timeout_sec"` // 启动后检测实际游戏进程的最长等待时间
+	// DetectExternalLaunches 开启时，LunaBox 运行期间（包括最小化到托盘）定期检查库中游戏是否被其他方式启动
+	// （Steam、其他启动器、快捷方式），发现后自动记录游玩时长。
+	DetectExternalLaunches bool `json:"detect_external_launches"`
 	// 自动更新配置
 	CheckUpdateOnStartup bool   `json:"check_update_on_startup"`     // 启动时自动检查更新
 	UpdateCheckURL       string `json:"update_check_url,omitempty"`  // 自定义更新检查 URL
@@ -339,6 +342,7 @@ func LoadConfig() (*AppConfig, error) {
 		PauseActiveTimeWhenIdle:    false,
 		MuteGameInBackground:       false,
 		ProcessDetectionTimeoutSec: DefaultProcessDetectionTimeoutSec,
+		DetectExternalLaunches:     false,
 		CheckUpdateOnStartup:       true, // 默认开启启动时检查更新
 		UpdateCheckURL:             "",
 		LastUpdateCheck:            "",
