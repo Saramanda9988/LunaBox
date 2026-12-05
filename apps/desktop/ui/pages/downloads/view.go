@@ -16,11 +16,10 @@ import (
 
 const (
 	pagePadding = 32   // p-8
-	listMaxW    = 1024 // max-w-5xl
+	listMaxW    = 1200 // 与设置、插件、游戏详情页统一内容区最大宽度
 )
 
-// View 构建页面：h-full w-full overflow-y-auto scrollbar-stable p-8，里面是 space-y-6 的标题与任务列表
-// （外层 mx-auto max-w-8xl 在 UnoCSS 里没有定义，不限宽）。
+// View 构建页面：h-full w-full overflow-y-auto scrollbar-stable p-8，标题与任务列表共享最大宽度并水平居中。
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
 	for _, n := range p.toasts {
@@ -30,22 +29,20 @@ func (p *Page) View(c *ui.Context) {
 
 	_, winH := c.Size()
 	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	contentW := max(0, min(p.env.MainWidth-2*pagePadding-gutter, listMaxW))
 	minPageH := max(0, winH-t.TopOffset(env.TopbarHeight)-2*pagePadding)
 	services := c.Services()
 	components.ScrollArea(c, t, "downloads-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
 		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
 		sc.Children(func() {
-			ui.Column(c).Width(contentW).MinHeight(minPageH).Gap(24).Children(func() {
+			ui.Column(c).Width(contentW).Margin(0, ui.Auto).MinHeight(minPageH).Gap(24).Children(func() {
 				p.header(c, t)
-				listW := min(listMaxW, contentW)
 				gs := groups(p.tasks, c.Now(), timefmt.Location(p.env.Config()))
 				if len(gs) == 0 {
-					emptyState(c, t, listW)
+					emptyState(c, t, contentW)
 					return
 				}
-				// mx-auto w-full max-w-5xl space-y-8
-				ui.Column(c.Key("groups")).Width(listW).Margin(0, ui.Auto).Gap(32).Children(func() {
+				ui.Column(c.Key("groups")).FillWidth().Gap(32).Children(func() {
 					for _, g := range gs {
 						p.section(c, t, g, services)
 					}

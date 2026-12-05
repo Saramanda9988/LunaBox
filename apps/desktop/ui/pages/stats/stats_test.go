@@ -365,3 +365,32 @@ func TestDurationCompact(t *testing.T) {
 		}
 	}
 }
+
+func TestWideViewportCentersAtMaxWidth(t *testing.T) {
+	const mainW = 1600
+	h := newHarness(t, mainW, games(t, 2))
+	h.tt.SetSize(mainW, 900)
+	h.frames(3)
+
+	titleRect, ok := h.tt.Find(locales.StatsTitle())
+	if !ok {
+		t.Fatalf("expected title %q", locales.StatsTitle())
+	}
+	periodRect, ok := h.tt.Find(locales.StatsPeriodWeek())
+	if !ok {
+		t.Fatalf("expected period button %q", locales.StatsPeriodWeek())
+	}
+
+	gutter := float32(0)
+	if h.scroll.Overflowing() {
+		gutter = h.env.Theme.Gutter()
+	}
+	availW := float32(mainW) - gutter - 2*pagePadding
+	wantLeft := pagePadding + (availW-pageMaxW)/2
+	if diff := titleRect.X - wantLeft; diff < -2 || diff > 2 {
+		t.Fatalf("title x=%.1f, want centered container left %.1f", titleRect.X, wantLeft)
+	}
+	if periodRect.X < titleRect.X {
+		t.Fatalf("toolbar (x=%.1f) should align inside centered container with title (x=%.1f)", periodRect.X, titleRect.X)
+	}
+}

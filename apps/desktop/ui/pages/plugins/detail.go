@@ -16,7 +16,7 @@ import (
 	"lunabox/desktop/ui/theme"
 )
 
-const detailMaxW = 900
+const detailMaxW = 1200
 
 // ViewDetail 构建插件详情页（路由 /plugins/{id}）：
 // 返回按钮、插件图标与基础信息、启用开关与操作、插件设置以及来源信息。
@@ -27,17 +27,17 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 	if contentW < 320 {
 		contentW = 320
 	}
-	bodyW := min(detailMaxW, contentW)
+	pageW := min(detailMaxW, contentW)
 
 	all, idx, info, found := p.findPlugin(id)
 
 	components.ScrollArea(c, t, "plugin-detail-scroll", &p.detailScroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
 		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
 		sc.Children(func() {
-			ui.Column(c.Key("detail-page-"+id)).Width(contentW).Gap(24).Children(func() {
+			ui.Column(c.Key("detail-page-"+id)).Width(pageW).Margin(0, ui.Auto).Gap(24).Children(func() {
 				p.detailBackButton(c, t)
 
-				ui.Column(c.Key("detail-body-"+id)).Width(bodyW).Margin(0, ui.Auto).Gap(24).Children(func() {
+				ui.Column(c.Key("detail-body-"+id)).FillWidth().Gap(24).Children(func() {
 					if !found {
 						p.detailNotFound(c, t)
 						return

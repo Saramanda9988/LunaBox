@@ -211,3 +211,33 @@ func TestOpenFocusedSection(t *testing.T) {
 		t.Fatalf("plain open states %v", tp.open)
 	}
 }
+
+func TestWideViewportHeaderAlignsWithSections(t *testing.T) {
+	tp := newTestPage(t)
+	const mainW = 1600
+	tp.env.MainWidth = mainW
+	tp.tt.SetSize(mainW, 900)
+	tp.frames(3)
+
+	titleRect, ok := tp.tt.Find(locales.SettingsTitle())
+	if !ok {
+		t.Fatalf("expected title %q", locales.SettingsTitle())
+	}
+	sectionRect, ok := tp.tt.Find(locales.SettingsSectionsBasic())
+	if !ok {
+		t.Fatalf("expected section title %q", locales.SettingsSectionsBasic())
+	}
+
+	gutter := float32(0)
+	if tp.scroll.Overflowing() {
+		gutter = tp.env.Theme.Gutter()
+	}
+	availW := float32(mainW) - gutter - 2*pagePadding
+	wantLeft := pagePadding + (availW-sectionMaxWidth)/2
+	if diff := titleRect.X - wantLeft; diff < -2 || diff > 2 {
+		t.Fatalf("title x=%.1f, want centered container left %.1f (section x=%.1f)", titleRect.X, wantLeft, sectionRect.X)
+	}
+	if sectionRect.X < titleRect.X {
+		t.Fatalf("section title (x=%.1f) should sit inside the same centered column as page title (x=%.1f)", sectionRect.X, titleRect.X)
+	}
+}

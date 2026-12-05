@@ -17,7 +17,7 @@ import (
 
 const (
 	pagePadding = 32   // p-8
-	listMaxW    = 1024 // max-w-5xl
+	listMaxW    = 1200 // 与设置、下载管理、游戏详情页统一内容区最大宽度
 )
 
 // View 构建插件列表页：页头标题与操作栏、插件条目（图标 + 名称/简介 + 开关，点击进入详情页）与确认弹窗。
@@ -29,6 +29,7 @@ func (p *Page) View(c *ui.Context) {
 	if contentW < 320 {
 		contentW = 320
 	}
+	pageW := min(listMaxW, contentW)
 	minPageH := max(0, winH-t.TopOffset(env.TopbarHeight)-2*pagePadding)
 
 	var list []plugin.PluginInfo
@@ -39,14 +40,13 @@ func (p *Page) View(c *ui.Context) {
 	components.ScrollArea(c, t, "plugins-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
 		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
 		sc.Children(func() {
-			ui.Column(c.Key("page")).Width(contentW).MinHeight(minPageH).Gap(24).Children(func() {
+			ui.Column(c.Key("page")).Width(pageW).Margin(0, ui.Auto).MinHeight(minPageH).Gap(24).Children(func() {
 				p.header(c, t)
 
-				bodyW := min(listMaxW, contentW)
-				ui.Column(c.Key("body")).Width(bodyW).Margin(0, ui.Auto).Grow(1).Gap(16).Children(func() {
+				ui.Column(c.Key("body")).FillWidth().Grow(1).Gap(16).Children(func() {
 					p.toolbar(c, t)
 					if len(list) == 0 {
-						p.emptyState(c, t, bodyW)
+						p.emptyState(c, t, pageW)
 					} else {
 						ui.Column(c.Key("list")).FillWidth().Gap(10).Children(func() {
 							for _, info := range list {
