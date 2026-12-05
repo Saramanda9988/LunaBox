@@ -2,6 +2,8 @@ package ui
 
 import (
 	"bytes"
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 	"lunabox/backend/appconf"
 	"lunabox/desktop/host/hosttest"
 	"lunabox/desktop/ui/components/bar"
+	"lunabox/desktop/ui/covers"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/env/envtest"
 	"lunabox/desktop/ui/locales"
@@ -290,5 +293,54 @@ func TestHideTopBarLayoutShift(t *testing.T) {
 	titleRestored, _ := tt.Find(locales.LibraryTitle())
 	if titleRestored.Y != titleBefore.Y {
 		t.Fatalf("restored title Y=%.1f, want %.1f", titleRestored.Y, titleBefore.Y)
+	}
+}
+
+func TestPreloadedBackgroundRendersOnFirstFrame(t *testing.T) {
+	b := envtest.NewBackend(1)
+	dataDir := t.TempDir()
+	bgDir := filepath.Join(dataDir, "backgrounds")
+	if err := os.MkdirAll(bgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 用高饱和红色背景图验证首帧确实绘制了自定义背景，而非纯深色底 #121416。
+	img := image.NewRGBA(image.Rect(0, 0, 320, 200))
+	for y := range 200 {
+		for x := range 320 {
+			img.SetRGBA(x, y, color.RGBA{240, 20, 20, 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bgDir, "red.png"), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := newServices(t)
+	svc.Config.TimeZone = "UTC"
+	svc.Config.BackgroundEnabled = true
+	svc.Config.BackgroundImage = "/local/backgrounds/red.png"
+	svc.Config.BackgroundBlur = 0
+	svc.Config.BackgroundOpacity = 0.3
+
+	req := covers.BackgroundRequest{Src: svc.Config.BackgroundImage, Blur: 0, W: 1280, H: 800, Scale: 1}
+	preloaded := covers.PreloadBackground(dataDir, req)
+	if preloaded == nil {
+		t.Fatal("PreloadBackground returned nil")
+	}
+
+	a := New(b, svc.API(), Options{Route: env.PathLibrary, PreloadedBackground: preloaded})
+	a.SetScale(1)
+	tt := ui.NewTester(a.View, 1280, 800)
+	tt.SetScale(1)
+	tt.SetDark(true)
+	tt.Frame() // 仅第一帧
+
+	// 玻璃模式下主区域底色透明度为 0.3（#121416），右下角空白处透出下方红色背景，R 分量显著高于 B/G。
+	px := tt.Image().RGBAAt(1200, 750)
+	if int(px.R)-int(px.B) < 100 {
+		t.Fatalf("first frame pixel (1200,750) = %+v, expected red custom background to be visible on frame 1", px)
 	}
 }
