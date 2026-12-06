@@ -19,7 +19,8 @@
     "lunabox-plugin": "./bin/lunabox-plugin.mjs"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",

@@ -90,8 +90,12 @@ lunabox-plugin skills [dir] [--source=<owner/repo|dir>] [--yes]
 # --minify 压缩输出；--platform=neutral 恢复旧行为
 lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]
 
-# 打包为 <id>-<version>.zip（包含 plugin.json、main.js、locales/、assets/ 及自定义 icon）
-lunabox-plugin pack [dir]
+# 打包为 <id>-<version>.zip（默认包含 plugin.json、main 入口、locales/、assets/ 与本地文件型 icon）
+# 打包前自动校验 plugin.json、入口文件、本地 icon 与 locales/*.json 语法，过滤系统隐藏垃圾文件，跨平台内置生成 zip
+# --out=<目录|file.zip> 指定输出目录或 zip 文件路径；--build 先调用 esbuild 构建（无 TS 入口且已有 main 时自动跳过，可配 --minify / --platform）
+# --include=<相对路径> 追加额外文件或目录（可重复）；--dry-run 仅校验并预览文件清单；--json 输出机器可读的产物与 SHA-256 摘要
+lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]
+                    [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]
 ```
 
 `init` 和 `skills` 读取的模板仓库需要按下面的目录约定组织：
