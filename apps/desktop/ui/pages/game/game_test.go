@@ -213,6 +213,51 @@ func TestTabsSwitch(t *testing.T) {
 	}
 }
 
+// 切到游戏统计标签页时（例如插件把其他标签设为默认页后再点进游戏统计），折线图首帧就按真实宽度排版，
+// 后续帧（包括玻璃模式下带边框时）位置不发生跳变。
+func TestStatsChartFirstFrameMatchesContainer(t *testing.T) {
+	for _, glass := range []bool{false, true} {
+		tp := newTestPage(t, 1280)
+		tp.env.Theme.Glass = glass
+		tp.tt.SetSize(1280, 1400)
+		tp.frames(2)
+
+		// 切到其他标签并重置图表缓存宽度，模拟插件默认停在非统计页、统计数据已加载后再切进统计页
+		tp.tab = "edit"
+		tp.stats.chart = chart.State{}
+		tp.frames(2)
+
+		tp.tab = "stats"
+		tp.tt.Frame() // 切进统计页的第一帧
+		lastLabel := tp.today.In(timefmt.Location(tp.env.Config())).Format("2006-01-02")
+		f1, ok := tp.tt.Find(lastLabel)
+		if !ok {
+			t.Fatalf("glass=%v: first frame missing %q in %q", glass, lastLabel, tp.tt.Texts())
+		}
+		tp.tt.Frame() // 第二帧
+		f2, _ := tp.tt.Find(lastLabel)
+		if f1.X != f2.X {
+			t.Errorf("glass=%v: chart relayout between frame 1 (%v) and frame 2 (%v)", glass, f1, f2)
+		}
+		// 校验传入的 chartWidth 与容器实测宽度一致（玻璃模式下扣除 2*t.HL 边框）
+		canvas, ok := tp.tt.Find("游戏时长")
+		if !ok {
+			t.Fatalf("glass=%v: chart canvas not found", glass)
+		}
+		gutter := float32(0)
+		if tp.scroll.Overflowing() {
+			gutter = tp.env.Theme.Gutter()
+		}
+		wantW := tp.env.MainWidth - gutter - 2*pagePadding - 2*chartCardPad
+		if glass {
+			wantW -= 2 * tp.env.Theme.HL
+		}
+		if diff := canvas.W - wantW; diff < -0.5 || diff > 0.5 {
+			t.Errorf("glass=%v: canvas width = %v, want %v", glass, canvas.W, wantW)
+		}
+	}
+}
+
 func TestNotFound(t *testing.T) {
 	tp := newTestPage(t, 1280)
 	tp.Open("missing", time.Now())

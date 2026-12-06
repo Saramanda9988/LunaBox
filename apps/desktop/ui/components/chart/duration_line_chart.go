@@ -27,13 +27,14 @@ type Series struct {
 
 // State 是图表跨帧保留的状态，由调用方持有（不传时挂在图表元素上）。
 type State struct {
-	selected int          // 悬停（或键盘）选中的下标，-1 为没有
-	over     bool         // 上一帧指针在 canvas 上
-	ready    bool         // selected 已初始化
-	width    float32      // 上一帧容器的宽度
-	hidden   map[int]bool // 图例里点掉的数据集（Chart.js 图例的默认 onClick）
-	scroll   ui.ScrollState
-	thumb    ui.Point // 拖动滚动条滑块时的位置
+	selected  int          // 悬停（或键盘）选中的下标，-1 为没有
+	over      bool         // 上一帧指针在 canvas 上
+	ready     bool         // selected 已初始化
+	width     float32      // 上一帧容器的宽度
+	measuring bool         // 上一帧正在量容器宽度（避免零宽容器反复隐藏）
+	hidden    map[int]bool // 图例里点掉的数据集（Chart.js 图例的默认 onClick）
+	scroll    ui.ScrollState
+	thumb     ui.Point // 拖动滚动条滑块时的位置
 }
 
 // DurationLineProps 是 DurationLineChart 的属性。前六项是最初的接口，其余可选，零值即原版默认值。
@@ -61,6 +62,9 @@ type DurationLineProps struct {
 	// MinPointWidth 是 HorizontalScrollChart 的 minPointWidth：点数 × 它超过容器宽度时图表变宽、可横向滚动。
 	// 0 为原版默认的 20，负数不滚动。
 	MinPointWidth float32
+	// Width 是容器的已知宽度（DIP）；非零时直接使用，不必等上一帧的 Bounds，
+	// 避免首次挂载、切回标签页或容器宽度变化时先按兜底/旧宽度画一帧再跳变。
+	Width float32
 }
 
 // lineColor 是原版 GameStatsPanel 数据集的 borderColor（backgroundColor 是它的 50% 透明度）。
@@ -117,12 +121,22 @@ func DurationLineChart(c *ui.Context, t *theme.Theme, p DurationLineProps) ui.El
 	if !s.ready {
 		s.selected, s.ready = -1, true
 	}
-	if b := wrap.Bounds(); b.W > 0 {
+	if p.Width > 0 {
+		s.width = p.Width
+		s.measuring = false
+	} else if b := wrap.Bounds(); b.W > 0 {
 		s.width = b.W
+		s.measuring = false
+	} else if !s.measuring {
+		// 首次挂载或切回视图时上一帧没有本元素（Bounds 为空），先保留高度完成布局并立即请求下一帧，
+		// 避免先按兜底 800 或旧宽度画一帧、等到下次交互才重新布局。
+		s.measuring = true
+		c.Invalidate()
+		return wrap
 	}
 	contW := s.width
 	if contW <= 0 {
-		contW = 800 // 第一帧还不知道宽度（原版此时也不滚动）
+		contW = 800 // 容器本身零宽时的兜底（原版此时也不滚动）
 	}
 	n := len(p.Points)
 	minPW := p.MinPointWidth

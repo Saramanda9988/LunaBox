@@ -32,6 +32,9 @@ import (
 const (
 	pagePadding       = 32   // p-8
 	detailContentMaxW = 1200 // Hero 前景与下方正文内容最大宽度，宽屏水平居中对齐
+	detailSplitGap    = 32   // 正文区与右侧插件信息栏的间距
+	detailAsideW      = 308  // 右侧插件信息栏固定宽度
+	detailSplitMinW   = 920  // 正文区不小于此宽度时与右侧栏左右分栏
 	heroFadeScroll    = 16   // 隐藏顶栏时，全出血头图滚动超过此距离（返回胶囊快要碰到顶部 32px 渐隐区）才显示顶部渐隐
 	coverW            = 240  // grid-cols-[15rem_minmax(0,1fr)]
 	headerGap         = 24   // gap-6
@@ -77,13 +80,14 @@ func (p *Page) View(c *ui.Context) {
 	}
 
 	renderBody := func() {
-		if hasAside && contentW >= 920 {
-			ui.Row(c.Key("detail-body-split")).FillWidth().Gap(32).AlignItems(ui.Start).Children(func() {
+		if hasAside && contentW >= detailSplitMinW {
+			mainW := max(0, contentW-detailSplitGap-detailAsideW)
+			ui.Row(c.Key("detail-body-split")).FillWidth().Gap(detailSplitGap).AlignItems(ui.Start).Children(func() {
 				ui.Column(c.Key("detail-main-col")).Grow(1).Basis(0).MinWidth(0).Gap(24).Children(func() {
 					p.tabBar(c, t, hidden)
-					p.tabContent(c, t, contentW)
+					p.tabContent(c, t, mainW)
 				})
-				ui.Column(c.Key("detail-aside-col")).Width(308).Shrink(0).Gap(16).
+				ui.Column(c.Key("detail-aside-col")).Width(detailAsideW).Shrink(0).Gap(16).
 					BorderWidth(0, 0, 0, t.HL).BorderColor(t.Divider.Alpha(0.45)).
 					Padding(4, 0, 0, 24).Children(func() {
 					p.asideColumn(c, t, asideSlots, contentW)
@@ -186,7 +190,7 @@ func (p *Page) coverViewer(c *ui.Context, t *theme.Theme) {
 func (p *Page) tabContent(c *ui.Context, t *theme.Theme, contentW float32) {
 	switch p.tab {
 	case "stats":
-		p.statsView(c, t)
+		p.statsView(c, t, contentW)
 	case "edit":
 		edit.View(c, t, &p.editPanel, p.panel())
 	case "launch":
