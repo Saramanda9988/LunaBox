@@ -28,13 +28,12 @@ func (p *Page) View(c *ui.Context) {
 	p.toasts = nil
 
 	_, winH := c.Size()
-	gutter := t.Gutter()
-	contentW := max(0, min(p.env.MainWidth-2*pagePadding-gutter, listMaxW))
+	contentW := max(0, min(p.env.MainWidth-2*pagePadding, listMaxW))
 	minPageH := max(0, winH-t.TopOffset(env.TopbarHeight)-2*pagePadding)
 	services := c.Services()
-	components.ScrollArea(c, t, "downloads-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
+	components.PageScroll(c, t, "downloads-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
 			ui.Column(c).Width(contentW).Margin(0, ui.Auto).MinHeight(minPageH).Gap(24).Children(func() {
 				p.header(c, t)
 				gs := groups(p.tasks, c.Now(), timefmt.Location(p.env.Config()))
@@ -49,7 +48,6 @@ func (p *Page) View(c *ui.Context) {
 				})
 			})
 		})
-	})
 }
 
 // header：h1 text-4xl font-bold text-brand-900 dark:text-white，下面 mt-1 text-sm text-brand-500 dark:text-brand-400

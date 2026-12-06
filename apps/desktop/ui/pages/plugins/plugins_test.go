@@ -263,7 +263,7 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	}
 
 	// On wide viewports where page is centered (listMaxW < contentW), title and toolbar both align with the centered 1200px container.
-	contentW := mainW - 2*pagePadding - e.Theme.Gutter()
+	contentW := float32(mainW - 2*pagePadding)
 	bodyLeft := pagePadding + (contentW-listMaxW)/2
 	bodyRight := bodyLeft + listMaxW
 	if diff := titleRect.X - bodyLeft; diff < -1 || diff > 1 {

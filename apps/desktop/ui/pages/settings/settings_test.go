@@ -228,11 +228,7 @@ func TestWideViewportHeaderAlignsWithSections(t *testing.T) {
 		t.Fatalf("expected section title %q", locales.SettingsSectionsBasic())
 	}
 
-	gutter := float32(0)
-	if tp.scroll.Overflowing() {
-		gutter = tp.env.Theme.Gutter()
-	}
-	availW := float32(mainW) - gutter - 2*pagePadding
+	availW := float32(mainW) - 2*pagePadding
 	wantLeft := pagePadding + (availW-sectionMaxWidth)/2
 	if diff := titleRect.X - wantLeft; diff < -2 || diff > 2 {
 		t.Fatalf("title x=%.1f, want centered container left %.1f (section x=%.1f)", titleRect.X, wantLeft, sectionRect.X)

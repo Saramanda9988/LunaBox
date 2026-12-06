@@ -22,8 +22,7 @@ const detailMaxW = 1200
 // 返回按钮、插件图标与基础信息、启用开关与操作、插件设置以及来源信息。
 func (p *Page) ViewDetail(c *ui.Context, id string) {
 	t := p.env.Theme
-	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	contentW := p.env.MainWidth - 2*pagePadding
 	if contentW < 320 {
 		contentW = 320
 	}
@@ -31,9 +30,9 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 
 	all, idx, info, found := p.findPlugin(id)
 
-	components.ScrollArea(c, t, "plugin-detail-scroll", &p.detailScroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
+	components.PageScroll(c, t, "plugin-detail-scroll", &p.detailScroll).
+		Padding(pagePadding).
+		Children(func() {
 			ui.Column(c.Key("detail-page-"+id)).Width(pageW).Margin(0, ui.Auto).Gap(24).Children(func() {
 				p.detailBackButton(c, t)
 
@@ -50,7 +49,6 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 				})
 			})
 		})
-	})
 
 	p.uninstallConfirmModal(c, t)
 }

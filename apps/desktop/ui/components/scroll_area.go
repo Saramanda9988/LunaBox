@@ -49,6 +49,12 @@ func ScrollArea(c *ui.Context, t *theme.Theme, key string, sb *ScrollBar, wrap f
 	})
 }
 
+// PageScroll 是主页面的纵向滚动容器，使用 MyGo 自带的悬浮滚动条：不占布局宽度，
+// 指针离开容器时隐藏，悬停在容器上或拖动滑块时浮现；隐藏顶栏且显示右上角浮动窗口按钮时避开按钮高度。
+func PageScroll(c *ui.Context, t *theme.Theme, key string, sb *ScrollBar) ui.Element {
+	return ui.Scroll(c.Key(key)).Fill().TrackScroll(&sb.State).ScrollbarInsets(t.FloatingControlsHeight, 0, 0)
+}
+
 // ScrollToTopButton 对应 ScrollToTopButton.tsx：fixed bottom-8 right-8 h-11 w-11 rounded-full，
 // 隐藏时 translate-y-2 opacity-0，悬停 -translate-y-0.5。玻璃模式下是 glass-btn-neutral，
 // 底色 data-glass:bg-white/35 data-glass:dark:bg-black/35。

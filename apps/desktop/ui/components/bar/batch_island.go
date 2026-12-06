@@ -47,9 +47,8 @@ func BatchIsland(c *ui.Context, t *theme.Theme, p FilterBarProps) {
 		}
 	}
 
-	// 在页面内容的宽度里居中：右侧让出滚动条的位置（scrollbar-gutter: stable），两侧让出“回到顶部”按钮。
-	gutter := t.Gutter()
-	frame := ui.Row(c.Key("batch-island")).Absolute().Left(batchIslandSide).Right(batchIslandSide + gutter).
+	// 在页面内容的宽度里居中，两侧让出“回到顶部”按钮。
+	frame := ui.Row(c.Key("batch-island")).Absolute().Left(batchIslandSide).Right(batchIslandSide).
 		Bottom(batchIslandBottom).Justify(ui.Center).PassThrough()
 	dur, ease := batchIslandEnter, easeIslandIn
 	if !on {

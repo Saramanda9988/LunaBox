@@ -61,11 +61,7 @@ func (p *Page) View(c *ui.Context) {
 		return
 	}
 
-	gutter := float32(0)
-	if p.scroll.Overflowing() {
-		gutter = t.Gutter()
-	}
-	fullW := p.env.MainWidth - gutter
+	fullW := p.env.MainWidth
 	availW := fullW - 2*pagePadding
 	hidden := p.hiddenTabs()
 	if hidden[p.tab] || (strings.HasPrefix(p.tab, "plugin:") && !p.hasPluginTab(p.tab)) {
@@ -106,41 +102,38 @@ func (p *Page) View(c *ui.Context) {
 		}
 	}
 
-	components.ScrollArea(c, t, "game-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		if hasHeroSlot {
-			// 全出血 Hero 布局：顶部与左右紧贴边缘，底部渐变融入页面，正文区再加水平内边距对齐
-			sc.Padding(0, gutter, pagePadding, 0)
-			sc.Children(func() {
-				ui.Column(c).Width(fullW).Gap(0).Children(func() {
-					hasHero := p.renderHero(c, t, contentW)
-					// 全出血头图贴着窗口顶部：未滚动时隐藏顶栏的顶部渐隐，避免盖住头图和返回按钮
-					if hasHero && p.scroll.State.Y < heroFadeScroll {
-						p.env.FullBleedTop = true
-					}
-					if !hasHero {
-						ui.Column(c).FillWidth().Padding(pagePadding, pagePadding, 24, pagePadding).Children(func() {
-							ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
-								p.backButton(c, t)
-								p.header(c, t, contentW)
-							})
+	sc := components.PageScroll(c, t, "game-scroll", &p.scroll)
+	if hasHeroSlot {
+		// 全出血 Hero 布局：顶部与左右紧贴边缘，底部渐变融入页面，正文区再加水平内边距对齐
+		sc.Padding(0, 0, pagePadding, 0).Children(func() {
+			ui.Column(c).Width(fullW).Gap(0).Children(func() {
+				hasHero := p.renderHero(c, t, contentW)
+				// 全出血头图贴着窗口顶部：未滚动时隐藏顶栏的顶部渐隐，避免盖住头图和返回按钮
+				if hasHero && p.scroll.State.Y < heroFadeScroll {
+					p.env.FullBleedTop = true
+				}
+				if !hasHero {
+					ui.Column(c).FillWidth().Padding(pagePadding, pagePadding, 24, pagePadding).Children(func() {
+						ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
+							p.backButton(c, t)
+							p.header(c, t, contentW)
 						})
-					}
-					ui.Column(c.Key("detail-body-wrap")).FillWidth().Padding(8, pagePadding, 0, pagePadding).Children(func() {
-						ui.Column(c.Key("detail-body-inner")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(renderBody)
 					})
+				}
+				ui.Column(c.Key("detail-body-wrap")).FillWidth().Padding(8, pagePadding, 0, pagePadding).Children(func() {
+					ui.Column(c.Key("detail-body-inner")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(renderBody)
 				})
 			})
-		} else {
-			sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-			sc.Children(func() {
-				ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(28).Children(func() {
-					p.backButton(c, t)
-					p.header(c, t, contentW)
-					renderBody()
-				})
+		})
+	} else {
+		sc.Padding(pagePadding).Children(func() {
+			ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(28).Children(func() {
+				p.backButton(c, t)
+				p.header(c, t, contentW)
+				renderBody()
 			})
-		}
-	})
+		})
+	}
 	p.launcher.Modals(c, t, p.panel())
 	p.coverViewer(c, t)
 	p.categoryView(c, t)

@@ -87,17 +87,12 @@ func (p *Page) View(c *ui.Context) {
 		return
 	}
 
-	// main 是 overflow-auto（没有 scrollbar-stable），滚动条出现时占用内容盒的宽度，@container 的宽度随之变窄。
-	gutter := float32(0)
-	if p.scroll.Overflowing() {
-		gutter = t.Gutter()
-	}
-	viewW := p.env.MainWidth - gutter
+	viewW := p.env.MainWidth
 	contentW := max(0, min(viewW-2*pagePadding, pageMaxW))
 	winW, _ := c.Size()
-	components.ScrollArea(c, t, "stats-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
+	components.PageScroll(c, t, "stats-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
 			ui.Column(c.Key("page")).Width(contentW).Margin(0, ui.Auto).Gap(sectionGap).Children(func() {
 				// flex items-center justify-between：h1 text-4xl font-bold
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -112,7 +107,6 @@ func (p *Page) View(c *ui.Context) {
 				}
 			})
 		})
-	})
 	p.leaderboardModal(c, t)
 	p.exportModal(c, t)
 }

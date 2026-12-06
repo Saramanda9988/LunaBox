@@ -45,3 +45,47 @@ func TestScrollAreaFirstFrame(t *testing.T) {
 		}
 	}
 }
+
+// TestPageScrollOverlayHover：PageScroll 使用 MyGo 原生悬浮滚动条，不占主体布局宽度，
+// 指针离开容器时隐藏，悬停在容器上时浮现。
+func TestPageScrollOverlayHover(t *testing.T) {
+	th := theme.New(false, 1)
+	var sb ScrollBar
+	var childRect ui.Rect
+	tt := ui.NewTester(func(c *ui.Context) {
+		mt := *c.Theme()
+		mt.ScrollbarStyle = th.ScrollbarStyle()
+		mt.Scrollbar = mt.ScrollbarStyle.Thumb
+		mt.ScrollbarWidth = mt.ScrollbarStyle.ThumbWidth
+		c.SetTheme(&mt)
+		ui.Box(c).Size(200, 100).Background(theme.White).Children(func() {
+			PageScroll(c, th, "page", &sb).Children(func() {
+				ui.Box(c).FillWidth().Height(300).Background(theme.White).Draw(func(_ *ui.Painter, r ui.Rect) {
+					childRect = r
+				})
+			})
+		})
+	}, 300, 200)
+	tt.Frame()
+	if !sb.Overflowing() {
+		t.Fatal("expected PageScroll to overflow")
+	}
+	if childRect.W != 200 {
+		t.Fatalf("child width = %v, want full 200 without scrollbar gutter", childRect.W)
+	}
+	// 指针在容器外：滚动条不绘制，最右侧像素仍是白底。
+	tt.Move(250, 50)
+	tt.Frame()
+	if px := tt.Image().RGBAAt(197, 20); px.R != 255 || px.G != 255 || px.B != 255 {
+		t.Fatalf("scrollbar painted while pointer away: got %+v, want white", px)
+	}
+	// 指针悬停到容器上：悬浮滚动条出现，且子内容宽度不变。
+	tt.Move(100, 50)
+	tt.Frame()
+	if childRect.W != 200 {
+		t.Fatalf("child width changed on hover: got %v, want 200", childRect.W)
+	}
+	if px := tt.Image().RGBAAt(197, 20); px.R == 255 && px.G == 255 && px.B == 255 {
+		t.Fatalf("scrollbar did not appear on hover: got white at right edge")
+	}
+}

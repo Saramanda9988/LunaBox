@@ -24,8 +24,7 @@ const (
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
 	_, winH := c.Size()
-	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	contentW := p.env.MainWidth - 2*pagePadding
 	if contentW < 320 {
 		contentW = 320
 	}
@@ -37,9 +36,9 @@ func (p *Page) View(c *ui.Context) {
 		list = p.env.Svc.Plugin.List()
 	}
 
-	components.ScrollArea(c, t, "plugins-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
+	components.PageScroll(c, t, "plugins-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
 			ui.Column(c.Key("page")).Width(pageW).Margin(0, ui.Auto).MinHeight(minPageH).Gap(24).Children(func() {
 				p.header(c, t)
 
@@ -57,7 +56,6 @@ func (p *Page) View(c *ui.Context) {
 				})
 			})
 		})
-	})
 
 	p.installConfirmModal(c, t)
 	p.uninstallConfirmModal(c, t)
