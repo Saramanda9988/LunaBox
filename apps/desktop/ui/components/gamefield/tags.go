@@ -96,7 +96,7 @@ func tagSuggestions(c *ui.Context, t *theme.Theme, field ui.Element, p TagsProps
 					name := tagname.Display(s, p.Translate)
 					item := ui.ButtonBase(c.Key(s)).FillWidth().Padding(6, 10).Radius(t.ControlRadius(6)).Justify(ui.Start).FocusRing(false).Label(name)
 					if item.Hovered() {
-						item.Background(t.Pick(theme.Brand100, theme.Brand700))
+						item.Background(t.MenuHover)
 					}
 					item.Transition(theme.ColorsTransition(150 * time.Millisecond))
 					item.OnClick(func() { add(s) }).Children(func() {
