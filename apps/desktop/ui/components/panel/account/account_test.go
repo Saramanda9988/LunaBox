@@ -366,6 +366,47 @@ func TestProgressModalFromEvents(t *testing.T) {
 	}
 }
 
+func TestProgressModalCancel(t *testing.T) {
+	h := newHarness(t, Bangumi, authorizeBangumi)
+	cs := &h.state.cards[0]
+	ctx := cs.syncReq.Start()
+	cs.syncing = true
+	h.svc.Events.Emit("bangumi:status-sync-progress", vo.RemoteStatusSyncProgress{
+		Provider: "bangumi", Status: "running", Current: 7, Total: 426, GameName: "AMBITIOUS MISSION", SucceededGames: 0, FailedGames: 7,
+		LastError: "HTTP 500",
+	})
+	h.frames(2)
+	h.expect(t, locales.SettingsBasicRemoteStatusSyncRunningTitle("Bangumi"), "7 /426", "AMBITIOUS MISSION", "HTTP 500", locales.CommonCancel())
+	h.expectNot(t, locales.CommonComplete())
+
+	// 点击“取消”：立即取消后端 ctx，切到已取消态并保留统计和错误，按钮变成“完成”。
+	h.click(t, locales.CommonCancel())
+	if ctx.Err() == nil {
+		t.Fatal("cancel did not cancel sync context")
+	}
+	if cs.syncing || !cs.progressOpen || cs.progress.Status != "cancelled" {
+		t.Fatalf("after cancel: syncing %v open %v progress %+v", cs.syncing, cs.progressOpen, cs.progress)
+	}
+	h.expect(t, locales.NativeRemoteStatusSyncCancelledTitle("Bangumi"), "7 /426", "HTTP 500", locales.CommonComplete())
+	if _, ok := h.tt.Find(locales.CommonCancel()); ok {
+		t.Fatal("cancel button still shown after cancel")
+	}
+
+	// 取消后滞后到达的旧进度事件被忽略。
+	h.svc.Events.Emit("bangumi:status-sync-progress", vo.RemoteStatusSyncProgress{
+		Provider: "bangumi", Status: "running", Current: 8, Total: 426, GameName: "Late Game",
+	})
+	h.frames(2)
+	if cs.progress.Status != "cancelled" || cs.progress.Current != 7 {
+		t.Fatalf("stale event overwrote cancelled state: %+v", cs.progress)
+	}
+
+	h.click(t, locales.CommonComplete())
+	if cs.progressOpen {
+		t.Fatal("complete did not close cancelled progress modal")
+	}
+}
+
 func TestNarrowLayout(t *testing.T) {
 	h := newHarness(t, Bangumi, authorizeBangumi)
 	// 窄于 sm 时卡片随内容变高（min-h-[132px]），头部是纵向排列。

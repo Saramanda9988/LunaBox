@@ -41,7 +41,16 @@ func SyncAll(options Options) (vo.RemoteStatusSyncProgress, error) {
 		emit(options.Emit, progress)
 		return progress, err
 	}
+	cancelled := func(err error) (vo.RemoteStatusSyncProgress, error) {
+		progress.Status = "cancelled"
+		progress.GameName = ""
+		emit(options.Emit, progress)
+		return progress, err
+	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return cancelled(ctx.Err())
+		}
 		return fail(err)
 	}
 	emit(options.Emit, progress)
@@ -51,8 +60,14 @@ func SyncAll(options Options) (vo.RemoteStatusSyncProgress, error) {
 		emit(options.Emit, progress)
 		return progress, nil
 	}
+	if ctx.Err() != nil {
+		return cancelled(ctx.Err())
+	}
 	if options.Prepare != nil {
 		if err := options.Prepare(ctx); err != nil {
+			if ctx.Err() != nil {
+				return cancelled(ctx.Err())
+			}
 			return fail(err)
 		}
 	}
@@ -61,11 +76,17 @@ func SyncAll(options Options) (vo.RemoteStatusSyncProgress, error) {
 	}
 
 	for index, game := range games {
+		if ctx.Err() != nil {
+			return cancelled(ctx.Err())
+		}
 		progress.Status = "running"
 		progress.GameName = game.Name
 		emit(options.Emit, progress)
 
 		if err := options.Push(ctx, game); err != nil {
+			if ctx.Err() != nil {
+				return cancelled(ctx.Err())
+			}
 			progress.FailedGames++
 			progress.FailedGameNames = append(progress.FailedGameNames, game.Name)
 			progress.LastError = err.Error()
@@ -78,7 +99,7 @@ func SyncAll(options Options) (vo.RemoteStatusSyncProgress, error) {
 
 		if index+1 < len(games) {
 			if err := wait(ctx); err != nil {
-				return fail(err)
+				return cancelled(err)
 			}
 		}
 	}

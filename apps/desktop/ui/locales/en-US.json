@@ -1770,5 +1770,7 @@
   "native_plugins_detail_homepage": "Homepage",
   "native_plugins_detail_directory": "Directory",
   "native_plugins_detail_order": "Execution Order",
-  "native_plugins_detail_notFound": "Plugin not found"
+  "native_plugins_detail_notFound": "Plugin not found",
+  "native_remoteStatusSyncCancelledTitle": "{provider} Game Status Sync Cancelled",
+  "native_metadataRefreshCancelledTitle": "Batch Metadata Refresh Cancelled"
 }

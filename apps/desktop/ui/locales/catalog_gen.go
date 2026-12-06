@@ -26420,3 +26420,35 @@ func NativePluginsDetailNotFound() string { return In(i18n.Locale()).NativePlugi
 func (msgs Messages) NativePluginsDetailNotFound() string {
 	return Catalog.Format(msgs.locale, "native_plugins_detail_notFound", nil)
 }
+
+// NativeRemoteStatusSyncCancelledTitle says "已取消同步 {provider} 游戏状态"
+// in the language the app shows.
+//
+// 取消批量同步远端游戏状态后的弹窗标题
+func NativeRemoteStatusSyncCancelledTitle(provider string) string {
+	return In(i18n.Locale()).NativeRemoteStatusSyncCancelledTitle(provider)
+}
+
+// NativeRemoteStatusSyncCancelledTitle says "已取消同步 {provider} 游戏状态"
+// in the language of msgs.
+//
+// 取消批量同步远端游戏状态后的弹窗标题
+func (msgs Messages) NativeRemoteStatusSyncCancelledTitle(provider string) string {
+	return Catalog.Format(msgs.locale, "native_remoteStatusSyncCancelledTitle", map[string]any{"provider": provider})
+}
+
+// NativeMetadataRefreshCancelledTitle says "已取消批量更新元数据"
+// in the language the app shows.
+//
+// 取消批量更新游戏元数据后的弹窗标题
+func NativeMetadataRefreshCancelledTitle() string {
+	return In(i18n.Locale()).NativeMetadataRefreshCancelledTitle()
+}
+
+// NativeMetadataRefreshCancelledTitle says "已取消批量更新元数据"
+// in the language of msgs.
+//
+// 取消批量更新游戏元数据后的弹窗标题
+func (msgs Messages) NativeMetadataRefreshCancelledTitle() string {
+	return Catalog.Format(msgs.locale, "native_metadataRefreshCancelledTitle", nil)
+}

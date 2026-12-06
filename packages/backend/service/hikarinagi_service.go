@@ -403,10 +403,15 @@ func (s *HikarinagiService) syncGameStatus(ctx context.Context, game models.Game
 }
 
 func (s *HikarinagiService) SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, error) {
+	return s.SyncAllGameStatusesContext(nil)
+}
+
+// SyncAllGameStatusesContext 同 SyncAllGameStatuses，ctx 取消时停止后续同步并返回 ctx 的错误。
+func (s *HikarinagiService) SyncAllGameStatusesContext(ctx context.Context) (vo.RemoteStatusSyncProgress, error) {
 	s.batchSyncMu.Lock()
 	defer s.batchSyncMu.Unlock()
 
-	ctx := s.resolveContext(nil)
+	ctx = s.resolveContext(ctx)
 	return remotestatus.SyncAll(remotestatus.Options{
 		Context: ctx,
 		DB:      s.db,

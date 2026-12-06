@@ -8,6 +8,7 @@ import (
 
 	"lunabox/backend/service"
 	"lunabox/desktop/ui/components"
+	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/theme"
 )
 
@@ -42,12 +43,9 @@ func progressStep(c *ui.Context, t *theme.Theme, color ui.Color, title, hint str
 		})
 		components.TextMargin(c, hint, theme.TextXS, theme.WeightNormal, theme.Brand400, 16, 0, 0, 0)
 		if onStop != nil && stopLabel != "" {
-			btn := ui.ButtonBase(c.Key("stop")).Margin(16, 0, 0, 0).FocusRing(false)
-			fg := t.Pick(theme.Brand500, theme.Brand400)
-			if btn.Hovered() {
-				fg = t.Pick(theme.Brand700, theme.Brand400)
-			}
-			btn.OnClick(onStop).Children(func() { components.Text(c, stopLabel, theme.TextSM, theme.WeightNormal, fg) })
+			ui.Row(c.Key("buttons")).Margin(20, 0, 0, 0).Justify(ui.Center).Children(func() {
+				better.Button(c, t, "stop", better.ButtonProps{Label: stopLabel}).OnClick(onStop)
+			})
 		}
 	})
 }

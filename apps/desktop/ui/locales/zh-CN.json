@@ -3541,5 +3541,9 @@
   "native_plugins_detail_order": "执行顺序",
   "@native_plugins_detail_order": {"description": "extra:native.plugins.detail.order"},
   "native_plugins_detail_notFound": "未找到该插件",
-  "@native_plugins_detail_notFound": {"description": "extra:native.plugins.detail.notFound"}
+  "@native_plugins_detail_notFound": {"description": "extra:native.plugins.detail.notFound"},
+  "native_remoteStatusSyncCancelledTitle": "已取消同步 {provider} 游戏状态",
+  "@native_remoteStatusSyncCancelledTitle": {"description": "取消批量同步远端游戏状态后的弹窗标题", "placeholders": {"provider": {"type": "String"}}},
+  "native_metadataRefreshCancelledTitle": "已取消批量更新元数据",
+  "@native_metadataRefreshCancelledTitle": {"description": "取消批量更新游戏元数据后的弹窗标题"}
 }
