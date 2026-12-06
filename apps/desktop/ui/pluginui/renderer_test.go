@@ -511,4 +511,47 @@ func TestScrollAreaNumericPaddingAndCanvasWheelPan(t *testing.T) {
 	}
 }
 
+func TestPluginScrollAreaHoverOnlyOverlay(t *testing.T) {
+	e := &env.Env{MainWidth: 300}
+	mgr := New(e, HostCallbacks{})
+
+	inst := newInstance("inst-scroll", "kungal-detail", plugin.SlotGameDetailTab, "walkthrough", "g-1")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type:  "ScrollArea",
+		Key:   "ins-scroll",
+		Props: map[string]any{"height": 100.0},
+		Children: []*plugin.UINode{
+			{Type: "Box", Key: "tall", Props: map[string]any{"width": "full", "height": 300.0, "background": "#ffffff"}},
+		},
+	}
+
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		mt := *c.Theme()
+		mt.ScrollbarStyle = th.ScrollbarStyle()
+		mt.Scrollbar = mt.ScrollbarStyle.Thumb
+		mt.ScrollbarWidth = mt.ScrollbarStyle.ThumbWidth
+		c.SetTheme(&mt)
+		ui.Box(c).Size(200, 100).Background(theme.White).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 300, 200)
+	tt.Frame()
+
+	// 指针在滚动区域外时，不绘制常驻滚动条。
+	tt.Move(250, 50)
+	tt.Frame()
+	if px := tt.Image().RGBAAt(197, 20); px.R != 255 || px.G != 255 || px.B != 255 {
+		t.Fatalf("plugin ScrollArea painted scrollbar while pointer away: got %+v, want white", px)
+	}
+
+	// 指针悬停到滚动区域内时，悬浮滚动条出现。
+	tt.Move(100, 50)
+	tt.Frame()
+	if px := tt.Image().RGBAAt(197, 20); px.R == 255 && px.G == 255 && px.B == 255 {
+		t.Fatalf("plugin ScrollArea did not show scrollbar on hover")
+	}
+}
+
 

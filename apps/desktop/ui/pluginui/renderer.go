@@ -202,27 +202,23 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		pad := propSpacing(p, "padding")
 		h := propFloat(p, "height")
 		autoBottom := propBool(p, "autoScrollBottom")
-		var outer ui.Element
-		components.ScrollArea(c, t, key, sb, func(w ui.Element) {
-			outer = w
-			w.FillWidth()
-			if h > 0 {
-				w.Height(h)
-			} else if g := propFloat(p, "grow"); g > 0 {
-				w.Grow(g).Basis(0)
-			} else {
-				w.Fill()
-			}
-		}, func(sc ui.Element) {
-			if pad > 0 {
-				sc.Padding(pad)
-			}
-			sc.Children(func() {
-				ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
-					for i, child := range n.Children {
-						m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
-					}
-				})
+		sc := ui.Scroll(c.Key(key)).TrackScroll(&sb.State)
+		sc.FillWidth()
+		if h > 0 {
+			sc.Height(h)
+		} else if g := propFloat(p, "grow"); g > 0 {
+			sc.Grow(g).Basis(0)
+		} else {
+			sc.Fill()
+		}
+		if pad > 0 {
+			sc.Padding(pad)
+		}
+		sc.Children(func() {
+			ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
 			})
 		})
 		if autoBottom && sb.State.MaxY > 0 {
@@ -230,14 +226,14 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		}
 		if reachHandler := eventID(n, "reachBottom", "ReachBottom"); reachHandler != "" {
 			if sb.State.MaxY > 0 && sb.State.Y >= sb.State.MaxY-24 {
-				lastMax := ui.Local(outer, "reach-max", func() float32 { return -1 })
+				lastMax := ui.Local(sc, "reach-max", func() float32 { return -1 })
 				if *lastMax != sb.State.MaxY {
 					*lastMax = sb.State.MaxY
 					m.dispatch(inst, reachHandler, nil)
 				}
 			}
 		}
-		return outer
+		return sc
 
 	case "Grid":
 		gap := propSpacing(p, "gap")

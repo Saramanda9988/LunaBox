@@ -244,11 +244,7 @@ func TestStatsChartFirstFrameMatchesContainer(t *testing.T) {
 		if !ok {
 			t.Fatalf("glass=%v: chart canvas not found", glass)
 		}
-		gutter := float32(0)
-		if tp.scroll.Overflowing() {
-			gutter = tp.env.Theme.Gutter()
-		}
-		wantW := tp.env.MainWidth - gutter - 2*pagePadding - 2*chartCardPad
+		wantW := tp.env.MainWidth - 2*pagePadding - 2*chartCardPad
 		if glass {
 			wantW -= 2 * tp.env.Theme.HL
 		}
