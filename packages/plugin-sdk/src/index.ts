@@ -11,6 +11,7 @@ import type {
   ColumnProps,
   Context,
   DividerProps,
+  DropdownMenuProps,
   EmptyProps,
   GridProps,
   HeroBannerProps,
@@ -62,6 +63,7 @@ export declare const Markdown: ComponentFactory<MarkdownProps>;
 export declare const CodeBlock: ComponentFactory<CodeBlockProps>;
 export declare const Button: ComponentFactory<ButtonProps>;
 export declare const IconButton: ComponentFactory<IconButtonProps>;
+export declare const DropdownMenu: ComponentFactory<DropdownMenuProps>;
 export declare const Input: ComponentFactory<InputProps>;
 export declare const Textarea: ComponentFactory<TextareaProps>;
 export declare const Switch: ComponentFactory<SwitchProps>;

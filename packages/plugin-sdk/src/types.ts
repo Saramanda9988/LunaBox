@@ -212,6 +212,10 @@ export interface LayoutProps {
   wrap?: boolean;
   /** 独立悬浮窗中拖动窗口区域 */
   dragWindow?: boolean;
+  /** 仅在父容器悬停（或子菜单展开）时显示 */
+  showOnHover?: boolean;
+  /** 在父容器悬停（或子菜单展开）时隐藏 */
+  hideOnHover?: boolean;
   /** 无障碍标签 */
   label?: string;
   disabled?: boolean;
@@ -311,8 +315,33 @@ export interface IconButtonProps {
   size?: 'sm' | 'md';
   active?: boolean;
   disabled?: boolean;
+  showOnHover?: boolean;
+  hideOnHover?: boolean;
   onPress?: () => void;
   onClick?: () => void;
+}
+
+export interface DropdownMenuItem {
+  key: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  danger?: boolean;
+  dividerBefore?: boolean;
+  disabled?: boolean;
+}
+
+export interface DropdownMenuProps {
+  items: DropdownMenuItem[];
+  icon?: string;
+  label?: string;
+  size?: 'sm' | 'md';
+  align?: 'start' | 'end';
+  minWidth?: number;
+  disabled?: boolean;
+  showOnHover?: boolean;
+  hideOnHover?: boolean;
+  onSelect?: (key: string) => void;
 }
 
 export interface InputProps {
@@ -330,6 +359,8 @@ export interface TextareaProps {
   rows?: number;
   autoResize?: boolean;
   disabled?: boolean;
+  /** 透明无边框模式：融入外层自定义卡片容器（如对话悬浮输入卡片） */
+  borderless?: boolean;
   onChange?: (value: string) => void;
   onSubmit?: (value: string) => void;
 }
