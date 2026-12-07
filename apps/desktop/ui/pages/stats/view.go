@@ -22,6 +22,7 @@ import (
 
 const (
 	pagePadding  = 32   // p-8
+	pageMaxW     = 1200 // 与游戏详情、设置、下载管理、插件页统一内容区最大宽度
 	sectionGap   = 24   // space-y-6、gap-6
 	containerLG  = 1024 // @[1024px]：主内容区（@container 的 main）不小于它时两列
 	cardPadding  = 20   // p-5
@@ -68,8 +69,8 @@ var gameTrendColors = []ui.Color{
 	ui.RGBA(64, 224, 208, 1), ui.RGBA(255, 105, 180, 1),
 }
 
-// View 构建页面：space-y-6 p-8 的标题、StatsToolbar、AI 总结卡片与 StatsContent（外层 max-w-8xl 在 UnoCSS 里
-// 没有定义，不限宽）。第一次加载超过 300ms 时显示 StatsSkeleton。
+// View 构建页面：标题、StatsToolbar、AI 总结卡片与 StatsContent 共享 1200px 最大宽度并水平居中。
+// 第一次加载超过 300ms 时显示 StatsSkeleton。
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
 	for _, n := range p.toasts {
@@ -86,19 +87,15 @@ func (p *Page) View(c *ui.Context) {
 		return
 	}
 
-	// main 是 overflow-auto（没有 scrollbar-stable），滚动条出现时占用内容盒的宽度，@container 的宽度随之变窄。
-	gutter := float32(0)
-	if p.scroll.Overflowing() {
-		gutter = t.Gutter()
-	}
-	viewW := p.env.MainWidth - gutter
+	viewW := p.env.MainWidth
+	contentW := max(0, min(viewW-2*pagePadding, pageMaxW))
 	winW, _ := c.Size()
-	components.ScrollArea(c, t, "stats-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(0, gutter, 0, 0)
-		sc.Children(func() {
-			ui.Column(c.Key("page")).Width(viewW).Padding(pagePadding).Gap(sectionGap).Children(func() {
+	components.PageScroll(c, t, "stats-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
+			ui.Column(c.Key("page")).Width(contentW).Margin(0, ui.Auto).Gap(sectionGap).Children(func() {
 				// flex items-center justify-between：h1 text-4xl font-bold
-				ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 					components.Text(c, locales.StatsTitle(), theme.Text4XL, theme.WeightBold, t.TextStrong)
 				})
 				p.toolbar(c, t, winW)
@@ -110,7 +107,6 @@ func (p *Page) View(c *ui.Context) {
 				}
 			})
 		})
-	})
 	p.leaderboardModal(c, t)
 	p.exportModal(c, t)
 }
@@ -680,32 +676,35 @@ func (p *Page) modalRow(c *ui.Context, t *theme.Theme, g vo.GamePlayStats, rank 
 func (p *Page) skeleton(c *ui.Context, t *theme.Theme) {
 	block := t.IfGlass(t.Pick(theme.Brand200, theme.Brand800), theme.White.Alpha(0.02), theme.Black.Alpha(0.02))
 	winW, _ := c.Size()
-	root := ui.Column(c.Key("skeleton")).Width(p.env.MainWidth).Padding(pagePadding).Gap(sectionGap)
+	contentW := max(0, min(p.env.MainWidth-2*pagePadding, pageMaxW))
+	root := ui.Box(c.Key("skeleton")).Fill().Clip().Padding(pagePadding).PassThrough()
 	root.Opacity(components.Pulse(root)).Children(func() {
-		ui.Box(c).Size(128, 48).Radius(8).Background(block).Margin(0, 0, 8, 0) // mb-8 与下一项的 mt-6 合并为 32
-		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-			ui.Box(c).Size(192, 40).Radius(8).Background(block)
-			ui.Row(c).Gap(8).Children(func() {
-				ui.Box(c).Size(32, 32).Radius(999).Background(block)
-				ui.Box(c).Size(32, 32).Radius(999).Background(block)
+		ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(sectionGap).Children(func() {
+			ui.Box(c).Size(128, 48).Radius(8).Background(block).Margin(0, 0, 8, 0) // mb-8 与下一项的 mt-6 合并为 32
+			ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Box(c).Size(192, 40).Radius(8).Background(block)
+				ui.Row(c).Gap(8).Children(func() {
+					ui.Box(c).Size(32, 32).Radius(999).Background(block)
+					ui.Box(c).Size(32, 32).Radius(999).Background(block)
+				})
 			})
+			cols2, cols3, wide, narrow := 1, 1, 1, 1
+			if winW >= breakMD {
+				cols2 = 2
+			}
+			if winW >= breakLG {
+				cols3, wide, narrow = 3, 2, 1
+			}
+			ui.Grid(c).Columns(cols2).GapX(sectionGap).GapY(sectionGap).Children(func() {
+				ui.Box(c).Height(128).Radius(12).Background(block)
+				ui.Box(c).Height(128).Radius(12).Background(block)
+			})
+			ui.Grid(c).Columns(cols3).GapX(sectionGap).GapY(sectionGap).Children(func() {
+				ui.Box(c).Height(450).Radius(12).Background(block).ColumnSpan(narrow)
+				ui.Box(c).Height(450).Radius(12).Background(block).ColumnSpan(wide)
+			})
+			ui.Box(c).Height(384).Radius(12).Background(block)
+			ui.Box(c).Height(384).Radius(12).Background(block)
 		})
-		cols2, cols3, wide, narrow := 1, 1, 1, 1
-		if winW >= breakMD {
-			cols2 = 2
-		}
-		if winW >= breakLG {
-			cols3, wide, narrow = 3, 2, 1
-		}
-		ui.Grid(c).Columns(cols2).GapX(sectionGap).GapY(sectionGap).Children(func() {
-			ui.Box(c).Height(128).Radius(12).Background(block)
-			ui.Box(c).Height(128).Radius(12).Background(block)
-		})
-		ui.Grid(c).Columns(cols3).GapX(sectionGap).GapY(sectionGap).Children(func() {
-			ui.Box(c).Height(450).Radius(12).Background(block).ColumnSpan(narrow)
-			ui.Box(c).Height(450).Radius(12).Background(block).ColumnSpan(wide)
-		})
-		ui.Box(c).Height(384).Radius(12).Background(block)
-		ui.Box(c).Height(384).Radius(12).Background(block)
 	})
 }

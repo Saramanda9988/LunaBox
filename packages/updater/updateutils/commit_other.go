@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package updateutils
 
@@ -55,6 +55,24 @@ func updateInstallMetadata(buildMode string, version string) error {
 	return nil
 }
 
-func configureRestartCommand(command *exec.Cmd) error {
+func finalizeCommittedTarget(task *Task) error {
 	return nil
+}
+
+func restartTarget(task *Task) error {
+	restartPath := localPath(task.AppDir, task.RestartPath)
+	command := exec.Command(restartPath, task.RestartArgs...)
+	command.Dir = task.AppDir
+	if err := command.Start(); err != nil {
+		return fmt.Errorf("restart LunaBox: %w", err)
+	}
+	return command.Process.Release()
+}
+
+func CanRetryElevated(err error) bool {
+	return false
+}
+
+func StartElevatedCommit(taskPath string, workDir string) error {
+	return fmt.Errorf("elevated updater retry is only supported on Windows")
 }

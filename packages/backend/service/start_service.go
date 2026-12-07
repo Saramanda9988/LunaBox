@@ -70,6 +70,7 @@ type StartService struct {
 	integrationService *IntegrationService
 	sessionService     *SessionService
 	hookBus            hooks.Bus
+	runnerRegistry     launcherpkg.RunnerRegistry
 	activeTimeTracker  *timerutils.ActiveTimeTracker
 	runtime            appruntime.Runtime
 
@@ -198,6 +199,11 @@ func (s *StartService) SetSessionService(sessionService *SessionService) {
 //wails:ignore
 func (s *StartService) SetHookBus(bus hooks.Bus) {
 	s.hookBus = hooks.SafeBus(bus)
+}
+
+//wails:ignore
+func (s *StartService) SetRunnerRegistry(reg launcherpkg.RunnerRegistry) {
+	s.runnerRegistry = reg
 }
 
 // StartGameWithTracking 启动游戏并自动追踪游玩时长
@@ -331,7 +337,7 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 		}
 	}
 
-	strategy, err := launcherpkg.SelectLauncherStrategy(&game, options, s.config)
+	strategy, err := launcherpkg.SelectLauncherStrategyWithRunners(&game, options, s.config, s.runnerRegistry)
 	if err != nil {
 		applog.LogErrorf(s.ctx, "failed to select launcher strategy: %v", err)
 		return false, err
@@ -384,7 +390,7 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 		go s.startMagpie()
 	}
 
-	if plan.ActiveTrack.Kind == launcherpkg.ActiveTrackWineRootPID && plan.ActiveTrack.RootPID == 0 {
+	if (plan.ActiveTrack.Kind == launcherpkg.ActiveTrackWineRootPID || plan.ActiveTrack.Kind == launcherpkg.ActiveTrackProcessTree) && plan.ActiveTrack.RootPID == 0 {
 		plan.ActiveTrack.RootPID = startedProcess.PID
 	}
 	if plan.ActiveTrack.Kind == launcherpkg.ActiveTrackLauncherPID && plan.ActiveTrack.LauncherPID == 0 {

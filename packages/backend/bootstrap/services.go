@@ -173,6 +173,7 @@ func (s *Services) Init(ctx context.Context, db *sql.DB, config *appconf.AppConf
 	s.Game.SetHookBus(hookBus)
 	s.Import.SetHookBus(hookBus)
 	s.Start.SetHookBus(hookBus)
+	s.Start.SetRunnerRegistry(s.Plugin.LaunchRunnersRegistry())
 
 	s.Config.SetConfigUpdateHook(func(updatedConfig appconf.AppConfig) error {
 		s.Plugin.NotifyLanguageChanged(updatedConfig.Language)

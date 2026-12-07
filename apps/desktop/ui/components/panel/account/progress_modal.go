@@ -16,13 +16,14 @@ import (
 
 // progressModal 对应 RemoteStatusSyncProgressModal.tsx：ModalPortal 里 w-full max-w-lg rounded-xl border border-brand-200
 // bg-white p-6 shadow-2xl dark:border-brand-700 dark:bg-brand-800 的面板，py-5 text-center 的图标、标题、进度、
-// 当前游戏、进度条、成功与失败数、最后的错误；同步结束后才有“完成”按钮（遮罩与 Esc 都不关闭）。
-func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, provider string) {
+// 当前游戏、进度条、成功与失败数、最后的错误；同步进行中显示“取消”按钮，结束或取消后显示“完成”按钮（遮罩与 Esc 都不关闭）。
+func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, provider string, onCancel func()) {
 	if !cs.progressOpen {
 		return
 	}
 	pr := cs.progress
 	syncing := cs.syncing
+	isCancelled := pr.Status == "cancelled"
 	isFailed := pr.Status == "failed"
 	isDone := pr.Status == "done"
 	warn := isFailed || pr.FailedGames > 0 // isFailed || hasPartialFailure
@@ -45,7 +46,7 @@ func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, pro
 				case syncing:
 					icon = components.Icon(c, "cloud-sync-outline", 48, theme.Info500)
 					icon.Opacity(components.Pulse(icon))
-				case warn:
+				case isCancelled || warn:
 					icon = components.Icon(c, "alert-circle-outline", 48, theme.Warning500)
 				default:
 					icon = components.Icon(c, "check-circle-outline", 48, theme.Success500)
@@ -56,6 +57,8 @@ func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, pro
 				switch {
 				case syncing:
 					title = locales.SettingsBasicRemoteStatusSyncRunningTitle(provider)
+				case isCancelled:
+					title = locales.NativeRemoteStatusSyncCancelledTitle(provider)
 				case warn:
 					title = locales.SettingsBasicRemoteStatusSyncFailedTitle(provider)
 				}
@@ -67,7 +70,7 @@ func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, pro
 				components.TextMargin(c, fmt.Sprintf("%d /%d", pr.Current, pr.Total), theme.TextSM, theme.WeightNormal, muted, 8, 0, 0, 0)
 				// mt-2 min-h-5 truncate text-sm text-brand-500 dark:text-brand-400
 				name := pr.GameName
-				if name == "" {
+				if name == "" && !isCancelled {
 					if pr.Total == 0 && isDone {
 						name = locales.SettingsBasicRemoteStatusSyncEmpty(provider)
 					} else {
@@ -75,13 +78,15 @@ func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, pro
 					}
 				}
 				ui.Row(c.Key("game")).FillWidth().MinHeight(20).Margin(8, 0, 0, 0).Justify(ui.Center).Children(func() {
-					components.Text(c, name, theme.TextSM, theme.WeightNormal, muted).SingleLine().MinWidth(0)
+					if name != "" {
+						components.Text(c, name, theme.TextSM, theme.WeightNormal, muted).SingleLine().MinWidth(0)
+					}
 				})
 
 				// mx-auto mt-4 h-2 w-full max-w-md overflow-hidden rounded-full bg-brand-200 dark:bg-brand-700；里面 h-full
 				// rounded-full transition-[width] duration-300，bg-warning-500 或 bg-info-500。
 				bar := theme.Info500
-				if warn {
+				if warn || isCancelled {
 					bar = theme.Warning500
 				}
 				track := ui.Box(c.Key("bar")).FillWidth().MaxWidth(448).Height(8).Margin(16, 0, 0, 0).Radius(999).Clip().
@@ -107,8 +112,14 @@ func progressModal(c *ui.Context, t *theme.Theme, key string, cs *cardState, pro
 						16, 0, 0, 0).MaxWidth(448).TextAlign(ui.Center)
 				}
 
-				if !syncing {
-					// mt-6 flex justify-center：BetterButton variant="secondary"
+				// mt-6 flex justify-center：同步中显示“取消”，结束或取消后显示“完成”。
+				if syncing {
+					if onCancel != nil {
+						ui.Row(c.Key("buttons")).Margin(24, 0, 0, 0).Justify(ui.Center).Children(func() {
+							better.Button(c, t, "cancel", better.ButtonProps{Label: locales.CommonCancel()}).OnClick(onCancel)
+						})
+					}
+				} else {
 					ui.Row(c.Key("buttons")).Margin(24, 0, 0, 0).Justify(ui.Center).Children(func() {
 						better.Button(c, t, "complete", better.ButtonProps{Label: locales.CommonComplete()}).OnClick(cs.closeProgress)
 					})

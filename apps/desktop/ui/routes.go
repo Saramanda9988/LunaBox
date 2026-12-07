@@ -119,10 +119,18 @@ func (a *App) pluginPage(c *ui.Context, pluginID, regID, rawPath string) {
 		a.notFoundPage(c, locales.NativeNotFoundPage(rawPath))
 		return
 	}
-	ui.Column(c.Key("plugin-page-"+pluginID+"-"+regID)).Fill().Padding(24).Children(func() {
+	// 插件侧边栏整页自己管理内部滚动区，顶部固定在窗口最上方：隐藏顶栏时声明 FullBleedTop 关闭顶部渐隐，
+	// 并留出 32px 顶部边距（避开 28px 拖动区），防止遮挡顶部按钮与标题。
+	topPad := float32(24)
+	if t.TopbarHidden {
+		a.env.FullBleedTop = true
+		topPad = 32
+	}
+	ui.Column(c.Key("plugin-page-"+pluginID+"-"+regID)).Fill().Padding(topPad, 24, 24, 24).Children(func() {
 		a.plugins.RenderSlot(c, t, plugin.SlotSidebarPage, pluginID, regID, rawPath, map[string]any{
-			"params": map[string]string{"pluginId": pluginID, "id": regID},
-			"path":   rawPath,
+			"params":  map[string]string{"pluginId": pluginID, "id": regID},
+			"path":    rawPath,
+			"safeTop": env.TopbarHeight - t.TopOffset(env.TopbarHeight),
 		})
 	})
 }

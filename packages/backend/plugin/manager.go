@@ -17,6 +17,7 @@ import (
 	"lunabox/backend/appruntime"
 	"lunabox/backend/common/hooks"
 	"lunabox/backend/service"
+	"lunabox/backend/service/launcher"
 	"lunabox/backend/utils/apputils"
 	"lunabox/backend/version"
 )
@@ -64,8 +65,9 @@ type Manager struct {
 	dataDir     string
 	hostVersion string
 
-	hooks *HookBus
-	ui    *UIRegistry
+	runners *RunnerStore
+	hooks   *HookBus
+	ui      *UIRegistry
 
 	mu      sync.RWMutex
 	plugins map[string]*managedPlugin
@@ -92,6 +94,7 @@ func NewManager() *Manager {
 	}
 	m.hooks = newHookBus(m)
 	m.ui = newUIRegistry()
+	m.runners = &RunnerStore{manager: m}
 	return m
 }
 
@@ -137,6 +140,10 @@ func (m *Manager) SetAudioPlayer(player AudioPlayer) {
 
 // HookBus 返回供业务 service 注入的 hooks.Bus 实例。
 func (m *Manager) HookBus() hooks.Bus { return m.hooks }
+
+func (m *Manager) LaunchRunnersRegistry() launcher.RunnerRegistry { return m.runners }
+
+func (m *Manager) LaunchRunners(goos string) []launcher.RunnerMeta { return m.runners.List(goos) }
 
 // UI 返回插槽/主题/装饰/子窗口注册表。
 func (m *Manager) UI() *UIRegistry { return m.ui }

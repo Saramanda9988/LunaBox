@@ -3,6 +3,7 @@ package test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"lunabox/backend/appconf"
@@ -72,6 +73,137 @@ func TestBangumiServiceSyncAllGameStatuses(t *testing.T) {
 	}
 	if finalProgress.Status != "done" || finalProgress.Current != 2 {
 		t.Fatalf("最终 Bangumi 进度事件异常: %+v", finalProgress)
+	}
+}
+
+func TestBangumiServiceSyncAllGameStatusesContextCancel(t *testing.T) {
+	applog.SetMode(applog.ModeCLI)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	insertBangumiGame(t, db, "bangumi-cancel-1", enums.StatusPlaying, enums.Bangumi, "101")
+	insertBangumiGame(t, db, "bangumi-cancel-2", enums.StatusCompleted, enums.Bangumi, "102")
+	insertBangumiGame(t, db, "bangumi-cancel-3", enums.StatusOnHold, enums.Bangumi, "103")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	secondStarted := make(chan struct{})
+	release := make(chan struct{})
+	var requestCount int32
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := atomic.AddInt32(&requestCount, 1)
+		if n == 1 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if n == 2 {
+			close(secondStarted)
+			<-release
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer testServer.Close()
+	defer close(release)
+
+	finalProgress := vo.RemoteStatusSyncProgress{}
+	svc := service.NewBangumiService()
+	svc.SetHTTPClient(newBangumiHTTPClient(t, testServer.URL))
+	svc.SetEventEmitter(func(name string, values ...interface{}) {
+		if name == "bangumi:status-sync-progress" && len(values) > 0 {
+			if progress, ok := values[0].(vo.RemoteStatusSyncProgress); ok {
+				finalProgress = progress
+			}
+		}
+	})
+	svc.Init(context.Background(), db, &appconf.AppConfig{
+		BangumiAccessToken:    "access-token",
+		BangumiTokenExpiresAt: time.Now().Add(time.Hour).Format(time.RFC3339),
+	})
+
+	go func() {
+		<-secondStarted
+		cancel()
+	}()
+
+	result, err := svc.SyncAllGameStatusesContext(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("期望返回 context.Canceled，实际为: %v", err)
+	}
+	if atomic.LoadInt32(&requestCount) != 2 {
+		t.Fatalf("期望第 2 个请求中止且不再发第 3 个请求，实际请求次数为 %d", requestCount)
+	}
+	if result.Status != "cancelled" || result.Current != 1 || result.SucceededGames != 1 || result.FailedGames != 0 {
+		t.Fatalf("取消后同步统计异常: %+v", result)
+	}
+	if finalProgress.Status != "cancelled" || finalProgress.Current != 1 {
+		t.Fatalf("取消后最终进度事件异常: %+v", finalProgress)
+	}
+}
+
+func TestGameServiceRefreshAllGamesMetadataWithFieldsContextCancel(t *testing.T) {
+	applog.SetMode(applog.ModeCLI)
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	// 按 created_at / 默认列表顺序：包含一个会被跳过的本地游戏与两个远端游戏；在第 1 个远端请求进行中取消 ctx。
+	insertBangumiGame(t, db, "refresh-cancel-local", enums.StatusPlaying, enums.Local, "")
+	insertBangumiGame(t, db, "refresh-cancel-remote-1", enums.StatusPlaying, enums.ErogameScape, "101")
+	insertBangumiGame(t, db, "refresh-cancel-remote-2", enums.StatusPlaying, enums.ErogameScape, "102")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var requestCount int32
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if atomic.AddInt32(&requestCount, 1) == 1 {
+			close(started)
+			<-release
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer testServer.Close()
+	defer close(release)
+
+	cfg := &appconf.AppConfig{
+		MetadataSources:     []string{string(enums.ErogameScape)},
+		ErogameScapeBaseURL: testServer.URL,
+	}
+
+	lastStatus := ""
+	gameSvc := service.NewGameService()
+	gameSvc.SetEventEmitter(func(name string, values ...interface{}) {
+		if name == "metadata:refresh-progress" && len(values) > 0 {
+			if m, ok := values[0].(map[string]interface{}); ok {
+				if s, ok := m["status"].(string); ok {
+					lastStatus = s
+				}
+			}
+		}
+	})
+	gameSvc.Init(context.Background(), db, cfg)
+
+	go func() {
+		<-started
+		cancel()
+	}()
+
+	result, err := gameSvc.RefreshAllGamesMetadataWithFieldsContext(ctx, []enums.MetadataUpdateField{enums.MetadataUpdateFieldName})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("期望返回 context.Canceled，实际为: %v", err)
+	}
+	if atomic.LoadInt32(&requestCount) != 1 {
+		t.Fatalf("取消后不应继续抓取剩余游戏，实际请求次数为 %d", requestCount)
+	}
+	if result.FailedGames != 0 {
+		t.Fatalf("被取消的在途请求不应计为失败: %+v", result)
+	}
+	if lastStatus != "cancelled" {
+		t.Fatalf("期望最终进度事件状态为 cancelled，实际为 %q", lastStatus)
 	}
 }
 

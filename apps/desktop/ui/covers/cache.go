@@ -249,7 +249,11 @@ func (cc *Cache) load(req request, src string, res *result) (save func(), err er
 // sourceID 是来源在磁盘缓存里的标识：本地文件是路径、大小与修改时间（换了封面地址不变，见 Forget），
 // 远程封面是地址；读不到文件信息时为空，不用磁盘缓存。
 func (cc *Cache) sourceID(src string) string {
-	path, ok := cc.localPath(src)
+	return sourceID(cc.dataDir, src)
+}
+
+func sourceID(dataDir, src string) string {
+	path, ok := localPath(dataDir, src)
 	if !ok {
 		return src
 	}
@@ -365,12 +369,16 @@ func (cc *Cache) decodeImage(src string) (image.Image, string, error) {
 
 // localPath 解析主程序使用的封面地址：/local/... 指向数据目录，http(s) 是远程封面（ok 为 false），其余是文件路径。
 func (cc *Cache) localPath(src string) (path string, ok bool) {
+	return localPath(cc.dataDir, src)
+}
+
+func localPath(dataDir, src string) (path string, ok bool) {
 	if i := strings.Index(src, "/local/"); i >= 0 {
 		rel := strings.TrimPrefix(src[i:], "/local/")
 		if j := strings.IndexAny(rel, "?#"); j >= 0 {
 			rel = rel[:j]
 		}
-		return filepath.Join(cc.dataDir, filepath.FromSlash(rel)), true
+		return filepath.Join(dataDir, filepath.FromSlash(rel)), true
 	}
 	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
 		return "", false

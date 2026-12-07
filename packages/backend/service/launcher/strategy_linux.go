@@ -34,35 +34,54 @@ func supportsPlatformSteamLaunch(_ *models.Game) bool {
 	return true
 }
 
-func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig) (LauncherStrategy, error) {
+func builtinCompatibilityRunners() []CompatibilityRunner {
+	return []CompatibilityRunner{wineLinuxRunner{}, protonLinuxRunner{}}
+}
+
+type wineLinuxRunner struct{}
+
+func (wineLinuxRunner) Meta() RunnerMeta     { return builtinWineMeta(wineRunnerSystem, "Wine", "linux") }
+func (wineLinuxRunner) Match(id string) bool { return id == wineRunnerSystem || id == wineRunnerCustom }
+func (wineLinuxRunner) Strategy(_ string, cfg *appconf.AppConfig) LauncherStrategy {
+	return wineLinuxStrategy{cfg: cfg}
+}
+
+type protonLinuxRunner struct{}
+
+func (protonLinuxRunner) Meta() RunnerMeta {
+	return builtinWineMeta(wineRunnerProton, "Proton", "linux")
+}
+func (protonLinuxRunner) Match(id string) bool { return protonutils.IsProtonRunner(id) }
+func (protonLinuxRunner) Strategy(id string, cfg *appconf.AppConfig) LauncherStrategy {
+	return protonLinuxStrategy{runner: id, cfg: cfg}
+}
+
+func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig, runners RunnerRegistry) (LauncherStrategy, error) {
 	if ShouldUseSteamLaunch(game, opts) {
 		return steamLinuxStrategy{}, nil
 	}
 
 	path := strings.TrimSpace(game.Path)
 	ext := strings.ToLower(filepath.Ext(path))
-	wineRunner := effectiveLinuxWineRunner(path, EffectiveString(opts.WineRunner, game.WineRunner))
-
-	if ext == ".exe" || ext == ".bat" {
-		switch wineRunner {
-		case wineRunnerSystem, wineRunnerCustom:
-			return wineLinuxStrategy{cfg: cfg}, nil
-		case wineRunnerProton:
-			return protonLinuxStrategy{runner: wineRunner, cfg: cfg}, nil
-		case "crossover":
-			return nil, newStrategyError("invalid-config", "wine_runner", "Linux 暂不支持 CrossOver 启动器，请改用系统 Wine 或自定义 Wine", fmt.Sprintf("wine_runner=%s", wineRunner))
-		default:
-			if protonutils.IsProtonRunner(wineRunner) {
-				return protonLinuxStrategy{runner: wineRunner, cfg: cfg}, nil
-			}
-			return nil, newStrategyError("invalid-config", "wine_runner", "未知的 Wine/Proton 启动器类型", fmt.Sprintf("wine_runner=%s", wineRunner))
-		}
+	runnerID := effectiveLinuxWineRunner(path, EffectiveString(opts.WineRunner, game.WineRunner))
+	if runnerID == "" {
+		return nativeLinuxStrategy{}, nil
 	}
 
-	if wineRunner != "" {
-		return nil, newStrategyError("invalid-config", "wine_runner", "原生 Linux 可执行文件不应启用 Wine 启动器", fmt.Sprintf("path=%s wine_runner=%s", path, wineRunner))
+	runner, ok := ResolveCompatibilityRunner("linux", runnerID, runners)
+	if ok && runner.Meta().SupportsExtension(ext) {
+		return runner.Strategy(runnerID, cfg), nil
 	}
-	return nativeLinuxStrategy{}, nil
+	if !ok && runnerID == "crossover" {
+		return nil, newStrategyError("invalid-config", "wine_runner", "Linux 暂不支持 CrossOver 启动器，请改用系统 Wine 或自定义 Wine", fmt.Sprintf("wine_runner=%s", runnerID))
+	}
+	if ext != ".exe" && ext != ".bat" {
+		return nil, newStrategyError("invalid-config", "wine_runner", "原生 Linux 可执行文件不应启用 Wine 启动器", fmt.Sprintf("path=%s wine_runner=%s", path, runnerID))
+	}
+	if !ok {
+		return nil, newStrategyError("invalid-config", "wine_runner", "未知的 Wine/Proton 启动器类型", fmt.Sprintf("wine_runner=%s", runnerID))
+	}
+	return nil, newStrategyError("invalid-config", "wine_runner", "兼容层启动器不支持此扩展名", fmt.Sprintf("path=%s wine_runner=%s", path, runnerID))
 }
 
 func (s nativeLinuxStrategy) Plan(ctx context.Context, game *models.Game, opts LaunchOptions) (LaunchPlan, error) {

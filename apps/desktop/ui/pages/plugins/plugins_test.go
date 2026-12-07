@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/launcher"
 	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
@@ -18,6 +19,8 @@ type stubPluginService struct {
 	devPaths []string
 	slots    []plugin.SlotRegistration
 }
+
+func (s *stubPluginService) LaunchRunners(string) []launcher.RunnerMeta { return nil }
 
 func (s *stubPluginService) List() []plugin.PluginInfo                  { return s.list }
 func (s *stubPluginService) DevPaths() []string                         { return s.devPaths }
@@ -259,14 +262,72 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 		}
 	}
 
-	// On wide viewports where body is centered (listMaxW < contentW), toolbar aligns with body rather than full page edges.
-	contentW := mainW - 2*pagePadding - e.Theme.Gutter()
+	// On wide viewports where page is centered (listMaxW < contentW), title and toolbar both align with the centered 1200px container.
+	contentW := float32(mainW - 2*pagePadding)
 	bodyLeft := pagePadding + (contentW-listMaxW)/2
 	bodyRight := bodyLeft + listMaxW
+	if diff := titleRect.X - bodyLeft; diff < -1 || diff > 1 {
+		t.Fatalf("title (x=%.1f) should align with centered container left (%.1f)", titleRect.X, bodyLeft)
+	}
 	if installRect.X < bodyLeft-1 {
 		t.Fatalf("install button (x=%.1f) should align inside centered body left (%.1f)", installRect.X, bodyLeft)
 	}
 	if openDirRect.X+openDirRect.W > bodyRight+1 {
 		t.Fatalf("open-dir button (right=%.1f) should align inside centered body right (%.1f)", openDirRect.X+openDirRect.W, bodyRight)
+	}
+}
+
+func TestEmptyPluginsFillsRemainingHeightAndCentersContent(t *testing.T) {
+	stub := &stubPluginService{}
+	const (
+		winW = 1280
+		winH = 900
+	)
+	e := &env.Env{
+		Theme:     theme.New(true, 1.5),
+		MainWidth: winW,
+		Router:    ui.NewRouter(env.PathPlugins),
+		Svc:       &api.Services{Plugin: stub},
+	}
+	page := New(e)
+	page.Open()
+
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			ui.Box(c).Height(env.TopbarHeight).Shrink(0)
+			ui.Box(c).Grow(1).Basis(0).Clip().Children(func() {
+				page.View(c)
+			})
+		})
+	}, winW, winH)
+	tt.SetScale(1.5)
+	tt.Frame()
+	tt.Frame()
+
+	toolbarRect, ok := tt.Find(locales.NativePluginsInstallZip())
+	if !ok {
+		t.Fatalf("expected toolbar button %q", locales.NativePluginsInstallZip())
+	}
+	emptyTitleRect, ok := tt.Find(locales.NativePluginsEmpty())
+	if !ok {
+		t.Fatalf("expected empty title %q", locales.NativePluginsEmpty())
+	}
+	emptyHintRect, ok := tt.Find(locales.NativePluginsEmptyHint())
+	if !ok {
+		t.Fatalf("expected empty hint %q", locales.NativePluginsEmptyHint())
+	}
+
+	// Empty area stretches from below toolbar (+16 gap) down to window bottom minus pagePadding.
+	pageBottom := float32(winH) - pagePadding
+	emptyTop := toolbarRect.Y + toolbarRect.H + 16
+	expectedCenterY := (emptyTop + pageBottom) / 2
+	// Content block spans icon (48) + gap (10) + title + gap (10) + hint.
+	contentCenterY := (emptyTitleRect.Y - 58 + emptyHintRect.Y + emptyHintRect.H) / 2
+	if diff := contentCenterY - expectedCenterY; diff < -12 || diff > 12 {
+		t.Fatalf("empty state content center y=%.1f (title y=%.1f, hint bottom=%.1f), want near %.1f (emptyTop=%.1f, pageBottom=%.1f)",
+			contentCenterY, emptyTitleRect.Y, emptyHintRect.Y+emptyHintRect.H, expectedCenterY, emptyTop, pageBottom)
+	}
+	if page.scroll.Overflowing() {
+		t.Fatalf("empty plugins page should not overflow vertically at height %d (maxY=%.2f)", winH, page.scroll.State.MaxY)
 	}
 }

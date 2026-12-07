@@ -9,12 +9,14 @@ import (
 	"lunabox/backend/models"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/env"
+	"lunabox/desktop/ui/pluginui"
 )
 
 // Game 是详情页传给标签页的内容，对应原版面板的 game、onGameChange、onDelete 等属性。
 type Game struct {
-	Env  *env.Env
-	Game *models.Game // 页面持有的当前游戏；面板不要直接改它，改动通过 OnChange 提交
+	Plugins *pluginui.Manager
+	Env     *env.Env
+	Game    *models.Game // 页面持有的当前游戏；面板不要直接改它，改动通过 OnChange 提交
 
 	// OnChange 对应 updateGameState：替换页面里的游戏，500ms 后自动保存（UpdateGame），离开页面前补存。
 	OnChange func(models.Game)

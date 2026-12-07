@@ -22,8 +22,13 @@ const (
 	candidatePageSize = 80                     // CANDIDATE_PAGE_SIZE
 )
 
-// Page 是收藏详情页的状态。筛选与排序跨收藏夹保留，并存进 env.Storage 的 category 跨重启恢复（原版 localStorage 的 category_*），
-// 其余每次进入页面（Open）时重置，与原版路由重新挂载组件一致。
+type savedScroll struct {
+	y         float32
+	filterKey string
+}
+
+// Page 是收藏详情页的状态。筛选与排序跨收藏夹保留，并存进 env.Storage 的 category 跨重启恢复（原版 localStorage 的 category_*）；
+// 返回同一收藏夹或切回之前看过的收藏夹时保留滚动位置（对应原版 category-${categoryId}-scroll），其余临时交互状态在 Open 时重置。
 type Page struct {
 	env *env.Env
 
@@ -37,15 +42,17 @@ type Page struct {
 	blurNSFW  bool
 	landscape bool
 
-	selected      map[string]bool
-	drag          grid.DragSelection // 批量模式下按住右键拖过卡片选择（useDragSelection）
-	randomLoading bool
-	renameOpen    bool
-	renameValue   string
-	deleteOpen    bool
-	addGames      addGamesModal
-	scroll        components.ScrollBar
-	geometry      grid.Geometry
+	selected       map[string]bool
+	drag           grid.DragSelection // 批量模式下按住右键拖过卡片选择（useDragSelection）
+	randomLoading  bool
+	renameOpen     bool
+	renameValue    string
+	deleteOpen     bool
+	addGames       addGamesModal
+	scroll         components.ScrollBar
+	saved          map[string]savedScroll // 按收藏夹 ID 记住滚动位置
+	pendingScrollY float32                // 切回其他收藏夹时，等列表总高度就绪后恢复的滚动位置
+	geometry       grid.Geometry
 
 	failed    func() string // 待显示的提示（显示时按当前语言取）
 	succeeded func() string
@@ -62,6 +69,7 @@ func New(e *env.Env) *Page {
 		},
 		pages:    grid.NewPages(e),
 		selected: map[string]bool{},
+		saved:    map[string]savedScroll{},
 	}
 	if cfg := e.Config(); cfg != nil {
 		p.filters.ShowSortField = cfg.ShowSortFieldOnCover
@@ -72,20 +80,35 @@ func New(e *env.Env) *Page {
 	return p
 }
 
-// Open 进入某个收藏夹：清空状态，加载收藏夹与第一页游戏。
+// Open 进入某个收藏夹：回到当前已加载收藏夹时保留滚动位置与列表内容并在后台静默刷新；
+// 切换到其他收藏夹时记录原收藏夹滚动位置，加载新收藏夹后按需恢复它上次的滚动位置。
 func (p *Page) Open(id string, now time.Time) {
-	p.id = id
-	p.gen++
-	p.category, p.loading, p.openedAt = nil, true, now
 	p.filters.Batch, p.filters.DrawerOpen = false, false
 	clear(p.selected)
 	p.randomLoading, p.renameOpen, p.renameValue, p.deleteOpen = false, false, "", false
 	p.addGames = addGamesModal{}
+
+	if id == p.id && p.category != nil {
+		p.gen++
+		p.loadCategory()
+		p.refresh()
+		return
+	}
+
+	if p.id != "" && p.category != nil {
+		p.saved[p.id] = savedScroll{y: p.scroll.State.Y, filterKey: p.filters.Key()}
+	}
+	p.id = id
+	p.gen++
+	p.category, p.loading, p.openedAt = nil, true, now
 	p.scroll = components.ScrollBar{}
 	p.pages = grid.NewPages(p.env)
 	p.pages.OnError = func() { p.failed = locales.CategoryToastLoadGamesFailed }
 	p.loadCategory()
 	p.reload()
+	if s, ok := p.saved[id]; ok && s.filterKey == p.filters.Key() && s.y > 0 {
+		p.pendingScrollY = s.y
+	}
 }
 
 // Title 是页面标题（窗口历史里显示）。
@@ -123,8 +146,9 @@ func (p *Page) request() vo.CategoryGameListRequest {
 	return vo.CategoryGameListRequest{CategoryID: p.id, GameListRequest: p.filters.GameListRequest()}
 }
 
-// reload 在查询条件变化（或收藏夹里的游戏变化）后重新请求第一页。
+// reload 在查询条件变化后重新请求第一页。
 func (p *Page) reload() {
+	p.pendingScrollY = 0
 	req := p.request()
 	p.pages.Reload(p.id+"|"+p.filters.Key(), func(offset, limit int) ([]models.Game, int, error) {
 		r := req
@@ -135,9 +159,31 @@ func (p *Page) reload() {
 	p.filters.LoadPresets(p.env)
 }
 
+// refresh 在保留滚动位置和已显示内容的前提下刷新当前可见窗口。
+func (p *Page) refresh() {
+	req := p.request()
+	p.pages.Refresh(p.id+"|"+p.filters.Key(), func(offset, limit int) ([]models.Game, int, error) {
+		r := req
+		r.Offset, r.Limit = offset, limit
+		resp, err := p.env.Svc.Category.GetCategoryGames(r)
+		return resp.Games, resp.Total, err
+	})
+	p.filters.LoadPresets(p.env)
+}
+
+// Refresh 在已有加载好的收藏夹时静默刷新详情与可见列表，供详情页编辑、导入或封面下载完成后调用。
+func (p *Page) Refresh() {
+	if p.id == "" || p.category == nil || p.env == nil || p.env.Svc == nil || p.env.Svc.Category == nil {
+		return
+	}
+	p.gen++
+	p.loadCategory()
+	p.refresh()
+}
+
 // changed 对应 invalidateCategoryGameLists 加 loadCategory：游戏列表与数量都重新读取。
 func (p *Page) changed() {
-	p.reload()
+	p.refresh()
 	p.loadCategory()
 }
 
@@ -217,6 +263,10 @@ func (p *Page) deleteCategory() {
 			if err != nil {
 				p.failed = locales.CategoriesToastDeleteFailed
 				return
+			}
+			delete(p.saved, id)
+			if p.id == id {
+				p.id, p.category = "", nil
 			}
 			p.succeeded = locales.CategoriesToastDeleteSuccess
 			p.env.Router.Push(env.PathCategories)

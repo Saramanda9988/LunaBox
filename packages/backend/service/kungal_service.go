@@ -313,10 +313,15 @@ func (s *KungalService) Disconnect() (vo.KungalAuthStatus, error) {
 
 // SyncAllGameStatuses 把本地所有关联鲲 Galgame 的游戏状态与累计时长批量上传，每批 100 部。
 func (s *KungalService) SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, error) {
+	return s.SyncAllGameStatusesContext(nil)
+}
+
+// SyncAllGameStatusesContext 同 SyncAllGameStatuses，ctx 取消时停止后续同步并返回 ctx 的错误。
+func (s *KungalService) SyncAllGameStatusesContext(ctx context.Context) (vo.RemoteStatusSyncProgress, error) {
 	s.batchSyncMu.Lock()
 	defer s.batchSyncMu.Unlock()
 
-	ctx := s.resolveContext(nil)
+	ctx = s.resolveContext(ctx)
 	emit := func(progress vo.RemoteStatusSyncProgress) {
 		if s.ctx != nil && s.emitEvent != nil {
 			s.emitEvent(kungalStatusSyncEvent, progress)
@@ -336,7 +341,16 @@ func (s *KungalService) SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, erro
 		emit(progress)
 		return progress, err
 	}
+	cancelled := func(err error) (vo.RemoteStatusSyncProgress, error) {
+		progress.Status = "cancelled"
+		progress.GameName = ""
+		emit(progress)
+		return progress, err
+	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return cancelled(ctx.Err())
+		}
 		return fail(err)
 	}
 	emit(progress)
@@ -345,11 +359,20 @@ func (s *KungalService) SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, erro
 		emit(progress)
 		return progress, nil
 	}
+	if ctx.Err() != nil {
+		return cancelled(ctx.Err())
+	}
 	if _, err := s.getValidAccessToken(ctx); err != nil {
+		if ctx.Err() != nil {
+			return cancelled(ctx.Err())
+		}
 		return fail(err)
 	}
 
 	for start := 0; start < len(games); start += kungalBatchSize {
+		if ctx.Err() != nil {
+			return cancelled(ctx.Err())
+		}
 		end := min(start+kungalBatchSize, len(games))
 		chunk := games[start:end]
 		progress.Status = "running"
@@ -357,6 +380,9 @@ func (s *KungalService) SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, erro
 		emit(progress)
 
 		failures := s.syncGameChunk(ctx, chunk)
+		if ctx.Err() != nil {
+			return cancelled(ctx.Err())
+		}
 		for index, game := range chunk {
 			if pushErr := failures[index]; pushErr != nil {
 				progress.FailedGames++
@@ -369,9 +395,6 @@ func (s *KungalService) SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, erro
 		}
 		progress.Current = end
 		emit(progress)
-		if ctx.Err() != nil {
-			return fail(ctx.Err())
-		}
 	}
 
 	progress.Status = "done"
@@ -411,6 +434,9 @@ func (s *KungalService) syncGameChunk(ctx context.Context, games []models.Game) 
 		stateIndexes = append(stateIndexes, index)
 	}
 	if len(stateItems) > 0 {
+		if ctx.Err() != nil {
+			return failures
+		}
 		itemErrors, err := s.postBatch(ctx, kungalWorkStatesURL, stateItems, len(stateItems))
 		for position, index := range stateIndexes {
 			if err != nil {
@@ -419,6 +445,9 @@ func (s *KungalService) syncGameChunk(ctx context.Context, games []models.Game) 
 				failures[index] = itemErrors[position]
 			}
 		}
+	}
+	if ctx.Err() != nil {
+		return failures
 	}
 
 	minutesByGame, err := s.loadPlaytimeMinutes(ctx, games)

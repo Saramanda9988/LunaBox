@@ -18,16 +18,17 @@ import (
 	"lunabox/backend/applog"
 	"lunabox/backend/utils/apputils"
 	"lunabox/backend/utils/downloadutils"
-	"lunabox/backend/utils/processutils"
 	"lunabox/updater/updateutils"
 
 	"github.com/google/uuid"
 )
 
 const (
-	updateManifestMaxBytes = 4 * 1024 * 1024
-	updaterExecutableName  = "LunaBoxUpdater.exe"
-	patchSelectionRatio    = 0.80
+	updateManifestMaxBytes     = 4 * 1024 * 1024
+	windowsUpdaterExeName      = "LunaBoxUpdater.exe"
+	macOSUpdaterRelativePath   = "Contents/Resources/bin/LunaBoxUpdater"
+	macOSUpdaterRunnerName     = "LunaBoxUpdater"
+	patchSelectionRatio        = 0.80
 )
 
 type Progress struct {
@@ -61,20 +62,21 @@ type selectedPatch struct {
 type releaseManifestResolver func(version string) (*updateutils.ReleaseManifest, updateutils.ReleaseChannel, error)
 
 type Options struct {
-	ManifestURL     string
-	CurrentVersion  string
-	BuildMode       string
-	UserAgent       string
-	Config          *appconf.AppConfig
-	CompareVersions func(currentVersion string, targetVersion string) (bool, error)
-	Progress        func(Progress)
+	ManifestURL      string
+	CurrentVersion   string
+	BuildMode        string
+	SigningPublicKey string
+	UserAgent        string
+	Config           *appconf.AppConfig
+	CompareVersions  func(currentVersion string, targetVersion string) (bool, error)
+	Progress         func(Progress)
 }
 
 // Apply downloads verified update artifacts, prepares the transaction, and
 // starts the standalone updater in commit mode.
 func Apply(ctx context.Context, options Options) (*Result, error) {
-	if runtime.GOOS != "windows" {
-		return nil, fmt.Errorf("in-app updates are currently supported on Windows only")
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+		return nil, fmt.Errorf("in-app updates are currently supported on Windows and macOS only")
 	}
 	if ctx == nil || options.Config == nil || options.CompareVersions == nil {
 		return nil, fmt.Errorf("update client is not initialized")
@@ -83,7 +85,11 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 		return nil, fmt.Errorf("invalid update manifest url: %w", err)
 	}
 
-	manifest, channel, err := fetchReleaseManifest(ctx, options.ManifestURL, options.BuildMode, options.Config, options.UserAgent)
+	buildMode := effectiveBuildMode(runtime.GOOS, options.BuildMode)
+	channelName := updateChannelName(runtime.GOOS, runtime.GOARCH, buildMode)
+	requireSignature := runtime.GOOS == "darwin"
+
+	manifest, channel, err := fetchReleaseManifest(ctx, options.ManifestURL, channelName, options.SigningPublicKey, requireSignature, options.Config, options.UserAgent)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +100,6 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 	if !hasUpdate {
 		return nil, fmt.Errorf("update manifest version %s is not newer than %s", manifest.Version, options.CurrentVersion)
 	}
-	channelName := fmt.Sprintf("windows-%s-%s", runtime.GOARCH, options.BuildMode)
 
 	executablePath, err := os.Executable()
 	if err != nil {
@@ -104,11 +109,11 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve absolute LunaBox executable: %w", err)
 	}
-	appDir := filepath.Dir(executablePath)
-	installedUpdater := filepath.Join(appDir, updaterExecutableName)
-	if info, statErr := os.Stat(installedUpdater); statErr != nil || info.IsDir() {
-		return nil, fmt.Errorf("%s is missing; download the full release for this update", updaterExecutableName)
+	layout, err := resolveInstallLayout(runtime.GOOS, executablePath)
+	if err != nil {
+		return nil, err
 	}
+	appDir := layout.appDir
 
 	workDir, err := os.MkdirTemp("", "LunaBox-update-"+safeUpdatePathPart(manifest.Version)+"-")
 	if err != nil {
@@ -123,18 +128,21 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 	// reason. The caller logs the raw error locally; nothing but the normalized
 	// reason leaves the machine.
 	reportFailure := func(stageCode string, reason string) {
-		failedEvent := newTelemetryEvent("install_failed", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, options.BuildMode)
+		failedEvent := newTelemetryEvent("install_failed", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, buildMode)
 		failedEvent.FailureCode = stageCode
 		failedEvent.FailureReason = reason
 		_ = reportEvent(ctx, options.Config, options.UserAgent, manifest.EventURL, failedEvent)
 		applog.LogErrorf(ctx, "update install failed: %s/%s", stageCode, reason)
 	}
-	runnerPath := filepath.Join(workDir, "runner", updaterExecutableName)
-	if err := apputils.CopyFile(installedUpdater, runnerPath); err != nil {
+	runnerPath := filepath.Join(workDir, "runner", layout.runnerName)
+	if err := apputils.CopyFile(layout.installedUpdater, runnerPath); err != nil {
 		return nil, fmt.Errorf("copy updater to transaction directory: %w", err)
 	}
+	if err := prepareRunnerBinary(runnerPath); err != nil {
+		return nil, fmt.Errorf("prepare updater binary: %w", err)
+	}
 
-	manifestResolver := newReleaseManifestResolver(ctx, options.ManifestURL, options.BuildMode, options.Config, options.UserAgent)
+	manifestResolver := newReleaseManifestResolver(ctx, options.ManifestURL, channelName, options.SigningPublicKey, requireSignature, options.Config, options.UserAgent)
 	selected, err := selectUpdateFilesWithResolver(channel, appDir, options.CurrentVersion, workDir, manifestResolver)
 	if err != nil {
 		return nil, err
@@ -143,7 +151,7 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 		return &Result{Started: false}, nil
 	}
 	_ = reportEvent(ctx, options.Config, options.UserAgent, manifest.EventURL,
-		newTelemetryEvent("update_available", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, options.BuildMode))
+		newTelemetryEvent("update_available", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, buildMode))
 
 	downloader, _, err := downloadutils.NewDownloader(downloadutils.TransferConfig{
 		ProxyConfig: options.Config,
@@ -157,17 +165,17 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 		SchemaVersion: updateutils.TaskSchemaVersion,
 		TransactionID: transactionID,
 		TargetVersion: manifest.Version,
-		BuildMode:     options.BuildMode,
+		BuildMode:     buildMode,
 		AppDir:        appDir,
 		WorkDir:       workDir,
 		WaitPID:       os.Getpid(),
 		WaitTimeout:   600,
-		RestartPath:   "LunaBox.exe",
+		RestartPath:   layout.restartPath,
 		Files:         make([]updateutils.TaskFile, 0, len(selected)),
 	}
 
 	totalBytes := selectedArtifactTotal(selected)
-	downloadStarted := newTelemetryEvent("download_started", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, options.BuildMode)
+	downloadStarted := newTelemetryEvent("download_started", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, buildMode)
 	downloadStarted.TransferredBytes = totalBytes
 	_ = reportEvent(ctx, options.Config, options.UserAgent, manifest.EventURL, downloadStarted)
 	var completedBytes int64
@@ -190,7 +198,7 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 		}
 		task.Files = append(task.Files, item.task)
 	}
-	downloadVerified := newTelemetryEvent("download_verified", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, options.BuildMode)
+	downloadVerified := newTelemetryEvent("download_verified", transactionID, installationID, options.CurrentVersion, manifest.Version, channelName, buildMode)
 	downloadVerified.TransferredBytes = completedBytes
 	_ = reportEvent(ctx, options.Config, options.UserAgent, manifest.EventURL, downloadVerified)
 
@@ -230,7 +238,7 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 			CurrentVersion: options.CurrentVersion,
 			TargetVersion:  manifest.Version,
 			Channel:        channelName,
-			BuildMode:      options.BuildMode,
+			BuildMode:      buildMode,
 		}); err == nil {
 			pendingWritten = true
 		}
@@ -251,10 +259,116 @@ func Apply(ctx context.Context, options Options) (*Result, error) {
 	return result, nil
 }
 
+type installLayout struct {
+	appDir           string
+	installedUpdater string
+	restartPath      string
+	runnerName       string
+}
+
+func effectiveBuildMode(goos string, buildMode string) string {
+	trimmed := strings.TrimSpace(buildMode)
+	if goos == "darwin" {
+		if trimmed == "" || trimmed == "portable" {
+			return "installer"
+		}
+	}
+	if trimmed == "" {
+		return "portable"
+	}
+	return trimmed
+}
+
+func updateChannelName(goos string, goarch string, buildMode string) string {
+	return fmt.Sprintf("%s-%s-%s", goos, goarch, buildMode)
+}
+
+func resolveInstallLayout(goos string, executablePath string) (installLayout, error) {
+	if goos == "darwin" {
+		bundleDir, err := resolveMacOSAppBundle(executablePath)
+		if err != nil {
+			return installLayout{}, err
+		}
+		for _, writableDir := range []string{
+			filepath.Join(bundleDir, "Contents", "MacOS"),
+			filepath.Join(bundleDir, "Contents", "Resources", "bin"),
+		} {
+			if err := verifyDirectoryWritable(writableDir); err != nil {
+				return installLayout{}, fmt.Errorf("LunaBox.app is not writable (%w); move LunaBox.app to a writable folder such as Applications or update manually", err)
+			}
+		}
+		installedUpdater := filepath.Join(bundleDir, filepath.FromSlash(macOSUpdaterRelativePath))
+		if info, statErr := os.Stat(installedUpdater); statErr != nil || info.IsDir() {
+			return installLayout{}, fmt.Errorf("%s is missing; download the full release for this update", macOSUpdaterRunnerName)
+		}
+		return installLayout{
+			appDir:           bundleDir,
+			installedUpdater: installedUpdater,
+			restartPath:      updateutils.MacOSPrimaryExecutablePath,
+			runnerName:       macOSUpdaterRunnerName,
+		}, nil
+	}
+
+	appDir := filepath.Dir(executablePath)
+	installedUpdater := filepath.Join(appDir, windowsUpdaterExeName)
+	if info, statErr := os.Stat(installedUpdater); statErr != nil || info.IsDir() {
+		return installLayout{}, fmt.Errorf("%s is missing; download the full release for this update", windowsUpdaterExeName)
+	}
+	return installLayout{
+		appDir:           appDir,
+		installedUpdater: installedUpdater,
+		restartPath:      updateutils.WindowsPrimaryExecutablePath,
+		runnerName:       windowsUpdaterExeName,
+	}, nil
+}
+
+func resolveMacOSAppBundle(executablePath string) (string, error) {
+	resolved := executablePath
+	if eval, err := filepath.EvalSymlinks(executablePath); err == nil {
+		resolved = eval
+	}
+	resolved = filepath.Clean(resolved)
+	if strings.Contains(resolved, "AppTranslocation") {
+		return "", fmt.Errorf("LunaBox is running from a macOS AppTranslocation path; move LunaBox.app to Applications before updating")
+	}
+	if strings.HasPrefix(resolved, "/Volumes/") {
+		return "", fmt.Errorf("LunaBox is running from a disk image volume; move LunaBox.app to Applications before updating")
+	}
+	macOSDir := filepath.Dir(resolved)
+	if filepath.Base(macOSDir) != "MacOS" {
+		return "", fmt.Errorf("LunaBox must run from an installed .app bundle to update automatically")
+	}
+	contentsDir := filepath.Dir(macOSDir)
+	if filepath.Base(contentsDir) != "Contents" {
+		return "", fmt.Errorf("LunaBox must run from an installed .app bundle to update automatically")
+	}
+	bundleDir := filepath.Dir(contentsDir)
+	if !strings.EqualFold(filepath.Ext(bundleDir), ".app") {
+		return "", fmt.Errorf("LunaBox must run from an installed .app bundle to update automatically")
+	}
+	if info, err := os.Stat(filepath.Join(contentsDir, "Info.plist")); err != nil || info.IsDir() {
+		return "", fmt.Errorf("LunaBox.app is missing Contents/Info.plist")
+	}
+	return bundleDir, nil
+}
+
+func verifyDirectoryWritable(dir string) error {
+	probe, err := os.CreateTemp(dir, ".lunabox-update-write-test-*")
+	if err != nil {
+		return err
+	}
+	probePath := probe.Name()
+	_ = probe.Close()
+	_ = os.Remove(probePath)
+	return nil
+}
+
 func fetchReleaseManifest(
 	ctx context.Context,
 	manifestURL string,
-	buildMode string,
+	channelName string,
+	signingPublicKey string,
+	requireSignature bool,
 	config *appconf.AppConfig,
 	userAgent string,
 ) (*updateutils.ReleaseManifest, updateutils.ReleaseChannel, error) {
@@ -282,11 +396,28 @@ func fetchReleaseManifest(
 	if len(data) > updateManifestMaxBytes {
 		return nil, updateutils.ReleaseChannel{}, fmt.Errorf("update manifest is too large")
 	}
+	return decodeAndVerifyManifest(data, channelName, signingPublicKey, requireSignature)
+}
+
+func decodeAndVerifyManifest(
+	data []byte,
+	channelName string,
+	signingPublicKey string,
+	requireSignature bool,
+) (*updateutils.ReleaseManifest, updateutils.ReleaseChannel, error) {
 	var manifest updateutils.ReleaseManifest
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return nil, updateutils.ReleaseChannel{}, fmt.Errorf("decode update manifest: %w", err)
 	}
-	channelName := fmt.Sprintf("windows-%s-%s", runtime.GOARCH, buildMode)
+	trimmedKey := strings.TrimSpace(signingPublicKey)
+	if requireSignature && trimmedKey == "" {
+		return nil, updateutils.ReleaseChannel{}, fmt.Errorf("update signing public key is not configured for this build; download the release manually")
+	}
+	if requireSignature || trimmedKey != "" {
+		if err := updateutils.VerifyManifestSignature(&manifest, trimmedKey); err != nil {
+			return nil, updateutils.ReleaseChannel{}, err
+		}
+	}
 	channel, err := manifest.Validate(channelName)
 	if err != nil {
 		return nil, updateutils.ReleaseChannel{}, err
@@ -464,13 +595,13 @@ func findReleaseFile(channel updateutils.ReleaseChannel, managedPath string) (up
 	return updateutils.ReleaseFile{}, false
 }
 
-func newReleaseManifestResolver(ctx context.Context, manifestURL string, buildMode string, config *appconf.AppConfig, userAgent string) releaseManifestResolver {
+func newReleaseManifestResolver(ctx context.Context, manifestURL string, channelName string, signingPublicKey string, requireSignature bool, config *appconf.AppConfig, userAgent string) releaseManifestResolver {
 	return func(version string) (*updateutils.ReleaseManifest, updateutils.ReleaseChannel, error) {
 		versionURL, err := manifestURLForVersion(manifestURL, version)
 		if err != nil {
 			return nil, updateutils.ReleaseChannel{}, err
 		}
-		return fetchReleaseManifest(ctx, versionURL, buildMode, config, userAgent)
+		return fetchReleaseManifest(ctx, versionURL, channelName, signingPublicKey, requireSignature, config, userAgent)
 	}
 }
 
@@ -600,18 +731,6 @@ func runUpdaterPrepare(updaterPath string, taskPath string, workDir string) erro
 			return err
 		}
 		return fmt.Errorf("%s: %w", message, err)
-	}
-	return nil
-}
-
-func startUpdaterCommit(updaterPath string, taskPath string, workDir string) error {
-	args := []string{"commit", "--task", taskPath}
-	started, err := processutils.StartProcessHidden(updaterPath, args, workDir)
-	if err != nil {
-		return fmt.Errorf("start updater commit: %w", err)
-	}
-	if started != nil && started.Handle != 0 {
-		_ = processutils.CloseProcessHandle(started.Handle)
 	}
 	return nil
 }

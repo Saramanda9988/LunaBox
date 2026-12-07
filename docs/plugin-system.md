@@ -216,6 +216,7 @@ export function apply(ctx: Context) {
 | `ctx.config` | `define(schema)`、`get()`、`onChange(fn)` | 存在 `ctx.storage` 的保留键里；有 schema 时宿主自动生成设置分区（§10） |
 | `ctx.games` | `list`、`get`、`findBySource`、`create`、`update`、`batchUpdate`、`delete`、`batchDelete`、`setTags`、`refreshMetadata`、`setCoverFromURL`、`start(id, options?)`、`onChanged`；子命名空间 `tags`、`sources`（元数据来源）、`sessions`（游玩记录）、`progress`、`review` | 包装 `GameService`、`TagService`、`SessionService`、`GameProgressService`、`GameReviewService`、`StartService` 的公开方法；写入字段见 §7.5.1。写操作后发出 `plugin:library-changed`，界面重新加载游戏库与首页 |
 | `ctx.categories` | `list()`、`get(id)`、`listByGame(gameId)`、`games(id)`、`create(input)`、`update(id, patch)`、`delete(id)`、`addGames(id, gameIds)`、`removeGames(id, gameIds)` | 包装 `CategoryService` |
+| `ctx.launchers` | `register(def)` | 为 macOS 和 Linux 注册兼容层运行器，见 §7.8 |
 | `ctx.metadata` | `registerSource(def)`、`search(name, opts?)`、`fetch(source, sourceId, opts?)` | `metadata.Registry`（§8）+ 宿主元数据查询能力 |
 | `ctx.downloads` | `requestInstall(req)`、`list()`、`getImportStates(reqs)`、`onProgress(fn)`、`onImported(fn)` | 包装 `DownloadService` + 唤起 `InstallConfirmModal`（走完整下载 → 解压 → 自动入库流程） |
 | `ctx.import` | `openModal(path?)`、`fromPath(req)` | 包装 `ImportService` 与导入弹窗（供插件自定义下载后移交本地路径入库） |
@@ -456,6 +457,14 @@ const floatWin = ctx.window.open('float-ball', {
 - 插件卸载时，未作答的对话框自动关闭并按取消处理。
 - 流程：插件 `UIAction{type: "dialog"}` → 界面显示 → 用户作答后 `PluginService.ResolveDialog(pluginID, dialogID, result)` → settle 插件里的 Promise。
 
+### 7.8 兼容层运行器
+
+`ctx.launchers.register(def)` 让插件运行器与内置 Wine、CrossOver、Proton 在启动配置中并列供用户选择。宿主按平台和文件扩展名筛选运行器，将用户选中的插件运行器以 `plugin:<pluginId>/<id>` 保存到 `game.wine_runner`。兼容层运行器仅供 macOS 和 Linux 使用，Windows 原生执行 `.exe`。
+
+启动游戏时，宿主调用所选运行器的 `plan({ game, options })`，等待它返回启动计划或 `{ cancel: true, reason }`。`tracking` 决定宿主监控和统计活跃时长的方式，默认的 `launcher` 跟踪启动进程，`process-tree` 跟踪该进程及其后代，`wine` 按 Wine 的进程识别规则跟踪游戏。插件卸载时，宿主自动撤销注册。
+
+例如，插件 `hitode` 以 `id: 'hitode'` 注册运行器后，可以在 `game.launch.compat` 的 `when` 中匹配 `runner === 'plugin:hitode/hitode'`，仅在选中 Hitode 时显示专属设置。注册示例见 [SDK 参考文档 §7.12](plugin-sdk.md#712-兼容层运行器)。
+
 ## 8. 元数据源插件
 
 ### 插件侧
@@ -648,6 +657,7 @@ MyGo 的界面每帧重建，没法从帧上判断“组件卸载了”，所以
 | `game.detail.tab` | 游戏详情页标签页，排在内置标签页之后 | `id`、`title`、`badge?`、`render` | `{ gameId, game }` | 详情页 `Open`/`Leave` | `ui/pages/game/game.go` 的 `tabs` |
 | `game.detail.header` | 游戏详情页页头扩展区（外部站点徽章、资源下载快捷按钮） | `id`、`render` | `{ gameId, game }` | 详情页 `Open`/`Leave` | `ui/pages/game/view.go` 页头信息栏 |
 | `game.detail.aside` | 游戏详情页“统计”标签页右侧信息列附加卡片 | `id`、`title`、`render` | `{ gameId, game }` | 详情页 `Open`/`Leave` | `ui/pages/game/stats.go` |
+| `game.launch.compat` | 游戏启动配置中的兼容层面板 | `id`、`title?`、`when?(props)`、`render(props)` | `{ gameId, game, runner, goos }` | 面板显示期间，省略 `when` 或返回 `true` 时显示 | 游戏启动配置卡片 |
 | `game.actions` | 游戏卡片右键菜单、详情页“更多”菜单 | `id`、`title`、`icon`、`when?(game)`、`run(game)` | — | 注册期间 | `ui/components/card/gamecard.go`、`ui/pages/game/view.go` |
 | `downloads.header` | 下载管理页顶部工具栏扩展区（如站点配额、登录状态、网盘入口） | `id`、`render` | — | 下载页 `Open`/离开 | `ui/pages/downloads/view.go` |
 | `app.decoration` | 主窗口全局背景层 / 前景层装饰位点（等价于 `ctx.theme.registerDecoration`） | `id`、`layer`、`anchor`、`offset`、`size`、`opacity`、`pointerEvents`、`routes?`、`image` 或 `render` | `{ route, dark }` | 插件启用期间 | `ui/app.go` 的 `View`（`root.Draw` 后与 `layout` 后） |

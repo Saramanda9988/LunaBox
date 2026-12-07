@@ -503,12 +503,16 @@
   "gameLaunch_wineRunnerProtonAuto": "Proton（自動選擇）",
   "gameLaunch_wineRunnerHint": "Windows 可執行檔在 macOS / Linux 上啟動時需要選擇 Wine runner。",
   "gameLaunch_wineRunnerProtonHint": "直接呼叫本機 Proton / GE-Proton / DW-Proton 啟動 Windows 遊戲；未指定具體工具時會自動選擇已找到的相容工具。",
+  "gameLaunch_wineRunnerPluginUnavailable": "{runner}（無法使用）",
+  "gameLaunch_wineRunnerPluginUnavailableHint": "請啟用或重新安裝提供此執行器的外掛程式，或選擇其他執行器。",
+  "native_pluginRunnerArgs": "啟動參數",
+  "native_pluginRunnerArgsHint": "遊戲啟動時傳給此執行器的參數。",
   "gameLaunch_wineArgs": "Wine 參數",
   "gameLaunch_wineArgsPlaceholder": "例如 --no-d3d11 -windowed",
   "gameLaunch_wineArgsHint": "支援前置環境變數，可沿用 Steam 啟動選項寫法；%command% 會被識別為遊戲本體佔位符。",
   "gameLaunch_winePrefix": "Wine prefix",
   "gameLaunch_winePrefixPlaceholder": "留空則使用全域預設或 Wine 預設",
-  "gameLaunch_winePrefixHint": "可為此遊戲覆蓋 WINEPREFIX 路徑。",
+  "gameLaunch_winePrefixHint": "可指定此遊戲使用的 prefix 目錄。",
   "gameLaunch_protonCompatDataPath": "Proton compatdata 目錄",
   "gameLaunch_protonCompatDataPathPlaceholder": "留空則使用 LunaBox 預設 compatdata",
   "gameLaunch_protonCompatDataPathHint": "這裡會作為 STEAM_COMPAT_DATA_PATH；如果填到 pfx 目錄，啟動時會自動使用其父目錄。",
@@ -1766,5 +1770,7 @@
   "native_plugins_detail_homepage": "主頁",
   "native_plugins_detail_directory": "外掛目錄",
   "native_plugins_detail_order": "執行順序",
-  "native_plugins_detail_notFound": "找不到該外掛"
+  "native_plugins_detail_notFound": "找不到該外掛",
+  "native_remoteStatusSyncCancelledTitle": "已取消同步 {provider} 遊戲狀態",
+  "native_metadataRefreshCancelledTitle": "已取消批次更新中繼資料"
 }

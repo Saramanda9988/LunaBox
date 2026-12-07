@@ -18,6 +18,7 @@ const (
 	SlotGameDetailHeader = "game.detail.header"
 	SlotGameDetailAside  = "game.detail.aside"
 	SlotGameActions      = "game.actions"
+	SlotGameLaunchCompat = "game.launch.compat"
 	SlotDownloadsHeader  = "downloads.header"
 	SlotAppDecoration    = "app.decoration"
 	SlotSettingsSection  = "settings.section"

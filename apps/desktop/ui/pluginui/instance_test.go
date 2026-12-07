@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/launcher"
 	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
 )
@@ -12,6 +13,8 @@ type slotCallsStub struct {
 	api.PluginService
 	mounts, updates, unmounts int
 }
+
+func (s *slotCallsStub) LaunchRunners(string) []launcher.RunnerMeta { return nil }
 
 func (s *slotCallsStub) MountSlot(string, string, string, string, any)  { s.mounts++ }
 func (s *slotCallsStub) UpdateSlot(string, string, string, string, any) { s.updates++ }

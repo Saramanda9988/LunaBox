@@ -47,10 +47,12 @@ type cardState struct {
 	gen                           int         // 最近一次 refreshStatus 的编号，丢弃过期结果
 
 	// useRemoteStatusSync
-	progress     vo.RemoteStatusSyncProgress
-	syncing      bool
-	progressOpen bool
-	subscribed   bool // 已订阅 *:status-sync-progress（事件没有退订，只订阅一次）
+	progress      vo.RemoteStatusSyncProgress
+	syncing       bool
+	syncReq       env.Request // 批量同步状态的请求，可以取消
+	syncCancelled bool        // 用户主动取消后忽略本次任务滞后的进度事件
+	progressOpen  bool
+	subscribed    bool // 已订阅 *:status-sync-progress（事件没有退订，只订阅一次）
 
 	scroll components.ScrollBar // 展开内容的 overflow-y-auto
 }
@@ -97,9 +99,12 @@ func (s *State) subscribe(p panel.Settings, sp *spec, cs *cardState) {
 		default:
 			return
 		}
+		if cs.syncCancelled {
+			return
+		}
 		cs.progress = next
 		cs.progressOpen = true
-		if next.Status == "done" || next.Status == "failed" {
+		if next.Status == "done" || next.Status == "failed" || next.Status == "cancelled" {
 			cs.syncing = false
 		}
 	})
@@ -218,8 +223,8 @@ func (s *State) disconnect(p panel.Settings, sp *spec, cs *cardState) {
 	})
 }
 
-// startSync 对应 useRemoteStatusSync 的 startSync：打开进度弹窗，后台执行 SyncAllGameStatuses；
-// 过程中的进度由事件更新，结束时用返回值，出错时在当前进度上标记失败。
+// startSync 对应 useRemoteStatusSync 的 startSync：打开进度弹窗，后台执行 SyncAllGameStatusesContext；
+// 过程中的进度由事件更新，结束时用返回值，出错时在当前进度上标记失败；进行中可用 cancelSync 取消。
 func (s *State) startSync(p panel.Settings, sp *spec, cs *cardState) {
 	if cs.syncing || p.Env == nil || p.Env.Svc == nil {
 		return
@@ -227,10 +232,14 @@ func (s *State) startSync(p panel.Settings, sp *spec, cs *cardState) {
 	cs.progress = initialProgress(sp.name())
 	cs.progressOpen = true
 	cs.syncing = true
-	e := p.Env
+	cs.syncCancelled = false
+	e, ctx := p.Env, cs.syncReq.Start()
 	e.Async(func() func() {
-		result, err := sp.sync(e.Svc)
+		result, err := sp.sync(ctx, e.Svc)
 		return func() {
+			if !cs.syncReq.Finish(ctx) {
+				return
+			}
 			if err != nil {
 				cs.progress.Status = "failed"
 				cs.progress.LastError = err.Error()
@@ -240,6 +249,18 @@ func (s *State) startSync(p panel.Settings, sp *spec, cs *cardState) {
 			cs.syncing = false
 		}
 	})
+}
+
+// cancelSync 取消进行中的批量状态同步：中止当前请求并保留已同步统计，弹窗停留在已取消态供用户确认后关闭。
+func (s *State) cancelSync(cs *cardState) {
+	if !cs.syncing {
+		return
+	}
+	cs.syncReq.Cancel()
+	cs.syncing = false
+	cs.syncCancelled = true
+	cs.progress.Status = "cancelled"
+	cs.progress.GameName = ""
 }
 
 // initialProgress 对应 createInitialProgress。

@@ -36,8 +36,10 @@ type State struct {
 
 	tagSection ui.Handle // “标签”一组，设置页滚到它（FocusHandle）
 
-	refreshing     bool // isRefreshing
-	queueingCover  bool // isQueueingCoverDownload
+	refreshing       bool // isRefreshing
+	refreshReq       env.Request
+	refreshCancelled bool
+	queueingCover    bool // isQueueingCoverDownload
 	enriching      bool // isEnrichingIDs
 	previewOpen    bool // isIDPreviewOpen
 	previewLoading bool // isIDPreviewLoading
@@ -69,6 +71,9 @@ func (s *State) subscribe(p panel.Settings) {
 	}
 	s.subscribed = true
 	p.Env.Svc.Events.On(progressEvent, func(data any) {
+		if s.refreshCancelled {
+			return
+		}
 		if pr, ok := progressFromEvent(data); ok {
 			s.progress = pr
 		}
@@ -194,6 +199,7 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 	})
 	progressModal(c, t, progressModalProps{
 		open: s.refreshOpen, progress: s.progress, refreshing: s.refreshing,
+		onCancel:      s.cancelRefresh,
 		onRetryFailed: func() { s.retryFailed(p) },
 		onClose:       func() { s.refreshOpen = false },
 	})
@@ -445,7 +451,7 @@ func (s *State) refreshSection(c *ui.Context, t *theme.Theme, p panel.Settings, 
 }
 
 // runRefresh 对应 runMetadataRefresh：gameIDs 非空时只重试这些游戏。打开进度弹窗，后台调用服务，进度由事件更新；
-// 完成后显示结果，没有失败时关闭弹窗。
+// 完成后显示结果，没有失败时关闭弹窗；进行中可用 cancelRefresh 取消。
 func (s *State) runRefresh(p panel.Settings, gameIDs []string, fields []enums.MetadataUpdateField) {
 	if s.refreshing {
 		return
@@ -454,24 +460,27 @@ func (s *State) runRefresh(p panel.Settings, gameIDs []string, fields []enums.Me
 	if len(fields) == 0 {
 		fields = slices.Clone(enums.DefaultMetadataUpdateFields)
 	}
-	s.refreshing, s.refreshOpen = true, true
+	s.refreshing, s.refreshOpen, s.refreshCancelled = true, true, false
 	status := "started"
 	if len(retry) > 0 {
 		status = "retrying"
 	}
 	s.progress = newRefreshProgress(status)
-	svc := p.Env.Svc
+	svc, ctx := p.Env.Svc, s.refreshReq.Start()
 	p.Env.Async(func() func() {
 		var (
 			result vo.MetadataRefreshResult
 			err    error
 		)
 		if len(retry) > 0 {
-			result, err = svc.Game.RefreshGamesMetadataWithFields(retry, fields)
+			result, err = svc.Game.RefreshGamesMetadataWithFieldsContext(ctx, retry, fields)
 		} else {
-			result, err = svc.Game.RefreshAllGamesMetadataWithFields(fields)
+			result, err = svc.Game.RefreshAllGamesMetadataWithFieldsContext(ctx, fields)
 		}
 		return func() {
+			if !s.refreshReq.Finish(ctx) {
+				return
+			}
 			s.refreshing = false
 			if err != nil {
 				s.toast(env.Error(locales.SettingsMetadataToastRefreshFailed(err.Error())))
@@ -486,6 +495,18 @@ func (s *State) runRefresh(p panel.Settings, gameIDs []string, fields []enums.Me
 			}
 		}
 	})
+}
+
+// cancelRefresh 取消进行中的批量更新元数据：中止当前请求并停止后续游戏，保留已完成与失败的统计。
+func (s *State) cancelRefresh() {
+	if !s.refreshing {
+		return
+	}
+	s.refreshReq.Cancel()
+	s.refreshing = false
+	s.refreshCancelled = true
+	s.progress.status = "cancelled"
+	s.progress.gameName = ""
 }
 
 // retryFailed 对应 handleRetryFailedMetadata：用上次选的字段重试失败的游戏。

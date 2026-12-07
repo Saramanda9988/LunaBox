@@ -20,6 +20,7 @@ import (
 	"lunabox/backend/service"
 	"lunabox/desktop/host"
 	"lunabox/desktop/ui"
+	"lunabox/desktop/ui/covers"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/pages/startup"
 )
@@ -158,13 +159,14 @@ func (a *app) ready() {
 	}
 	go func() {
 		err := a.core.Startup(context.Background(), func() (err error) {
+			preloaded := a.preloadBackground()
 			mygo.RunOnMain(func() {
 				defer func() {
 					if r := recover(); r != nil {
 						err = fmt.Errorf("创建主窗口时发生异常: %v", r)
 					}
 				}()
-				a.attach()
+				a.attach(preloaded)
 			})
 			return err
 		}, a.o.Autostart)
@@ -220,8 +222,22 @@ func (a *app) closeRestoreWindow() {
 	}
 }
 
+// preloadBackground 在后台 goroutine 中提前解码本地自定义背景（优先命中磁盘缓存），
+// 让主窗口首帧直接画出背景图，不先露出纯色底。
+func (a *app) preloadBackground() *covers.PreloadedBackground {
+	cfg := a.core.Config
+	if cfg == nil || !cfg.BackgroundEnabled || cfg.BackgroundImage == "" {
+		return nil
+	}
+	var display mygo.Display
+	mygo.RunOnMain(func() {
+		display = mygo.Screen.PrimaryDisplay()
+	})
+	return covers.PreloadBackground(a.dataDir, initialBackgroundRequest(cfg, a.o, display))
+}
+
 // attach 创建界面、主窗口与托盘，并把窗口交给 bootstrap（主线程）。
-func (a *app) attach() {
+func (a *app) attach(preloaded *covers.PreloadedBackground) {
 	core := a.core
 	env.ApplyLanguage(core.Config.Language)
 	env.ApplyTheme(core.Config.Theme)
@@ -235,7 +251,8 @@ func (a *app) attach() {
 	}
 	a.ui = ui.New(list, a.backend.API(), ui.Options{
 		Route: a.o.Route, HUD: a.o.HUD, Bench: a.o.Bench, BenchExit: a.o.BenchExit,
-		SkipUpdateCheck: a.o.Screenshot != "" || a.o.Bench,
+		SkipUpdateCheck:     a.o.Screenshot != "" || a.o.Bench,
+		PreloadedBackground: preloaded,
 		ConfigSaved: func(prev, next appconf.AppConfig) {
 			if next.Language != prev.Language && a.relabelTray != nil {
 				a.relabelTray()
@@ -266,14 +283,7 @@ func (a *app) newMainWindow() *mygo.Window {
 	cfg := a.core.Config
 	// 配置里的尺寸可能来自更大的屏幕（换了显示器、导入了别人的配置），缩到主显示器的工作区以内，
 	// 否则窗口会超出屏幕。命令行指定的尺寸（截图用）不改。
-	sw, sh := fitWorkArea(cfg.WindowWidth, cfg.WindowHeight, mygo.Screen.PrimaryDisplay().WorkArea)
-	w, h := a.o.Width, a.o.Height
-	if w == 0 {
-		w = sw
-	}
-	if h == 0 {
-		h = sh
-	}
+	w, h := initialWindowSize(cfg, a.o, mygo.Screen.PrimaryDisplay().WorkArea)
 	bg := "#f3f4f6"
 	if mygo.Theme.IsDark() {
 		bg = "#121416"
@@ -297,9 +307,14 @@ func (a *app) newMainWindow() *mygo.Window {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		// macOS 统一保留原生红绿灯，定位在左上角并垂直居中于 28px 顶栏（隐藏顶栏时留在侧边栏顶部，收起 64px 宽时也能完整容纳）。
+		// macOS 统一保留原生红绿灯：显示 28px 顶栏时保持 (8, 8) 原样；隐藏顶栏时给足 (12, 12) 边距贴合窗口圆角，
+		// 侧边栏收起态再按实际红绿灯宽度对称撑开。
 		opts.HideWindowButtons = false
-		opts.TrafficLightPosition = &mygo.Point{X: 8, Y: 8}
+		if cfg.HideTopBar {
+			opts.TrafficLightPosition = &mygo.Point{X: 12, Y: 12}
+		} else {
+			opts.TrafficLightPosition = &mygo.Point{X: 8, Y: 8}
+		}
 	case "linux":
 		// Linux 的 TitleBarHidden 仍由合成器装饰窗口（KWin 会画一条自己的标题栏），与顶栏叠成两条。
 		// 无边框窗口由 MyGo 在映射前 announceCSD，告诉合成器窗口自己画装饰；Wails 版在 Linux 上也是无边框。
@@ -308,6 +323,43 @@ func (a *app) newMainWindow() *mygo.Window {
 		opts.HideWindowButtons = false
 	}
 	return mygo.NewWindow(opts)
+}
+
+// initialWindowSize 返回主窗口创建时的宽高（DIP）。
+func initialWindowSize(cfg *appconf.AppConfig, o Options, wa mygo.Rectangle) (int, int) {
+	sw, sh := fitWorkArea(cfg.WindowWidth, cfg.WindowHeight, wa)
+	w, h := o.Width, o.Height
+	if w == 0 {
+		w = sw
+	}
+	if h == 0 {
+		h = sh
+	}
+	return w, h
+}
+
+// initialBackgroundRequest 估算主窗口首次显示时的背景请求，供启动阶段预解码。
+func initialBackgroundRequest(cfg *appconf.AppConfig, o Options, display mygo.Display) covers.BackgroundRequest {
+	if cfg == nil || !cfg.BackgroundEnabled || cfg.BackgroundImage == "" {
+		return covers.BackgroundRequest{}
+	}
+	w, h := initialWindowSize(cfg, o, display.WorkArea)
+	if cfg.WindowMaximised && o.Screenshot == "" && o.Width == 0 && o.Height == 0 &&
+		display.WorkArea.Width > 0 && display.WorkArea.Height > 0 {
+		w, h = display.WorkArea.Width, display.WorkArea.Height
+	}
+	scale := display.ScaleFactor
+	if scale <= 0 {
+		scale = 1
+	}
+	zoom := env.NormalizeZoom(cfg.WindowZoomFactor)
+	return covers.BackgroundRequest{
+		Src:   cfg.BackgroundImage,
+		Blur:  float32(cfg.BackgroundBlur),
+		W:     float32(w) / float32(zoom),
+		H:     float32(h) / float32(zoom),
+		Scale: scale * zoom,
+	}
 }
 
 // fitWorkArea 返回窗口的初始尺寸：至少 minWidth × minHeight，超出工作区 wa 时缩到工作区以内（工作区比最小尺寸还小时

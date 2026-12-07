@@ -42,7 +42,7 @@ func (l *Page) batchActions(c *ui.Context, t *theme.Theme) {
 				continue
 			}
 			s := slot
-			icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+			icon := assets.SafeIcon(s.Icon, "puzzle")
 			bar.BatchIslandButton(c, t, "plugin-batch-"+s.PluginID+"-"+s.ID, bar.BatchButton{
 				Icon:     icon,
 				Label:    s.Title,

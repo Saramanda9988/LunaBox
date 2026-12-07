@@ -275,6 +275,7 @@ export const Markdown = __makeFactory('Markdown');
 export const CodeBlock = __makeFactory('CodeBlock');
 export const Button = __makeFactory('Button');
 export const IconButton = __makeFactory('IconButton');
+export const DropdownMenu = __makeFactory('DropdownMenu');
 export const Input = __makeFactory('Input');
 export const Textarea = __makeFactory('Textarea');
 export const Switch = __makeFactory('Switch');

@@ -2040,12 +2040,17 @@ func (s *GameService) RefreshAllGamesMetadata() (vo.MetadataRefreshResult, error
 }
 
 func (s *GameService) RefreshAllGamesMetadataWithFields(fields []enums2.MetadataUpdateField) (vo.MetadataRefreshResult, error) {
+	return s.RefreshAllGamesMetadataWithFieldsContext(s.ctx, fields)
+}
+
+// RefreshAllGamesMetadataWithFieldsContext 同 RefreshAllGamesMetadataWithFields，ctx 取消时停止后续刷新并返回 ctx 的错误。
+func (s *GameService) RefreshAllGamesMetadataWithFieldsContext(ctx context.Context, fields []enums2.MetadataUpdateField) (vo.MetadataRefreshResult, error) {
 	games, err := s.listAllGamesInternal()
 	if err != nil {
 		return newMetadataRefreshResult(), fmt.Errorf("failed to get games: %w", err)
 	}
 
-	return s.refreshGamesMetadata(games, "RefreshAllGamesMetadata", fields)
+	return s.refreshGamesMetadata(ctx, games, "RefreshAllGamesMetadata", fields)
 }
 
 func (s *GameService) RefreshGamesMetadata(gameIDs []string) (vo.MetadataRefreshResult, error) {
@@ -2053,6 +2058,11 @@ func (s *GameService) RefreshGamesMetadata(gameIDs []string) (vo.MetadataRefresh
 }
 
 func (s *GameService) RefreshGamesMetadataWithFields(gameIDs []string, fields []enums2.MetadataUpdateField) (vo.MetadataRefreshResult, error) {
+	return s.RefreshGamesMetadataWithFieldsContext(s.ctx, gameIDs, fields)
+}
+
+// RefreshGamesMetadataWithFieldsContext 同 RefreshGamesMetadataWithFields，ctx 取消时停止后续刷新并返回 ctx 的错误。
+func (s *GameService) RefreshGamesMetadataWithFieldsContext(ctx context.Context, gameIDs []string, fields []enums2.MetadataUpdateField) (vo.MetadataRefreshResult, error) {
 	gameIDs = utils.UniqueNonEmptyStrings(gameIDs)
 	if len(gameIDs) == 0 {
 		return newMetadataRefreshResult(), nil
@@ -2075,7 +2085,7 @@ func (s *GameService) RefreshGamesMetadataWithFields(gameIDs []string, fields []
 		}
 	}
 
-	return s.refreshGamesMetadata(games, "RefreshGamesMetadata", fields)
+	return s.refreshGamesMetadata(ctx, games, "RefreshGamesMetadata", fields)
 }
 
 func newMetadataRefreshResult() vo.MetadataRefreshResult {
@@ -2085,16 +2095,41 @@ func newMetadataRefreshResult() vo.MetadataRefreshResult {
 	}
 }
 
-func (s *GameService) refreshGamesMetadata(games []models.Game, logPrefix string, fields []enums2.MetadataUpdateField) (vo.MetadataRefreshResult, error) {
+func (s *GameService) refreshGamesMetadata(ctx context.Context, games []models.Game, logPrefix string, fields []enums2.MetadataUpdateField) (vo.MetadataRefreshResult, error) {
+	if ctx == nil {
+		if s.ctx != nil {
+			ctx = s.ctx
+		} else {
+			ctx = context.Background()
+		}
+	}
+
 	result := newMetadataRefreshResult()
 	result.TotalGames = len(games)
 	enabledSources := s.getConfiguredMetadataSourceSet()
 	imageItems := make([]CoverImageDownloadItem, 0)
+	finishCancelled := func(current int) (vo.MetadataRefreshResult, error) {
+		if len(imageItems) > 0 && s.imageTaskStarter != nil {
+			s.imageTaskStarter(imageItems)
+		}
+		s.emitMetadataRefreshProgress(result, current, "", "cancelled")
+		return result, ctx.Err()
+	}
+
 	s.emitMetadataRefreshProgress(result, 0, "", "started")
+	if ctx.Err() != nil {
+		return finishCancelled(0)
+	}
 	fieldSet := gamehelper.NormalizeMetadataUpdateFields(fields)
-	batchResults := s.fetchBatchMetadataForRefresh(games, enabledSources)
+	batchResults := s.fetchBatchMetadataForRefresh(ctx, games, enabledSources)
+	if ctx.Err() != nil {
+		return finishCancelled(0)
+	}
 
 	for index, game := range games {
+		if ctx.Err() != nil {
+			return finishCancelled(index)
+		}
 		current := index + 1
 		s.emitMetadataRefreshProgress(result, current, game.Name, "running")
 
@@ -2121,7 +2156,10 @@ func (s *GameService) refreshGamesMetadata(games []models.Game, logPrefix string
 		if metaResult, ok := batchResults.results[batchKey]; ok {
 			tagSource, gameFields := enums2.SourceType(""), fieldSet
 			if s.refreshUsesStrategy() {
-				metaResult, tagSource, gameFields = s.composeRefreshResult(s.ctx, game, game.SourceType, metaResult, fieldSet)
+				metaResult, tagSource, gameFields = s.composeRefreshResult(ctx, game, game.SourceType, metaResult, fieldSet)
+				if ctx.Err() != nil {
+					return finishCancelled(index)
+				}
 			}
 			remoteCoverURL, err := s.applyComposedMetadataResult(game, metaResult, tagSource, false, gameFields)
 			if err != nil {
@@ -2151,8 +2189,11 @@ func (s *GameService) refreshGamesMetadata(games []models.Game, logPrefix string
 			continue
 		}
 
-		remoteCoverURL, err := s.updateGameMetadataFromRemote(s.ctx, game.ID, false, fields)
+		remoteCoverURL, err := s.updateGameMetadataFromRemote(ctx, game.ID, false, fields)
 		if err != nil {
+			if ctx.Err() != nil {
+				return finishCancelled(index)
+			}
 			result.FailedGames++
 			result.FailedGameIDs = append(result.FailedGameIDs, game.ID)
 			result.FailedGameNames = append(result.FailedGameNames, game.Name)
@@ -2184,10 +2225,13 @@ type metadataRefreshBatchResults struct {
 	errors  map[string]error
 }
 
-func (s *GameService) fetchBatchMetadataForRefresh(games []models.Game, enabledSources map[enums2.SourceType]struct{}) metadataRefreshBatchResults {
+func (s *GameService) fetchBatchMetadataForRefresh(ctx context.Context, games []models.Game, enabledSources map[enums2.SourceType]struct{}) metadataRefreshBatchResults {
 	results := metadataRefreshBatchResults{
 		results: make(map[string]metadata.MetadataResult),
 		errors:  make(map[string]error),
+	}
+	if ctx.Err() != nil {
+		return results
 	}
 
 	vndbIDs := make([]string, 0)
@@ -2219,7 +2263,7 @@ func (s *GameService) fetchBatchMetadataForRefresh(games []models.Game, enabledS
 		language = s.config.Language
 		vndbToken = s.config.VNDBAccessToken
 	}
-	getter := metadata.NewVNDBInfoGetterWithLanguage(language, gamehelper.MetadataGetterOptions(s.config)...)
+	getter := metadata.NewVNDBInfoGetterWithLanguage(language, gamehelper.MetadataGetterOptionsContext(ctx, s.config)...)
 	batch, err := getter.FetchMetadataBatch(vndbIDs, vndbToken)
 	if err != nil {
 		for _, id := range vndbIDs {

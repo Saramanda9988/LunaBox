@@ -73,6 +73,8 @@ type Options struct {
 	SkipUpdateCheck bool
 	// ConfigSaved 在设置页保存配置、界面应用新的语言与主题之后（主线程）调用，app 包用它更新托盘菜单。
 	ConfigSaved func(prev, next appconf.AppConfig)
+	// PreloadedBackground 是启动阶段在后台预解码好的自定义背景，避免窗口首帧先露纯色底再出现背景图。
+	PreloadedBackground *covers.PreloadedBackground
 }
 
 // App 是整个窗口的状态，View 由它构建。
@@ -138,11 +140,18 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 	}
 	router := ui.NewRouter(route)
 	router.Transition = ui.TransitionNone // 原版切换页面没有过渡
-	e := &env.Env{Backend: list, Svc: svc, Router: router, Covers: covers.New(), Storage: env.NewStorage(list.DataDir()),
+	cc := covers.New()
+	cc.SeedBackground(opts.PreloadedBackground)
+	e := &env.Env{Backend: list, Svc: svc, Router: router, Covers: cc, Storage: env.NewStorage(list.DataDir()),
 		Theme: theme.New(true, 1)}
 	cfg := list.Config()
 	p := perf.New()
 	lib := library.New(e)
+	cat := category.New(e)
+	refreshLists := func() {
+		lib.Reload()
+		cat.Refresh()
+	}
 	a := &App{
 		env:      e,
 		opts:     opts,
@@ -156,13 +165,13 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 		detail: game.New(e, game.Links{
 			SearchLibrary:  func(q string) { lib.SearchFor(q); router.Push(env.PathLibrary) },
 			FilterByTag:    func(tag string) { lib.FilterByTag(tag); router.Push(env.PathLibrary) },
-			LibraryChanged: lib.Reload,
+			LibraryChanged: refreshLists,
 		}),
 		categories:  categories.New(e),
-		category:    category.New(e),
+		category:    cat,
 		pluginsPage: plugins.New(e),
 		settings:    settings.New(e),
-		downloads:  downloads.New(e, lib.Reload),
+		downloads:  downloads.New(e, refreshLists),
 		stats:      stats.New(e),
 		dragDrop:   importer.NewDragDrop(e),
 		scale:      1,
@@ -360,6 +369,7 @@ func (a *App) View(c *ui.Context) {
 	}
 	a.dragDrop.View(c, t, func() { // handleImportComplete
 		a.library.Reload()
+		a.category.Refresh()
 		a.home.Refresh()
 	})
 	for _, n := range a.notices {
@@ -569,7 +579,7 @@ func (a *App) topbarPluginItems(c *ui.Context, t *theme.Theme) {
 	svc := a.env.Svc.Plugin
 	for _, slot := range svc.Slots(plugin.SlotTopbarItem) {
 		s := slot
-		icon := assets.SafeIcon(s.Icon, "application-brackets-outline")
+		icon := assets.SafeIcon(s.Icon, "puzzle")
 		btn := ui.ButtonBase(c.Key("tb-plugin-"+s.PluginID+"-"+s.ID)).Size(32, env.TopbarHeight).Center().FocusRing(false).Label(s.Title)
 		col := t.ControlIcon
 		if btn.Hovered() {

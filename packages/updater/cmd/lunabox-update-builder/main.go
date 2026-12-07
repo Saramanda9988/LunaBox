@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
@@ -20,15 +23,28 @@ import (
 const patchPublishRatio = 0.80
 
 type options struct {
-	inputRoot       string
-	previousRoot    string
-	outputDir       string
-	version         string
-	previousVersion string
-	repository      string
-	assetBaseURL    string
-	eventURL        string
-	architectures   string
+	inputRoot           string
+	previousRoot        string
+	outputDir           string
+	version             string
+	previousVersion     string
+	repository          string
+	assetBaseURL        string
+	eventURL            string
+	platforms           string
+	architectures       string
+	darwinArchitectures string
+	signingKeyEnv       string
+	keygen              bool
+}
+
+var macOSRequiredFiles = []string{
+	"Contents/MacOS/LunaBox",
+	"Contents/Resources/bin/LunaBoxUpdater",
+	"Contents/Resources/bin/lunacli",
+	"Contents/Resources/bin/7zz",
+	"Contents/Info.plist",
+	"Contents/_CodeSignature/CodeResources",
 }
 
 type managedFileSpec struct {
@@ -56,8 +72,23 @@ func main() {
 	flag.StringVar(&opts.repository, "repository", "", "GitHub owner/repository")
 	flag.StringVar(&opts.assetBaseURL, "asset-base-url", "", "HTTPS base URL for published update assets")
 	flag.StringVar(&opts.eventURL, "event-url", "", "optional HTTPS endpoint for update telemetry")
-	flag.StringVar(&opts.architectures, "architectures", "amd64,arm64", "comma-separated Windows architectures to publish")
+	flag.StringVar(&opts.platforms, "platforms", "windows", "comma-separated platforms to publish (windows, darwin)")
+	flag.StringVar(&opts.architectures, "architectures", "amd64,arm64", "comma-separated architectures to publish")
+	flag.StringVar(&opts.darwinArchitectures, "darwin-architectures", "", "optional comma-separated macOS architectures (defaults to --architectures)")
+	flag.StringVar(&opts.signingKeyEnv, "signing-key-env", "", "optional environment variable holding base64 Ed25519 signing private key")
+	flag.BoolVar(&opts.keygen, "keygen", false, "generate an Ed25519 signing key pair and exit")
 	flag.Parse()
+
+	if opts.keygen {
+		pub, priv, err := updateutils.GenerateSigningKeyPair()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "update asset builder:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("LUNABOX_UPDATE_SIGNING_PUBLIC_KEY=%s\n", pub)
+		fmt.Printf("UPDATE_SIGNING_PRIVATE_KEY=%s\n", priv)
+		return
+	}
 
 	if err := run(opts); err != nil {
 		fmt.Fprintln(os.Stderr, "update asset builder:", err)
@@ -94,19 +125,46 @@ func run(opts options) error {
 		EventURL:      strings.TrimSpace(opts.eventURL),
 		Channels:      make(map[string]updateutils.ReleaseChannel),
 	}
+	platforms, err := parsePlatforms(opts.platforms)
+	if err != nil {
+		return err
+	}
 	architectures, err := parseArchitectures(opts.architectures)
 	if err != nil {
 		return err
 	}
-	for _, arch := range architectures {
-		for _, mode := range []string{"portable", "installer"} {
-			channelName := fmt.Sprintf("windows-%s-%s", arch, mode)
-			inputDir := filepath.Join(opts.inputRoot, fmt.Sprintf("update-runtime-%s-%s", opts.version, channelName))
-			channel, err := buildChannel(opts, channelName, mode, inputDir)
-			if err != nil {
-				return fmt.Errorf("build channel %s: %w", channelName, err)
+	darwinArchs := architectures
+	if strings.TrimSpace(opts.darwinArchitectures) != "" {
+		darwinArchs, err = parseArchitectures(opts.darwinArchitectures)
+		if err != nil {
+			return err
+		}
+	}
+
+	for _, platform := range platforms {
+		switch platform {
+		case "windows":
+			for _, arch := range architectures {
+				for _, mode := range []string{"portable", "installer"} {
+					channelName := fmt.Sprintf("windows-%s-%s", arch, mode)
+					inputDir := filepath.Join(opts.inputRoot, fmt.Sprintf("update-runtime-%s-%s", opts.version, channelName))
+					channel, err := buildChannel(opts, channelName, mode, inputDir)
+					if err != nil {
+						return fmt.Errorf("build channel %s: %w", channelName, err)
+					}
+					manifest.Channels[channelName] = channel
+				}
 			}
-			manifest.Channels[channelName] = channel
+		case "darwin":
+			for _, arch := range darwinArchs {
+				channelName := fmt.Sprintf("darwin-%s-installer", arch)
+				inputDir := filepath.Join(opts.inputRoot, fmt.Sprintf("update-runtime-%s-%s", opts.version, channelName))
+				channel, err := buildMacOSChannel(opts, channelName, inputDir)
+				if err != nil {
+					return fmt.Errorf("build channel %s: %w", channelName, err)
+				}
+				manifest.Channels[channelName] = channel
+			}
 		}
 	}
 
@@ -116,8 +174,30 @@ func run(opts options) error {
 	}
 	sort.Strings(channelNames)
 	for _, name := range channelNames {
-		if _, err := manifest.Validate(name); err != nil {
+		validated, err := manifest.Validate(name)
+		if err != nil {
 			return fmt.Errorf("validate generated channel %s: %w", name, err)
+		}
+		manifest.Channels[name] = validated
+	}
+
+	if envName := strings.TrimSpace(opts.signingKeyEnv); envName != "" {
+		privateKey := strings.TrimSpace(os.Getenv(envName))
+		if privateKey == "" {
+			return fmt.Errorf("signing key environment variable %s is empty", envName)
+		}
+		sig, err := updateutils.SignManifest(&manifest, privateKey)
+		if err != nil {
+			return fmt.Errorf("sign update manifest: %w", err)
+		}
+		manifest.Signature = sig
+		parsedPriv, err := updateutils.ParseSigningPrivateKey(privateKey)
+		if err != nil {
+			return fmt.Errorf("verify signing key: %w", err)
+		}
+		pubBytes := parsedPriv.Public().(ed25519.PublicKey)
+		if err := updateutils.VerifyManifestSignature(&manifest, base64.StdEncoding.EncodeToString(pubBytes)); err != nil {
+			return fmt.Errorf("self-verify manifest signature: %w", err)
 		}
 	}
 
@@ -131,6 +211,28 @@ func run(opts options) error {
 	}
 	fmt.Printf("generated %s with %d channels\n", manifestPath, len(manifest.Channels))
 	return nil
+}
+
+func parsePlatforms(value string) ([]string, error) {
+	if strings.TrimSpace(value) == "" {
+		return []string{"windows"}, nil
+	}
+
+	allowed := map[string]bool{"windows": true, "darwin": true}
+	seen := make(map[string]bool)
+	platforms := make([]string, 0, 2)
+	for _, item := range strings.Split(value, ",") {
+		platform := strings.ToLower(strings.TrimSpace(item))
+		if !allowed[platform] {
+			return nil, fmt.Errorf("unsupported platform %q", platform)
+		}
+		if seen[platform] {
+			continue
+		}
+		seen[platform] = true
+		platforms = append(platforms, platform)
+	}
+	return platforms, nil
 }
 
 func parseArchitectures(value string) ([]string, error) {
@@ -209,8 +311,8 @@ func buildChannel(opts options, channelName string, mode string, inputDir string
 			},
 		}
 
-		if spec.Path == "LunaBox.exe" && opts.previousVersion != "" && opts.previousRoot != "" {
-			patch, patchErr := buildPatch(opts, channelName, sourcePath, fullSize)
+		if spec.Path == updateutils.WindowsPrimaryExecutablePath && opts.previousVersion != "" && opts.previousRoot != "" {
+			patch, patchErr := buildPatch(opts, channelName, spec.Path, sourcePath, fullSize)
 			if patchErr != nil {
 				fmt.Fprintf(os.Stderr, "skipping patch for %s: %v\n", channelName, patchErr)
 			} else {
@@ -222,11 +324,101 @@ func buildChannel(opts options, channelName string, mode string, inputDir string
 	return channel, nil
 }
 
-func buildPatch(opts options, channelName string, targetPath string, fullSize int64) (*updateutils.PatchArtifact, error) {
+func buildMacOSChannel(opts options, channelName string, inputDir string) (updateutils.ReleaseChannel, error) {
+	if info, err := os.Stat(inputDir); err != nil || !info.IsDir() {
+		return updateutils.ReleaseChannel{}, fmt.Errorf("runtime input directory not found: %s", inputDir)
+	}
+	contentsDir := filepath.Join(inputDir, "Contents")
+	if info, err := os.Stat(contentsDir); err != nil || !info.IsDir() {
+		return updateutils.ReleaseChannel{}, fmt.Errorf("macOS bundle Contents directory not found in %s", inputDir)
+	}
+
+	var managedRelPaths []string
+	seenLower := make(map[string]struct{})
+	err := filepath.WalkDir(contentsDir, func(current string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("unexpected symlink inside macOS bundle: %s", current)
+		}
+		rel, err := filepath.Rel(inputDir, current)
+		if err != nil {
+			return err
+		}
+		normalized, err := updateutils.NormalizeManagedPath(rel)
+		if err != nil {
+			return fmt.Errorf("macOS bundle contains unmanaged file %s: %w", rel, err)
+		}
+		if !updateutils.IsMacOSManagedPath(normalized) {
+			return fmt.Errorf("macOS bundle file %s is not a macOS managed path", normalized)
+		}
+		managedRelPaths = append(managedRelPaths, normalized)
+		seenLower[strings.ToLower(normalized)] = struct{}{}
+		return nil
+	})
+	if err != nil {
+		return updateutils.ReleaseChannel{}, err
+	}
+	for _, required := range macOSRequiredFiles {
+		if _, ok := seenLower[strings.ToLower(required)]; !ok {
+			return updateutils.ReleaseChannel{}, fmt.Errorf("macOS bundle is missing required file: %s", required)
+		}
+	}
+	sort.Strings(managedRelPaths)
+
+	channel := updateutils.ReleaseChannel{}
+	for _, managedPath := range managedRelPaths {
+		sourcePath := filepath.Join(inputDir, filepath.FromSlash(managedPath))
+		targetSHA, targetSize, err := updateutils.FileSHA256(sourcePath)
+		if err != nil {
+			return updateutils.ReleaseChannel{}, err
+		}
+		assetBase := fmt.Sprintf("LunaBox-%s-%s-%s", opts.version, channelName, assetPathName(managedPath))
+		fullName := assetBase + ".zst"
+		fullPath := filepath.Join(opts.outputDir, fullName)
+		if err := compressFull(sourcePath, fullPath); err != nil {
+			return updateutils.ReleaseChannel{}, fmt.Errorf("compress %s: %w", managedPath, err)
+		}
+		fullSHA, fullSize, err := updateutils.FileSHA256(fullPath)
+		if err != nil {
+			return updateutils.ReleaseChannel{}, err
+		}
+		releaseFile := updateutils.ReleaseFile{
+			Path:          managedPath,
+			InstallPolicy: updateutils.InstallPolicyAlways,
+			TargetSHA256:  targetSHA,
+			TargetSize:    targetSize,
+			Full: updateutils.Artifact{
+				URL:         assetURL(opts, fullName),
+				Size:        fullSize,
+				SHA256:      fullSHA,
+				Compression: updateutils.ArtifactCompressionZstd,
+			},
+		}
+		if strings.EqualFold(managedPath, updateutils.MacOSPrimaryExecutablePath) && opts.previousVersion != "" && opts.previousRoot != "" {
+			patch, patchErr := buildPatch(opts, channelName, managedPath, sourcePath, fullSize)
+			if patchErr != nil {
+				fmt.Fprintf(os.Stderr, "skipping patch for %s: %v\n", channelName, patchErr)
+			} else {
+				releaseFile.Patch = patch
+			}
+		}
+		channel.Files = append(channel.Files, releaseFile)
+	}
+	return channel, nil
+}
+
+func buildPatch(opts options, channelName string, managedPath string, targetPath string, fullSize int64) (*updateutils.PatchArtifact, error) {
+	assetPart := assetPathName(managedPath)
 	previousFullName := fmt.Sprintf(
-		"LunaBox-%s-%s-LunaBox.exe.zst",
+		"LunaBox-%s-%s-%s.zst",
 		opts.previousVersion,
 		channelName,
+		assetPart,
 	)
 	previousFullPath, err := findFileRecursively(opts.previousRoot, previousFullName)
 	if err != nil {
@@ -237,7 +429,7 @@ func buildPatch(opts options, channelName string, targetPath string, fullSize in
 		return nil, err
 	}
 	defer os.RemoveAll(tempDir)
-	previousExe := filepath.Join(tempDir, "LunaBox.exe")
+	previousExe := filepath.Join(tempDir, "previous-binary")
 	if err := decompressFull(previousFullPath, previousExe); err != nil {
 		return nil, fmt.Errorf("decompress previous executable: %w", err)
 	}
@@ -247,9 +439,10 @@ func buildPatch(opts options, channelName string, targetPath string, fullSize in
 	}
 
 	patchName := fmt.Sprintf(
-		"LunaBox-%s-%s-LunaBox.exe-from-%s.zsdiff",
+		"LunaBox-%s-%s-%s-from-%s.zsdiff",
 		opts.version,
 		channelName,
+		assetPart,
 		opts.previousVersion,
 	)
 	patchPath := filepath.Join(opts.outputDir, patchName)
@@ -266,7 +459,7 @@ func buildPatch(opts options, channelName string, targetPath string, fullSize in
 	if output, err := command.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("zstd --patch-from failed: %s: %w", strings.TrimSpace(string(output)), err)
 	}
-	verifiedTarget := filepath.Join(tempDir, "verified-LunaBox.exe")
+	verifiedTarget := filepath.Join(tempDir, "verified-binary")
 	if err := updateutils.ReconstructZstdPatch(previousExe, patchPath, verifiedTarget); err != nil {
 		_ = os.Remove(patchPath)
 		return nil, fmt.Errorf("verify generated patch reconstruction: %w", err)

@@ -128,6 +128,23 @@ func configureRestartCommand(command *exec.Cmd) error {
 	return nil
 }
 
+func finalizeCommittedTarget(task *Task) error {
+	return nil
+}
+
+func restartTarget(task *Task) error {
+	restartPath := localPath(task.AppDir, task.RestartPath)
+	command := exec.Command(restartPath, task.RestartArgs...)
+	command.Dir = task.AppDir
+	if err := configureRestartCommand(command); err != nil {
+		return err
+	}
+	if err := command.Start(); err != nil {
+		return fmt.Errorf("restart LunaBox: %w", err)
+	}
+	return command.Process.Release()
+}
+
 // CanRetryElevated reports whether a replacement failure is likely caused by
 // the installation directory requiring administrator permission.
 func CanRetryElevated(err error) bool {

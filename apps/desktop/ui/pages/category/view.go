@@ -59,12 +59,17 @@ func (p *Page) View(c *ui.Context) {
 	fp := p.filterProps(c, t)
 
 	_, winH := c.Size()
-	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	contentW := p.env.MainWidth - 2*pagePadding
 	p.geometry = grid.NewGeometry(contentW, p.landscape)
-	components.ScrollArea(c, t, "category-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding+bar.BatchIslandInset(p.filters.Batch), pagePadding)
-		sc.Children(func() {
+	if p.pendingScrollY > 0 && !p.pages.Loading && !p.pages.Waiting(p.filters.Settling()) {
+		if p.pages.Total > 0 {
+			p.scroll.State.Y = p.pendingScrollY
+		}
+		p.pendingScrollY = 0
+	}
+	components.PageScroll(c, t, "category-scroll", &p.scroll).
+		Padding(pagePadding, pagePadding, pagePadding+bar.BatchIslandInset(p.filters.Batch), pagePadding).
+		Children(func() {
 			ui.Column(c).Width(contentW).Children(func() {
 				p.backButton(c, t)
 				// flex flex-col gap-6：页头与 FilterBar
@@ -75,7 +80,6 @@ func (p *Page) View(c *ui.Context) {
 				ui.Column(c).Margin(24, 0, 0, 0).Children(func() { p.content(c, t, winH) })
 			})
 		})
-	})
 
 	components.ScrollToTopButton(c, t, locales.CommonBackToTop(), p.scroll.State.Y > scrollTopMin, func() {
 		p.scroll.State.ScrollTo(0, 0, ui.Animation{Duration: 400 * time.Millisecond, Ease: theme.EaseCSS})
@@ -387,8 +391,7 @@ func (p *Page) notFound(c *ui.Context, t *theme.Theme) {
 func (p *Page) skeleton(c *ui.Context, t *theme.Theme) {
 	bg := t.IfGlass(t.Pick(theme.Brand200, theme.Brand800), theme.White.Alpha(0.02), theme.Black.Alpha(0.02))
 	winW, _ := c.Size()
-	gutter := t.Gutter()
-	width := p.env.MainWidth - 2*pagePadding - gutter
+	width := p.env.MainWidth - 2*pagePadding
 	// mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8
 	cols := 2
 	for _, bp := range []struct {
@@ -400,7 +403,7 @@ func (p *Page) skeleton(c *ui.Context, t *theme.Theme) {
 		}
 	}
 	cellW := (width - 16*float32(cols-1)) / float32(cols)
-	wrap := ui.Column(c.Key("skeleton")).Fill().Clip().Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding).PassThrough()
+	wrap := ui.Column(c.Key("skeleton")).Fill().Clip().Padding(pagePadding).PassThrough()
 	wrap.Opacity(components.Pulse(wrap)).Children(func() {
 		ui.Box(c).Size(96, 32).Radius(6).Background(bg).Margin(0, 0, 24, 0)
 		ui.Column(c).Gap(24).Children(func() {

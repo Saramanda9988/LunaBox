@@ -220,19 +220,24 @@ func tagFilterSection(c *ui.Context, t *theme.Theme, p FilterBarProps) {
 		field.Children(func() {
 			components.Icon(c, "tag-outline", 16, t.TextMuted)
 			for _, tag := range f.Tags {
-				ui.Row(c.Key("tag-"+tag)).Gap(4).AlignItems(ui.Center).Padding(2, 6).Radius(4).Background(theme.Brand800).Children(func() {
-					components.Text(c, tagname.Display(tag, translate), theme.TextXS, theme.WeightNormal, theme.Brand200)
+				tagBg := t.Themed("chipActiveBg", t.ChipActiveBg, t.Pick(theme.Brand100, theme.Brand800))
+				ui.Row(c.Key("tag-"+tag)).Gap(4).AlignItems(ui.Center).Padding(2, 6).Radius(4).Background(tagBg).Children(func() {
+					components.Text(c, tagname.Display(tag, translate), theme.TextXS, theme.WeightNormal, t.ChipActiveText)
 					x := ui.ButtonBase(c.Key("remove")).FocusRing(false).Label(locales.NativeDeleteTag())
+					closeColor := t.ChipActiveText
+					if x.Hovered() {
+						closeColor = t.TextStrong
+					}
 					x.OnClick(func() {
 						f.removeTag(tag)
 						p.changed()
-					}).Children(func() { components.Icon(c, "close", 10, theme.Brand200) })
+					}).Children(func() { components.Icon(c, "close", 10, closeColor) })
 				})
 			}
 			input := ui.TextInputBase(c.Key("tag-input"), &f.TagInput).Grow(1).Basis(96).MinWidth(96).
 				FontSize(theme.TextXS.Size).FixedLineHeight(theme.TextXS.Line).TextColor(t.TextStrong)
 			if len(f.Tags) == 0 {
-				input.Placeholder(locales.FilterBarTagsPlaceholder()).PlaceholderColor(theme.Brand400) // placeholder:text-brand-400
+				input.Placeholder(locales.FilterBarTagsPlaceholder()).PlaceholderColor(t.Themed("placeholder", t.Placeholder, theme.Brand400)) // placeholder:text-brand-400
 			}
 			if input.Changed() {
 				f.searchTags(p.Env, f.TagInput)
@@ -242,13 +247,18 @@ func tagFilterSection(c *ui.Context, t *theme.Theme, p FilterBarProps) {
 				p.changed()
 			}
 			if hasValue {
+				clrBg := t.Themed("panelBg", t.PanelBg.Alpha(0.8), t.Pick(theme.White.Alpha(0.8), theme.Brand900.Alpha(0.7)))
 				clr := ui.ButtonBase(c.Key("clear-tags")).Absolute().Bottom(4).Right(4).Padding(2).Radius(999).
-					Background(theme.Brand900.Alpha(0.7)).FocusRing(false).Label(locales.NativeClearTags())
+					Background(clrBg).Transition(theme.ColorsTransition(150 * time.Millisecond)).FocusRing(false).Label(locales.NativeClearTags())
+				clrColor := t.Themed("textFaint", t.TextFaint, theme.Brand400)
+				if clr.Hovered() {
+					clrColor = t.Themed("text", t.Text, t.Pick(theme.Brand600, theme.Brand200))
+				}
 				clr.OnClick(func() {
 					f.Tags, f.TagInput, f.TagSuggestions = nil, "", nil
 					f.TagsInverted = false
 					p.changed()
-				}).Children(func() { components.Icon(c, "close-circle", 14, theme.Brand400) })
+				}).Children(func() { components.Icon(c, "close-circle", 14, clrColor) })
 			}
 		})
 		if f.TagInput != "" && len(f.TagSuggestions) > 0 {
@@ -261,22 +271,24 @@ func tagSuggestionList(c *ui.Context, t *theme.Theme, p FilterBarProps, field ui
 	f := p.Filters
 	translate := tagname.ModeOf(p.Env.Config())
 	components.Overlay(c, t, func() {
+		listBg := t.Themed("panelBg", t.PanelBg, t.Pick(theme.White.Alpha(0.95), theme.Brand900.Alpha(0.95)))
 		list := ui.Column(c.Key("tag-suggestions")).AttachTo(field, ui.AnchorBottomLeft, ui.AnchorTopLeft).Top(4).
 			Width(field.Bounds().W).MaxHeight(144).Padding(4).Radius(t.PanelRadius(8)).
-			Background(theme.Brand900.Alpha(0.95)).Border(t.HL, t.PanelBorder).
+			Background(listBg).Border(t.HL, t.PanelBorder).
 			Shadow(0, 20, 25, -5, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 8, 10, -6, ui.RGBA(0, 0, 0, 0.1))
 		list.Children(func() {
 			ui.Scroll(c).Grow(1).Children(func() {
 				for _, s := range f.TagSuggestions {
 					item := ui.ButtonBase(c.Key(s)).FillWidth().Padding(6, 10).Radius(t.ControlRadius(6)).Justify(ui.Start).FocusRing(false)
 					if item.Hovered() {
-						item.Background(theme.Brand700)
+						item.Background(t.MenuHover)
 					}
+					item.Transition(theme.ColorsTransition(150 * time.Millisecond))
 					item.OnClick(func() {
 						f.addTag(s)
 						p.changed()
 					}).Children(func() {
-						components.Text(c, tagname.Display(s, translate), theme.TextXS, theme.WeightNormal, theme.Brand200)
+						components.Text(c, tagname.Display(s, translate), theme.TextXS, theme.WeightNormal, t.MenuText)
 					})
 				}
 			})

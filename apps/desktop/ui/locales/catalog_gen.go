@@ -7387,6 +7387,66 @@ func (msgs Messages) GameLaunchWineRunnerProtonHint() string {
 	return Catalog.Format(msgs.locale, "gameLaunch_wineRunnerProtonHint", nil)
 }
 
+// GameLaunchWineRunnerPluginUnavailable says "{runner}（不可用）"
+// in the language the app shows.
+//
+// 保存的插件运行器不可用时显示的选项
+func GameLaunchWineRunnerPluginUnavailable(runner string) string {
+	return In(i18n.Locale()).GameLaunchWineRunnerPluginUnavailable(runner)
+}
+
+// GameLaunchWineRunnerPluginUnavailable says "{runner}（不可用）"
+// in the language of msgs.
+//
+// 保存的插件运行器不可用时显示的选项
+func (msgs Messages) GameLaunchWineRunnerPluginUnavailable(runner string) string {
+	return Catalog.Format(msgs.locale, "gameLaunch_wineRunnerPluginUnavailable", map[string]any{"runner": runner})
+}
+
+// GameLaunchWineRunnerPluginUnavailableHint says "请启用或重新安装提供此运行器的插件，或选择其他运行器。"
+// in the language the app shows.
+//
+// 如何恢复不可用的插件运行器
+func GameLaunchWineRunnerPluginUnavailableHint() string {
+	return In(i18n.Locale()).GameLaunchWineRunnerPluginUnavailableHint()
+}
+
+// GameLaunchWineRunnerPluginUnavailableHint says "请启用或重新安装提供此运行器的插件，或选择其他运行器。"
+// in the language of msgs.
+//
+// 如何恢复不可用的插件运行器
+func (msgs Messages) GameLaunchWineRunnerPluginUnavailableHint() string {
+	return Catalog.Format(msgs.locale, "gameLaunch_wineRunnerPluginUnavailableHint", nil)
+}
+
+// NativePluginRunnerArgs says "启动参数"
+// in the language the app shows.
+//
+// 插件运行器的启动参数标签
+func NativePluginRunnerArgs() string { return In(i18n.Locale()).NativePluginRunnerArgs() }
+
+// NativePluginRunnerArgs says "启动参数"
+// in the language of msgs.
+//
+// 插件运行器的启动参数标签
+func (msgs Messages) NativePluginRunnerArgs() string {
+	return Catalog.Format(msgs.locale, "native_pluginRunnerArgs", nil)
+}
+
+// NativePluginRunnerArgsHint says "游戏启动时传给此运行器的参数。"
+// in the language the app shows.
+//
+// 插件运行器的启动参数说明
+func NativePluginRunnerArgsHint() string { return In(i18n.Locale()).NativePluginRunnerArgsHint() }
+
+// NativePluginRunnerArgsHint says "游戏启动时传给此运行器的参数。"
+// in the language of msgs.
+//
+// 插件运行器的启动参数说明
+func (msgs Messages) NativePluginRunnerArgsHint() string {
+	return Catalog.Format(msgs.locale, "native_pluginRunnerArgsHint", nil)
+}
+
 // GameLaunchWineArgs says "Wine 参数"
 // in the language the app shows.
 //
@@ -7459,13 +7519,13 @@ func (msgs Messages) GameLaunchWinePrefixPlaceholder() string {
 	return Catalog.Format(msgs.locale, "gameLaunch_winePrefixPlaceholder", nil)
 }
 
-// GameLaunchWinePrefixHint says "留空时使用全局默认 prefix；全局也为空时交给 Wine 使用默认值。"
+// GameLaunchWinePrefixHint says "此游戏使用的 prefix 目录。对于内置 Wine 运行器，留空时使用全局 Wine prefix…"
 // in the language the app shows.
 //
 // gameLaunch.winePrefixHint
 func GameLaunchWinePrefixHint() string { return In(i18n.Locale()).GameLaunchWinePrefixHint() }
 
-// GameLaunchWinePrefixHint says "留空时使用全局默认 prefix；全局也为空时交给 Wine 使用默认值。"
+// GameLaunchWinePrefixHint says "此游戏使用的 prefix 目录。对于内置 Wine 运行器，留空时使用全局 Wine prefix…"
 // in the language of msgs.
 //
 // gameLaunch.winePrefixHint
@@ -26359,4 +26419,36 @@ func NativePluginsDetailNotFound() string { return In(i18n.Locale()).NativePlugi
 // extra:native.plugins.detail.notFound
 func (msgs Messages) NativePluginsDetailNotFound() string {
 	return Catalog.Format(msgs.locale, "native_plugins_detail_notFound", nil)
+}
+
+// NativeRemoteStatusSyncCancelledTitle says "已取消同步 {provider} 游戏状态"
+// in the language the app shows.
+//
+// 取消批量同步远端游戏状态后的弹窗标题
+func NativeRemoteStatusSyncCancelledTitle(provider string) string {
+	return In(i18n.Locale()).NativeRemoteStatusSyncCancelledTitle(provider)
+}
+
+// NativeRemoteStatusSyncCancelledTitle says "已取消同步 {provider} 游戏状态"
+// in the language of msgs.
+//
+// 取消批量同步远端游戏状态后的弹窗标题
+func (msgs Messages) NativeRemoteStatusSyncCancelledTitle(provider string) string {
+	return Catalog.Format(msgs.locale, "native_remoteStatusSyncCancelledTitle", map[string]any{"provider": provider})
+}
+
+// NativeMetadataRefreshCancelledTitle says "已取消批量更新元数据"
+// in the language the app shows.
+//
+// 取消批量更新游戏元数据后的弹窗标题
+func NativeMetadataRefreshCancelledTitle() string {
+	return In(i18n.Locale()).NativeMetadataRefreshCancelledTitle()
+}
+
+// NativeMetadataRefreshCancelledTitle says "已取消批量更新元数据"
+// in the language of msgs.
+//
+// 取消批量更新游戏元数据后的弹窗标题
+func (msgs Messages) NativeMetadataRefreshCancelledTitle() string {
+	return Catalog.Format(msgs.locale, "native_metadataRefreshCancelledTitle", nil)
 }

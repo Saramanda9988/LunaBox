@@ -212,3 +212,100 @@ func TestBatchRightPressSelects(t *testing.T) {
 		t.Fatalf("selected %v, menu %v", tp.selected, tp.tt.Menu())
 	}
 }
+
+// 从游戏详情返回同一收藏夹、或在多个收藏夹之间切回时，应保留并恢复滚动位置；
+// 切换到新收藏夹或筛选条件变化后则回到顶部。
+func TestPreservesAndRestoresScrollPosition(t *testing.T) {
+	svc := hosttest.NewServices(t)
+	b := envtest.NewBackend(48)
+	for _, g := range b.Games {
+		hosttest.AddGame(t, svc, g)
+	}
+	if err := svc.Category.AddCategory("收藏夹A", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Category.AddCategory("收藏夹B", ""); err != nil {
+		t.Fatal(err)
+	}
+	cats, err := svc.Category.GetCategories()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idA, idB string
+	for _, c := range cats {
+		switch c.Name {
+		case "收藏夹A":
+			idA = c.ID
+		case "收藏夹B":
+			idB = c.ID
+		}
+	}
+	for _, g := range b.Games {
+		if err := svc.Category.AddGameToCategory(g.ID, idA); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.Category.AddGameToCategory(g.ID, idB); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	e := &env.Env{Backend: b, Svc: svc.API(), Router: ui.NewRouter(env.CategoryPath(idA)), Covers: covers.New(), Theme: theme.New(true, 1.5), MainWidth: 1024}
+	p := New(e)
+	p.Open(idA, time.Now())
+	tt := ui.NewTester(p.View, 1280, 800)
+	tt.SetScale(1.5)
+	tt.SetDark(true)
+	for range 3 {
+		tt.Frame()
+	}
+
+	if p.scroll.State.MaxY < 400 {
+		t.Fatalf("expected scrollable category grid, MaxY = %.1f", p.scroll.State.MaxY)
+	}
+	p.scroll.State.Y = 400
+	tt.Frame()
+	tt.Frame()
+	if p.scroll.State.Y != 400 {
+		t.Fatalf("scroll Y = %.1f, want 400", p.scroll.State.Y)
+	}
+
+	// 模拟点开游戏详情后再返回同一收藏夹（routes 再次调用 Open(idA)）。
+	p.Open(idA, tt.Now())
+	tt.Frame()
+	tt.Frame()
+	if p.scroll.State.Y != 400 {
+		t.Fatalf("scroll Y after reopening same category = %.1f, want 400", p.scroll.State.Y)
+	}
+
+	// 切换到未访问过的收藏夹 B 时应从顶部开始。
+	p.Open(idB, tt.Now())
+	for range 3 {
+		tt.Frame()
+	}
+	if p.scroll.State.Y != 0 {
+		t.Fatalf("scroll Y on new category B = %.1f, want 0", p.scroll.State.Y)
+	}
+
+	// 切回收藏夹 A（筛选条件未变）应恢复之前的滚动位置 400。
+	p.Open(idA, tt.Now())
+	for range 4 {
+		tt.Frame()
+	}
+	if p.scroll.State.Y != 400 {
+		t.Fatalf("scroll Y after switching back to A = %.1f, want 400", p.scroll.State.Y)
+	}
+
+	// 在收藏夹 B 改变筛选条件后再切回 A，不应沿用旧筛选条件下的滚动位置。
+	p.Open(idB, tt.Now())
+	for range 3 {
+		tt.Frame()
+	}
+	p.filters.Status = enums.StatusCompleted
+	p.Open(idA, tt.Now())
+	for range 4 {
+		tt.Frame()
+	}
+	if p.scroll.State.Y != 0 {
+		t.Fatalf("scroll Y after filter change = %.1f, want 0", p.scroll.State.Y)
+	}
+}

@@ -101,10 +101,14 @@ func newStrategyError(kind string, configKey string, userMessage string, detail 
 }
 
 func SelectLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig) (LauncherStrategy, error) {
+	return SelectLauncherStrategyWithRunners(game, opts, cfg, nil)
+}
+
+func SelectLauncherStrategyWithRunners(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig, runners RunnerRegistry) (LauncherStrategy, error) {
 	if game == nil {
 		return nil, fmt.Errorf("game is nil")
 	}
-	return selectPlatformLauncherStrategy(game, opts, cfg)
+	return selectPlatformLauncherStrategy(game, opts, cfg, runners)
 }
 
 func ShouldUseSteamLaunch(game *models.Game, opts LaunchOptions) bool {

@@ -30,8 +30,11 @@ type Pages struct {
 	LoadedKey string // 已返回结果的查询条件
 	OnError   func() // 请求失败（页面显示提示）
 
-	gen      int
-	inflight map[string]bool
+	gen       int
+	inflight  map[string]bool
+	lastStart int
+	lastEnd   int
+	hasRange  bool
 }
 
 // NewPages 创建空的分页数据，Loading 为真直到第一次 Reload 返回。
@@ -41,11 +44,32 @@ func NewPages(e *env.Env) *Pages {
 
 // Reload 用新的查询条件重新请求第一个窗口；fetch 里带着这次的条件，之后补缺口也用它。
 func (p *Pages) Reload(key string, fetch Fetch) {
+	if key != p.Key {
+		p.hasRange = false
+	}
 	p.gen++
 	p.Key, p.fetch = key, fetch
 	p.Loading = true
 	p.inflight = map[string]bool{}
 	p.load(0, windowRequestSize, true)
+}
+
+// Refresh 在不改变滚动位置、不显示加载遮罩的前提下刷新当前可见窗口的数据；
+// 查询条件变化或尚未有有效数据与可见范围时退回到 Reload。
+func (p *Pages) Refresh(key string, fetch Fetch) {
+	if key != p.Key || p.Total <= 0 || !p.hasRange {
+		p.Reload(key, fetch)
+		return
+	}
+	p.gen++
+	p.Key, p.fetch = key, fetch
+	p.inflight = map[string]bool{}
+	start := min(max(0, p.lastStart), p.Total-1)
+	end := min(max(start, p.lastEnd), p.Total-1)
+	bufferedStart := max(0, start-windowBufferSize)
+	offset := bufferedStart / PageSize * PageSize
+	limit := max(windowRequestSize, end-offset+1)
+	p.load(offset, limit, true)
 }
 
 // Waiting 对应 isEmptyListWaiting：还没有任何游戏，且结果未返回（或查询条件还在变）。
@@ -58,11 +82,19 @@ func (p *Pages) Waiting(settling bool) bool {
 // 否则 start 靠近页尾时窗口（offset 向前缓冲一页）只覆盖到 start 附近，
 // 返回后重算出的还是同一个已加载的窗口，可见范围剩下的部分就一直是占位卡片。
 func (p *Pages) Ensure(start, end int) {
-	if p.Total == 0 || p.Loading {
+	if p.Total == 0 {
 		return
 	}
+	start = max(0, start)
 	end = min(end, p.Total-1)
-	for i := max(0, start); i <= end; i++ {
+	if start > end {
+		return
+	}
+	p.lastStart, p.lastEnd, p.hasRange = start, end, true
+	if p.Loading {
+		return
+	}
+	for i := start; i <= end; i++ {
 		if p.Games[i] == nil {
 			offset, limit := windowRequest(i, end, p.Total)
 			p.load(offset, limit, false)
@@ -93,13 +125,13 @@ func (p *Pages) load(offset, limit int, replace bool) {
 			if gen != p.gen {
 				return
 			}
-			if replace {
-				p.Games = map[int]*models.Game{}
-			}
-			for i := range games {
-				p.Games[offset+i] = &games[i]
-			}
 			if err == nil {
+				if replace {
+					p.Games = map[int]*models.Game{}
+				}
+				for i := range games {
+					p.Games[offset+i] = &games[i]
+				}
 				p.Total = total
 			} else if p.OnError != nil {
 				p.OnError()

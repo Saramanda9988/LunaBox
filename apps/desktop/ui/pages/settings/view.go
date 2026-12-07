@@ -27,7 +27,7 @@ import (
 
 const (
 	pagePadding     = 32   // p-8
-	sectionMaxWidth = 1024 // max-w-5xl
+	sectionMaxWidth = 1200 // 与游戏详情、下载管理、插件页统一内容区最大宽度
 	githubURL       = "https://github.com/Saramanda9988/LunaBox"
 )
 
@@ -93,8 +93,7 @@ func (p *Page) sectionList(all bool) []section {
 	return list
 }
 
-// View 构建页面：mx-auto max-w-8xl space-y-6 p-8 的标题、max-w-5xl space-y-6 的各分区与页脚
-// （max-w-8xl 在 UnoCSS 里没有定义，不限宽）。
+// View 构建页面：标题、各设置分区与页脚共享同一最大宽度（1200px）并水平居中。
 // 页面在 <main class="overflow-auto"> 里滚动，内容超出时才占用滚动条的宽度。
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
@@ -111,22 +110,17 @@ func (p *Page) View(c *ui.Context) {
 	}
 	p.debugScrollTo(c)
 
-	gutter := float32(0)
-	if p.scroll.Overflowing() {
-		gutter = t.Gutter()
-	}
-	pageW := p.env.MainWidth - gutter
-	contentW := pageW - 2*pagePadding
+	contentW := max(0, min(p.env.MainWidth-2*pagePadding, sectionMaxWidth))
 	props := p.props()
-	components.ScrollArea(c, t, "settings-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(0, gutter, 0, 0) // 滚动条占用内容盒右侧的宽度，mx-auto 在剩下的宽度里居中
-		sc.Children(func() {
-			ui.Column(c.Key("page")).Width(pageW).AlignSelf(ui.Center).Padding(pagePadding).Gap(24).Children(func() {
+	components.PageScroll(c, t, "settings-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
+			ui.Column(c.Key("page")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
 				// flex items-center justify-between：text-4xl font-bold text-brand-900 dark:text-white
-				ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 					components.Text(c, locales.SettingsTitle(), theme.Text4XL, theme.WeightBold, t.TextStrong)
 				})
-				ui.Column(c.Key("sections")).Width(min(contentW, sectionMaxWidth)).AlignSelf(ui.Center).Gap(24).Children(func() {
+				ui.Column(c.Key("sections")).FillWidth().Gap(24).Children(func() {
 					for _, sec := range p.sections() {
 						components.CollapsibleSection(c, t, sec.key, components.CollapsibleSectionProps{
 							Title: sec.title(), Icon: sec.icon, Open: &p.open[sec.id],
@@ -136,7 +130,6 @@ func (p *Page) View(c *ui.Context) {
 				p.footer(c, t)
 			})
 		})
-	})
 }
 
 // debugScrollTo 把 focus 指定的分区（SetDebugState 或路径里的 section；有 focusGroup 时是分区里的那一组）滚到

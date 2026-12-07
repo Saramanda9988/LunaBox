@@ -16,28 +16,27 @@ import (
 	"lunabox/desktop/ui/theme"
 )
 
-const detailMaxW = 900
+const detailMaxW = 1200
 
 // ViewDetail 构建插件详情页（路由 /plugins/{id}）：
 // 返回按钮、插件图标与基础信息、启用开关与操作、插件设置以及来源信息。
 func (p *Page) ViewDetail(c *ui.Context, id string) {
 	t := p.env.Theme
-	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	contentW := p.env.MainWidth - 2*pagePadding
 	if contentW < 320 {
 		contentW = 320
 	}
-	bodyW := min(detailMaxW, contentW)
+	pageW := min(detailMaxW, contentW)
 
 	all, idx, info, found := p.findPlugin(id)
 
-	components.ScrollArea(c, t, "plugin-detail-scroll", &p.detailScroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
-			ui.Column(c.Key("detail-page-"+id)).Width(contentW).Gap(24).Children(func() {
+	components.PageScroll(c, t, "plugin-detail-scroll", &p.detailScroll).
+		Padding(pagePadding).
+		Children(func() {
+			ui.Column(c.Key("detail-page-"+id)).Width(pageW).Margin(0, ui.Auto).Gap(24).Children(func() {
 				p.detailBackButton(c, t)
 
-				ui.Column(c.Key("detail-body-"+id)).Width(bodyW).Margin(0, ui.Auto).Gap(24).Children(func() {
+				ui.Column(c.Key("detail-body-"+id)).FillWidth().Gap(24).Children(func() {
 					if !found {
 						p.detailNotFound(c, t)
 						return
@@ -50,7 +49,6 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 				})
 			})
 		})
-	})
 
 	p.uninstallConfirmModal(c, t)
 }
@@ -76,7 +74,7 @@ func (p *Page) detailBackButton(c *ui.Context, t *theme.Theme) {
 func (p *Page) detailNotFound(c *ui.Context, t *theme.Theme) {
 	fg := t.Pick(theme.Brand400, theme.Brand500)
 	ui.Column(c.Key("detail-not-found")).FillWidth().MinHeight(240).Center().Gap(10).Children(func() {
-		components.Icon(c, "application-brackets-outline", 44, fg)
+		components.Icon(c, "puzzle-outline", 44, fg)
 		components.Text(c, locales.NativePluginsDetailNotFound(), theme.TextBase, theme.WeightMedium, fg)
 	})
 }
@@ -180,7 +178,7 @@ func (p *Page) detailSettingsSection(c *ui.Context, t *theme.Theme, info plugin.
 				Background(bg).Border(t.HL, border).Children(func() {
 				if len(sections) > 1 && s.Title != "" {
 					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						components.Icon(c, assets.SafeIcon(s.Icon, "application-brackets-outline"), 18, t.TextMuted)
+						components.Icon(c, assets.SafeIcon(s.Icon, "puzzle-outline"), 18, t.TextMuted)
 						components.Text(c, s.Title, theme.TextSM, theme.WeightSemibold, t.TextStrong)
 					})
 				}

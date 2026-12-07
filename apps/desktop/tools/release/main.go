@@ -74,6 +74,7 @@ type credentialGroup struct {
 
 var credentialGroups = []credentialGroup{
 	{label: "Update Service URL", required: []credential{{"LUNABOX_UPDATE_SERVICE_URL", "UpdateServiceURL"}}},
+	{label: "Update Signing Public Key", required: []credential{{"LUNABOX_UPDATE_SIGNING_PUBLIC_KEY", "UpdateSigningPublicKey"}}},
 	{label: "Bangumi OAuth", required: []credential{
 		{"LUNABOX_BANGUMI_CLIENT_ID", "BangumiOAuthClientID"},
 		{"LUNABOX_BANGUMI_CLIENT_SECRET", "BangumiOAuthClientSecret"},
@@ -387,9 +388,10 @@ func buildPackage(cfg config, t target, tc toolchain, kind, tool, ver string, va
 	if err := buildCLI(t, cli, vars[:4]); err != nil {
 		return nil, "", err
 	}
-	// Windows 的应用内更新（UpdateService.DownloadAndApplyUpdate）在 LunaBox.exe 旁边找 LunaBoxUpdater.exe。
-	updater := filepath.Join(cfg.Out, "release", "LunaBoxUpdater-"+t.arch+".exe")
-	if t.goos == "windows" {
+	// Windows 与 macOS 的应用内更新（UpdateService.DownloadAndApplyUpdate）都需要随包的独立更新器：
+	// Windows 放在 LunaBox.exe 旁边（LunaBoxUpdater.exe），macOS 放在 Contents/Resources/bin/LunaBoxUpdater。
+	updater := filepath.Join(cfg.Out, "release", "LunaBoxUpdater-"+t.goos+"-"+t.arch+t.exeSuffix)
+	if t.goos == "windows" || t.goos == "darwin" {
 		if err := buildUpdater(t, updater); err != nil {
 			return nil, "", err
 		}
@@ -469,7 +471,7 @@ func buildPackage(cfg config, t target, tc toolchain, kind, tool, ver string, va
 		if err := os.RemoveAll(dir); err != nil {
 			return nil, "", err
 		}
-		return []string{pkg}, dir, writeDMG(cfg, t, cli, dir, pkg)
+		return []string{pkg}, dir, writeDMG(cfg, t, cli, updater, dir, pkg)
 	}
 	return nil, "", fmt.Errorf("不支持的包 %s/%s", t.goos, kind)
 }
@@ -760,9 +762,9 @@ func linuxPackageVersion(ver string) string {
 	return strings.Replace(ver, "-", "~", 1)
 }
 
-// writeDMG 同 build.sh 的 macOS 打包：mygo build 的 .app 里补上 Contents/Resources/bin 的 lunacli 与 7zz
-// （后端在那里找它们），重新 ad-hoc 签名，再和 /Applications 的链接一起放进 dir，用 hdiutil 打成 pkg。
-func writeDMG(cfg config, t target, cli, dir, pkg string) error {
+// writeDMG 同 build.sh 的 macOS 打包：mygo build 的 .app 里补上 Contents/Resources/bin 的 lunacli、
+// LunaBoxUpdater 与 7zz（后端在那里找它们），重新 ad-hoc 签名，再和 /Applications 的链接一起放进 dir，用 hdiutil 打成 pkg。
+func writeDMG(cfg config, t target, cli, updater, dir, pkg string) error {
 	built := filepath.Join(cfg.Out, t.goos+"-"+t.arch, t.builtExe(cfg.Name))
 	if info, err := os.Stat(built); err != nil || !info.IsDir() {
 		return fmt.Errorf("mygo build 没有输出 %s", built)
@@ -779,7 +781,7 @@ func writeDMG(cfg config, t target, cli, dir, pkg string) error {
 		return err
 	}
 	bin := filepath.Join(app, "Contents", "Resources", "bin")
-	for src, name := range map[string]string{cli: "lunacli", t.sevenZip: "7zz"} {
+	for src, name := range map[string]string{cli: "lunacli", updater: "LunaBoxUpdater", t.sevenZip: "7zz"} {
 		if err := copyPath(src, filepath.Join(bin, name)); err != nil {
 			return err
 		}
@@ -1039,15 +1041,19 @@ func buildApp(t target, vars []assignment) error {
 	return nil
 }
 
-// buildUpdater 同 build.bat 的 build_updater：packages/updater 的 cmd/lunabox-updater，窗口程序（-H=windowsgui）。
+// buildUpdater 编译 packages/updater 的 cmd/lunabox-updater；Windows 用窗口子系统（-H=windowsgui）。
 func buildUpdater(t target, out string) error {
 	abs, err := filepath.Abs(out)
 	if err != nil {
 		return err
 	}
 	dir := filepath.Join("..", "..", "packages", "updater")
-	cmd := exec.Command("go", "-C", dir, "build", "-trimpath", "-buildvcs=false", "-ldflags", "-s -w -H=windowsgui", "-o", abs, "./cmd/lunabox-updater")
-	cmd.Env = append(os.Environ(), "GOOS="+t.goos, "GOARCH="+t.arch)
+	ldflags := "-s -w"
+	if t.goos == "windows" {
+		ldflags += " -H=windowsgui"
+	}
+	cmd := exec.Command("go", "-C", dir, "build", "-trimpath", "-buildvcs=false", "-ldflags", ldflags, "-o", abs, "./cmd/lunabox-updater")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+t.goos, "GOARCH="+t.arch)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("构建 LunaBoxUpdater：%w", err)

@@ -314,6 +314,44 @@ func TestProgressModal(t *testing.T) {
 	}
 }
 
+func TestProgressModalCancel(t *testing.T) {
+	h := newHarness(t)
+	ctx := h.state.refreshReq.Start()
+	h.state.refreshing, h.state.refreshOpen = true, true
+	h.state.progress = refreshProgress{
+		status: "running", current: 3, total: 10, gameName: "千恋＊万花",
+		updated: 2, failed: 1, failedGameIDs: []string{"g-fail"}, failedGameNames: []string{"千恋＊万花"},
+	}
+	h.frames(2)
+	h.expect(t, locales.SettingsMetadataProgressTitle(), "3 /10", "千恋＊万花", locales.CommonCancel())
+	h.expectNot(t, locales.CommonComplete())
+
+	// 点击“取消”：中止后端 ctx，进入已取消态并保留已完成与失败统计（可关闭或重试失败项）。
+	h.click(t, locales.CommonCancel())
+	if ctx.Err() == nil {
+		t.Fatal("cancel did not cancel refresh context")
+	}
+	if h.state.refreshing || !h.state.refreshOpen || h.state.progress.status != "cancelled" {
+		t.Fatalf("after cancel: refreshing %v open %v progress %+v", h.state.refreshing, h.state.refreshOpen, h.state.progress)
+	}
+	h.expect(t, locales.NativeMetadataRefreshCancelledTitle(), "3 /10", locales.CommonComplete(), locales.SettingsMetadataProgressRetryFailed("1"))
+	h.expectNot(t, locales.CommonCancel(), locales.SettingsMetadataProgressHint())
+
+	// 取消后滞后的旧进度事件被忽略。
+	h.svc.Events.Emit(progressEvent, map[string]any{
+		"status": "running", "current": 4, "total": 10, "game_name": "Late",
+	})
+	h.frames(2)
+	if h.state.progress.status != "cancelled" || h.state.progress.current != 3 {
+		t.Fatalf("stale event overwrote cancelled state: %+v", h.state.progress)
+	}
+
+	h.click(t, locales.CommonComplete())
+	if h.state.refreshOpen {
+		t.Fatal("complete did not close cancelled progress modal")
+	}
+}
+
 func fakePreview() *service.GameIDEnrichmentPreview {
 	return &service.GameIDEnrichmentPreview{
 		ScannedGames: 3, EnrichableGames: 1, UnchangedGames: 2, AddedSources: 2,

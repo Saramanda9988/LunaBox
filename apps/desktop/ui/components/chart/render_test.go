@@ -147,6 +147,87 @@ func TestLineChartTimeScale(t *testing.T) {
 	expectText(t, tt, p.Points[5].Time.Format("2006-01-02"), true)
 }
 
+// 首次挂载时不会先按默认 800px 画一帧并停住，直到下次交互才重排：
+// 未传 Width 时首帧仅占位并触发 Invalidate，紧接着自动按容器真实宽度 620 绘制；传了 Width 时首帧直接按 620 绘制。
+func TestLineChartFirstFrameNoRelayout(t *testing.T) {
+	lc := caseNamed(t, "game-week")
+	const narrowW = float32(620)
+	const h = float32(320)
+
+	// 1. 未传 Width：挂入后单次 Frame 就能自动量出真实宽度 620 并完成绘制，后续帧位置不跳变
+	pAuto := lc.Props
+	pAuto.Height = h
+	pAuto.State = &State{}
+	th := theme.New(true, 1.5)
+	showAuto := false
+	buildsAuto := 0
+	ttAuto := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Padding(cardPad).Children(func() {
+			if !showAuto {
+				return
+			}
+			buildsAuto++
+			DurationLineChart(c, th, pAuto)
+		})
+	}, int(narrowW+2*cardPad), int(h+2*cardPad))
+	ttAuto.SetScale(1.5)
+	ttAuto.SetDark(true)
+	ttAuto.Frame()
+
+	showAuto = true
+	ttAuto.Frame()
+	if buildsAuto < 2 {
+		t.Fatalf("expected c.Invalidate() to trigger a follow-up layout pass, got %d builds", buildsAuto)
+	}
+	r1, ok := ttAuto.Find("2026-10-15")
+	if !ok {
+		t.Fatalf("missing last tick after mount: %q", ttAuto.Texts())
+	}
+	if pAuto.State.width != narrowW {
+		t.Fatalf("width after mount = %v, want %v", pAuto.State.width, narrowW)
+	}
+	ttAuto.Frame()
+	r2, _ := ttAuto.Find("2026-10-15")
+	if r1.X != r2.X {
+		t.Fatalf("layout shifted on next frame: f1=%v f2=%v", r1, r2)
+	}
+
+	// 2. 传入 Width：首帧一次构建就直接按 620 绘制，与后续帧及自动测量结果完全一致
+	pKnown := lc.Props
+	pKnown.Width = narrowW
+	pKnown.Height = h
+	pKnown.State = &State{}
+	showKnown := false
+	buildsKnown := 0
+	ttKnown := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Padding(cardPad).Children(func() {
+			if !showKnown {
+				return
+			}
+			buildsKnown++
+			DurationLineChart(c, th, pKnown)
+		})
+	}, int(narrowW+2*cardPad), int(h+2*cardPad))
+	ttKnown.SetScale(1.5)
+	ttKnown.SetDark(true)
+	ttKnown.Frame()
+
+	showKnown = true
+	ttKnown.Frame()
+	if buildsKnown != 1 {
+		t.Fatalf("known Width should render in a single build, got %d", buildsKnown)
+	}
+	k1, ok := ttKnown.Find("2026-10-15")
+	if !ok {
+		t.Fatalf("first frame with Width missing last tick: %q", ttKnown.Texts())
+	}
+	ttKnown.Frame()
+	k2, _ := ttKnown.Find("2026-10-15")
+	if k1.X != k2.X || k1.X != r1.X {
+		t.Fatalf("first frame with Width mismatched: f1=%v f2=%v auto=%v", k1, k2, r1)
+	}
+}
+
 func TestHourWeekDistribution(t *testing.T) {
 	hours, days := sampleHourly()
 	st := &HourWeekState{}

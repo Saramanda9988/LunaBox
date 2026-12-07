@@ -46,6 +46,7 @@ type Instance struct {
 	Inputs        map[string]*InputState
 	Scrolls       map[string]*components.ScrollBar
 	Collapsibles  map[string]*bool
+	Menus         map[string]*bool
 	Markdowns     map[string]*markdownState
 	ImageNotified map[string]string
 	PreviewSrc    string
@@ -253,6 +254,7 @@ func newInstance(id, pluginID, slotName, regID, propsKey string) *Instance {
 		Inputs:        make(map[string]*InputState),
 		Scrolls:       make(map[string]*components.ScrollBar),
 		Collapsibles:  make(map[string]*bool),
+		Menus:         make(map[string]*bool),
 		ImageNotified: make(map[string]string),
 	}
 }

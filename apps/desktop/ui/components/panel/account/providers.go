@@ -78,7 +78,7 @@ type spec struct {
 	profile    func(svc *api.Services) (profileView, error)
 	start      func(ctx context.Context, svc *api.Services) error // StartAuthContext：ctx 取消时停止等待
 	disconnect func(svc *api.Services) error
-	sync       func(svc *api.Services) (vo.RemoteStatusSyncProgress, error)
+	sync       func(ctx context.Context, svc *api.Services) (vo.RemoteStatusSyncProgress, error)
 }
 
 func (sp *spec) index() int {
@@ -144,8 +144,8 @@ var specs = []spec{
 			_, err := svc.Bangumi.Disconnect()
 			return err
 		},
-		sync: func(svc *api.Services) (vo.RemoteStatusSyncProgress, error) {
-			return svc.Bangumi.SyncAllGameStatuses()
+		sync: func(ctx context.Context, svc *api.Services) (vo.RemoteStatusSyncProgress, error) {
+			return svc.Bangumi.SyncAllGameStatusesContext(ctx)
 		},
 	},
 	{
@@ -190,8 +190,8 @@ var specs = []spec{
 			_, err := svc.Hikarinagi.Disconnect()
 			return err
 		},
-		sync: func(svc *api.Services) (vo.RemoteStatusSyncProgress, error) {
-			return svc.Hikarinagi.SyncAllGameStatuses()
+		sync: func(ctx context.Context, svc *api.Services) (vo.RemoteStatusSyncProgress, error) {
+			return svc.Hikarinagi.SyncAllGameStatusesContext(ctx)
 		},
 	},
 	{
@@ -236,8 +236,8 @@ var specs = []spec{
 			_, err := svc.Kungal.Disconnect()
 			return err
 		},
-		sync: func(svc *api.Services) (vo.RemoteStatusSyncProgress, error) {
-			return svc.Kungal.SyncAllGameStatuses()
+		sync: func(ctx context.Context, svc *api.Services) (vo.RemoteStatusSyncProgress, error) {
+			return svc.Kungal.SyncAllGameStatusesContext(ctx)
 		},
 	},
 }

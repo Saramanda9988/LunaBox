@@ -13,7 +13,9 @@ import (
 
 	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
+	"lunabox/backend/plugin"
 	"lunabox/backend/service"
+	"lunabox/backend/service/launcher"
 	"lunabox/backend/utils/processutils"
 	"lunabox/desktop/api"
 	"lunabox/desktop/host"
@@ -22,6 +24,7 @@ import (
 	"lunabox/desktop/ui/covers"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/pluginui"
 	"lunabox/desktop/ui/theme"
 )
 
@@ -34,6 +37,7 @@ type fixture struct {
 	game      models.Game
 	state     State
 	launcher  *Launcher
+	plugins   *pluginui.Manager
 	changes   int
 	saves     int
 	tt        *ui.Tester
@@ -64,8 +68,9 @@ func newFixture(t *testing.T, width, height int) *fixture {
 
 func (f *fixture) panel() panel.Game {
 	return panel.Game{
-		Env:  f.env,
-		Game: &f.game,
+		Env:     f.env,
+		Game:    &f.game,
+		Plugins: f.plugins,
 		OnChange: func(g models.Game) {
 			f.game = g
 			f.changes++
@@ -762,4 +767,156 @@ func TestActiveRuntimeSelection(t *testing.T) {
 	if current() != "c" {
 		t.Fatalf("after b ended = %q, want the latest started", current())
 	}
+}
+
+type launchPluginStub struct {
+	api.PluginService
+	runners  []launcher.RunnerMeta
+	platform string
+	slots    []plugin.SlotRegistration
+	checked  []string
+	mounts   map[string]any
+}
+
+func (s *launchPluginStub) LaunchRunners(goos string) []launcher.RunnerMeta {
+	s.platform = goos
+	return s.runners
+}
+
+func (s *launchPluginStub) Slots(slotName string) []plugin.SlotRegistration {
+	if slotName == plugin.SlotGameLaunchCompat {
+		return s.slots
+	}
+	return nil
+}
+
+func (s *launchPluginStub) CheckActionWhen(pluginID, slotName, regID string, props any) bool {
+	s.checked = append(s.checked, regID)
+	return regID == "conditional" && pluginID == "demo" && slotName == plugin.SlotGameLaunchCompat &&
+		props.(map[string]any)["runner"] == "system"
+}
+
+func (s *launchPluginStub) MountSlot(instanceID, _, _, _ string, props any) {
+	s.mounts[instanceID] = props
+}
+
+func TestPluginRunnerSelector(t *testing.T) {
+	runner := launcher.RunnerMeta{ID: "plugin:demo/runner", Name: "Demo runner"}
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			f := newFixture(t, 1024, 1600)
+			stub := &launchPluginStub{runners: []launcher.RunnerMeta{runner}}
+			f.env.Svc.Plugin = stub
+			f.game.LaunchMode = enums.LaunchModeCompatibility
+			f.useGOOS(goos)
+			if goos == "windows" {
+				f.expectNot(t, locales.GameLaunchCompatibilityEngine(), runner.Name)
+				if stub.platform != "" {
+					t.Fatalf("queried runners on %s", stub.platform)
+				}
+				return
+			}
+			f.click(t, locales.GameLaunchWineRunnerSystem())
+			if goos == "darwin" {
+				f.expect(t, locales.GameLaunchWineRunnerCrossover())
+			} else {
+				f.expect(t, locales.GameLaunchWineRunnerCustom(), locales.GameLaunchWineRunnerProtonAuto())
+			}
+			f.click(t, runner.Name)
+			if f.game.WineRunner != runner.ID || stub.platform != goos {
+				t.Fatalf("selected %q using runners for %q", f.game.WineRunner, stub.platform)
+			}
+			stub.runners = nil
+			if goos == "darwin" {
+				f.click(t, locales.GameLaunchLaunchModeCompatibility())
+				f.click(t, locales.GameLaunchLaunchModeNormal())
+				f.click(t, locales.GameLaunchLaunchModeNormal())
+				f.click(t, locales.GameLaunchLaunchModeCompatibility())
+			}
+			f.frames(2)
+			unavailable := locales.GameLaunchWineRunnerPluginUnavailable(runner.ID)
+			f.expect(t, unavailable, locales.GameLaunchWineRunnerPluginUnavailableHint())
+			f.expectNot(t, locales.GameLaunchWineArgs(), locales.NativePluginRunnerArgs(), locales.GameLaunchWinePrefix())
+			f.click(t, unavailable)
+			f.click(t, locales.GameLaunchWineRunnerSystem())
+			f.expect(t, locales.GameLaunchWineArgs(), locales.GameLaunchWinePrefix())
+		})
+	}
+}
+
+func TestPluginRunnerFields(t *testing.T) {
+	f := newFixture(t, 1024, 1600)
+	runner := launcher.RunnerMeta{ID: "plugin:demo/runner", Name: "Demo runner", Description: "Demo description",
+		SupportsArgs: true, PrefixLabel: "Demo directory", PrefixHint: "Choose a directory for this game."}
+	stub := &launchPluginStub{runners: []launcher.RunnerMeta{runner}}
+	f.env.Svc.Plugin = stub
+	f.env.Config().WinePrefix = "/global"
+	f.game.WineRunner = runner.ID
+	integration := f.useGOOS("linux")
+	f.expect(t, runner.Description, locales.NativePluginRunnerArgs(), locales.NativePluginRunnerArgsHint())
+	f.expectNot(t, runner.PrefixLabel, locales.GameLaunchWinePrefix(), locales.GameLaunchWineArgsHint(),
+		locales.Key("gameLaunch.steamLaunchOptionsPresets.chineseLocale"), locales.Key("gameLaunch.steamLaunchOptionsPresets.protonLog"),
+		locales.GameLaunchCompatibilityQuickTools())
+	stub.runners[0].SupportsArgs = false
+	stub.runners[0].SupportsPrefix = true
+	f.frames(2)
+	f.expect(t, runner.PrefixLabel, runner.PrefixHint)
+	f.expectNot(t, locales.NativePluginRunnerArgs(), locales.GameLaunchWineArgs())
+	h := handlers{p: f.panel(), l: f.launcher}
+	if prefix := h.wine().prefix; prefix != "" {
+		t.Fatalf("plugin runner inherited prefix %q", prefix)
+	}
+	f.game.WinePrefix = "/game"
+	stub.runners[0].PrefixLabel, stub.runners[0].PrefixHint = "", ""
+	f.frames(2)
+	f.expect(t, locales.GameLaunchWinePrefix(), locales.GameLaunchWinePrefixHint())
+	if prefix := h.wine().prefix; prefix != f.game.WinePrefix {
+		t.Errorf("open-folder prefix = %q, want %q", prefix, f.game.WinePrefix)
+	}
+	if integration.toolsN != 0 {
+		t.Errorf("queried compatibility tools %d times", integration.toolsN)
+	}
+}
+
+func TestCompatSlotRendering(t *testing.T) {
+	f := newFixture(t, 1024, 1600)
+	stub := &launchPluginStub{
+		slots: []plugin.SlotRegistration{
+			{PluginID: "demo", ID: "conditional", HasRender: true, HasWhen: true, Title: "Demo settings"},
+			{PluginID: "demo", ID: "hidden", HasRender: true, HasWhen: true, Title: "Filtered settings"},
+			{PluginID: "demo", ID: "action", HasWhen: true, Title: "Action only"},
+			{PluginID: "demo", ID: "untitled", HasRender: true},
+		},
+		mounts: make(map[string]any),
+	}
+	f.env.Svc.Plugin = stub
+	f.plugins = pluginui.New(f.env, pluginui.HostCallbacks{})
+	f.game.LaunchMode = enums.LaunchModeSteam
+	f.frames(2)
+	f.expect(t, locales.GameLaunchSteamTools())
+	f.game.LaunchMode = enums.LaunchModeNormal
+	f.useGOOS("darwin")
+	if len(stub.mounts) != 0 || len(stub.checked) != 0 {
+		t.Fatal("evaluated compatibility slots while Wine configuration was hidden")
+	}
+
+	f.game.LaunchMode = enums.LaunchModeCompatibility
+	f.frames(2)
+	f.expect(t, "Demo settings")
+	f.expectNot(t, "Filtered settings", "Action only")
+	if len(stub.mounts) != 2 || !slices.Contains(stub.checked, "hidden") || slices.Contains(stub.checked, "action") ||
+		slices.Contains(stub.checked, "untitled") {
+		t.Fatalf("mounted %v, checked %v", stub.mounts, stub.checked)
+	}
+	for _, id := range []string{"conditional", "untitled"} {
+		instanceID := pluginui.InstanceID(plugin.SlotGameLaunchCompat, "demo", id, f.game.ID)
+		props, ok := stub.mounts[instanceID].(map[string]any)
+		if !ok || props["gameId"] != f.game.ID || props["game"] != &f.game || props["goos"] != "darwin" || props["runner"] != "system" {
+			t.Fatalf("slot %q received %+v", id, props)
+		}
+		inst := f.plugins.EnsureMounted(plugin.SlotGameLaunchCompat, "demo", id, f.game.ID, props)
+		inst.Tree = &plugin.UINode{Type: "Text", Props: map[string]any{"text": id}}
+	}
+	f.frames(2)
+	f.expect(t, "conditional", "untitled")
 }

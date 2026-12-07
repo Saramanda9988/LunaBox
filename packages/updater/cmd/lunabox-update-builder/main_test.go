@@ -167,12 +167,115 @@ func TestBuildPatchUsesUpdaterCompatibleZstdFormat(t *testing.T) {
 		version:         "1.1.0",
 		previousVersion: "1.0.0",
 		repository:      "example/LunaBox",
-	}, channelName, newExe, fullSize)
+	}, channelName, updateutils.WindowsPrimaryExecutablePath, newExe, fullSize)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if patch == nil || patch.SourceSHA256 == "" {
 		t.Fatal("expected a verified patch artifact")
+	}
+}
+
+func TestRunBuildsSignedMacOSChannelWithPatch(t *testing.T) {
+	if _, err := exec.LookPath("zstd"); err != nil {
+		t.Skip("zstd CLI is not installed")
+	}
+
+	pub, priv, err := updateutils.GenerateSigningKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_UPDATE_SIGNING_PRIVATE_KEY", priv)
+
+	root := t.TempDir()
+	inputRoot := filepath.Join(root, "input")
+	previousRoot := filepath.Join(root, "previous")
+	outputDir := filepath.Join(root, "output")
+	if err := os.MkdirAll(previousRoot, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	oldMain := make([]byte, 2*1024*1024)
+	for i := range oldMain {
+		oldMain[i] = byte((i*17 + i/53) % 251)
+	}
+	newMain := bytes.Clone(oldMain)
+	copy(newMain[256*1024:256*1024+4096], bytes.Repeat([]byte("macos-patch-block"), 256)[:4096])
+
+	oldMainFile := filepath.Join(root, "old-LunaBox")
+	if err := os.WriteFile(oldMainFile, oldMain, 0755); err != nil {
+		t.Fatal(err)
+	}
+	channelName := "darwin-arm64-installer"
+	prevAsset := filepath.Join(previousRoot, fmt.Sprintf("LunaBox-1.0.0-%s-Contents_MacOS_LunaBox.zst", channelName))
+	if err := compressFull(oldMainFile, prevAsset); err != nil {
+		t.Fatal(err)
+	}
+
+	bundleDir := filepath.Join(inputRoot, "update-runtime-1.1.0-"+channelName)
+	writeMacOSRuntimeFixture(t, bundleDir, newMain)
+
+	if err := run(options{
+		inputRoot:           inputRoot,
+		previousRoot:        previousRoot,
+		outputDir:           outputDir,
+		version:             "1.1.0",
+		previousVersion:     "1.0.0",
+		repository:          "example/LunaBox",
+		platforms:           "darwin",
+		darwinArchitectures: "arm64",
+		signingKeyEnv:       "TEST_UPDATE_SIGNING_PRIVATE_KEY",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(outputDir, "LunaBox-1.1.0-update-manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest updateutils.ReleaseManifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if err := updateutils.VerifyManifestSignature(&manifest, pub); err != nil {
+		t.Fatalf("manifest signature verification failed: %v", err)
+	}
+	channel, err := manifest.Validate(channelName)
+	if err != nil {
+		t.Fatalf("validate macOS channel: %v", err)
+	}
+	var foundMainPatch bool
+	for _, file := range channel.Files {
+		if file.Path == updateutils.MacOSPrimaryExecutablePath && file.Patch != nil {
+			foundMainPatch = true
+		}
+	}
+	if !foundMainPatch {
+		t.Fatal("expected zstd patch for Contents/MacOS/LunaBox")
+	}
+}
+
+func writeMacOSRuntimeFixture(t *testing.T, root string, mainBinary []byte) {
+	t.Helper()
+	files := map[string][]byte{
+		"Contents/MacOS/LunaBox":                                mainBinary,
+		"Contents/Resources/bin/LunaBoxUpdater":                 []byte("updater"),
+		"Contents/Resources/bin/lunacli":                        []byte("lunacli"),
+		"Contents/Resources/bin/7zz":                            []byte("7zz"),
+		"Contents/Info.plist":                                   []byte("<plist/>"),
+		"Contents/PkgInfo":                                      []byte("APPL????"),
+		"Contents/_CodeSignature/CodeResources":                 []byte("<plist/>"),
+		"Contents/Resources/AppIcon.icns":                       []byte("icns"),
+		"Contents/Resources/zh-Hans.lproj/InfoPlist.strings":    []byte("CFBundleDisplayName = \"LunaBox\";"),
+	}
+	for rel, content := range files {
+		filePath := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(filePath), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filePath, content, updateutils.ManagedFileMode(rel)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

@@ -89,8 +89,10 @@ func (s *statsPanel) load(e *env.Env, id string) {
 	})
 }
 
+const chartCardPad = 24
+
 // statsView 对应 GameStatsPanel：三张统计卡片，下面是图表/游玩记录与时间维度、视图切换。
-func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
+func (p *Page) statsView(c *ui.Context, t *theme.Theme, width float32) {
 	s := &p.stats
 	if s.failed != nil {
 		p.env.Toast(c, env.Error(s.failed()))
@@ -98,6 +100,10 @@ func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
 	}
 	_, winH := c.Size()
 	bodyH := min(544, max(320, winH*0.42)) // h-[clamp(20rem,42vh,34rem)]
+	chartW := width - 2*chartCardPad
+	if t.Glass {
+		chartW -= 2 * t.HL
+	}
 	period := periodLabel(s.period)
 
 	ui.Column(c.Key("stats-panel")).Gap(24).Children(func() {
@@ -118,7 +124,7 @@ func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
 		// glass-card overflow-hidden rounded-lg bg-white dark:bg-brand-800
 		card := glassCard(t, ui.Column(c.Key("chart-card")).Radius(8).Clip())
 		card.Children(func() {
-			ui.Column(c).Padding(24).Children(func() {
+			ui.Column(c).Padding(chartCardPad).Children(func() {
 				switch {
 				case s.loading && s.stats == nil:
 					ui.Box(c).Height(bodyH).Center().Children(func() {
@@ -127,7 +133,7 @@ func (p *Page) statsView(c *ui.Context, t *theme.Theme) {
 				case s.sessView:
 					p.sessionList(c, t, bodyH)
 				default:
-					p.durationChart(c, t, bodyH)
+					p.durationChart(c, t, max(0, chartW), bodyH)
 				}
 			})
 			// border-t-1 border-brand-200 dark:border-brand-700
@@ -154,11 +160,11 @@ func statCard(c *ui.Context, t *theme.Theme, label, value string) {
 	})
 }
 
-func (p *Page) durationChart(c *ui.Context, t *theme.Theme, height float32) {
+func (p *Page) durationChart(c *ui.Context, t *theme.Theme, width, height float32) {
 	s := &p.stats
 	var points []chart.Point
 	// GameStatsPanel 的数据集：tension 0.3，“全部”时间轴 0.2 并画大一点的点（pointRadius 4 / 6）。
-	props := chart.DurationLineProps{Height: height, Label: locales.GameStatsChartLabel(), State: &s.chart, Tension: 0.3}
+	props := chart.DurationLineProps{Width: width, Height: height, Label: locales.GameStatsChartLabel(), State: &s.chart, Tension: 0.3}
 	if s.stats != nil {
 		loc := timefmt.Location(p.env.Config())
 		props.TimeScale = s.period == enums.All

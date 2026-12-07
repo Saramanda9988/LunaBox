@@ -173,6 +173,7 @@ func (p *Page) Open(id string, now time.Time) {
 // panel 是传给标签页的内容。
 func (p *Page) panel() panel.Game {
 	return panel.Game{
+		Plugins:   p.plugins,
 		Env:       p.env,
 		Game:      p.game,
 		OnChange:  p.updateGame,
@@ -221,6 +222,7 @@ func (p *Page) Leave() {
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailHero)
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailHeader)
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailAside)
+		p.plugins.UnmountBySlot(plugin.SlotGameLaunchCompat)
 	}
 }
 

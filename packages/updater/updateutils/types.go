@@ -3,6 +3,7 @@ package updateutils
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -20,15 +21,37 @@ const (
 
 	TaskFileKindPatch = "patch"
 	TaskFileKindFull  = "full"
+
+	WindowsPrimaryExecutablePath = "LunaBox.exe"
+	MacOSPrimaryExecutablePath   = "Contents/MacOS/LunaBox"
+	MacOSBundleIdentifier        = "io.github.saramanda9988.lunabox"
 )
 
-var managedPaths = map[string]struct{}{
+var windowsManagedPaths = map[string]struct{}{
 	"lunabox.exe":        {},
 	"lunaboxupdater.exe": {},
 	"lunacli.exe":        {},
 	"duckdb.dll":         {},
 	"7z/7z.exe":          {},
 	"7z/7z.dll":          {},
+}
+
+var macOSManagedPaths = map[string]struct{}{
+	"contents/macos/lunabox":                 {},
+	"contents/resources/bin/lunaboxupdater":  {},
+	"contents/resources/bin/lunacli":         {},
+	"contents/resources/bin/7zz":             {},
+	"contents/info.plist":                    {},
+	"contents/pkginfo":                       {},
+	"contents/_codesignature/coderesources":  {},
+	"contents/resources/appicon.icns":        {},
+}
+
+var macOSExecutablePaths = map[string]struct{}{
+	"contents/macos/lunabox":                {},
+	"contents/resources/bin/lunaboxupdater": {},
+	"contents/resources/bin/lunacli":        {},
+	"contents/resources/bin/7zz":            {},
 }
 
 // ReleaseManifest describes the platform-specific update assets published with
@@ -38,6 +61,7 @@ type ReleaseManifest struct {
 	SchemaVersion int                       `json:"schema_version"`
 	Version       string                    `json:"version"`
 	EventURL      string                    `json:"event_url,omitempty"`
+	Signature     string                    `json:"signature,omitempty"`
 	Channels      map[string]ReleaseChannel `json:"channels"`
 }
 
@@ -132,11 +156,18 @@ func (m ReleaseManifest) Validate(channelName string) (ReleaseChannel, error) {
 	}
 
 	seen := make(map[string]struct{}, len(channel.Files))
+	expectMacOS := strings.HasPrefix(strings.ToLower(strings.TrimSpace(channelName)), "darwin-")
 	for i := range channel.Files {
 		file := &channel.Files[i]
 		normalized, err := NormalizeManagedPath(file.Path)
 		if err != nil {
 			return ReleaseChannel{}, fmt.Errorf("file %d: %w", i, err)
+		}
+		if expectMacOS && !IsMacOSManagedPath(normalized) {
+			return ReleaseChannel{}, fmt.Errorf("file %s is not a macOS bundle path", normalized)
+		}
+		if !expectMacOS && !IsWindowsManagedPath(normalized) {
+			return ReleaseChannel{}, fmt.Errorf("file %s is not a Windows update path", normalized)
 		}
 		file.Path = normalized
 		key := strings.ToLower(normalized)
@@ -228,20 +259,27 @@ func (t *Task) Validate() error {
 	if err != nil {
 		return fmt.Errorf("restart path: %w", err)
 	}
-	if !strings.EqualFold(restartPath, "LunaBox.exe") {
-		return fmt.Errorf("restart path must be LunaBox.exe")
+	if !IsPrimaryExecutablePath(restartPath) {
+		return fmt.Errorf("restart path must be %s or %s", WindowsPrimaryExecutablePath, MacOSPrimaryExecutablePath)
 	}
 	t.RestartPath = restartPath
 	if len(t.Files) == 0 {
 		return fmt.Errorf("update task has no files")
 	}
 
+	expectMacOS := t.IsMacOSBundle()
 	seen := make(map[string]struct{}, len(t.Files))
 	for i := range t.Files {
 		file := &t.Files[i]
 		normalized, err := NormalizeManagedPath(file.Path)
 		if err != nil {
 			return fmt.Errorf("task file %d: %w", i, err)
+		}
+		if expectMacOS && !IsMacOSManagedPath(normalized) {
+			return fmt.Errorf("task file %s is not valid for macOS bundle", normalized)
+		}
+		if !expectMacOS && !IsWindowsManagedPath(normalized) {
+			return fmt.Errorf("task file %s is not valid for Windows update", normalized)
 		}
 		file.Path = normalized
 		key := strings.ToLower(normalized)
@@ -311,6 +349,60 @@ func (t *Task) Validate() error {
 	return nil
 }
 
+func (t *Task) IsMacOSBundle() bool {
+	if t == nil {
+		return false
+	}
+	return strings.EqualFold(strings.ReplaceAll(strings.TrimSpace(t.RestartPath), "\\", "/"), MacOSPrimaryExecutablePath)
+}
+
+func IsPrimaryExecutablePath(managedPath string) bool {
+	cleaned := strings.ReplaceAll(strings.TrimSpace(managedPath), "\\", "/")
+	return strings.EqualFold(cleaned, WindowsPrimaryExecutablePath) ||
+		strings.EqualFold(cleaned, MacOSPrimaryExecutablePath)
+}
+
+func IsWindowsManagedPath(cleaned string) bool {
+	_, ok := windowsManagedPaths[strings.ToLower(cleaned)]
+	return ok
+}
+
+func IsMacOSManagedPath(cleaned string) bool {
+	lower := strings.ToLower(cleaned)
+	if _, ok := macOSManagedPaths[lower]; ok {
+		return true
+	}
+	const prefix = "contents/resources/"
+	const suffix = ".lproj/infoplist.strings"
+	if strings.HasPrefix(lower, prefix) && strings.HasSuffix(lower, suffix) {
+		locale := cleaned[len("Contents/Resources/") : len(cleaned)-len(".lproj/InfoPlist.strings")]
+		if locale != "" && len(locale) <= 32 && isSafeLocaleName(locale) {
+			return true
+		}
+	}
+	return false
+}
+
+func ManagedFileMode(managedPath string) os.FileMode {
+	cleaned := strings.ReplaceAll(strings.TrimSpace(managedPath), "\\", "/")
+	if IsMacOSManagedPath(cleaned) {
+		if _, ok := macOSExecutablePaths[strings.ToLower(cleaned)]; ok {
+			return 0755
+		}
+		return 0644
+	}
+	return 0755
+}
+
+func isSafeLocaleName(value string) bool {
+	for _, r := range value {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
 func NormalizeManagedPath(value string) (string, error) {
 	value = strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
 	if value == "" || strings.HasPrefix(value, "/") || filepath.IsAbs(value) || filepath.VolumeName(value) != "" {
@@ -320,7 +412,7 @@ func NormalizeManagedPath(value string) (string, error) {
 	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.Contains(cleaned, ":") {
 		return "", fmt.Errorf("invalid managed path: %q", value)
 	}
-	if _, ok := managedPaths[strings.ToLower(cleaned)]; !ok {
+	if !IsWindowsManagedPath(cleaned) && !IsMacOSManagedPath(cleaned) {
 		return "", fmt.Errorf("unmanaged update path: %s", cleaned)
 	}
 	return cleaned, nil

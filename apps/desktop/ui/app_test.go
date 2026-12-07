@@ -2,16 +2,20 @@ package ui
 
 import (
 	"bytes"
+	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/appconf"
 	"lunabox/desktop/host/hosttest"
 	"lunabox/desktop/ui/components/bar"
+	"lunabox/desktop/ui/covers"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/env/envtest"
 	"lunabox/desktop/ui/locales"
@@ -43,7 +47,7 @@ func TestMaximisationEventsUpdateTopBarBeforeProperty(t *testing.T) {
 	w := &delayedMaximisation{}
 	tt := ui.NewTester(func(c *ui.Context) {
 		bar.TopBar(c, theme.New(false, 1), bar.TopBarProps{Maximised: a.maximised})
-	}, 400, 28)
+	}, 400, env.TopbarHeight)
 	var refreshed []bool
 	a.trackMaximisation(w, func() {
 		refreshed = append(refreshed, a.maximised)
@@ -261,6 +265,97 @@ func TestCategoriesNavigation(t *testing.T) {
 	}
 }
 
+func TestCategoryScrollRestoresAfterGameDetail(t *testing.T) {
+	b := envtest.NewBackend(48)
+	// 给每个游戏唯一名称，确保点击和定位的是滚动后实际处于视口内的卡片。
+	for i := range b.Games {
+		b.Games[i].Name = "CategoryGame-" + b.Games[i].ID
+	}
+	svc := newServices(t)
+	for _, g := range b.Games {
+		hosttest.AddGame(t, svc, g)
+	}
+	if err := svc.Category.AddCategory("长收藏夹", ""); err != nil {
+		t.Fatal(err)
+	}
+	cats, err := svc.Category.GetCategories()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catID string
+	for _, c := range cats {
+		if c.Name == "长收藏夹" {
+			catID = c.ID
+		}
+	}
+	for _, g := range b.Games {
+		if err := svc.Category.AddGameToCategory(g.ID, catID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	a := New(b, svc.API(), Options{Route: env.CategoryPath(catID)})
+	a.SetScale(1.5)
+	tt := ui.NewTester(a.View, 1280, 800)
+	tt.SetScale(1.5)
+	tt.SetDark(true)
+	for range 3 {
+		tt.Frame()
+	}
+
+	// 向下滚动列表，直到“回到顶部”按钮可见（说明滚动偏移已超过 scrollTopMin）。
+	for range 6 {
+		tt.Scroll(640, 400, 0, 120)
+		tt.Frame()
+	}
+	tt.Advance(300 * time.Millisecond)
+	scrollTopRect, ok := tt.Find(locales.CommonBackToTop())
+	if !ok || scrollTopRect.W == 0 {
+		t.Fatalf("expected scroll-to-top button after scrolling category list")
+	}
+	// 找到一张完整落在视口中间区域的卡片，记录它的纵坐标。
+	var cardName string
+	var cardBefore ui.Rect
+	for _, g := range b.Games {
+		if r, found := tt.Find(g.Name); found && r.Y >= 200 && r.Y <= 600 {
+			cardName, cardBefore = g.Name, r
+			break
+		}
+	}
+	if cardName == "" {
+		t.Fatalf("no scrolled game card found inside viewport: %q", tt.Texts())
+	}
+
+	// 悬停卡片并点击“查看详情”进入游戏详情页。
+	tt.Move(cardBefore.X+cardBefore.W/2, cardBefore.Y-40)
+	tt.Advance(250 * time.Millisecond)
+	if err := tt.Click(locales.NativeViewDetails()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.router.Path() == env.CategoryPath(catID) {
+		t.Fatalf("did not navigate to game detail, still at %q", a.router.Path())
+	}
+
+	// 从游戏详情返回收藏夹，滚动位置与卡片位置应保持不变（不回退到顶部）。
+	if err := tt.Click("返回"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Frame()
+	if a.router.Path() != env.CategoryPath(catID) {
+		t.Fatalf("back went to %q, want %q", a.router.Path(), env.CategoryPath(catID))
+	}
+	cardAfter, ok := tt.Find(cardName)
+	if !ok {
+		t.Fatalf("card %q not visible after returning from game detail (scrolled to top?): %q", cardName, tt.Texts())
+	}
+	if diff := cardAfter.Y - cardBefore.Y; diff < -1 || diff > 1 {
+		t.Fatalf("card Y shifted after returning from game detail: before=%.1f after=%.1f", cardBefore.Y, cardAfter.Y)
+	}
+}
+
 func TestHideTopBarLayoutShift(t *testing.T) {
 	a, tt := newTestApp(t, 2)
 	titleBefore, ok := tt.Find(locales.LibraryTitle())
@@ -290,5 +385,54 @@ func TestHideTopBarLayoutShift(t *testing.T) {
 	titleRestored, _ := tt.Find(locales.LibraryTitle())
 	if titleRestored.Y != titleBefore.Y {
 		t.Fatalf("restored title Y=%.1f, want %.1f", titleRestored.Y, titleBefore.Y)
+	}
+}
+
+func TestPreloadedBackgroundRendersOnFirstFrame(t *testing.T) {
+	b := envtest.NewBackend(1)
+	dataDir := t.TempDir()
+	bgDir := filepath.Join(dataDir, "backgrounds")
+	if err := os.MkdirAll(bgDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// 用高饱和红色背景图验证首帧确实绘制了自定义背景，而非纯深色底 #121416。
+	img := image.NewRGBA(image.Rect(0, 0, 320, 200))
+	for y := range 200 {
+		for x := range 320 {
+			img.SetRGBA(x, y, color.RGBA{240, 20, 20, 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bgDir, "red.png"), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := newServices(t)
+	svc.Config.TimeZone = "UTC"
+	svc.Config.BackgroundEnabled = true
+	svc.Config.BackgroundImage = "/local/backgrounds/red.png"
+	svc.Config.BackgroundBlur = 0
+	svc.Config.BackgroundOpacity = 0.3
+
+	req := covers.BackgroundRequest{Src: svc.Config.BackgroundImage, Blur: 0, W: 1280, H: 800, Scale: 1}
+	preloaded := covers.PreloadBackground(dataDir, req)
+	if preloaded == nil {
+		t.Fatal("PreloadBackground returned nil")
+	}
+
+	a := New(b, svc.API(), Options{Route: env.PathLibrary, PreloadedBackground: preloaded})
+	a.SetScale(1)
+	tt := ui.NewTester(a.View, 1280, 800)
+	tt.SetScale(1)
+	tt.SetDark(true)
+	tt.Frame() // 仅第一帧
+
+	// 玻璃模式下主区域底色透明度为 0.3（#121416），右下角空白处透出下方红色背景，R 分量显著高于 B/G。
+	px := tt.Image().RGBAAt(1200, 750)
+	if int(px.R)-int(px.B) < 100 {
+		t.Fatalf("first frame pixel (1200,750) = %+v, expected red custom background to be visible on frame 1", px)
 	}
 }

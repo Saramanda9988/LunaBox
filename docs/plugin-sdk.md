@@ -90,8 +90,12 @@ lunabox-plugin skills [dir] [--source=<owner/repo|dir>] [--yes]
 # --minify 压缩输出；--platform=neutral 恢复旧行为
 lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]
 
-# 打包为 <id>-<version>.zip（包含 plugin.json、main.js、locales/、assets/ 及自定义 icon）
-lunabox-plugin pack [dir]
+# 打包为 <id>-<version>.zip（默认包含 plugin.json、main 入口、locales/、assets/ 与本地文件型 icon）
+# 打包前自动校验 plugin.json、入口文件、本地 icon 与 locales/*.json 语法，过滤系统隐藏垃圾文件，跨平台内置生成 zip
+# --out=<目录|file.zip> 指定输出目录或 zip 文件路径；--build 先调用 esbuild 构建（无 TS 入口且已有 main 时自动跳过，可配 --minify / --platform）
+# --include=<相对路径> 追加额外文件或目录（可重复）；--dry-run 仅校验并预览文件清单；--json 输出机器可读的产物与 SHA-256 摘要
+lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]
+                    [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]
 ```
 
 `init` 和 `skills` 读取的模板仓库需要按下面的目录约定组织：
@@ -456,7 +460,9 @@ interface SlotDef {
 }
 ```
 
-### 6.2 全部 13 个插槽（`SlotName`）
+`game.launch.compat` 使用 `LaunchCompatSlotDef`。`id` 和 `render` 为必填项，`title` 可省略。`when` 与 `render` 均接收 `LaunchCompatSlotProps`，其中 `runner` 是当前选中的运行器 ID，`goos` 是宿主平台。
+
+### 6.2 全部 14 个插槽
 
 | 插槽名 | 位置与用途 | 关键 props / 行为 |
 | --- | --- | --- |
@@ -469,6 +475,7 @@ interface SlotDef {
 | `game.detail.header` | 游戏详情页原有页头扩展区 | `render({ game, gameId })` |
 | `game.detail.tab` | 游戏详情页新增标签页 | `title`、`icon`、`order`、`hideTabs`、`render({ game, gameId })` |
 | `game.detail.aside` | 游戏详情页常驻右侧信息栏 | 宽屏（`contentW >= 920`）右侧分栏、窄屏自动堆叠到底部；`render({ game, gameId })` |
+| `game.launch.compat` | 游戏启动配置中的兼容层面板 | `render({ gameId, game, runner, goos })`，省略 `when(props)` 或返回 `true` 时显示 |
 | `game.actions` | 游戏卡片/详情右键及更多操作菜单 | `title`、`icon`、`when(game)`、`run(game)` |
 | `downloads.header` | 下载管理页顶部扩展区 | `render()` |
 | `app.decoration` | 应用全局前景/背景装饰层 | 传入 `DecorationOptions`（同 `ctx.theme.registerDecoration`） |
@@ -477,6 +484,12 @@ interface SlotDef {
 ---
 
 ## 7. 宿主上下文 API（`Context` / `ctx`）
+
+| 游戏启动相关 API | 方法 | 用途 |
+| --- | --- | --- |
+| `ctx.games` | `start(id, options?)` | 启动指定游戏 |
+| `ctx.launchers` | `register(def): Disposer` | 注册兼容层运行器，见 §7.12 |
+| `ctx.ui` | `slot('game.launch.compat', def): Disposer` | 在兼容层面板中显示插件内容 |
 
 ### 7.1 日志、多语言与生命周期
 
@@ -712,6 +725,44 @@ ctx.on('launch/plan', async ({ game, plan }) => {
   - `spawn(command, args?, opts?) → { pid, onStdout, onStderr, onExit, write, closeStdin, kill }`：插件卸载时结束整个进程树
   - `opts`：`cwd`、`env`、`timeout`、`input`、`shell`（整行命令交给 `cmd.exe` / `/bin/sh`）、`encoding`（默认 `auto`，非 UTF-8 输出按系统代码页解码）
   - 让 AI 调用命令时，MUST 先用 `ctx.ui.confirm` 展示完整命令让用户确认
+
+### 7.12 兼容层运行器
+
+`ctx.launchers.register(def)` 在 macOS 和 Linux 的启动配置中提供与内置 Wine、CrossOver、Proton 并列的运行器。Windows 原生执行 `.exe`。`platforms` 默认为 `['darwin', 'linux']`，`extensions` 默认为 `['.exe', '.bat']`。宿主将所选运行器的全局 ID `plugin:<pluginId>/<id>` 保存在 `game.wine_runner`。卸载插件时，宿主自动撤销注册。
+
+`plan({ game, options })` 可以同步或异步返回 `LaunchRunnerPlan`，其中 `file` 为运行时可执行文件的绝对路径。返回 `{ cancel: true, reason }` 可取消启动并向用户说明原因。`timeout` 默认为 10000 毫秒，上限为 600000 毫秒。
+
+| `tracking` | 进程监控与活跃计时 |
+| --- | --- |
+| `launcher` | 跟踪启动进程，默认使用此模式 |
+| `process-tree` | 跟踪启动进程及其后代 |
+| `wine` | 按 Wine 的进程识别规则跟踪游戏 |
+
+示例假设插件 ID 为 `hitode`，随包提供的 `bin/start-hitode` 通过首个参数接收游戏可执行文件的位置，再启动 Hitode。面板仅在选中该运行器时显示。
+
+```ts
+import { Text, type Context } from 'lunabox';
+
+export function apply(ctx: Context) {
+  ctx.launchers.register({
+    id: 'hitode',
+    name: 'Hitode',
+    platforms: ['darwin'],
+    supportsArgs: false,
+    tracking: 'process-tree',
+    plan({ game }) {
+      if (!game.path) return { cancel: true, reason: '请先选择游戏可执行文件' };
+      return { file: `${ctx.paths.plugin}/bin/start-hitode`, args: [game.path] };
+    },
+  });
+
+  ctx.ui.slot('game.launch.compat', {
+    id: 'hitode-panel',
+    when: ({ runner }) => runner === 'plugin:hitode/hitode',
+    render: ({ game }) => Text({ text: `Hitode 将启动《${game.name}》` }),
+  });
+}
+```
 
 ---
 

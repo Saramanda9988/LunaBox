@@ -17,34 +17,35 @@ import (
 
 const (
 	pagePadding = 32   // p-8
-	listMaxW    = 1024 // max-w-5xl
+	listMaxW    = 1200 // 与设置、下载管理、游戏详情页统一内容区最大宽度
 )
 
 // View 构建插件列表页：页头标题与操作栏、插件条目（图标 + 名称/简介 + 开关，点击进入详情页）与确认弹窗。
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
-	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
+	_, winH := c.Size()
+	contentW := p.env.MainWidth - 2*pagePadding
 	if contentW < 320 {
 		contentW = 320
 	}
+	pageW := min(listMaxW, contentW)
+	minPageH := max(0, winH-t.TopOffset(env.TopbarHeight)-2*pagePadding)
 
 	var list []plugin.PluginInfo
 	if p.env != nil && p.env.Svc != nil && p.env.Svc.Plugin != nil {
 		list = p.env.Svc.Plugin.List()
 	}
 
-	components.ScrollArea(c, t, "plugins-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
-			ui.Column(c.Key("page")).Width(contentW).Gap(24).Children(func() {
+	components.PageScroll(c, t, "plugins-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
+			ui.Column(c.Key("page")).Width(pageW).Margin(0, ui.Auto).MinHeight(minPageH).Gap(24).Children(func() {
 				p.header(c, t)
 
-				bodyW := min(listMaxW, contentW)
-				ui.Column(c.Key("body")).Width(bodyW).Margin(0, ui.Auto).Gap(16).Children(func() {
+				ui.Column(c.Key("body")).FillWidth().Grow(1).Gap(16).Children(func() {
 					p.toolbar(c, t)
 					if len(list) == 0 {
-						p.emptyState(c, t, bodyW)
+						p.emptyState(c, t, pageW)
 					} else {
 						ui.Column(c.Key("list")).FillWidth().Gap(10).Children(func() {
 							for _, info := range list {
@@ -55,7 +56,6 @@ func (p *Page) View(c *ui.Context) {
 				})
 			})
 		})
-	})
 
 	p.installConfirmModal(c, t)
 	p.uninstallConfirmModal(c, t)
@@ -150,11 +150,11 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme) {
 func (p *Page) emptyState(c *ui.Context, t *theme.Theme, width float32) {
 	fg := t.Pick(theme.Brand400, theme.Brand500)
 	bg, border := t.GlassPanel(ui.Transparent, t.Themed("panelBorder", t.PanelBorder, t.Pick(theme.Brand300, theme.Brand700)))
-	ui.Column(c.Key("empty")).Width(width).MinHeight(320).Gap(10).Center().Radius(16).Background(bg).
+	ui.Column(c.Key("empty")).Width(width).Grow(1).MinHeight(240).Padding(32, 24).Gap(10).Center().Radius(16).Background(bg).
 		Border(t.HL, border).BorderStyle(ui.BorderDashed).Children(func() {
-		components.Icon(c, "application-brackets-outline", 48, fg)
-		components.Text(c, locales.NativePluginsEmpty(), theme.TextBase, theme.WeightMedium, fg)
-		components.Text(c, locales.NativePluginsEmptyHint(), theme.TextSM, theme.WeightNormal, t.TextFaint)
+		components.Icon(c, "puzzle-outline", 48, fg)
+		components.Text(c, locales.NativePluginsEmpty(), theme.TextBase, theme.WeightMedium, fg).TextAlign(ui.Center)
+		components.Text(c, locales.NativePluginsEmptyHint(), theme.TextSM, theme.WeightNormal, t.TextFaint).TextAlign(ui.Center)
 	})
 }
 
@@ -300,7 +300,7 @@ func (p *Page) pluginIcon(c *ui.Context, t *theme.Theme, info plugin.PluginInfo,
 				return
 			}
 		}
-		iconName := assets.SafeIcon(info.Icon, "application-brackets-outline")
+		iconName := assets.SafeIcon(info.Icon, "puzzle")
 		iconSize := size * 0.52
 		components.Icon(c, iconName, iconSize, t.TextStrong)
 	})

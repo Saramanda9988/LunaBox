@@ -145,23 +145,76 @@ func TestSidebarTopbarHiddenTrafficLightInset(t *testing.T) {
 		t.Fatal("toggle button not found")
 	}
 
-	// macOS 非全屏时 c.TitleBar() 返回红绿灯区域，侧边栏顶部应下移避让。
-	tt.SetTitleBar(ui.TitleBar{Height: 28, Left: 60, Bottom: 20})
+	// macOS 非全屏时 c.TitleBar() 返回红绿灯区域：侧边栏顶部让出红绿灯行，折叠按钮仍留在品牌行右侧原位。
+	tb := ui.TitleBar{Height: 38, Left: 72, Bottom: 26}
+	tt.SetTitleBar(tb)
 	tt.Frame()
-	withLights, ok := tt.Find(locales.SideBarToggle())
+	openToggle, ok := tt.Find(locales.SideBarToggle())
 	if !ok {
 		t.Fatal("toggle button not found with traffic lights")
 	}
-	if diff := withLights.Y - noBar.Y; diff != 28 {
-		t.Fatalf("sidebar toggle Y shifted by %.1f, want 28 (noBar=%.1f withLights=%.1f)", diff, noBar.Y, withLights.Y)
+	if openToggle.Y < tb.Height {
+		t.Fatalf("open toggle Y=%.1f, want >= %.1f (below traffic lights)", openToggle.Y, tb.Height)
+	}
+	openHome, ok := tt.Find(locales.SideBarHome())
+	if !ok {
+		t.Fatal("home nav item not found")
 	}
 
-	// 全屏时 c.TitleBar() 归零，侧边栏回到顶部。
+	// 收起态：侧边栏宽度按红绿灯左右对称撑开（72 + (38-26) = 84），折叠按钮与导航项在同 Y 居中不跳动。
+	if err := tt.Click(locales.SideBarToggle()); err != nil {
+		t.Fatalf("click open toggle: %v", err)
+	}
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	wantClosedW := tb.Left + (tb.Height - tb.Bottom)
+	if s.Width() != wantClosedW {
+		t.Fatalf("collapsed width = %.1f, want %.1f", s.Width(), wantClosedW)
+	}
+	closedToggle, ok := tt.Find(locales.SideBarToggle())
+	if !ok {
+		t.Fatal("collapsed toggle button not found")
+	}
+	if diff := closedToggle.Y - openToggle.Y; diff < -1 || diff > 1 {
+		t.Fatalf("toggle Y shifted on collapse: open=%.1f closed=%.1f", openToggle.Y, closedToggle.Y)
+	}
+	if diff := (closedToggle.X + closedToggle.W/2) - wantClosedW/2; diff < -1 || diff > 1 {
+		t.Fatalf("collapsed toggle center=%.1f, want %.1f", closedToggle.X+closedToggle.W/2, wantClosedW/2)
+	}
+	closedHome, ok := tt.Find(locales.SideBarHome())
+	if !ok {
+		t.Fatal("closed home nav item not found")
+	}
+	if diff := (closedHome.X + closedHome.W/2) - wantClosedW/2; diff < -1 || diff > 1 {
+		t.Fatalf("collapsed home center=%.1f, want %.1f", closedHome.X+closedHome.W/2, wantClosedW/2)
+	}
+	if diff := closedHome.Y - openHome.Y; diff < -1 || diff > 1 {
+		t.Fatalf("home Y jumped on collapse: open=%.1f closed=%.1f", openHome.Y, closedHome.Y)
+	}
+
+	// 点击收起态折叠按钮应能重新展开。
+	if err := tt.Click(locales.SideBarToggle()); err != nil {
+		t.Fatalf("click collapsed toggle: %v", err)
+	}
+	tt.Frame()
+	if !s.Open {
+		t.Fatal("clicking collapsed toggle did not reopen sidebar")
+	}
+
+	// 全屏时 c.TitleBar() 归零，恢复标准头部与 64px 收起宽度。
 	tt.SetTitleBar(ui.TitleBar{})
 	tt.Frame()
 	fullscreen, _ := tt.Find(locales.SideBarToggle())
 	if fullscreen.Y != noBar.Y {
 		t.Fatalf("fullscreen toggle Y=%.1f, want %.1f", fullscreen.Y, noBar.Y)
+	}
+	s.SetOpen(false)
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if s.Width() != sidebarClosedWidth {
+		t.Fatalf("fullscreen collapsed width = %.1f, want %d", s.Width(), sidebarClosedWidth)
 	}
 }
 
