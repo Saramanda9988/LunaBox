@@ -7,6 +7,8 @@
     "build": "go -C apps/desktop run ./tools/mygo build",
     "package": "go -C apps/desktop run ./tools/release",
     "i18n": "go -C apps/desktop run ./tools/mygo generate",
+    "mobile:get": "cd apps/mobile && flutter pub get",
+    "mobile:check": "cd apps/mobile && flutter analyze && flutter test",
     "desktop:check": "go -C apps/desktop build ./...",
     "desktop:test": "go -C apps/desktop test -p 4 ./...",
     "backend:test": "go -C packages/backend test -p 4 ./...",

@@ -15,6 +15,7 @@ MyGo 原生 UI 桌面应用（Windows、macOS、Linux 三端），界面与原�
 | 目录 | 内容 |
 |------|------|
 | `apps/desktop/` | 桌面应用（Go module `lunabox/desktop`）：`app/` 是应用外壳，`host/` 把后端接到 MyGo，`api/` 是界面调用的后端接口，`ui/` 是界面（`pages`、`components`、`theme`、`locales` 等）；`cmd/lunacli` 是命令行工具，`tools/release` 打发布包，`packaging/` 是安装包脚本，`lib/` 是随包的 7z 与 Windows arm64 的 DuckDB；后端通过 `replace` 引用 `packages/backend` |
+| `apps/mobile/` | Flutter 移动应用，支持 Android 和 iOS，独立管理依赖与本地数据库。 |
 | `apps/update-server/` | Cloudflare Worker 更新服务（独立 pnpm 项目） |
 | `packages/backend/` | 后端（Go module `lunabox/backend`：service、migrations、utils 等；`bootstrap/` 是与界面框架无关的启动、生命周期与退出，`appruntime/` 是桌面端实现的运行时接口） |
 | `packages/updater/` | 独立更新器与更新资产生成器（Go module `lunabox/updater`，桌面应用通过 `replace` 引用） |
@@ -107,6 +108,7 @@ MyGo 原生 UI 桌面应用（Windows、macOS、Linux 三端），界面与原�
 - 界面改动：在 `apps/desktop/` 下 `go build ./...` 通过，改动所在包的 `go test` 通过（`ui/locales` 的 `TestNoHardcodedText` 检查硬编码文字）。
 - 后端改动：`pnpm backend:test`（即在 `packages/backend/` 下 `go test -p 4 ./...`）通过，并确认 `apps/desktop/` 仍可编译。
 - MUST 在 `packages/backend/`、`apps/desktop/` 下跑多包测试时加 `-p 4`（或用 `pnpm backend:test` / `pnpm desktop:test`）：这两处大部分测试包都会静态链接约 140MB 的 DuckDB 预编译库，每次链接（`link` + `ld`）峰值约 1.5GB，默认 `-p` 等于 CPU 核数，20 核机器上会同时链接 20 个，内存耗尽导致卡死；限到 4 个总耗时几乎不变。
+- 移动端改动：在仓库根目录运行 `pnpm mobile:check`，提交时包含 Drift 和本地化生成文件。
 - 更新器改动：在 `packages/updater/` 下 `go test ./...` 通过，并确认 `apps/desktop/` 仍可编译。
 - 更新服务改动：在 `apps/update-server/` 下 `pnpm typecheck` 与 `pnpm test` 通过。
 

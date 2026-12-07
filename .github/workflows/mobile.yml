@@ -1,0 +1,48 @@
+name: Mobile
+'on':
+  push:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: LunaBox/apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: LunaBox
+      - uses: actions/checkout@v4
+        with:
+          repository: Saramanda9988/umeshu
+          path: umeshu
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Use the checked-out plugin
+        run: cp pubspec_overrides.yaml.example pubspec_overrides.yaml
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter gen-l10n
+      - name: Verify generated sources
+        working-directory: LunaBox
+        run: |
+          git diff --exit-code -- apps/mobile
+          test -z "$(git ls-files --others --exclude-standard -- apps/mobile/lib)"
+      - name: Check Dart formatting
+        run: find lib test -name '*.dart' ! -name '*.g.dart' ! -path 'lib/l10n/generated/*' -print0 | xargs -0 dart format --output=none --set-exit-if-changed
+      - run: flutter analyze
+      - run: flutter test
+      # Building a v1 APK also requires the Umeshu AARs in an accessible Maven repository.

@@ -1,0 +1,217 @@
+// ignore_for_file: deprecated_member_use
+
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'strings.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Chinese (`zh`).
+class StringsZh extends Strings {
+  StringsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get library => '游戏库';
+
+  @override
+  String get stats => '统计';
+
+  @override
+  String get settings => '设置';
+
+  @override
+  String get search => '搜索游戏';
+
+  @override
+  String get all => '全部';
+
+  @override
+  String get empty => '游戏库为空';
+
+  @override
+  String get emptyHint => '导入含有 Windows 游戏的文件夹。';
+
+  @override
+  String get noMatches => '没有符合条件的游戏';
+
+  @override
+  String get importFolder => '导入文件夹';
+
+  @override
+  String get single => '单个游戏文件夹';
+
+  @override
+  String get batch => '包含多个游戏的文件夹';
+
+  @override
+  String get permission => '文件访问权限';
+
+  @override
+  String get permissionWhy => 'LunaBox 需要读取所选游戏目录的可执行文件和资源。请在系统设置中允许访问所有文件。';
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get allow => '继续';
+
+  @override
+  String get denied => '请授予文件访问权限后再次导入。';
+
+  @override
+  String get imported => '导入游戏数';
+
+  @override
+  String get status => '游玩状态';
+
+  @override
+  String get remove => '从游戏库移除';
+
+  @override
+  String get removeHint => '同时删除此游戏的游玩记录，游戏文件保留在设备上。';
+
+  @override
+  String get notStarted => '未开始';
+
+  @override
+  String get wantToPlay => '想玩';
+
+  @override
+  String get playing => '游玩中';
+
+  @override
+  String get completed => '已通关';
+
+  @override
+  String get onHold => '搁置';
+
+  @override
+  String get dropped => '放弃';
+
+  @override
+  String get play => '启动游戏';
+
+  @override
+  String get running => '正在运行';
+
+  @override
+  String get unavailable => '本机无法启动游戏。启动功能需要 Android 13 或更高版本的 arm64 设备。';
+
+  @override
+  String get metadata => '关联元数据';
+
+  @override
+  String get recent => '最近游玩';
+
+  @override
+  String get noSessions => '暂无游玩记录';
+
+  @override
+  String get total => '总游玩时长';
+
+  @override
+  String get gamesPlayed => '玩过的游戏';
+
+  @override
+  String get sessions => '游玩次数';
+
+  @override
+  String get top => '游玩时长排行';
+
+  @override
+  String get day7 => '近 7 天';
+
+  @override
+  String get day30 => '近 30 天';
+
+  @override
+  String get activity => '每日游玩时长';
+
+  @override
+  String get ready => '就绪';
+
+  @override
+  String get missing => '缺少组件';
+
+  @override
+  String get component => '运行组件';
+
+  @override
+  String get install => '从文件或 ZIP 安装';
+
+  @override
+  String get granted => '允许访问';
+
+  @override
+  String get restricted => '尚未授权';
+
+  @override
+  String get systemManaged => '由文件选择器管理';
+
+  @override
+  String get showNsfw => '显示成人内容封面';
+
+  @override
+  String get about => '关于';
+
+  @override
+  String get retry => '重试';
+
+  @override
+  String get noResults => '没有搜索结果';
+
+  @override
+  String get searchMeta => '搜索作品名称';
+
+  @override
+  String get detail => '游戏详情';
+
+  @override
+  String get directory => '游戏目录';
+
+  @override
+  String get rating => '评分';
+
+  @override
+  String get date => '发行日期';
+
+  @override
+  String get company => '开发商';
+
+  @override
+  String get missingGame => '游戏已移除';
+
+  @override
+  String get searchAction => '搜索';
+
+  @override
+  String get hour => '小时';
+
+  @override
+  String get minute => '分钟';
+
+  @override
+  String get second => '秒';
+
+  @override
+  String get runtime => 'Umeshu 运行环境';
+
+  @override
+  String get noCover => '暂无封面';
+
+  @override
+  String get adultCover => '成人内容封面';
+
+  @override
+  String get installed => '组件安装完成';
+
+  @override
+  String get loadError => '读取失败';
+
+  @override
+  String get resultsHint => '输入名称以搜索元数据。';
+
+  @override
+  String get period => '统计周期';
+}

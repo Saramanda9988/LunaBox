@@ -1,0 +1,8 @@
+arb-dir: lib/l10n
+template-arb-file: app_zh.arb
+output-dir: lib/l10n/generated
+output-localization-file: strings.dart
+output-class: Strings
+nullable-getter: false
+# Flutter 3.50 generates the SDK Material and Cupertino delegates here.
+header: "// ignore_for_file: deprecated_member_use"

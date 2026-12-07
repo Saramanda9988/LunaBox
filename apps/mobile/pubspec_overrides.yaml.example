@@ -1,0 +1,3 @@
+dependency_overrides:
+  umeshu:
+    path: ../../../umeshu/bindings/flutter/umeshu

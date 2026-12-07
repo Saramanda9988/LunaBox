@@ -1,0 +1,46 @@
+name: lunabox_mobile
+description: LunaBox mobile game library
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.0.0
+  go_router: ^17.0.0
+  drift: ^2.32.0
+  drift_flutter: ^0.3.0
+  path_provider: ^2.1.5
+  http: ^1.6.0
+  file_picker: ^10.3.0
+  permission_handler: ^12.0.0
+  package_info_plus: ^9.0.0
+  uuid: ^4.5.1
+  fl_chart: ^1.1.0
+  intl: ^0.20.3
+  umeshu:
+    git:
+      url: https://github.com/Saramanda9988/umeshu.git
+      path: bindings/flutter/umeshu
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.32.0
+  build_runner: ^2.10.0
+
+flutter:
+  generate: true
+  uses-material-design: true
+
+# Host tests can use SQLite from macOS, including when building offline.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        macos: system
