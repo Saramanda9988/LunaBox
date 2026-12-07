@@ -8,36 +8,39 @@ name: Mobile
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+    inputs:
+      umeshu_tag:
+        description: "Umeshu release tag providing umeshu-maven-repo"
+        type: string
+        default: "v0.1.0-beta.1"
 
 permissions:
   contents: read
 
+env:
+  FLUTTER_VERSION: "3.50.1"
+  DEFAULT_UMESHU_TAG: "v0.1.0-beta.1"
+
 jobs:
   check:
-    runs-on: ubuntu-latest
+    name: Analyze & test (Dart)
+    runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: LunaBox/apps/mobile
+        working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: LunaBox
-      - uses: actions/checkout@v4
-        with:
-          repository: Saramanda9988/umeshu
-          path: umeshu
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.50.1'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - name: Use the checked-out plugin
-        run: cp pubspec_overrides.yaml.example pubspec_overrides.yaml
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter gen-l10n
       - name: Verify generated sources
-        working-directory: LunaBox
+        working-directory: .
         run: |
           git diff --exit-code -- apps/mobile
           test -z "$(git ls-files --others --exclude-standard -- apps/mobile/lib)"
@@ -45,4 +48,103 @@ jobs:
         run: find lib test -name '*.dart' ! -name '*.g.dart' ! -path 'lib/l10n/generated/*' -print0 | xargs -0 dart format --output=none --set-exit-if-changed
       - run: flutter analyze
       - run: flutter test
-      # Building a v1 APK also requires the Umeshu AARs in an accessible Maven repository.
+
+  build-android:
+    name: Build Android APK (arm64-v8a)
+    needs: [check]
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Download Umeshu Maven repository
+        env:
+          UMESHU_TAG: ${{ inputs.umeshu_tag || env.DEFAULT_UMESHU_TAG }}
+        run: |
+          mkdir -p /tmp/umeshu-maven-repo
+          URL="https://github.com/Saramanda9988/umeshu/releases/download/${UMESHU_TAG}/umeshu-maven-repo-${UMESHU_TAG}.tar.gz"
+          echo "Downloading ${URL}"
+          curl -fsSL "${URL}" | tar -xzf - -C /tmp/umeshu-maven-repo
+          test -d /tmp/umeshu-maven-repo/io/umeshu/umeshu-runtime
+          echo "UMESHU_MAVEN_REPO=/tmp/umeshu-maven-repo" >> "${GITHUB_ENV}"
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            (yes || true) | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+      - run: flutter pub get
+      - run: flutter build apk --debug --target-platform android-arm64
+      - run: flutter build apk --release --target-platform android-arm64
+      - name: Verify Android APK bundles arm64-v8a Umeshu & Wine libraries
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          apk = Path("build/app/outputs/flutter-apk/app-release.apk")
+          with ZipFile(apk) as zf:
+              entries = set(zf.namelist())
+          required = {
+              "lib/arm64-v8a/libumeshu_host.so",
+              "lib/arm64-v8a/libumeshu_android_jni.so",
+              "lib/arm64-v8a/libwine_unix.so",
+              "lib/arm64-v8a/libwineserver.so",
+          }
+          missing = sorted(required - entries)
+          other_abis = sorted(
+              e for e in entries
+              if e.startswith("lib/") and e != "lib/" and not e.startswith("lib/arm64-v8a/")
+          )
+          if missing or other_abis:
+              raise SystemExit(f"{apk}: missing={missing}, other_abis={other_abis}")
+          print(f"Verified {apk} ({apk.stat().st_size} bytes)")
+          PY
+      - name: Upload Android APKs (arm64-v8a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunabox-mobile-android-arm64
+          path: |
+            apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+            apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  build-ios:
+    name: Build iOS unsigned IPA
+    needs: [check]
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          rm -rf build/ios/ipa-stage build/ios/LunaBox-mobile-ios-unsigned.ipa
+          mkdir -p build/ios/ipa-stage/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa-stage/Payload/Runner.app
+          (cd build/ios/ipa-stage && zip -qr ../LunaBox-mobile-ios-unsigned.ipa Payload)
+          ls -lh build/ios/LunaBox-mobile-ios-unsigned.ipa
+      - name: Upload iOS unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: lunabox-mobile-ios-unsigned
+          path: apps/mobile/build/ios/LunaBox-mobile-ios-unsigned.ipa
+          if-no-files-found: error

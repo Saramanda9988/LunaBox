@@ -1,7 +1,7 @@
 allprojects {
     repositories {
         mavenLocal()
-        System.getenv("UMESHU_MAVEN_REPO")?.let { repository ->
+        System.getenv("UMESHU_MAVEN_REPO")?.takeIf { it.isNotBlank() }?.let { repository ->
             maven { url = uri(repository) }
         }
         google()

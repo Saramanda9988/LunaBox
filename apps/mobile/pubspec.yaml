@@ -25,6 +25,7 @@ dependencies:
   umeshu:
     git:
       url: https://github.com/Saramanda9988/umeshu.git
+      ref: v0.1.0-beta.1
       path: bindings/flutter/umeshu
 
 dev_dependencies:

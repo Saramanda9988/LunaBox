@@ -869,9 +869,11 @@ packages:
   umeshu:
     dependency: "direct main"
     description:
-      path: "../../../umeshu/bindings/flutter/umeshu"
-      relative: true
-    source: path
+      path: "bindings/flutter/umeshu"
+      ref: "v0.1.0-beta.1"
+      resolved-ref: "7ec3e395f859dcd1ff14b924cc29dfc78b743856"
+      url: "https://github.com/Saramanda9988/umeshu.git"
+    source: git
     version: "0.1.0"
   uuid:
     dependency: "direct main"
@@ -971,4 +973,4 @@ packages:
     version: "2.2.4"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: ">=3.47.0"
+  flutter: ">=3.50.1"
