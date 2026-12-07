@@ -33,14 +33,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Ensure npm supports Trusted Publishing (>=11.5.1)
         run: |
@@ -52,8 +48,8 @@ jobs:
             echo "Upgraded npm to: $(npm -v)"
           fi
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dev dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
 
       - name: Resolve version and dist-tag
         id: meta
