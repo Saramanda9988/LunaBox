@@ -17,6 +17,7 @@ import (
 	"lunabox/backend/appruntime"
 	"lunabox/backend/common/hooks"
 	"lunabox/backend/service"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
 	"lunabox/backend/utils/apputils"
 	"lunabox/backend/version"
@@ -66,6 +67,7 @@ type Manager struct {
 	hostVersion string
 
 	runners *RunnerStore
+	clouds  *CloudStore
 	hooks   *HookBus
 	ui      *UIRegistry
 
@@ -95,6 +97,7 @@ func NewManager() *Manager {
 	m.hooks = newHookBus(m)
 	m.ui = newUIRegistry()
 	m.runners = &RunnerStore{manager: m}
+	m.clouds = &CloudStore{manager: m}
 	return m
 }
 
@@ -144,6 +147,9 @@ func (m *Manager) HookBus() hooks.Bus { return m.hooks }
 func (m *Manager) LaunchRunnersRegistry() launcher.RunnerRegistry { return m.runners }
 
 func (m *Manager) LaunchRunners(goos string) []launcher.RunnerMeta { return m.runners.List(goos) }
+
+// CloudProviders 返回已加载插件注册的云存储提供商列表（按插件执行顺序排序）。
+func (m *Manager) CloudProviders() []cloudprovider.ExternalProviderMeta { return m.clouds.List() }
 
 // UI 返回插槽/主题/装饰/子窗口注册表。
 func (m *Manager) UI() *UIRegistry { return m.ui }

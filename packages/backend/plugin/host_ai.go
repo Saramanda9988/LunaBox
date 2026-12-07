@@ -448,6 +448,8 @@ func (p *Plugin) runAIStream(
 
 func (p *Plugin) buildHTTPAPI() map[string]any {
 	return map[string]any{
+		"uploadFile":   p.httpUploadFileNative(),
+		"downloadFile": p.httpDownloadFileNative(),
 		"sse": p.safeNative("http.sse", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			targetURL := strings.TrimSpace(argString(args, 0))
 			initVal := moejs.Arg(args, 1)

@@ -3545,5 +3545,11 @@
   "native_remoteStatusSyncCancelledTitle": "已取消同步 {provider} 游戏状态",
   "@native_remoteStatusSyncCancelledTitle": {"description": "取消批量同步远端游戏状态后的弹窗标题", "placeholders": {"provider": {"type": "String"}}},
   "native_metadataRefreshCancelledTitle": "已取消批量更新元数据",
-  "@native_metadataRefreshCancelledTitle": {"description": "取消批量更新游戏元数据后的弹窗标题"}
+  "@native_metadataRefreshCancelledTitle": {"description": "取消批量更新游戏元数据后的弹窗标题"},
+  "native_plugins_cloudProviderUnavailable": "云存储插件未启用或已卸载（{id}）",
+  "@native_plugins_cloudProviderUnavailable": {"description": "所选插件云同步源未启用或已卸载时的提示", "placeholders": {"id": {"type": "String"}}},
+  "native_plugins_cloudTestSuccess": "{name} 连接成功",
+  "@native_plugins_cloudTestSuccess": {"description": "插件云同步源连接测试成功提示", "placeholders": {"name": {"type": "String"}}},
+  "native_plugins_cloudTestFailed": "{name} 连接失败：{error}",
+  "@native_plugins_cloudTestFailed": {"description": "插件云同步源连接测试失败提示", "placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}}
 }

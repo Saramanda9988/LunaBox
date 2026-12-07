@@ -28,6 +28,7 @@ import (
 	"lunabox/desktop/ui/components/panel/update"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/pluginui"
 )
 
 // saveDelay 是草稿停止修改后自动保存的延迟（routes/settings.tsx 的 setTimeout 250ms）。
@@ -73,7 +74,8 @@ type panels struct {
 
 // Page 是设置页的状态。
 type Page struct {
-	env *env.Env
+	env     *env.Env
+	plugins *pluginui.Manager
 
 	draft     appconf.AppConfig // draftConfig
 	loaded    bool              // 读到了配置（原版 config 与 draftConfig 都不为空）
@@ -101,6 +103,9 @@ type Page struct {
 func New(e *env.Env) *Page {
 	return &Page{env: e}
 }
+
+// SetPluginUI 注入插件界面管理器，供云配置等设置面板渲染插件插槽。
+func (p *Page) SetPluginUI(m *pluginui.Manager) { p.plugins = m }
 
 // Open 进入页面：与原版重新挂载 SettingsPage 一致，重新读取配置（fetchConfig）与版本信息，分区回到默认的展开状态
 // （只有基础设置展开），账号卡片回到等宽，滚动回到顶部。从 env.SettingsPath 进入时（原版没有）只展开路径里的分区，
@@ -228,6 +233,7 @@ func (p *Page) withSidebarState(cfg appconf.AppConfig) appconf.AppConfig {
 // props 是传给各面板的 panel.Settings。
 func (p *Page) props() panel.Settings {
 	return panel.Settings{
+		Plugins:   p.plugins,
 		Env:       p.env,
 		Config:    &p.draft,
 		Change:    p.change,

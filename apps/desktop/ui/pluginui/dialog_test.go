@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
 	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
@@ -21,7 +22,8 @@ type dialogStub struct {
 	results []any
 }
 
-func (s *dialogStub) LaunchRunners(string) []launcher.RunnerMeta { return nil }
+func (s *dialogStub) LaunchRunners(string) []launcher.RunnerMeta             { return nil }
+func (s *dialogStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *dialogStub) List() []plugin.PluginInfo {
 	return []plugin.PluginInfo{{ID: "steam-accounts", Name: "Steam 多账号"}}

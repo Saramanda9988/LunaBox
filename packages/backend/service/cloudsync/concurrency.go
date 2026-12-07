@@ -22,6 +22,11 @@ func ConcurrencyFor(provider cloudprovider.CloudStorageProvider) int {
 	case *umbra.Provider:
 		return ConcurrencyUmbra
 	default:
+		if ext, ok := provider.(cloudprovider.ExternalProvider); ok {
+			if n := ext.Meta().Concurrency; n > 0 {
+				return min(n, 16)
+			}
+		}
 		return ConcurrencyOneDrive
 	}
 }

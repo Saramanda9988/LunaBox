@@ -23,6 +23,7 @@ func (a *App) routes(c *ui.Context) ui.Element {
 			a.plugins.UnmountBySlot(plugin.SlotSidebarPage)
 			a.plugins.UnmountBySlot(plugin.SlotDownloadsHeader)
 			a.plugins.UnmountBySlot(plugin.SlotSettingsSection)
+			a.plugins.UnmountBySlot(plugin.SlotSettingsCloudProvider)
 		}
 	}
 	a.location = loc

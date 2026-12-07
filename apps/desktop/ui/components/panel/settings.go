@@ -6,13 +6,15 @@ import (
 	"lunabox/backend/appconf"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/env"
+	"lunabox/desktop/ui/pluginui"
 	"lunabox/desktop/ui/theme"
 )
 
 // Settings 是设置页（routes/settings.tsx）传给各设置面板的内容，对应原版面板的 formData、onChange 等属性。
 // 设置面板与详情页的标签页一样每个一个子包（basic、metadata、background 等），面板自己调用 Env.Svc 里的真实服务。
 type Settings struct {
-	Env *env.Env
+	Plugins *pluginui.Manager
+	Env     *env.Env
 	// Config 是 draftConfig：页面持有的草稿。面板只读它，修改通过 Change 或 PatchLive 提交。
 	Config *appconf.AppConfig
 	// Change 对应 onChange（setDraftConfig）：fn 立即改草稿（同一遍构建里随后读到的就是新值），

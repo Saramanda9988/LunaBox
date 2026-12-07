@@ -12,6 +12,7 @@ import (
 
 	"lunabox/backend/appconf"
 	"lunabox/backend/common/vo"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/components/panel"
 	"lunabox/desktop/ui/env"
@@ -352,6 +353,9 @@ func (s *State) askRestoreCloud(p panel.Settings, key string) {
 func isCloudProviderConfigured(cfg *appconf.AppConfig) bool {
 	if cfg == nil || !cfg.CloudBackupEnabled {
 		return false
+	}
+	if strings.HasPrefix(cfg.CloudBackupProvider, "plugin:") {
+		return cloudprovider.IsConfigured(cfg)
 	}
 	if cfg.CloudBackupProvider == "umbra" {
 		return cfg.UmbraBaseURL != "" && cfg.UmbraAuthenticated
