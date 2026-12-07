@@ -31,6 +31,15 @@ jobs:
         working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v4
+      - name: Configure git auth for private umeshu repository
+        env:
+          UMESHU_TOKEN: ${{ secrets.UMESHU_TOKEN }}
+        run: |
+          if [ -n "${UMESHU_TOKEN}" ]; then
+            git config --global url."https://x-access-token:${UMESHU_TOKEN}@github.com/Saramanda9988/umeshu".insteadOf "https://github.com/Saramanda9988/umeshu"
+          else
+            echo "::notice::secrets.UMESHU_TOKEN is not set; assuming Saramanda9988/umeshu is public"
+          fi
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -58,6 +67,13 @@ jobs:
         working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v4
+      - name: Configure git auth for private umeshu repository
+        env:
+          UMESHU_TOKEN: ${{ secrets.UMESHU_TOKEN }}
+        run: |
+          if [ -n "${UMESHU_TOKEN}" ]; then
+            git config --global url."https://x-access-token:${UMESHU_TOKEN}@github.com/Saramanda9988/umeshu".insteadOf "https://github.com/Saramanda9988/umeshu"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -71,11 +87,21 @@ jobs:
       - name: Download Umeshu Maven repository
         env:
           UMESHU_TAG: ${{ inputs.umeshu_tag || env.DEFAULT_UMESHU_TAG }}
+          UMESHU_TOKEN: ${{ secrets.UMESHU_TOKEN }}
         run: |
-          mkdir -p /tmp/umeshu-maven-repo
-          URL="https://github.com/Saramanda9988/umeshu/releases/download/${UMESHU_TAG}/umeshu-maven-repo-${UMESHU_TAG}.tar.gz"
-          echo "Downloading ${URL}"
-          curl -fsSL "${URL}" | tar -xzf - -C /tmp/umeshu-maven-repo
+          mkdir -p /tmp/umeshu-maven-repo /tmp/umeshu-dl
+          ASSET="umeshu-maven-repo-${UMESHU_TAG}.tar.gz"
+          if [ -n "${UMESHU_TOKEN}" ]; then
+            GH_TOKEN="${UMESHU_TOKEN}" gh release download "${UMESHU_TAG}" \
+              --repo Saramanda9988/umeshu \
+              --pattern "${ASSET}" \
+              --dir /tmp/umeshu-dl
+            tar -xzf "/tmp/umeshu-dl/${ASSET}" -C /tmp/umeshu-maven-repo
+          else
+            URL="https://github.com/Saramanda9988/umeshu/releases/download/${UMESHU_TAG}/${ASSET}"
+            echo "Downloading ${URL}"
+            curl -fsSL "${URL}" | tar -xzf - -C /tmp/umeshu-maven-repo
+          fi
           test -d /tmp/umeshu-maven-repo/io/umeshu/umeshu-runtime
           echo "UMESHU_MAVEN_REPO=/tmp/umeshu-maven-repo" >> "${GITHUB_ENV}"
       - name: Accept Android SDK licenses
@@ -128,6 +154,13 @@ jobs:
         working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v4
+      - name: Configure git auth for private umeshu repository
+        env:
+          UMESHU_TOKEN: ${{ secrets.UMESHU_TOKEN }}
+        run: |
+          if [ -n "${UMESHU_TOKEN}" ]; then
+            git config --global url."https://x-access-token:${UMESHU_TOKEN}@github.com/Saramanda9988/umeshu".insteadOf "https://github.com/Saramanda9988/umeshu"
+          fi
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
