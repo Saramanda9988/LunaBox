@@ -870,8 +870,8 @@ packages:
     dependency: "direct main"
     description:
       path: "bindings/flutter/umeshu"
-      ref: "v0.1.0-beta.1"
-      resolved-ref: "7ec3e395f859dcd1ff14b924cc29dfc78b743856"
+      ref: "v0.1.0-beta.2"
+      resolved-ref: "2f4dee3385bba03fd66f21eff7e207e642e5d61e"
       url: "https://github.com/Saramanda9988/umeshu.git"
     source: git
     version: "0.1.0"

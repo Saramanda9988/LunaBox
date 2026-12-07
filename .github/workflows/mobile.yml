@@ -13,14 +13,14 @@ name: Mobile
       umeshu_tag:
         description: "Umeshu release tag providing umeshu-maven-repo"
         type: string
-        default: "v0.1.0-beta.1"
+        default: "v0.1.0-beta.2"
 
 permissions:
   contents: read
 
 env:
   FLUTTER_VERSION: "3.50.1"
-  DEFAULT_UMESHU_TAG: "v0.1.0-beta.1"
+  DEFAULT_UMESHU_TAG: "v0.1.0-beta.2"
 
 jobs:
   check:
