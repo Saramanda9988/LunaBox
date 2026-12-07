@@ -42,7 +42,7 @@
     }
   },
   "bin": {
-    "lunabox-plugin": "./bin/lunabox-plugin.mjs"
+    "lunabox-plugin": "bin/lunabox-plugin.mjs"
   },
   "publishConfig": {
     "access": "public"
