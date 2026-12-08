@@ -1,5 +1,9 @@
 {
   "@@locale": "ja-JP",
+  "native_steamTimingTitle": "Steam ゲームモードのプレイ時間計測",
+  "native_steamTimingHint": "計測サービスを有効にし、現在の Steam アカウントで LunaBox に登録済みのゲームに起動オプションを設定します。既存の起動引数と Proton の設定は維持されます。",
+  "native_steamTimingEnable": "登録済みの Steam ゲームの計測を有効にする",
+  "native_steamTimingSummary": "有効化：{enabled} 件、スキップ：{skipped} 件、失敗：{failed} 件",
   "common_confirm": "確認",
   "common_cancel": "キャンセル",
   "common_save": "保存",

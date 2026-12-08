@@ -1,0 +1,155 @@
+package integrator
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"lunabox/backend/models"
+	"lunabox/backend/utils/steamutils"
+)
+
+func TestSteamTimingUpdatesOnlyCurrentAccountAndInstalledGames(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("STEAM_DIR", root)
+	t.Setenv("HOME", t.TempDir())
+	write := func(path string, b []byte) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	write(filepath.Join(root, "config/loginusers.vdf"), []byte(`"users" { "76561197960265729" { "MostRecent" "1" } }`))
+	for _, id := range []string{"10", "20", "30"} {
+		write(filepath.Join(root, "steamapps/appmanifest_"+id+".acf"), []byte(fmt.Sprintf(`"AppState" { "appid" "%s" "installdir" "Game%s" }`, id, id)))
+	}
+	local := filepath.Join(root, "userdata/1/config/localconfig.vdf")
+	const original = `"UserLocalConfigStore" { "other" { "apps" { "10" { "LaunchOptions" "leave me alone" } } }
+	"SOFTWARE" { "Valve" { "Steam" { "apps" {
+	// "20" { } comments must not be treated as config
+	"10" { "LastPlayed" "123" "LaunchOptions" "LANG=C %command% -flag \"a b\"" }
+	"30" { "LaunchOptions" "unrelated" }
+	} } } } }`
+	write(local, []byte(original))
+	other := filepath.Join(root, "userdata/2/config/localconfig.vdf")
+	write(other, []byte(original))
+	short := steamutils.NewShortcutFile()
+	appID, err := short.Add("Test shortcut", "/games/a.exe", "--slot 3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := short.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := steamShortcutsPath(root, "1")
+	write(sp, raw)
+	games := []models.Game{
+		{ID: "g1", Name: "Scanned", SteamLaunchKind: "native", SteamLaunchID: "10"},
+		{ID: "g2", SourceType: "steam", SourceID: "20"},
+		{ID: "g3", SteamLaunchKind: "shortcut", SteamLaunchID: steamutils.ShortcutLongID(appID), SteamUserID: "1"},
+		{ID: "g4", SteamLaunchKind: "native", SteamLaunchID: "30", SteamUserID: "2"},
+		{ID: "g5", Name: "Not in Steam"},
+	}
+	cli, err := steamutils.TimingCLIPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A failed service installation must leave both profiles untouched.
+	running := false
+	var stops, starts int
+	client := timingSteamClient{running: func() bool { return running }, stop: func(context.Context, string) error {
+		stops++
+		running = false
+		// Steam flushes in-memory user edits on exit. Never overwrite them with the preview.
+		write(local, []byte(strings.Replace(original, "-flag", "-fresh", 1)))
+		return nil
+	}, start: func(context.Context, string) error { starts++; running = true; return nil }}
+	_, err = client.configure(context.Background(), games, false, func() error { return fmt.Errorf("service unavailable") })
+	if err == nil {
+		t.Fatal("expected installer error")
+	}
+	if !bytes.Equal(read(sp), raw) || string(read(local)) != original {
+		t.Fatal("wrote options before the helper was ready")
+	}
+	running = true
+	apply := func(approve bool) SteamTimingResult {
+		t.Helper()
+		r, err := client.configure(context.Background(), games, approve, func() error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := apply(false); !r.NeedsRestart || r.Enabled != 0 || stops != 0 || string(read(local)) != original {
+		t.Fatalf("preview changed Steam: %+v", r)
+	}
+	r := apply(true)
+	if r.Enabled != 3 || r.Skipped != 0 || len(r.Failures) != 0 {
+		t.Fatalf("first application: %+v", r)
+	}
+	first := read(local)
+	for _, piece := range []string{`"LaunchOptions" "leave me alone"`, `"LaunchOptions" "unrelated"`, `"LastPlayed" "123"`, escapeSteamVDFString(steamutils.WrapOptions(cli, "g1", `LANG=C %command% -fresh "a b"`)), steamutils.WrapOptions(cli, "g2", "")} {
+		if !bytes.Contains(first, []byte(piece)) {
+			t.Fatalf("missing %q in %s", piece, first)
+		}
+	}
+	flushed := strings.Replace(original, "-flag", "-fresh", 1)
+	if string(read(other)) != original || string(read(local+".lunabox.bak")) != flushed || !bytes.Equal(read(sp+".lunabox.bak"), raw) {
+		t.Fatal("original config or other profile changed")
+	}
+	parsed, err := steamutils.ParseShortcutFile(read(sp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := parsed.LaunchOptionsByID(appID); !ok || got != steamutils.WrapOptions(cli, "g3", "--slot 3") {
+		t.Fatalf("shortcut options: %q", got)
+	}
+	r = apply(false)
+	if r.NeedsRestart || starts != 1 || stops != 1 || r.Enabled != 0 || r.Skipped != 3 || len(r.Failures) != 0 || !bytes.Equal(read(local), first) || string(read(local+".lunabox.bak")) != flushed {
+		t.Fatalf("repeat application: %+v", r)
+	}
+}
+
+func TestSteamTimingRejectsDamagedConfigAndBuildsMissingBlocks(t *testing.T) {
+	targets := []timingTarget{{game: models.Game{ID: "test"}, appID: "10"}}
+	for _, broken := range []string{`"UserLocalConfigStore" {`, `"UserLocalConfigStore" { } "UserLocalConfigStore" { }`, `"UserLocalConfigStore" { "software" "bad" }`} {
+		if _, _, err := editNativeTiming(broken, "/cli", targets, &SteamTimingResult{}); err == nil {
+			t.Fatalf("accepted %q", broken)
+		}
+	}
+	updated, names, err := editNativeTiming(`"UserLocalConfigStore" { "unrelated" "\\path" }`, "/cli", targets, &SteamTimingResult{})
+	if err != nil || len(names) != 1 {
+		t.Fatal(updated, names, err)
+	}
+	again, names, err := editNativeTiming(updated, "/cli", targets, &SteamTimingResult{})
+	if err != nil || len(names) != 0 || again != updated {
+		t.Fatalf("missing nodes not stable: %v %v", names, err)
+	}
+	r := SteamTimingResult{}
+	games := []models.Game{{ID: "A", SteamLaunchKind: "native", SteamLaunchID: "10"}, {ID: "B", SteamLaunchKind: "native", SteamLaunchID: "10"}}
+	if got := timingTargets(games, "1", []steamNativeGame{{AppID: "10", InstallDir: "/games/A"}}, steamutils.NewShortcutFile(), &r); len(got) != 0 || len(r.Failures) != 2 {
+		t.Fatalf("ambiguous association: %v %+v", got, r)
+	}
+	targets[0].game.ID = "other"
+	r = SteamTimingResult{}
+	_, _, err = editNativeTiming(updated, "/cli", targets, &r)
+	if err != nil || len(r.Failures) != 1 || !strings.Contains(r.Failures[0], "wrapper") {
+		t.Fatalf("mismatched wrapper: %+v, %v", r, err)
+	}
+}

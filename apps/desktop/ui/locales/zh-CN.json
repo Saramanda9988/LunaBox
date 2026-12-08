@@ -1,5 +1,13 @@
 {
   "@@locale": "zh-CN",
+  "native_steamTimingTitle": "Steam 游戏模式计时",
+  "@native_steamTimingTitle": {"description": "SteamOS integration in AppImage settings"},
+  "native_steamTimingHint": "启用计时后台，并为当前 Steam 账号下已加入 LunaBox 的游戏配置启动选项。保留原有启动参数和 Proton 设置。",
+  "@native_steamTimingHint": {"description": "Steam timing batch setup scope"},
+  "native_steamTimingEnable": "为已入库的 Steam 游戏启用计时",
+  "@native_steamTimingEnable": {"description": "Enable timing for matching Steam games"},
+  "native_steamTimingSummary": "已启用 {enabled} 个，跳过 {skipped} 个，失败 {failed} 个",
+  "@native_steamTimingSummary": {"description": "Steam timing setup result", "placeholders": {"enabled": {"type": "String"}, "skipped": {"type": "String"}, "failed": {"type": "String"}}},
   "common_confirm": "确定",
   "@common_confirm": {"description": "common.confirm"},
   "common_cancel": "取消",

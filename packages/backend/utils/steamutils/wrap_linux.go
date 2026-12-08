@@ -31,18 +31,25 @@ func ShortcutLaunchOptions(gameID, options string) string {
 	if !wrapEnabled() {
 		return options
 	}
-	home, err := os.UserHomeDir()
+	cli, err := TimingCLIPath()
 	if err != nil {
 		return options
 	}
-	cli := filepath.Join(home, ".local/share/lunabox-steamos/lunacli")
 	if info, err := os.Stat(cli); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 		return options
 	}
-	return wrapOptions(cli, gameID, options)
+	return WrapOptions(cli, gameID, options)
 }
 
-func wrapOptions(cli, id, options string) string {
+func TimingCLIPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local/share/lunabox-steamos/lunacli"), nil
+}
+
+func WrapOptions(cli, id, options string) string {
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	prefix := quote(cli) + " wrap --game " + quote(id) + " -- "
 	if strings.Contains(options, prefix) {

@@ -8,6 +8,7 @@ import (
 
 	"lunabox/backend/appconf"
 	"lunabox/backend/service"
+	"lunabox/desktop/api"
 	"lunabox/desktop/host/hosttest"
 	"lunabox/desktop/ui/components/panel"
 	"lunabox/desktop/ui/covers"
@@ -181,4 +182,38 @@ func TestMissingCLIAndMac(t *testing.T) {
 func TestLoadFailed(t *testing.T) {
 	h := newHarness(t, &fakeSetup{loadErr: errors.New("registry unavailable")})
 	h.expect(t, locales.SettingsPortableSetupLoading(), locales.SettingsPortableSetupToastLoadFailed("registry unavailable"))
+}
+
+type fakeTiming struct {
+	api.IntegrationService
+	approvals []bool
+}
+
+func (f *fakeTiming) EnableSteamTiming(approved bool) (service.SteamTimingResult, error) {
+	f.approvals = append(f.approvals, approved)
+	if !approved {
+		return service.SteamTimingResult{NeedsRestart: true}, nil
+	}
+	return service.SteamTimingResult{Enabled: 4, Skipped: 2, Failures: []string{"Game X: test error"}}, nil
+}
+
+func TestAppImageBatchTimingConfirmation(t *testing.T) {
+	setup := &fakeSetup{status: service.PortableSetupStatus{Platform: "linux", BuildMode: "appimage", CLI: service.PortableCLIStatus{Available: true}}}
+	h := newHarness(t, setup)
+	f := &fakeTiming{}
+	h.env.Svc.Integration = f
+	h.click(t, locales.NativeSteamTimingEnable())
+	h.expect(t, locales.GameLaunchSteamApplyConfirmTitle())
+	h.click(t, locales.CommonCancel())
+	if len(f.approvals) != 1 || f.approvals[0] {
+		t.Fatalf("cancel approved a restart: %v", f.approvals)
+	}
+	h.click(t, locales.NativeSteamTimingEnable())
+	h.click(t, locales.GameLaunchSteamApplyConfirmAction())
+	h.expect(t, locales.NativeSteamTimingSummary("4", "2", "1"), "Game X: test error")
+	if len(f.approvals) != 3 || f.approvals[1] || !f.approvals[2] {
+		t.Fatalf("approvals: %v", f.approvals)
+	}
+	setup.status.BuildMode = "portable"
+	newHarness(t, setup).absent(t, locales.NativeSteamTimingEnable())
 }

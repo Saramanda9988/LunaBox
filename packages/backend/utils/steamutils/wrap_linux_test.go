@@ -8,8 +8,8 @@ import (
 
 func TestWrapOptionsPreserveSteamSubstitution(t *testing.T) {
 	for _, options := range []string{`FLAG='a b' %command% --user 'c d'`, `--user 'c d'`} {
-		line := wrapOptions("/a b/Luna'cli", "id with space", options)
-		if got := wrapOptions("/a b/Luna'cli", "id with space", line); got != line {
+		line := WrapOptions("/a b/Luna'cli", "id with space", options)
+		if got := WrapOptions("/a b/Luna'cli", "id with space", line); got != line {
 			t.Fatal("double wrapping:", got)
 		}
 		// Let /bin/sh parse exactly as Steam's launch options do. Replace only

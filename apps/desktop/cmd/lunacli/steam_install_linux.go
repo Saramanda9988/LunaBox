@@ -10,6 +10,7 @@ import (
 
 	"github.com/natefinch/atomic"
 	"lunabox/backend/utils/apputils"
+	"lunabox/backend/utils/steamutils"
 )
 
 // The units and wrapper live in the user's home, never on SteamOS's read-only root.
@@ -33,7 +34,7 @@ func enableSteamOS() error {
 	if info, err := os.Stat(gui); err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 		return fmt.Errorf("找不到 LunaBox: %s", gui)
 	}
-	home, err := os.UserHomeDir()
+	target, err := steamutils.TimingCLIPath()
 	if err != nil {
 		return err
 	}
@@ -41,7 +42,7 @@ func enableSteamOS() error {
 	if err != nil {
 		return err
 	}
-	bin := filepath.Join(home, ".local/share/lunabox-steamos")
+	bin := filepath.Dir(target)
 	units := filepath.Join(config, "systemd/user")
 	for _, dir := range []string{bin, units} {
 		if err := os.MkdirAll(dir, 0700); err != nil {
@@ -53,7 +54,6 @@ func enableSteamOS() error {
 		return err
 	}
 	defer in.Close()
-	target := filepath.Join(bin, "lunacli")
 	if err := atomic.WriteFile(target, in); err != nil {
 		return err
 	}

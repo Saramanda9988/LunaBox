@@ -4,12 +4,12 @@
 
 ## 首次启用
 
-1. 把本版 AppImage 放在准备长期保留的位置，赋予执行权限。在桌面模式终端执行 `./LunaBox-版本-linux-amd64.AppImage cli steamos enable`。deb/rpm 版用 `lunacli steamos enable`。替换版本或移动 AppImage 后重新执行一次。
+1. 把本版 AppImage 放在准备长期保留的位置，赋予执行权限，在桌面模式打开。用「扫描 Steam 库」添加本机游戏，或者在已有的 LunaBox 游戏记录上关联 Steam。
 2. 打开本版 LunaBox，在游戏详情中手选该游戏的**存档目录**。需要本地副本就启用「自动备份游戏存档」；要跨设备读档，再配置云备份并启用「自动上传游戏存档」及「启动前自动恢复」。游玩记录走另一条通道，需要启用云同步和自动云同步。
-3. 从 LunaBox 将这款游戏导入 Steam，按原方式选择 Proton。集成只在 Steam 启动选项中加入包装命令；目标 `.exe`、快捷方式 ID、Proton 前缀和已有启动参数不变。已导入的快捷方式，在 LunaBox 的 Steam 配置中重新保存启动参数即可刷新。
+3. 在 **设置 → 本地集成设置 → Steam 游戏模式计时** 点击 **为已入库的 Steam 游戏启用计时**。按钮启用用户级后台，并在当前 Steam 账号的游戏和已有快捷方式上加入计时命令。需要重启 Steam 时整批只确认一次；原有启动参数和 Proton 设置保留。查看面板上的启用、跳过及失败结果。新增入库游戏、升级或移动 AppImage 后可再次点击。
 4. 完全退出 LunaBox，切回游戏模式，直接点 Steam 的「开始」。
 
-原生 Steam 游戏：桌面端运行时用 `lunacli detail 游戏名` 查看完整 `ID`，再执行 `lunacli steamos options 游戏ID`，将输出粘到 Steam 属性的启动选项。已有参数时，将**完整的原启动选项**作为最后一个参数传入，例如 `lunacli steamos options 游戏ID 'MANGOHUD=1 %command% -fullscreen'`。AppImage 也可以用 `./LunaBox-版本-linux-amd64.AppImage cli` 代替 `lunacli`。
+deb/rpm 或希望手动配置时，仍可执行 `lunacli steamos enable`。原生 Steam 游戏用 `lunacli detail 游戏名` 查看完整 `ID`（桌面端需运行），再用 `lunacli steamos options 游戏ID '原启动选项'` 生成需要粘到 Steam 属性的命令。AppImage 可用 `./LunaBox-版本-linux-amd64.AppImage cli` 代替 `lunacli`。
 
 ## 计时与同步
 
