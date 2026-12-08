@@ -26452,3 +26452,51 @@ func NativeMetadataRefreshCancelledTitle() string {
 func (msgs Messages) NativeMetadataRefreshCancelledTitle() string {
 	return Catalog.Format(msgs.locale, "native_metadataRefreshCancelledTitle", nil)
 }
+
+// NativePluginsCloudProviderUnavailable says "云存储插件未启用或已卸载（{id}）"
+// in the language the app shows.
+//
+// 所选插件云同步源未启用或已卸载时的提示
+func NativePluginsCloudProviderUnavailable(id string) string {
+	return In(i18n.Locale()).NativePluginsCloudProviderUnavailable(id)
+}
+
+// NativePluginsCloudProviderUnavailable says "云存储插件未启用或已卸载（{id}）"
+// in the language of msgs.
+//
+// 所选插件云同步源未启用或已卸载时的提示
+func (msgs Messages) NativePluginsCloudProviderUnavailable(id string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_cloudProviderUnavailable", map[string]any{"id": id})
+}
+
+// NativePluginsCloudTestSuccess says "{name} 连接成功"
+// in the language the app shows.
+//
+// 插件云同步源连接测试成功提示
+func NativePluginsCloudTestSuccess(name string) string {
+	return In(i18n.Locale()).NativePluginsCloudTestSuccess(name)
+}
+
+// NativePluginsCloudTestSuccess says "{name} 连接成功"
+// in the language of msgs.
+//
+// 插件云同步源连接测试成功提示
+func (msgs Messages) NativePluginsCloudTestSuccess(name string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_cloudTestSuccess", map[string]any{"name": name})
+}
+
+// NativePluginsCloudTestFailed says "{name} 连接失败：{error}"
+// in the language the app shows.
+//
+// 插件云同步源连接测试失败提示
+func NativePluginsCloudTestFailed(name string, error string) string {
+	return In(i18n.Locale()).NativePluginsCloudTestFailed(name, error)
+}
+
+// NativePluginsCloudTestFailed says "{name} 连接失败：{error}"
+// in the language of msgs.
+//
+// 插件云同步源连接测试失败提示
+func (msgs Messages) NativePluginsCloudTestFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_cloudTestFailed", map[string]any{"name": name, "error": error})
+}

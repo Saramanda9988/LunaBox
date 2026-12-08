@@ -359,6 +359,15 @@ func (s *BackupService) TestUmbraConnection(config appconf.AppConfig) error {
 	return cloudprovider.TestConnection(s.ctx, cloudprovider.ProviderUmbra, &config)
 }
 
+// TestCloudProviderConnection 测试任意云存储提供商（含插件注册的云同步源）的连接。
+func (s *BackupService) TestCloudProviderConnection(provider string, config appconf.AppConfig) error {
+	if err := cloudprovider.TestConnection(s.ctx, cloudprovider.ProviderType(provider), &config); err != nil {
+		applog.LogErrorf(s.ctx, "TestCloudProviderConnection(%s): connection test failed: %v", provider, err)
+		return err
+	}
+	return nil
+}
+
 // GetOneDriveAuthURL 获取 OneDrive 授权 URL
 func (s *BackupService) GetOneDriveAuthURL() string {
 	return onedrive.GetOneDriveAuthURL(s.config.OneDriveClientID)

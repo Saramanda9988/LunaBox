@@ -1955,5 +1955,8 @@
   "native_plugins_detail_order": "実行順序",
   "native_plugins_detail_notFound": "プラグインが見つかりません",
   "native_remoteStatusSyncCancelledTitle": "{provider} ゲーム状態の同期をキャンセルしました",
-  "native_metadataRefreshCancelledTitle": "メタデータの一括更新をキャンセルしました"
+  "native_metadataRefreshCancelledTitle": "メタデータの一括更新をキャンセルしました",
+  "native_plugins_cloudProviderUnavailable": "クラウドストレージプラグインが無効またはアンインストールされています（{id}）",
+  "native_plugins_cloudTestSuccess": "{name} に接続しました",
+  "native_plugins_cloudTestFailed": "{name} への接続に失敗しました：{error}"
 }

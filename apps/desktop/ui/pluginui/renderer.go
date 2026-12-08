@@ -133,6 +133,18 @@ func (m *Manager) getScrollBar(inst *Instance, key string) *components.ScrollBar
 	return sb
 }
 
+func (m *Manager) getScrollAuto(inst *Instance, key string) *scrollAutoState {
+	if inst.ScrollAuto == nil {
+		inst.ScrollAuto = make(map[string]*scrollAutoState)
+	}
+	st, ok := inst.ScrollAuto[key]
+	if !ok {
+		st = &scrollAutoState{pinned: true}
+		inst.ScrollAuto[key] = st
+	}
+	return st
+}
+
 func (m *Manager) getCollapsibleState(inst *Instance, key string, defaultOpen bool) *bool {
 	open, ok := inst.Collapsibles[key]
 	if !ok {
@@ -250,21 +262,37 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 
 	case "ScrollArea":
 		sb := m.getScrollBar(inst, key)
-		pad := propSpacing(p, "padding")
 		h := propFloat(p, "height")
 		autoBottom := propBool(p, "autoScrollBottom")
+		if autoBottom {
+			st := m.getScrollAuto(inst, key)
+			curY, curMaxY := sb.State.Y, sb.State.MaxY
+			maxGrew := curMaxY > st.lastMaxY+0.5
+			if !st.initialized {
+				st.pinned = true
+				sb.State.Y = math.MaxFloat32
+				st.initialized = true
+			} else if maxGrew && st.pinned && curY >= st.lastMaxY-1 && curY < curMaxY-1 {
+				sb.State.Y = math.MaxFloat32
+			} else {
+				st.pinned = curY >= curMaxY-1
+				if st.pinned && inst.Version != st.lastVersion {
+					sb.State.Y = math.MaxFloat32
+				}
+			}
+			st.lastVersion = inst.Version
+			st.lastMaxY = curMaxY
+		}
 		sc := ui.Scroll(c.Key(key)).TrackScroll(&sb.State)
 		sc.FillWidth()
 		if h > 0 {
 			sc.Height(h)
 		} else if g := propFloat(p, "grow"); g > 0 {
-			sc.Grow(g).Basis(0)
+			sc.Grow(g).Basis(0).MinHeight(0)
 		} else {
 			sc.Fill()
 		}
-		if pad > 0 {
-			sc.Padding(pad)
-		}
+		applyPaddingProps(sc, p)
 		sc.Children(func() {
 			ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
 				for i, child := range n.Children {
@@ -272,9 +300,6 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 				}
 			})
 		})
-		if autoBottom && sb.State.MaxY > 0 {
-			sb.State.Y = sb.State.MaxY
-		}
 		if reachHandler := eventID(n, "reachBottom", "ReachBottom"); reachHandler != "" {
 			if sb.State.MaxY > 0 && sb.State.Y >= sb.State.MaxY-24 {
 				lastMax := ui.Local(sc, "reach-max", func() float32 { return -1 })

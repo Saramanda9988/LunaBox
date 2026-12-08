@@ -205,6 +205,7 @@ type BackupService interface {
 	TestOneDriveConnection(config appconf.AppConfig) error
 	TestWebDAVConnection(config appconf.AppConfig) error
 	TestUmbraConnection(config appconf.AppConfig) error
+	TestCloudProviderConnection(provider string, config appconf.AppConfig) error
 	StartOneDriveAuthContext(ctx context.Context, clientID string) (string, error)
 	StartUmbraAuth(config appconf.AppConfig) error
 	CancelUmbraAuth() bool

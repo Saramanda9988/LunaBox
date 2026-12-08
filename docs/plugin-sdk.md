@@ -462,7 +462,7 @@ interface SlotDef {
 
 `game.launch.compat` 使用 `LaunchCompatSlotDef`。`id` 和 `render` 为必填项，`title` 可省略。`when` 与 `render` 均接收 `LaunchCompatSlotProps`，其中 `runner` 是当前选中的运行器 ID，`goos` 是宿主平台。
 
-### 6.2 全部 14 个插槽
+### 6.2 全部 15 个插槽
 
 | 插槽名 | 位置与用途 | 关键 props / 行为 |
 | --- | --- | --- |
@@ -480,6 +480,7 @@ interface SlotDef {
 | `downloads.header` | 下载管理页顶部扩展区 | `render()` |
 | `app.decoration` | 应用全局前景/背景装饰层 | 传入 `DecorationOptions`（同 `ctx.theme.registerDecoration`） |
 | `settings.section` | 插件详情页自定义设置区 | `title`、`icon`、`render()`（若只需表单推荐直接用 `ctx.config.define`） |
+| `settings.cloud.provider` | 设置页「云配置」中插件云存储源的自定义配置区 | `render({ providerId, localId })`；未注册时宿主自动回退渲染插件的 `ctx.config.define` 表单 |
 
 ---
 
@@ -718,7 +719,8 @@ ctx.on('launch/plan', async ({ game, plan }) => {
 - **`ctx.html.parse(html): HTMLSelection`**：提供类 jQuery / CSS 选择器链式查询（`select`、`first`、`eq`、`length`、`text`、`attr`、`html`、`map`）
 - **`ctx.shell`**：`openURL(url)`、`openPath(path)`
 - **`ctx.audio`**：`play(src, opts?: { volume?: number } | number)`、`stop(src?)`
-- **`ctx.fs`**：`readFile(path)`、`writeFile(path, content)`、`exists(path)`、`readDir(path)`、`mkdir(path)`、`remove(path)`
+- **`ctx.fs`**：`readFile(path)`、`writeFile(path, content)`、`exists(path)`、`readDir(path)`、`mkdir(path)`、`remove(path)`、`stat(path)`、`hashFile(path, algorithm?: 'sha256' | 'sha1' | 'md5')`
+- **`ctx.http`**：除 `sse` 外，还提供 `uploadFile(url, { filePath, method?, headers?, contentType?, offset?, length?, timeoutMs? })` 与 `downloadFile(url, { filePath, method?, headers?, body?, timeoutMs? })`，直接在 Go 侧流式读写本地文件（支持分片偏移与原子落盘），遵守宿主代理与统一 User-Agent
 - **`ctx.process`**（完全信任，宿主不做沙箱）：
   - `platform`：`windows` / `darwin` / `linux`
   - `exec(command, args?, opts?) → Promise<{ code, stdout, stderr, timedOut, truncated }>`：非零退出码不 reject，命令无法启动才 reject；默认超时 60 秒
@@ -760,6 +762,68 @@ export function apply(ctx: Context) {
     id: 'hitode-panel',
     when: ({ runner }) => runner === 'plugin:hitode/hitode',
     render: ({ game }) => Text({ text: `Hitode 将启动《${game.name}》` }),
+  });
+}
+```
+
+### 7.13 云存储 / 云同步源：`ctx.cloud`
+
+`ctx.cloud.registerProvider(def)` 向设置页「云配置」及宿主全部云备份 / 云同步流程（游戏库云同步、存档自动上传/恢复、数据库云备份、侧边栏同步按钮）注册自定义云存储提供商。宿主将所选提供商的全局 ID `plugin:<pluginId>/<id>` 保存在 `cloud_backup_provider`，卸载插件时自动撤销注册。
+
+- **配置界面**：若插件注册了 `settings.cloud.provider` 插槽（`id` 匹配提供商短 ID 或仅注册了一个该插槽），宿主在配置卡片中直接渲染插件 UI；否则自动回退渲染插件的 `ctx.config.define` 表单，并在底部附带宿主「测试连接」按钮。
+- **就绪状态**：`isConfigured()` 会在注册时及每次插件配置变更时于插件线程自动求值并缓存；若状态由 OAuth 等异步操作改变，可调用 `ctx.cloud.setConfigured(id, true | false)` 即时刷新。
+- **不存在错误约定**：`downloadFile` 遇到远端文件不存在时，应抛出消息中包含 `not found` 或 `404` 的 `Error`，以便宿主同步引擎区分首次同步与网络故障。
+- **大文件流式传输**：推荐配合 `ctx.http.uploadFile` / `ctx.http.downloadFile` 与 `ctx.fs.stat` / `ctx.fs.hashFile` 直接在磁盘与网络之间流式读写，避免占用 JS 堆内存。
+
+```ts
+import type { Context } from 'lunabox';
+
+export function apply(ctx: Context) {
+  ctx.config.define({
+    fields: [
+      { key: 'endpoint', type: 'string', label: '服务地址', placeholder: 'https://cloud.example.com' },
+      { key: 'token', type: 'secret', label: '访问令牌' },
+    ],
+  });
+
+  const cfg = () => ctx.config.get<{ endpoint?: string; token?: string }>();
+  const authHeaders = () => ({ Authorization: `Bearer ${cfg().token || ''}` });
+
+  ctx.cloud.registerProvider({
+    id: 'my-drive',
+    name: { 'zh-CN': '我的云盘', 'en-US': 'My Drive' },
+    isConfigured: () => Boolean(cfg().endpoint && cfg().token),
+    async testConnection() {
+      const res = await fetch(`${cfg().endpoint}/ping`, { headers: authHeaders() });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    },
+    async uploadFile(cloudPath, localPath) {
+      const res = await ctx.http.uploadFile(`${cfg().endpoint}/objects/${encodeURIComponent(cloudPath)}`, {
+        filePath: localPath,
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error(`upload failed: HTTP ${res.status} ${res.body}`);
+    },
+    async downloadFile(cloudPath, localPath) {
+      const res = await ctx.http.downloadFile(`${cfg().endpoint}/objects/${encodeURIComponent(cloudPath)}`, {
+        filePath: localPath,
+        headers: authHeaders(),
+      });
+      if (res.status === 404) throw new Error('object not found (404)');
+      if (!res.ok) throw new Error(`download failed: HTTP ${res.status} ${res.body}`);
+    },
+    async listObjects(prefix) {
+      const res = await fetch(`${cfg().endpoint}/list?prefix=${encodeURIComponent(prefix)}`, { headers: authHeaders() });
+      if (!res.ok) throw new Error(`list failed: HTTP ${res.status}`);
+      return (await res.json()) as string[];
+    },
+    async deleteObject(key) {
+      const res = await fetch(`${cfg().endpoint}/objects/${encodeURIComponent(key)}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      if (!res.ok && res.status !== 404) throw new Error(`delete failed: HTTP ${res.status}`);
+    },
   });
 }
 ```

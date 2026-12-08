@@ -27,7 +27,16 @@ const (
 
 // HasRequiredBackupUserID reports whether the selected provider has the local backup identity it requires.
 func HasRequiredBackupUserID(config *appconf.AppConfig) bool {
-	return ProviderType(config.CloudBackupProvider) == ProviderUmbra || strings.TrimSpace(config.BackupUserID) != ""
+	if config == nil {
+		return false
+	}
+	if ProviderType(config.CloudBackupProvider) == ProviderUmbra {
+		return true
+	}
+	if ext, ok := GetExternal(config.CloudBackupProvider); ok && !ext.Meta().RequiresBackupPassword {
+		return true
+	}
+	return strings.TrimSpace(config.BackupUserID) != ""
 }
 
 // NewCloudProvider 根据配置创建云存储提供商
@@ -46,6 +55,9 @@ func NewCloudProvider(ctx context.Context, config *appconf.AppConfig) (CloudStor
 	case ProviderWebDAV:
 		return newWebDAVProviderFromConfig(config)
 	default:
+		if ext, ok := GetExternal(config.CloudBackupProvider); ok {
+			return ext.StorageProvider(), nil
+		}
 		return nil, fmt.Errorf("未知的云备份提供商: %s", config.CloudBackupProvider)
 	}
 }
@@ -117,13 +129,16 @@ func TestConnection(ctx context.Context, providerType ProviderType, config *appc
 		}
 		return provider.TestConnection(ctx)
 	default:
+		if ext, ok := GetExternal(string(providerType)); ok {
+			return ext.TestConnection(ctx)
+		}
 		return fmt.Errorf("未知的云备份提供商: %s", providerType)
 	}
 }
 
 // IsConfigured 检查云备份是否已配置
 func IsConfigured(config *appconf.AppConfig) bool {
-	if !config.CloudBackupEnabled {
+	if config == nil || !config.CloudBackupEnabled {
 		return false
 	}
 	switch ProviderType(config.CloudBackupProvider) {
@@ -142,6 +157,12 @@ func IsConfigured(config *appconf.AppConfig) bool {
 			ClientID: version.UmbraOAuthClientID,
 		})
 	default:
+		if ext, ok := GetExternal(config.CloudBackupProvider); ok {
+			if ext.Meta().RequiresBackupPassword && strings.TrimSpace(config.BackupUserID) == "" {
+				return false
+			}
+			return ext.IsConfigured(config)
+		}
 		return false
 	}
 }

@@ -31,6 +31,15 @@ type InputState struct {
 	PendingEvent string
 }
 
+// scrollAutoState 记录带 autoScrollBottom 的 ScrollArea 的贴底跟踪状态，
+// 让用户在底部时随新内容自动贴底、向上滚动后立刻解除贴底而不再被强行拉回。
+type scrollAutoState struct {
+	pinned      bool
+	initialized bool
+	lastVersion uint64
+	lastMaxY    float32
+}
+
 // Instance 表示一个正在挂载的插件插槽或独立窗口实例，只在界面线程上读写。
 type Instance struct {
 	ID       string
@@ -45,6 +54,7 @@ type Instance struct {
 
 	Inputs        map[string]*InputState
 	Scrolls       map[string]*components.ScrollBar
+	ScrollAuto    map[string]*scrollAutoState
 	Collapsibles  map[string]*bool
 	Menus         map[string]*bool
 	Markdowns     map[string]*markdownState
@@ -253,6 +263,7 @@ func newInstance(id, pluginID, slotName, regID, propsKey string) *Instance {
 		PropsKey:      propsKey,
 		Inputs:        make(map[string]*InputState),
 		Scrolls:       make(map[string]*components.ScrollBar),
+		ScrollAuto:    make(map[string]*scrollAutoState),
 		Collapsibles:  make(map[string]*bool),
 		Menus:         make(map[string]*bool),
 		ImageNotified: make(map[string]string),

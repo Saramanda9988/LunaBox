@@ -210,6 +210,7 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 	a.pluginsPage.SetPluginUI(a.plugins)
 	a.detail.SetPluginUI(a.plugins)
 	a.downloads.SetPluginUI(a.plugins)
+	a.settings.SetPluginUI(a.plugins)
 	return a
 }
 

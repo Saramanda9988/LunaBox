@@ -11,6 +11,7 @@ import (
 
 	"lunabox/backend/appconf"
 	"lunabox/backend/common/vo"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/components/panel"
 	"lunabox/desktop/ui/env"
@@ -20,8 +21,8 @@ import (
 
 // State 是面板跨帧保留的状态，由设置页持有。
 type State struct {
-	testingS3, testingOneDrive, testingUmbra, testingWebDAV bool
-	authorizingOneDrive, authorizingUmbra                   bool
+	testingS3, testingOneDrive, testingUmbra, testingWebDAV, testingPlugin bool
+	authorizingOneDrive, authorizingUmbra                                  bool
 	cancellingUmbra, revokingUmbra                          bool
 
 	profile        *vo.UmbraUserProfile
@@ -79,7 +80,18 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 	s.profileEffect(p)
 
 	provider := cfg.CloudBackupProvider
+	pluginProviders := listPluginCloudProviders(p)
+	var selectedPlugin *cloudprovider.ExternalProviderMeta
+	for i := range pluginProviders {
+		if pluginProviders[i].ID == provider {
+			selectedPlugin = &pluginProviders[i]
+			break
+		}
+	}
 	requiresPassword := provider == "s3" || provider == "onedrive" || provider == "webdav"
+	if selectedPlugin != nil {
+		requiresPassword = selectedPlugin.RequiresBackupPassword
+	}
 	root.Children(func() {
 		better.SettingSwitchRow(c, t, "service-enabled", better.SettingSwitchRowProps{
 			Label:   locales.SettingsCloudBackupServiceEnableLabel(),
@@ -94,14 +106,26 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 			if value == "" {
 				value = "s3"
 			}
+			opts := make([]better.SelectOption, 0, 4+len(pluginProviders)+1)
+			opts = append(opts,
+				better.SelectOption{Value: "s3", Label: locales.SettingsCloudBackupProviderS3()},
+				better.SelectOption{Value: "onedrive", Label: "OneDrive"}, // i18n:keep：品牌名，原版写死
+				better.SelectOption{Value: "webdav", Label: "WebDAV"},     // i18n:keep：协议名，原版写死
+				better.SelectOption{Value: "umbra", Label: locales.SettingsCloudBackupProviderUmbra()},
+			)
+			for _, ep := range pluginProviders {
+				label := ep.Name
+				if label == "" {
+					label = ep.ID
+				}
+				opts = append(opts, better.SelectOption{Value: ep.ID, Label: label})
+			}
+			if strings.HasPrefix(provider, "plugin:") && selectedPlugin == nil {
+				opts = append(opts, better.SelectOption{Value: provider, Label: provider})
+			}
 			better.Select(c, t, "select", better.SelectProps{
-				Value: value,
-				Options: []better.SelectOption{
-					{Value: "s3", Label: locales.SettingsCloudBackupProviderS3()},
-					{Value: "onedrive", Label: "OneDrive"}, // i18n:keep：品牌名，原版写死
-					{Value: "webdav", Label: "WebDAV"},     // i18n:keep：协议名，原版写死
-					{Value: "umbra", Label: locales.SettingsCloudBackupProviderUmbra()},
-				},
+				Value:    value,
+				Options:  opts,
 				OnChange: func(v string) { changeProvider(p, v) },
 			})
 		})
@@ -117,6 +141,10 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 			s.oneDriveCard(c, t, p)
 		case "umbra":
 			s.umbraCard(c, t, p)
+		default:
+			if strings.HasPrefix(provider, "plugin:") {
+				s.pluginCard(c, t, p, provider, selectedPlugin)
+			}
 		}
 	})
 	if requiresPassword {
@@ -339,6 +367,13 @@ func (s *State) umbraLogout(p panel.Settings) {
 		s.clearProfile()
 		s.toast(env.Success(locales.SettingsCloudBackupToastUmbraLogoutSuccess()))
 	})
+}
+
+func listPluginCloudProviders(p panel.Settings) []cloudprovider.ExternalProviderMeta {
+	if p.Env == nil || p.Env.Svc == nil || p.Env.Svc.Plugin == nil {
+		return nil
+	}
+	return p.Env.Svc.Plugin.CloudProviders()
 }
 
 // prefix 同 substring(0, n)。用户 ID 是十六进制，按字节截取即可。

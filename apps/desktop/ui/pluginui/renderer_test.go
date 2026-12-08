@@ -554,4 +554,77 @@ func TestPluginScrollAreaHoverOnlyOverlay(t *testing.T) {
 	}
 }
 
+func TestPluginScrollAreaAutoScrollBottomAllowsUserScroll(t *testing.T) {
+	e := &env.Env{MainWidth: 300}
+	mgr := New(e, HostCallbacks{})
+
+	tall := &plugin.UINode{
+		Type:  "Box",
+		Key:   "tall",
+		Props: map[string]any{"width": "full", "height": 400.0},
+	}
+	inst := newInstance("inst-chat", "example-ai-agent", plugin.SlotSidebarPage, "ai-agent", "/plugin/example-ai-agent/ai-agent")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type:     "ScrollArea",
+		Key:      "chat-1",
+		Props:    map[string]any{"height": 100.0, "autoScrollBottom": true},
+		Children: []*plugin.UINode{tall},
+	}
+
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(200, 100).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 200, 100)
+	tt.Frame()
+	tt.Frame()
+
+	sb := inst.Scrolls["chat-1"]
+	if sb == nil {
+		t.Fatalf("scroll state not created")
+	}
+	if sb.State.MaxY != 300 || sb.State.Y != 300 {
+		t.Fatalf("initial autoScrollBottom: got Y=%v MaxY=%v, want 300/300", sb.State.Y, sb.State.MaxY)
+	}
+
+	// 1. 鼠标滚轮向上滚动（带平滑动画）：不能被每帧强行拉回底部，应能顺畅上滚。
+	tt.Move(100, 50)
+	tt.Wheel(100, 50, 0, -120)
+	tt.Advance(250 * time.Millisecond)
+	tt.Frame()
+	if sb.State.Y >= sb.State.MaxY-50 {
+		t.Fatalf("wheel up from bottom was blocked: got Y=%v MaxY=%v", sb.State.Y, sb.State.MaxY)
+	}
+	scrolledY := sb.State.Y
+
+	// 2. 用户已向上翻看历史时，即使收到流式更新导致内容变高，也应停留在用户阅读位置。
+	tall.Props["height"] = 520.0
+	inst.Version++
+	tt.Frame()
+	tt.Frame()
+	if sb.State.MaxY != 420 {
+		t.Fatalf("expected MaxY to grow to 420, got %v", sb.State.MaxY)
+	}
+	if sb.State.Y != scrolledY {
+		t.Fatalf("unpinned scroll jumped on streaming update: got Y=%v, want %v", sb.State.Y, scrolledY)
+	}
+
+	// 3. 用户滚回底部后，再次收到流式更新应恢复自动贴底。
+	tt.Scroll(100, 50, 0, 500)
+	tt.Frame()
+	if sb.State.Y != sb.State.MaxY {
+		t.Fatalf("expected scroll back to bottom: got Y=%v MaxY=%v", sb.State.Y, sb.State.MaxY)
+	}
+	tall.Props["height"] = 640.0
+	inst.Version++
+	tt.Frame()
+	tt.Frame()
+	if sb.State.MaxY != 540 || sb.State.Y != 540 {
+		t.Fatalf("re-pinned autoScrollBottom failed: got Y=%v MaxY=%v, want 540/540", sb.State.Y, sb.State.MaxY)
+	}
+}
+
+
 

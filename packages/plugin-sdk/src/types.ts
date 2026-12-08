@@ -1104,7 +1104,112 @@ export type SlotName =
   | 'game.actions'
   | 'downloads.header'
   | 'app.decoration'
-  | 'settings.section';
+  | 'settings.section'
+  | 'settings.cloud.provider';
+
+export interface CloudProviderSlotProps {
+  /** 完整的云存储提供商 ID，如 "plugin:<pluginId>/<id>" */
+  providerId: string;
+  /** 注册时的短 ID */
+  localId: string;
+}
+
+export interface CloudProviderSlotDef {
+  /** 与 CloudProviderDef.id 对应的短 ID（或完整 ID） */
+  id: string;
+  title?: string;
+  render(props: CloudProviderSlotProps): VNode;
+}
+
+export interface CloudBatchUploadItem {
+  cloudPath: string;
+  localPath: string;
+}
+
+export interface CloudProviderDef {
+  /** 提供商短 ID（不含空格与 '/'），最终注册为 "plugin:<pluginId>/<id>" */
+  id: string;
+  /** 设置页下拉框与卡片标题显示的本地化名称 */
+  name: LocalizedString;
+  /** 可选说明文案（显示在配置卡片顶部） */
+  description?: LocalizedString;
+  /** 是否需要宿主“备份密码（BackupUserID）”，默认 true；自带账号隔离（类似 Umbra）时可设为 false */
+  requiresBackupPassword?: boolean;
+  /** 可选远端路径前缀（如 "lunabox"），在默认 getCloudPath 规则下拼接到路径前 */
+  pathPrefix?: string;
+  /** 初始是否已配置就绪（未传且未提供 isConfigured 时默认 true） */
+  configured?: boolean;
+  /** 可选同步判定函数：注册时及插件配置变更时在插件线程求值并缓存 */
+  isConfigured?: () => boolean;
+  /** 可选同步并发上限（1–16，未传时默认 3） */
+  concurrency?: number;
+  /** 单次云操作超时（毫秒，默认上传/下载 120000、控制操作 30000，上限 600000） */
+  timeout?: number;
+  /** 将 (userID, subPath) 映射为远端对象路径；省略时默认 "v1/{userID}/{subPath}"（无需密码时为 "{subPath}"） */
+  getCloudPath?: (userID: string, subPath: string) => string;
+  /** 上传本地文件到远端路径 */
+  uploadFile: (cloudPath: string, localPath: string) => Promise<void> | void;
+  /** 下载远端文件到本地路径；远端对象不存在时抛出包含 "not found" 或 "404" 的 Error */
+  downloadFile: (cloudPath: string, localPath: string) => Promise<void> | void;
+  /** 列出 prefix 下的远端对象路径列表 */
+  listObjects: (prefix: string) => Promise<string[]> | string[];
+  /** 删除远端对象 */
+  deleteObject: (key: string) => Promise<void> | void;
+  /** 测试云端连接（在设置页点击“测试连接”时调用） */
+  testConnection: () => Promise<void> | void;
+  /** 可选：确保远端目录存在（对象存储可省略） */
+  ensureDir?: (path: string) => Promise<void> | void;
+  /** 可选：批量上传多个文件（减少控制面请求） */
+  uploadFiles?: (items: CloudBatchUploadItem[]) => Promise<void> | void;
+}
+
+export interface HttpUploadFileOptions {
+  /** 本地文件路径 */
+  filePath: string;
+  /** HTTP 方法，默认 "PUT" */
+  method?: string;
+  headers?: Record<string, string>;
+  contentType?: string;
+  /** 可选分片上传起始字节偏移 */
+  offset?: number;
+  /** 可选分片上传字节长度（默认读到文件末尾） */
+  length?: number;
+  /** 超时毫秒数（默认 120000，上限 600000） */
+  timeoutMs?: number;
+}
+
+export interface HttpUploadFileResponse {
+  status: number;
+  ok: boolean;
+  headers: Record<string, string>;
+  body: string;
+}
+
+export interface HttpDownloadFileOptions {
+  /** 保存到的本地文件路径（自动建父目录并原子替换） */
+  filePath: string;
+  /** HTTP 方法，默认 "GET" */
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  /** 超时毫秒数（默认 120000，上限 600000） */
+  timeoutMs?: number;
+}
+
+export interface HttpDownloadFileResponse {
+  status: number;
+  ok: boolean;
+  headers: Record<string, string>;
+  bytesWritten: number;
+  /** 仅非 2xx 时携带最多 8 KiB 错误响应文本 */
+  body: string;
+}
+
+export interface FileStatResult {
+  size: number;
+  is_dir: boolean;
+  mod_time: string;
+}
 
 export interface LaunchCompatSlotProps {
   gameId: string;
@@ -1305,6 +1410,12 @@ export interface Context {
     /** 注册兼容层运行器（macOS / Linux，与内置 Wine / CrossOver / Proton 平级），卸载时自动撤销 */
     register(def: LaunchRunnerDefinition): Disposer;
   };
+  cloud: {
+    /** 注册云存储 / 云同步提供商（接入设置页“云配置”与宿主自动云同步/云备份），卸载时自动撤销 */
+    registerProvider(def: CloudProviderDef): Disposer;
+    /** 更新已注册云存储提供商的就绪状态（如 OAuth 登录或登出后调用） */
+    setConfigured(id: string, configured: boolean): void;
+  };
   categories: {
     list(): Promise<Category[]>;
     get(id: string): Promise<Category>;
@@ -1360,6 +1471,10 @@ export interface Context {
     stream(req: AIStreamRequest, handlers: AIStreamHandlers): Disposer;
   };
   http: {
+    /** 从本地磁盘流式上传文件（或指定字节区间分片）到 HTTP 端点，遵守宿主代理与统一 User-Agent */
+    uploadFile(url: string, opts: HttpUploadFileOptions): Promise<HttpUploadFileResponse>;
+    /** 从 HTTP 端点流式下载响应体并原子写入本地文件，遵守宿主代理与统一 User-Agent */
+    downloadFile(url: string, opts: HttpDownloadFileOptions): Promise<HttpDownloadFileResponse>;
     sse(
       url: string,
       init: { method?: string; headers?: Record<string, string>; body?: string },
@@ -1372,7 +1487,8 @@ export interface Context {
   on<K extends keyof EventMap>(event: K, listener: EventMap[K], opts?: { prepend?: boolean; timeout?: number }): Disposer;
   ui: {
     slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer;
-    slot(name: Exclude<SlotName, 'game.launch.compat'>, def: SlotDef | DecorationOptions): Disposer;
+    slot(name: 'settings.cloud.provider', def: CloudProviderSlotDef): Disposer;
+    slot(name: Exclude<SlotName, 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer;
     toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void;
     navigate(path: string, params?: Record<string, unknown>): void;
     openDrawer(id: string, props?: Record<string, unknown>): void;
@@ -1400,6 +1516,9 @@ export interface Context {
     readDir(path: string): Promise<Array<{ name: string; is_dir: boolean }>>;
     mkdir(path: string): Promise<void>;
     remove(path: string): Promise<void>;
+    stat(path: string): Promise<FileStatResult>;
+    /** 流式计算本地文件的十六进制摘要，algorithm 支持 'sha256'（默认）| 'sha1' | 'md5' */
+    hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>;
   };
   /**
    * 执行本机命令（插件完全信任，与主程序同权限；宿主不做沙箱）。

@@ -10,11 +10,14 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/appconf"
+	"lunabox/backend/plugin"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/components/panel"
 	"lunabox/desktop/ui/components/panel/backup"
 	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/pluginui"
 	"lunabox/desktop/ui/theme"
 )
 
@@ -595,4 +598,77 @@ func dangerTextButton(c *ui.Context, t *theme.Theme, key, label string, disabled
 		components.Text(c, label, theme.TextSM, theme.WeightNormal, t.Pick(theme.Error600, theme.Error400)).NoWrap()
 	})
 	return btn
+}
+
+// pluginCard 渲染插件注册的云存储提供商配置卡片：
+// 优先挂载插件声明的 settings.cloud.provider 插槽，未声明时回退渲染插件的 ctx.config.define 表单，并附带连接测试按钮。
+func (s *State) pluginCard(c *ui.Context, t *theme.Theme, p panel.Settings, providerID string, meta *cloudprovider.ExternalProviderMeta) {
+	if meta == nil {
+		card(c, t, "plugin-cloud-missing", providerID, func() {
+			warningHint(c, t, locales.NativePluginsCloudProviderUnavailable(providerID))
+		})
+		return
+	}
+	title := meta.Name
+	if title == "" {
+		title = meta.ID
+	}
+	card(c, t, "plugin-cloud-"+meta.ID, title, func() {
+		if meta.Description != "" {
+			components.Text(c, meta.Description, theme.TextXS, theme.WeightNormal, hintColor(t))
+		}
+		renderedSlot := false
+		if p.Env != nil && p.Env.Svc != nil && p.Env.Svc.Plugin != nil {
+			svc := p.Env.Svc.Plugin
+			if p.Plugins != nil {
+				if slot, ok := matchCloudProviderSlot(svc.Slots(plugin.SlotSettingsCloudProvider), *meta); ok {
+					p.Plugins.RenderSlot(c, t, plugin.SlotSettingsCloudProvider, slot.PluginID, slot.ID, meta.ID, map[string]any{
+						"providerId": meta.ID,
+						"localId":    meta.LocalID,
+					})
+					renderedSlot = true
+				}
+			}
+			if !renderedSlot {
+				for _, sec := range svc.Slots(plugin.SlotSettingsSection) {
+					if sec.PluginID == meta.PluginID && sec.ConfigSchema != nil {
+						pluginui.RenderConfigSchemaForm(c, t, p.Env, meta.PluginID, sec.ConfigSchema)
+						break
+					}
+				}
+			}
+		}
+		testButton(c, t, s.testingPlugin, func() {
+			id, name := meta.ID, title
+			s.testConnection(
+				p,
+				&s.testingPlugin,
+				func(cfg appconf.AppConfig) error { return p.Env.Svc.Backup.TestCloudProviderConnection(id, cfg) },
+				func() string { return locales.NativePluginsCloudTestSuccess(name) },
+				func(errMsg string) string { return locales.NativePluginsCloudTestFailed(name, errMsg) },
+			)
+		})
+	})
+}
+
+func matchCloudProviderSlot(slots []plugin.SlotRegistration, meta cloudprovider.ExternalProviderMeta) (plugin.SlotRegistration, bool) {
+	var fallback *plugin.SlotRegistration
+	pluginCount := 0
+	for i := range slots {
+		sl := &slots[i]
+		if sl.PluginID != meta.PluginID || !sl.HasRender {
+			continue
+		}
+		pluginCount++
+		if sl.ID == meta.LocalID || sl.ID == meta.ID {
+			return *sl, true
+		}
+		if fallback == nil {
+			fallback = sl
+		}
+	}
+	if pluginCount == 1 && fallback != nil {
+		return *fallback, true
+	}
+	return plugin.SlotRegistration{}, false
 }

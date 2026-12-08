@@ -769,6 +769,7 @@ func (p *Plugin) buildContextObject(rt *moejs.Runtime) (moejs.Value, error) {
 		"categories": p.buildCategoriesAPI(),
 		"metadata":   p.buildMetadataAPI(),
 		"launchers":  p.buildLaunchersAPI(),
+		"cloud":      p.buildCloudAPI(),
 		"downloads":  p.buildDownloadsAPI(),
 		"import":     p.buildImportAPI(),
 		"theme":      p.buildThemeAPI(),

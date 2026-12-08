@@ -537,3 +537,52 @@ func TestLeaveCancelsUmbraAuth(t *testing.T) {
 	h.expect(t, locales.SettingsCloudBackupAuthUmbraBtn())
 	h.expectNot(t, locales.SettingsCloudBackupCancelAuth())
 }
+
+func TestPluginCloudProviderUIAndTestConnection(t *testing.T) {
+	h := newHarness(t, func(cfg *appconf.AppConfig) { cfg.CloudBackupProvider = "s3" })
+
+	dir := t.TempDir()
+	manifest := `{"id":"test-cloud","version":"1.0.0","apiVersion":1,"main":"main.js","name":{"zh-CN":"Test Cloud","en-US":"Test Cloud"}}`
+	script := `export function apply(ctx) {
+		ctx.config.define({
+			fields: [{ key: 'endpoint', type: 'string', label: 'API 地址', default: 'https://cloud.test' }],
+		});
+		const noop = () => {};
+		ctx.cloud.registerProvider({
+			id: 'drive',
+			name: '自定义云盘',
+			description: '来自测试插件的云同步源',
+			requiresBackupPassword: false,
+			configured: true,
+			uploadFile: noop,
+			downloadFile: noop,
+			listObjects: () => [],
+			deleteObject: noop,
+			testConnection: noop,
+		});
+	}`
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.js"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.Plugin.AddDevPath(dir); err != nil {
+		t.Fatalf("AddDevPath: %v", err)
+	}
+	t.Cleanup(func() { _ = h.svc.Plugin.Disable("test-cloud") })
+	h.frames(2)
+
+	h.selectProvider(t, locales.SettingsCloudBackupProviderS3(), "自定义云盘")
+	if h.cfg.CloudBackupProvider != "plugin:test-cloud/drive" {
+		t.Fatalf("provider = %q, want plugin:test-cloud/drive", h.cfg.CloudBackupProvider)
+	}
+	if !ProviderConfigured(&h.cfg) {
+		t.Fatal("expected plugin provider to be configured")
+	}
+	h.expect(t, "自定义云盘", "来自测试插件的云同步源", "API 地址", locales.SettingsCloudBackupTestConnection())
+	h.expectNot(t, locales.SettingsCloudBackupBackupPasswordLabel())
+
+	h.click(t, locales.SettingsCloudBackupTestConnection())
+	h.expectToast(t, locales.NativePluginsCloudTestSuccess("自定义云盘"))
+}

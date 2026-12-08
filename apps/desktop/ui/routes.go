@@ -23,6 +23,7 @@ func (a *App) routes(c *ui.Context) ui.Element {
 			a.plugins.UnmountBySlot(plugin.SlotSidebarPage)
 			a.plugins.UnmountBySlot(plugin.SlotDownloadsHeader)
 			a.plugins.UnmountBySlot(plugin.SlotSettingsSection)
+			a.plugins.UnmountBySlot(plugin.SlotSettingsCloudProvider)
 		}
 	}
 	a.location = loc
@@ -119,14 +120,12 @@ func (a *App) pluginPage(c *ui.Context, pluginID, regID, rawPath string) {
 		a.notFoundPage(c, locales.NativeNotFoundPage(rawPath))
 		return
 	}
-	// 插件侧边栏整页自己管理内部滚动区，顶部固定在窗口最上方：隐藏顶栏时声明 FullBleedTop 关闭顶部渐隐，
-	// 并留出 32px 顶部边距（避开 28px 拖动区），防止遮挡顶部按钮与标题。
-	topPad := float32(24)
+	// 插件侧边栏整页全宽贴边铺满主内容区（不加外层 padding，避免把页面内部滚动条挤离窗口右边缘）；
+	// 隐藏顶栏时声明 FullBleedTop 关闭顶部渐隐，并通过 safeTop 把顶部避让高度传给插件自行处理。
 	if t.TopbarHidden {
 		a.env.FullBleedTop = true
-		topPad = 32
 	}
-	ui.Column(c.Key("plugin-page-"+pluginID+"-"+regID)).Fill().Padding(topPad, 24, 24, 24).Children(func() {
+	ui.Column(c.Key("plugin-page-"+pluginID+"-"+regID)).Fill().Children(func() {
 		a.plugins.RenderSlot(c, t, plugin.SlotSidebarPage, pluginID, regID, rawPath, map[string]any{
 			"params":  map[string]string{"pluginId": pluginID, "id": regID},
 			"path":    rawPath,
