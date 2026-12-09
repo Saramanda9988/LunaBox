@@ -42,10 +42,9 @@ func steamCommand(args []string) (int, bool) {
 			if len(args) == 4 {
 				options = args[3]
 			}
-			line := steamutils.ShortcutLaunchOptions(args[2], options)
-			if line == options {
-				err = errors.New("请先启用 SteamOS 集成")
-			} else {
+			var line string
+			line, err = steamutils.TimingLaunchOptions(args[2], options)
+			if err == nil {
 				fmt.Println(line)
 			}
 		default:

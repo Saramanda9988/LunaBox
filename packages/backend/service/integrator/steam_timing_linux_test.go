@@ -153,3 +153,27 @@ func TestSteamTimingRejectsDamagedConfigAndBuildsMissingBlocks(t *testing.T) {
 		t.Fatalf("mismatched wrapper: %+v, %v", r, err)
 	}
 }
+
+func TestRepeatTimingRecognizesExistingWrapper(t *testing.T) {
+	const cli = "/home/deck/.local/share/lunabox-steamos/lunacli"
+	var targets []timingTarget
+	var config strings.Builder
+	config.WriteString(`"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" {`)
+	for i := range 79 {
+		id := fmt.Sprintf("dc65d11b-1eab-4702-ad32-%012x", 0x122087e2f638+int64(i))
+		appID := fmt.Sprint(1604380 + i)
+		targets = append(targets, timingTarget{game: models.Game{ID: id}, appID: appID})
+		options := []string{
+			"'" + cli + "' wrap --game '" + id + "' -- %command%",
+			`MANGOHUD=1 "` + cli + `" wrap --game ` + id + ` -- %command% -fullscreen`,
+			cli + "\twrap   --game \"" + id + "\"  --  %command%",
+		}
+		fmt.Fprintf(&config, ` "%s" { "LaunchOptions" "%s" }`, appID, escapeSteamVDFString(options[i%len(options)]))
+	}
+	config.WriteString(" } } } } }")
+	var report SteamTimingResult
+	got, changed, err := editNativeTiming(config.String(), cli, targets, &report)
+	if err != nil || got != config.String() || len(changed) != 0 || report.Skipped != len(targets) || len(report.Failures) != 0 {
+		t.Fatalf("repeat batch: changed=%d report=%+v error=%v", len(changed), report, err)
+	}
+}

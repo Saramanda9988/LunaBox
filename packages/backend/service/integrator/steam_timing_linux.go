@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/natefinch/atomic"
 	"lunabox/backend/common/enums"
@@ -27,13 +26,13 @@ func (r *SteamTimingResult) fail(g models.Game, reason string) {
 }
 
 func (t timingTarget) options(cli, old string, result *SteamTimingResult) (string, bool) {
-	next := steamutils.WrapOptions(cli, t.game.ID, old)
-	if next == old {
-		result.Skipped++
+	next, err := steamutils.EnsureWrapOptions(cli, t.game.ID, old)
+	if err != nil {
+		result.fail(t.game, err.Error())
 		return old, false
 	}
-	if strings.Contains(old, " wrap --game ") {
-		result.fail(t.game, "LaunchOptions already contains another game wrapper")
+	if next == old {
+		result.Skipped++
 		return old, false
 	}
 	return next, true

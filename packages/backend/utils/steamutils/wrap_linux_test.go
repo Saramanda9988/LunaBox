@@ -1,7 +1,9 @@
 package steamutils
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,5 +22,33 @@ func TestWrapOptionsPreserveSteamSubstitution(t *testing.T) {
 		if err != nil || string(out) != "<wrap><--game><id with space><--></Proton Path/proton><run></Game A.exe><--user><c d>" {
 			t.Fatalf("%q: %s (%v)", options, out, err)
 		}
+	}
+}
+
+func TestWrapOptionsChecksExecutableAndGameID(t *testing.T) {
+	dir := t.TempDir()
+	cli := filepath.Join(dir, "lunacli")
+	alias := filepath.Join(dir, "linked-lunacli")
+	if err := os.WriteFile(cli, nil, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(cli, alias); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	for _, exe := range []string{alias, "lunacli"} {
+		old := exe + ` wrap --game "game id" -- %command% --other 'user options'`
+		if got, err := EnsureWrapOptions(cli, "game id", old); err != nil || got != old {
+			t.Fatalf("same executable: %q, %v", got, err)
+		}
+	}
+	for _, old := range []string{`'/another/lunacli' wrap --game 'game id' -- %command%`, cli + ` wrap --game 'different id' -- %command%`, cli + ` wrap --game 'game id' %command%`, `sh -c 'lunacli wrap --game other -- %command%'`} {
+		if got, err := EnsureWrapOptions(cli, "game id", old); err == nil || got != old {
+			t.Fatalf("should preserve and report conflict: %q, %v", got, err)
+		}
+	}
+	old := `env LABEL='sample wrap --game text' %command% --flag`
+	if got, err := EnsureWrapOptions(cli, "game id", old); err != nil || got != strings.Replace(old, "%command%", "'"+cli+"' wrap --game 'game id' -- %command%", 1) {
+		t.Fatalf("quoted user argument mistaken for wrapper: %q, %v", got, err)
 	}
 }
