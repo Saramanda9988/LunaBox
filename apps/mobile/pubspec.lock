@@ -317,6 +317,22 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  forui:
+    dependency: "direct main"
+    description:
+      name: forui
+      sha256: b9652d6bc56109bc3210dc94606b8ec7e3a8513bf583d23a452c02eb17fa8bb5
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.28.1"
+  forui_lucide:
+    dependency: transitive
+    description:
+      name: forui_lucide
+      sha256: c7876b1007161b4a6f5d8d830bfdd3f1a0e6f4ccd810a472a936a6caa9102ffb
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.28.0"
   glob:
     dependency: transitive
     description:
@@ -842,6 +858,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  sugar:
+    dependency: transitive
+    description:
+      name: sugar
+      sha256: a0a97f1d3552a3ef4cbec7c6e62c7b52c151cd5c11e984e8311700a918f73dc5
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.0.0"
   term_glyph:
     dependency: transitive
     description:
@@ -869,11 +893,9 @@ packages:
   umeshu:
     dependency: "direct main"
     description:
-      path: "bindings/flutter/umeshu"
-      ref: "v0.1.0-beta.2"
-      resolved-ref: "2f4dee3385bba03fd66f21eff7e207e642e5d61e"
-      url: "https://github.com/Saramanda9988/umeshu.git"
-    source: git
+      path: "../../../bindings/flutter/umeshu"
+      relative: true
+    source: path
     version: "0.1.0"
   uuid:
     dependency: "direct main"
@@ -973,4 +995,4 @@ packages:
     version: "2.2.4"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: ">=3.50.1"
+  flutter: ">=3.50.0"

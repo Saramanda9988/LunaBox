@@ -27,6 +27,7 @@ dependencies:
       url: https://github.com/Saramanda9988/umeshu.git
       ref: v0.1.0-beta.2
       path: bindings/flutter/umeshu
+  forui: ^0.28.1
 
 dev_dependencies:
   flutter_test:

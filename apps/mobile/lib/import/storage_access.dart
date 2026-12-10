@@ -11,24 +11,15 @@ Future<bool> ensureStorageAccess(BuildContext context) async {
   if (!context.mounted) {
     return false;
   }
-  final proceed = await showDialog<bool>(
+  final t = context.strings;
+  final proceed = await showConfirmDialog(
     context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(dialog.strings.permission),
-      content: Text(dialog.strings.permissionWhy),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog, false),
-          child: Text(dialog.strings.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialog, true),
-          child: Text(dialog.strings.allow),
-        ),
-      ],
-    ),
+    title: t.permission,
+    body: t.permissionWhy,
+    cancelLabel: t.cancel,
+    confirmLabel: t.allow,
   );
-  if (proceed != true) {
+  if (!proceed) {
     return false;
   }
   final permission = await Permission.manageExternalStorage.request();

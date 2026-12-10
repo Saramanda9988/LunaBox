@@ -18,6 +18,7 @@ const _kinds = [
   'turnip',
   'midi-soundfont',
 ];
+
 final _permissionProvider = FutureProvider.autoDispose(
   (ref) => Permission.manageExternalStorage.isGranted,
 );
@@ -32,6 +33,7 @@ class _SettingsState extends ConsumerState<SettingsPage>
     with WidgetsBindingObserver {
   String kind = _kinds.first;
   bool installing = false;
+
   @override
   void initState() {
     super.initState();
@@ -61,7 +63,7 @@ class _SettingsState extends ConsumerState<SettingsPage>
       final file = selected.files.single;
       final path = file.path;
       if (path == null) {
-        throw FileSystemException('The selected file has no local copy.');
+        throw const FileSystemException('The selected file has no local copy.');
       }
       final runtime = ref.read(runtimeProvider);
       if (file.name.toLowerCase().endsWith('.zip')) {
@@ -91,12 +93,13 @@ class _SettingsState extends ConsumerState<SettingsPage>
     final backendInfo = available.asData?.value == true
         ? ref.watch(backendProvider)
         : null;
-    return Scaffold(
-      appBar: AppBar(title: Text(t.settings)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+
+    return FScaffold(
+      childPad: false,
+      header: FHeader(title: Text(t.settings)),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
         children: [
-          Text(t.runtime, style: Theme.of(context).textTheme.titleLarge),
           AsyncBody(
             available,
             (supported) => supported
@@ -106,7 +109,9 @@ class _SettingsState extends ConsumerState<SettingsPage>
                       if (backendInfo != null)
                         AsyncBody(
                           backendInfo,
-                          (backend) => Column(
+                          (backend) => FTileGroup(
+                            physics: const NeverScrollableScrollPhysics(),
+                            label: Text(t.runtime),
                             children: [
                               for (final (arch, ready, missing) in [
                                 (
@@ -120,94 +125,136 @@ class _SettingsState extends ConsumerState<SettingsPage>
                                   backend.missingForX64,
                                 ),
                               ])
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(arch),
-                                  leading: Icon(
+                                FTile(
+                                  prefix: Icon(
                                     ready
-                                        ? Icons.check_circle_outline
-                                        : Icons.extension_outlined,
+                                        ? FLucideIcons.circleCheck
+                                        : FLucideIcons.circleAlert,
                                   ),
+                                  title: Text(arch),
                                   subtitle: Text(
                                     ready
                                         ? t.ready
                                         : '${t.missing} · ${missing.join(', ')}',
                                   ),
+                                  suffix: FBadge(
+                                    variant: ready ? .secondary : .outline,
+                                    child: Text(ready ? t.ready : t.missing),
+                                  ),
                                 ),
                             ],
                           ),
                         ),
-                      DropdownButtonFormField<String>(
-                        initialValue: kind,
-                        decoration: InputDecoration(labelText: t.component),
-                        items: [
-                          for (final k in _kinds)
-                            DropdownMenuItem(value: k, child: Text(k)),
-                        ],
-                        onChanged: installing
-                            ? null
-                            : (value) => setState(() => kind = value!),
+                      const SizedBox(height: 12),
+                      FCard(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FSelect<String>(
+                                label: Text(t.component),
+                                enabled: !installing,
+                                control: .lifted(
+                                  value: kind,
+                                  onChange: (value) {
+                                    if (value != null) {
+                                      setState(() => kind = value);
+                                    }
+                                  },
+                                ),
+                                items: {for (final k in _kinds) k: k},
+                              ),
+                              const SizedBox(height: 12),
+                              FButton(
+                                variant: .outline,
+                                prefix: const Icon(FLucideIcons.download),
+                                onPress: installing ? null : _install,
+                                child: Text(t.install),
+                              ),
+                              if (installing) ...[
+                                const SizedBox(height: 12),
+                                const FProgress(),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.file_open_outlined),
-                        label: Text(t.install),
-                        onPressed: installing ? null : _install,
-                      ),
-                      if (installing) const LinearProgressIndicator(),
                     ],
                   )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(t.unavailable),
+                : FTileGroup(
+                    physics: const NeverScrollableScrollPhysics(),
+                    label: Text(t.runtime),
+                    children: [
+                      FTile(
+                        prefix: const Icon(FLucideIcons.cpu),
+                        title: Text(t.unavailable),
+                      ),
+                    ],
                   ),
           ),
-          const Divider(),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(t.permission),
-            subtitle: Platform.isAndroid
-                ? AsyncBody(
-                    ref.watch(_permissionProvider),
-                    (ok) => Text(ok ? t.granted : t.restricted),
-                  )
-                : Text(t.systemManaged),
-            onTap: Platform.isAndroid
-                ? () async {
-                    await ensureStorageAccess(context);
-                    if (mounted) {
-                      ref.invalidate(_permissionProvider);
-                    }
-                  }
-                : null,
+          const SizedBox(height: 20),
+          FTileGroup(
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              FTile(
+                prefix: const Icon(FLucideIcons.hardDrive),
+                title: Text(t.permission),
+                subtitle: Platform.isAndroid
+                    ? AsyncBody(
+                        ref.watch(_permissionProvider),
+                        (ok) => Text(ok ? t.granted : t.restricted),
+                      )
+                    : Text(t.systemManaged),
+                suffix: Platform.isAndroid
+                    ? const Icon(FLucideIcons.chevronRight)
+                    : null,
+                onPress: Platform.isAndroid
+                    ? () async {
+                        await ensureStorageAccess(context);
+                        if (mounted) {
+                          ref.invalidate(_permissionProvider);
+                        }
+                      }
+                    : null,
+              ),
+              FTile(
+                prefix: const Icon(FLucideIcons.eyeOff),
+                title: Text(t.showNsfw),
+                suffix: AsyncBody(
+                  ref.watch(adultCoversProvider),
+                  (enabled) => FSwitch(
+                    value: enabled,
+                    onChange: (value) async {
+                      try {
+                        await setAdultCovers(value);
+                        if (mounted) {
+                          ref.invalidate(adultCoversProvider);
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          notify(context, e);
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
-          AsyncBody(
-            ref.watch(adultCoversProvider),
-            (enabled) => SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.showNsfw),
-              value: enabled,
-              onChanged: (value) async {
-                try {
-                  await setAdultCovers(value);
-                  if (mounted) {
-                    ref.invalidate(adultCoversProvider);
-                  }
-                } catch (e) {
-                  if (context.mounted) {
-                    notify(context, e);
-                  }
-                }
-              },
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(t.about),
-            subtitle: AsyncBody(
-              ref.watch(versionProvider),
-              (version) => Text('LunaBox $version'),
-            ),
+          const SizedBox(height: 20),
+          FTileGroup(
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              FTile(
+                prefix: const Icon(FLucideIcons.info),
+                title: Text(t.about),
+                subtitle: AsyncBody(
+                  ref.watch(versionProvider),
+                  (version) => Text('LunaBox $version'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../app/providers.dart';
@@ -16,6 +17,7 @@ class DetailPage extends ConsumerStatefulWidget {
 
 class _DetailState extends ConsumerState<DetailPage> {
   bool running = false;
+
   Future<void> _launch(Game game) async {
     setState(() => running = true);
     try {
@@ -44,24 +46,47 @@ class _DetailState extends ConsumerState<DetailPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
     final available = ref.watch(availableProvider);
     final time = ref.watch(timeProvider(widget.id));
     final recent = ref.watch(recentProvider(widget.id));
-    return Scaffold(
-      appBar: AppBar(title: Text(t.detail)),
-      body: AsyncBody(ref.watch(gameProvider(widget.id)), (game) {
+
+    return FScaffold(
+      childPad: false,
+      header: FHeader.nested(
+        title: Text(t.detail),
+        prefixes: [FHeaderAction.back(onPress: () => context.pop())],
+      ),
+      child: AsyncBody(ref.watch(gameProvider(widget.id)), (game) {
         if (game == null) {
-          return Center(child: Text(t.missingGame));
+          return Center(
+            child: Text(
+              t.missingGame,
+              style: typo.body.sm.copyWith(color: colors.mutedForeground),
+            ),
+          );
         }
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(width: 112, height: 158, child: Cover(game)),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.card,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(11),
+                    child: SizedBox(
+                      width: 112,
+                      height: 158,
+                      child: Cover(game),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -70,79 +95,141 @@ class _DetailState extends ConsumerState<DetailPage> {
                     children: [
                       Text(
                         game.name,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      if (game.company.isNotEmpty) Text(game.company),
-                      if (game.releaseDate.isNotEmpty) Text(game.releaseDate),
-                      if (game.rating != null)
-                        Text(
-                          '${t.rating}  ${game.rating!.toStringAsFixed(1)} / 10',
+                        style: typo.display.lg.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colors.foreground,
                         ),
-                      ActionChip(
-                        avatar: const Icon(Icons.bookmark_outline, size: 16),
-                        label: Text(statusName(game.status, t)),
-                        onPressed: () => chooseStatus(context, ref, game),
+                      ),
+                      if (game.company.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          game.company,
+                          style: typo.body.sm.copyWith(
+                            color: colors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                      if (game.releaseDate.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          game.releaseDate,
+                          style: typo.body.xs.copyWith(
+                            color: colors.mutedForeground,
+                          ),
+                        ),
+                      ],
+                      if (game.rating != null) ...[
+                        const SizedBox(height: 8),
+                        FBadge(
+                          variant: .secondary,
+                          child: Text(
+                            '${t.rating}  ${game.rating!.toStringAsFixed(1)} / 10',
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      FButton(
+                        variant: .outline,
+                        size: .xs,
+                        mainAxisSize: .min,
+                        prefix: const Icon(FLucideIcons.tag, size: 14),
+                        onPress: () => chooseStatus(context, ref, game),
+                        child: Text(statusName(game.status, t)),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              icon: Icon(running ? Icons.timelapse : Icons.play_arrow),
-              label: Text(running ? t.running : t.play),
-              onPressed: running || available.asData?.value != true
+            const SizedBox(height: 20),
+            FButton(
+              prefix: Icon(running ? FLucideIcons.clock : FLucideIcons.play),
+              onPress: running || available.asData?.value != true
                   ? null
                   : () => _launch(game),
+              child: Text(running ? t.running : t.play),
             ),
-            if (available.asData?.value == false) Text(t.unavailable),
-            if (available.hasError) Text(available.error.toString()),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.link),
-              label: Text(t.metadata),
-              onPressed: () => showModalBottomSheet<void>(
+            if (available.asData?.value == false) ...[
+              const SizedBox(height: 8),
+              Text(
+                t.unavailable,
+                style: typo.body.xs.copyWith(color: colors.mutedForeground),
+              ),
+            ],
+            if (available.hasError) ...[
+              const SizedBox(height: 8),
+              Text(
+                available.error.toString(),
+                style: typo.body.xs.copyWith(color: colors.destructive),
+              ),
+            ],
+            const SizedBox(height: 10),
+            FButton(
+              variant: .outline,
+              prefix: const Icon(FLucideIcons.sparkles),
+              onPress: () => showFSheet<void>(
                 context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => FractionallySizedBox(
-                  heightFactor: .82,
-                  child: MetadataSheet(game),
+                side: FLayout.btt,
+                mainAxisMaxRatio: 0.86,
+                builder: (_) => MetadataSheet(game),
+              ),
+              child: Text(t.metadata),
+            ),
+            if (game.summary.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    game.summary,
+                    style: typo.body.sm.copyWith(color: colors.foreground),
+                  ),
                 ),
               ),
+            ],
+            const SizedBox(height: 16),
+            FTileGroup(
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                FTile(
+                  prefix: const Icon(FLucideIcons.folder),
+                  title: Text(t.directory),
+                  subtitle: Text(game.gameDirectory),
+                ),
+                FTile(
+                  prefix: const Icon(FLucideIcons.clock),
+                  title: Text(t.total),
+                  details: AsyncBody(time, (sec) => Text(elapsed(sec, t))),
+                ),
+              ],
             ),
-            if (game.summary.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(game.summary),
-              ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.directory),
-              subtitle: Text(game.gameDirectory),
-            ),
-            const Divider(),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t.total),
-              trailing: AsyncBody(time, (sec) => Text(elapsed(sec, t))),
-            ),
-            Text(t.recent, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 20),
             AsyncBody(
               recent,
               (rows) => rows.isEmpty
-                  ? Text(t.noSessions)
-                  : Column(
+                  ? FTileGroup(
+                      physics: const NeverScrollableScrollPhysics(),
+                      label: Text(t.recent),
+                      children: [
+                        FTile(
+                          prefix: const Icon(FLucideIcons.history),
+                          title: Text(t.noSessions),
+                        ),
+                      ],
+                    )
+                  : FTileGroup(
+                      physics: const NeverScrollableScrollPhysics(),
+                      label: Text(t.recent),
                       children: [
                         for (final s in rows)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
+                          FTile(
+                            prefix: const Icon(FLucideIcons.history),
                             title: Text(
                               DateFormat.yMMMd(
                                 Localizations.localeOf(context).toLanguageTag(),
                               ).add_Hm().format(s.startTime.toLocal()),
                             ),
-                            trailing: Text(
+                            details: Text(
                               s.duration == null
                                   ? t.running
                                   : elapsed(s.duration!, t),

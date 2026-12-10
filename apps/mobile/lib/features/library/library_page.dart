@@ -23,22 +23,22 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   Future<void> _import() async {
     setState(() => importing = true);
     try {
-      final mode = await showModalBottomSheet<ImportMode>(
+      final mode = await showFSheet<ImportMode>(
         context: context,
-        showDragHandle: true,
-        builder: (sheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+        side: FLayout.btt,
+        builder: (sheet) => SheetContainer(
+          child: FTileGroup(
+            physics: const NeverScrollableScrollPhysics(),
             children: [
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
+              FTile(
+                prefix: const Icon(FLucideIcons.folder),
                 title: Text(sheet.strings.single),
-                onTap: () => Navigator.pop(sheet, ImportMode.single),
+                onPress: () => Navigator.pop(sheet, ImportMode.single),
               ),
-              ListTile(
-                leading: const Icon(Icons.folder_copy_outlined),
+              FTile(
+                prefix: const Icon(FLucideIcons.folderPlus),
                 title: Text(sheet.strings.batch),
-                onTap: () => Navigator.pop(sheet, ImportMode.batch),
+                onPress: () => Navigator.pop(sheet, ImportMode.batch),
               ),
             ],
           ),
@@ -70,22 +70,23 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   }
 
   Future<void> actions(Game game) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showFSheet<String>(
       context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      side: FLayout.btt,
+      builder: (sheet) => SheetContainer(
+        child: FTileGroup(
+          physics: const NeverScrollableScrollPhysics(),
           children: [
-            ListTile(
-              leading: const Icon(Icons.bookmark_outline),
+            FTile(
+              prefix: const Icon(FLucideIcons.tag),
               title: Text(sheet.strings.status),
-              onTap: () => Navigator.pop(sheet, 'status'),
+              onPress: () => Navigator.pop(sheet, 'status'),
             ),
-            ListTile(
-              leading: const Icon(Icons.remove_circle_outline),
+            FTile(
+              variant: .destructive,
+              prefix: const Icon(FLucideIcons.trash2),
               title: Text(sheet.strings.remove),
-              onTap: () => Navigator.pop(sheet, 'remove'),
+              onPress: () => Navigator.pop(sheet, 'remove'),
             ),
           ],
         ),
@@ -97,24 +98,16 @@ class _LibraryState extends ConsumerState<LibraryPage> {
     if (action == 'status') {
       return chooseStatus(context, ref, game);
     }
-    final confirm = await showDialog<bool>(
+    final t = context.strings;
+    final confirm = await showConfirmDialog(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(dialog.strings.remove),
-        content: Text('${game.name}\n\n${dialog.strings.removeHint}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: Text(dialog.strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: Text(dialog.strings.remove),
-          ),
-        ],
-      ),
+      title: t.remove,
+      body: '${game.name}\n\n${t.removeHint}',
+      cancelLabel: t.cancel,
+      confirmLabel: t.remove,
+      destructive: true,
     );
-    if (confirm == true && mounted) {
+    if (confirm && mounted) {
       await ref.read(gamesProvider).remove(game.id);
     }
   }
@@ -122,135 +115,222 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
-    return Scaffold(
-      appBar: AppBar(
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+
+    return FScaffold(
+      childPad: false,
+      header: FHeader(
         title: Text(t.library),
-        actions: [
-          IconButton(
-            tooltip: t.importFolder,
-            icon: const Icon(Icons.create_new_folder_outlined),
-            onPressed: importing ? null : _import,
+        suffixes: [
+          FHeaderAction(
+            icon: const Icon(FLucideIcons.folderPlus),
+            semanticsLabel: t.importFolder,
+            onPress: importing ? null : _import,
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (importing) const LinearProgressIndicator(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: t.search,
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (value) =>
-                    setState(() => search = value.trim().toLowerCase()),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (importing)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: FProgress(),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: FTextField(
+              hint: t.search,
+              prefixBuilder: (context, style, variants) =>
+                  FTextField.prefixIconBuilder(
+                    context,
+                    style,
+                    variants,
+                    const Icon(FLucideIcons.search),
+                  ),
+              clearable: (value) => value.text.isNotEmpty,
+              control: .managed(
+                onChange: (value) =>
+                    setState(() => search = value.text.trim().toLowerCase()),
               ),
             ),
-            SizedBox(
-              height: 64,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (final status in <String?>[null, ...statuses])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Center(
-                        child: FilterChip(
-                          label: Text(
-                            status == null ? t.all : statusName(status, t),
-                          ),
-                          selected: filter == status,
-                          onSelected: (selected) =>
-                              setState(() => filter = selected ? status : null),
+          ),
+          SizedBox(
+            height: 56,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final status in <String?>[null, ...statuses])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Center(
+                      child: FButton(
+                        variant: filter == status ? .primary : .outline,
+                        size: .xs,
+                        mainAxisSize: .min,
+                        onPress: () => setState(
+                          () => filter = filter == status ? null : status,
+                        ),
+                        child: Text(
+                          status == null ? t.all : statusName(status, t),
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-            Expanded(
-              child: AsyncBody(ref.watch(libraryProvider), (items) {
-                if (items.isEmpty) {
-                  return Center(
+          ),
+          Expanded(
+            child: AsyncBody(ref.watch(libraryProvider), (items) {
+              if (items.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.auto_stories_outlined, size: 52),
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: colors.secondary,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Icon(
+                            FLucideIcons.bookOpen,
+                            size: 28,
+                            color: colors.foreground,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         Text(
                           t.empty,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: typo.display.lg.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.foreground,
+                          ),
                         ),
-                        Text(t.emptyHint),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          icon: const Icon(Icons.folder_open),
-                          onPressed: importing ? null : _import,
-                          label: Text(t.importFolder),
+                        const SizedBox(height: 6),
+                        Text(
+                          t.emptyHint,
+                          textAlign: TextAlign.center,
+                          style: typo.body.sm.copyWith(
+                            color: colors.mutedForeground,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        FButton(
+                          mainAxisSize: .min,
+                          prefix: const Icon(FLucideIcons.folderPlus),
+                          onPress: importing ? null : _import,
+                          child: Text(t.importFolder),
                         ),
                       ],
                     ),
-                  );
-                }
-                final games = items
-                    .where(
-                      (g) =>
-                          (filter == null || g.status == filter) &&
-                          (g.name.toLowerCase().contains(search) ||
-                              g.aliases.toLowerCase().contains(search)),
-                    )
-                    .toList();
-                if (games.isEmpty) {
-                  return Center(child: Text(t.noMatches));
-                }
-                return GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 200,
-                    childAspectRatio: .63,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 12,
                   ),
-                  itemCount: games.length,
-                  itemBuilder: (context, index) {
-                    final game = games[index];
-                    return InkWell(
-                      onTap: () => context.push('/game/${game.id}'),
-                      onLongPress: () => actions(game),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: SizedBox.expand(child: Cover(game)),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            game.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          Text(
-                            statusName(game.status, t),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
                 );
-              }),
+              }
+              final games = items
+                  .where(
+                    (g) =>
+                        (filter == null || g.status == filter) &&
+                        (g.name.toLowerCase().contains(search) ||
+                            g.aliases.toLowerCase().contains(search)),
+                  )
+                  .toList();
+              if (games.isEmpty) {
+                return Center(
+                  child: Text(
+                    t.noMatches,
+                    style: typo.body.sm.copyWith(color: colors.mutedForeground),
+                  ),
+                );
+              }
+              return GridView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 200,
+                  childAspectRatio: .62,
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 12,
+                ),
+                itemCount: games.length,
+                itemBuilder: (context, index) {
+                  final game = games[index];
+                  return _GameGridCard(
+                    game: game,
+                    statusLabel: statusName(game.status, t),
+                    onPress: () => context.push('/game/${game.id}'),
+                    onLongPress: () => actions(game),
+                  );
+                },
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GameGridCard extends StatelessWidget {
+  const _GameGridCard({
+    required this.game,
+    required this.statusLabel,
+    required this.onPress,
+    required this.onLongPress,
+  });
+
+  final Game game;
+  final String statusLabel;
+  final VoidCallback onPress;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+
+    return FTappable(
+      onPress: onPress,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.border),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: SizedBox.expand(child: Cover(game)),
+              ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            game.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: typo.body.sm.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.foreground,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            statusLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: typo.body.xs.copyWith(color: colors.mutedForeground),
+          ),
+        ],
       ),
     );
   }

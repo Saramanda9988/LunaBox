@@ -1,9 +1,15 @@
+// MaterialApp.router is kept at the root for go_router, fl_chart, and Flutter's
+// SDK localization delegates, while all UI surfaces and components use Forui.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart'
+    show ColorScheme, MaterialApp, NoSplash, ThemeData;
 import 'package:go_router/go_router.dart';
 
-import '../features/library/library_page.dart';
 import '../features/game_detail/detail_page.dart';
-import '../features/stats/stats_page.dart';
+import '../features/library/library_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/stats/stats_page.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 final _router = GoRouter(
@@ -17,20 +23,25 @@ final _router = GoRouter(
           context.strings.settings,
         ];
         const icons = [
-          Icons.auto_stories_outlined,
-          Icons.bar_chart_outlined,
-          Icons.settings_outlined,
+          FLucideIcons.bookOpen,
+          FLucideIcons.chartColumn,
+          FLucideIcons.settings,
         ];
-        return Scaffold(
-          body: child,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: paths.indexOf(state.uri.path),
-            onDestinationSelected: (index) => context.go(paths[index]),
-            destinations: [
+        final current = paths.indexOf(state.uri.path);
+        return FScaffold(
+          childPad: false,
+          footer: FBottomNavigationBar(
+            index: current < 0 ? 0 : current,
+            onChange: (index) => context.go(paths[index]),
+            children: [
               for (var i = 0; i < paths.length; i++)
-                NavigationDestination(icon: Icon(icons[i]), label: labels[i]),
+                FBottomNavigationBarItem(
+                  icon: Icon(icons[i]),
+                  label: Text(labels[i]),
+                ),
             ],
           ),
+          child: child,
         );
       },
       routes: [
@@ -48,22 +59,39 @@ final _router = GoRouter(
 
 class LunaBoxApp extends StatelessWidget {
   const LunaBoxApp({super.key});
+
+  ThemeData _materialFallback(FThemeData theme) {
+    final c = theme.colors;
+    return ThemeData(
+      brightness: c.brightness,
+      scaffoldBackgroundColor: c.background,
+      splashFactory: NoSplash.splashFactory,
+      colorScheme: ColorScheme(
+        brightness: c.brightness,
+        primary: c.primary,
+        onPrimary: c.primaryForeground,
+        secondary: c.secondary,
+        onSecondary: c.secondaryForeground,
+        error: c.error,
+        onError: c.errorForeground,
+        surface: c.background,
+        onSurface: c.foreground,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    ThemeData theme(Brightness brightness) => ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF526C60),
-        brightness: brightness,
-      ),
-      useMaterial3: true,
-    );
     return MaterialApp.router(
       title: 'LunaBox',
       debugShowCheckedModeBanner: false,
       routerConfig: _router,
-      theme: theme(Brightness.light),
-      darkTheme: theme(Brightness.dark),
-      localizationsDelegates: Strings.localizationsDelegates,
+      theme: _materialFallback(lunaLightTheme),
+      darkTheme: _materialFallback(lunaDarkTheme),
+      localizationsDelegates: const [
+        FLocalizations.delegate,
+        ...Strings.localizationsDelegates,
+      ],
       supportedLocales: const [Locale('zh'), Locale('en')],
       localeListResolutionCallback: (preferred, supported) {
         for (final locale in preferred ?? const <Locale>[]) {
@@ -74,6 +102,13 @@ class LunaBoxApp extends StatelessWidget {
           }
         }
         return const Locale('zh');
+      },
+      builder: (context, child) {
+        final theme = lunaThemeFor(MediaQuery.platformBrightnessOf(context));
+        return FTheme(
+          data: theme,
+          child: FToaster(child: child!),
+        );
       },
     );
   }

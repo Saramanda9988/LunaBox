@@ -2,10 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 
-// Flutter's SDK localization delegates and fl_chart use the SDK Material types.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../data/db/database.dart';
 import '../data/repositories/games.dart';
@@ -13,8 +12,8 @@ import '../l10n/generated/strings.dart';
 import '../metadata/clients.dart';
 import 'providers.dart';
 
-// ignore: deprecated_member_use
-export 'package:flutter/material.dart';
+export 'package:flutter/widgets.dart';
+export 'package:forui/forui.dart';
 
 export '../l10n/generated/strings.dart';
 
@@ -31,6 +30,7 @@ String statusName(String status, Strings text) => switch (status) {
   'dropped' => text.dropped,
   _ => status,
 };
+
 String elapsed(int seconds, Strings text) {
   if (seconds < 60) {
     return '$seconds ${text.second}';
@@ -43,20 +43,37 @@ String elapsed(int seconds, Strings text) {
 }
 
 void notify(BuildContext context, Object message) {
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(message.toString())));
+  showFToast(
+    context: context,
+    title: Text(message.toString()),
+    duration: const Duration(seconds: 3),
+  );
 }
 
 class AsyncBody<T> extends StatelessWidget {
   const AsyncBody(this.value, this.builder, {super.key});
   final AsyncValue<T> value;
   final Widget Function(T) builder;
+
   @override
-  Widget build(BuildContext context) => value.when(
-    data: builder,
-    loading: () => const Center(child: CircularProgressIndicator()),
-    error: (e, _) => Center(child: Text('${context.strings.loadError}\n$e')),
-  );
+  Widget build(BuildContext context) {
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+    return value.when(
+      data: builder,
+      loading: () => const Center(child: FCircularProgress()),
+      error: (e, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            '${context.strings.loadError}\n$e',
+            textAlign: TextAlign.center,
+            style: typo.body.sm.copyWith(color: colors.mutedForeground),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 final _remoteCover = FutureProvider.autoDispose.family<List<int>, String>((
@@ -71,18 +88,19 @@ final _remoteCover = FutureProvider.autoDispose.family<List<int>, String>((
 class Cover extends ConsumerWidget {
   const Cover(this.game, {super.key});
   final Game game;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.theme.colors;
     final hide =
         game.isNsfw && !(ref.watch(adultCoversProvider).asData?.value ?? false);
     final placeholder = ColoredBox(
-      color: colors.secondaryContainer,
+      color: colors.secondary,
       child: Center(
         child: Icon(
-          Icons.menu_book_outlined,
-          color: colors.onSecondaryContainer,
-          size: 32,
+          FLucideIcons.bookOpen,
+          color: colors.mutedForeground,
+          size: 28,
         ),
       ),
     );
@@ -119,27 +137,151 @@ class Cover extends ConsumerWidget {
   }
 }
 
+/// Shared bottom-sheet container with Forui surface styling and a drag handle.
+class SheetContainer extends StatelessWidget {
+  const SheetContainer({
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 16),
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.theme.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.background,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: padding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: colors.border,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Flexible(child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Standard confirmation dialog built on [showFDialog] and [FDialog].
+Future<bool> showConfirmDialog({
+  required BuildContext context,
+  required String title,
+  required String body,
+  required String cancelLabel,
+  required String confirmLabel,
+  bool destructive = false,
+}) async {
+  final result = await showFDialog<bool>(
+    context: context,
+    builder: (dialogContext, style, animation) => FDialog(
+      animation: animation,
+      builder: (context, style) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: style.titleTextStyle),
+            const SizedBox(height: 8),
+            Text(body, style: style.bodyTextStyle),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                FButton(
+                  variant: .outline,
+                  size: .sm,
+                  mainAxisSize: .min,
+                  onPress: () => Navigator.pop(dialogContext, false),
+                  child: Text(cancelLabel),
+                ),
+                const SizedBox(width: 8),
+                FButton(
+                  variant: destructive ? .destructive : .primary,
+                  size: .sm,
+                  mainAxisSize: .min,
+                  onPress: () => Navigator.pop(dialogContext, true),
+                  child: Text(confirmLabel),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  return result ?? false;
+}
+
 Future<void> chooseStatus(
   BuildContext context,
   WidgetRef ref,
   Game game,
 ) async {
-  final status = await showModalBottomSheet<String>(
+  final status = await showFSheet<String>(
     context: context,
-    showDragHandle: true,
-    builder: (sheet) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          for (final s in statuses)
-            ListTile(
-              title: Text(statusName(s, sheet.strings)),
-              trailing: s == game.status ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.pop(sheet, s),
-            ),
-        ],
-      ),
-    ),
+    side: FLayout.btt,
+    mainAxisMaxRatio: 0.75,
+    builder: (sheet) {
+      final colors = sheet.theme.colors;
+      final typo = sheet.theme.typography;
+      return SheetContainer(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                child: Text(
+                  sheet.strings.status,
+                  style: typo.display.md.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.foreground,
+                  ),
+                ),
+              ),
+              FTileGroup(
+                children: [
+                  for (final s in statuses)
+                    FTile(
+                      title: Text(statusName(s, sheet.strings)),
+                      selected: s == game.status,
+                      suffix: s == game.status
+                          ? Icon(FLucideIcons.check, color: colors.primary)
+                          : null,
+                      onPress: () => Navigator.pop(sheet, s),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
   if (status != null && context.mounted) {
     await ref.read(gamesProvider).setStatus(game.id, status);

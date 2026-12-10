@@ -17,35 +17,60 @@ class StatsPage extends ConsumerStatefulWidget {
 
 class _StatsState extends ConsumerState<StatsPage> {
   int days = 7;
+
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(t.stats)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+
+    return FScaffold(
+      childPad: false,
+      header: FHeader(title: Text(t.stats)),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
         children: [
           AsyncBody(
             ref.watch(totalsProvider),
-            (totals) => Card(
-              color: theme.colorScheme.secondaryContainer,
+            (totals) => FCard(
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.total),
+                    Text(
+                      t.total,
+                      style: typo.body.sm.copyWith(
+                        color: colors.mutedForeground,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       elapsed(totals.seconds, t),
-                      style: theme.textTheme.headlineMedium,
+                      style: typo.display.xl2.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.foreground,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 20,
+                    const SizedBox(height: 16),
+                    const FDivider(
+                      style: .delta(padding: .value(EdgeInsets.zero)),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
                       children: [
-                        Text('${t.gamesPlayed}  ${totals.games}'),
-                        Text('${t.sessions}  ${totals.sessions}'),
+                        Expanded(
+                          child: _MetricStat(
+                            label: t.gamesPlayed,
+                            value: '${totals.games}',
+                          ),
+                        ),
+                        Expanded(
+                          child: _MetricStat(
+                            label: t.sessions,
+                            value: '${totals.sessions}',
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -53,45 +78,72 @@ class _StatsState extends ConsumerState<StatsPage> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          Text(t.activity, style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment(value: 7, label: Text(t.day7)),
-                ButtonSegment(value: 30, label: Text(t.day30)),
-              ],
-              selected: {days},
-              onSelectionChanged: (s) => setState(() => days = s.single),
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t.activity,
+                  style: typo.display.md.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.foreground,
+                  ),
+                ),
+              ),
+              FButton(
+                variant: days == 7 ? .primary : .outline,
+                size: .xs,
+                mainAxisSize: .min,
+                onPress: () => setState(() => days = 7),
+                child: Text(t.day7),
+              ),
+              const SizedBox(width: 6),
+              FButton(
+                variant: days == 30 ? .primary : .outline,
+                size: .xs,
+                mainAxisSize: .min,
+                onPress: () => setState(() => days = 30),
+                child: Text(t.day30),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FCard(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 16, 16, 12),
+              child: SizedBox(
+                height: 184,
+                child: AsyncBody(
+                  ref.watch(dailyProvider(days)),
+                  (series) => _DailyChart(series),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 180,
-            child: AsyncBody(
-              ref.watch(dailyProvider(days)),
-              (series) => _DailyChart(series),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(t.top, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 22),
           AsyncBody(
             ref.watch(rankingProvider),
             (rows) => rows.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(t.noSessions),
+                ? FTileGroup(
+                    physics: const NeverScrollableScrollPhysics(),
+                    label: Text(t.top),
+                    children: [
+                      FTile(
+                        prefix: const Icon(FLucideIcons.clock),
+                        title: Text(t.noSessions),
+                      ),
+                    ],
                   )
-                : Column(
+                : FTileGroup(
+                    physics: const NeverScrollableScrollPhysics(),
+                    label: Text(t.top),
                     children: [
                       for (final row in rows)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
+                        FTile(
                           title: Text(row.name),
-                          trailing: Text(elapsed(row.seconds, t)),
-                          onTap: () => context.push('/game/${row.id}'),
+                          details: Text(elapsed(row.seconds, t)),
+                          suffix: const Icon(FLucideIcons.chevronRight),
+                          onPress: () => context.push('/game/${row.id}'),
                         ),
                     ],
                   ),
@@ -102,15 +154,48 @@ class _StatsState extends ConsumerState<StatsPage> {
   }
 }
 
+class _MetricStat extends StatelessWidget {
+  const _MetricStat({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: typo.body.xs.copyWith(color: colors.mutedForeground),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: typo.display.md.copyWith(
+            fontWeight: FontWeight.w600,
+            color: colors.foreground,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _DailyChart extends StatelessWidget {
   const _DailyChart(this.series);
   final List<DayTime> series;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = context.theme.colors;
+    final typo = context.theme.typography;
+    final axisStyle = typo.body.xs2.copyWith(color: colors.mutedForeground);
     final fmt = DateFormat.Md(Localizations.localeOf(context).toLanguageTag());
     final values = series.map((d) => d.seconds / 3600).toList();
     final ceiling = values.fold<double>(1, math.max).ceilToDouble();
+
     return Semantics(
       label: series
           .map(
@@ -122,7 +207,11 @@ class _DailyChart extends StatelessWidget {
         BarChartData(
           maxY: ceiling,
           minY: 0,
-          gridData: const FlGridData(drawVerticalLine: false),
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            getDrawingHorizontalLine: (_) =>
+                FlLine(color: colors.border, strokeWidth: 1),
+          ),
           borderData: FlBorderData(show: false),
           alignment: BarChartAlignment.spaceAround,
           titlesData: FlTitlesData(
@@ -133,11 +222,13 @@ class _DailyChart extends StatelessWidget {
               sideTitles: SideTitles(showTitles: false),
             ),
             leftTitles: AxisTitles(
-              axisNameWidget: Text(context.strings.hour),
+              axisNameWidget: Text(context.strings.hour, style: axisStyle),
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 28,
                 interval: math.max(1, (ceiling / 4).ceil()).toDouble(),
+                getTitlesWidget: (value, _) =>
+                    Text(value.toInt().toString(), style: axisStyle),
               ),
             ),
             bottomTitles: AxisTitles(
@@ -151,9 +242,9 @@ class _DailyChart extends StatelessWidget {
                       (series.length > 7 && i % 7 != 0)) {
                     return const SizedBox.shrink();
                   }
-                  return Text(
-                    fmt.format(series[i].day),
-                    style: theme.textTheme.labelSmall,
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(fmt.format(series[i].day), style: axisStyle),
                   );
                 },
               ),
@@ -167,7 +258,10 @@ class _DailyChart extends StatelessWidget {
                   BarChartRodData(
                     toY: values[i],
                     width: series.length == 7 ? 16 : 5,
-                    color: theme.colorScheme.primary,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(4),
+                    ),
+                    color: colors.primary,
                   ),
                 ],
               ),
