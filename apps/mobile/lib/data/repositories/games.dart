@@ -83,6 +83,17 @@ class GamesRepository {
         }
       });
 
+  Future<void> saveSettings(String id, String? settingsJson) async {
+    await (db.update(
+      db.gameLaunchProfiles,
+    )..where((p) => p.gameId.equals(id))).write(
+      GameLaunchProfilesCompanion(
+        settingsJson: Value(settingsJson),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
   Future<void> bind(String id, Metadata entry, String coverPath) =>
       db.transaction(() async {
         final now = DateTime.now().toUtc();

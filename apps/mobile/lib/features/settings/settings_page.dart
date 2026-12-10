@@ -33,6 +33,8 @@ class _SettingsState extends ConsumerState<SettingsPage>
     with WidgetsBindingObserver {
   String kind = _kinds.first;
   bool installing = false;
+  bool showComponents = false;
+  bool? showOverride;
 
   @override
   void initState() {
@@ -107,79 +109,163 @@ class _SettingsState extends ConsumerState<SettingsPage>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (backendInfo != null)
-                        AsyncBody(
-                          backendInfo,
-                          (backend) => FTileGroup(
-                            physics: const NeverScrollableScrollPhysics(),
-                            label: Text(t.runtime),
-                            children: [
-                              for (final (arch, ready, missing) in [
-                                (
-                                  'x86',
-                                  backend.readyForX86,
-                                  backend.missingForX86,
-                                ),
-                                (
-                                  'x64',
-                                  backend.readyForX64,
-                                  backend.missingForX64,
-                                ),
-                              ])
-                                FTile(
-                                  prefix: Icon(
-                                    ready
-                                        ? FLucideIcons.circleCheck
-                                        : FLucideIcons.circleAlert,
-                                  ),
-                                  title: Text(arch),
-                                  subtitle: Text(
-                                    ready
-                                        ? t.ready
-                                        : '${t.missing} · ${missing.join(', ')}',
-                                  ),
-                                  suffix: FBadge(
-                                    variant: ready ? .secondary : .outline,
-                                    child: Text(ready ? t.ready : t.missing),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(height: 12),
-                      FCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
+                        AsyncBody(backendInfo, (backend) {
+                          final allReady =
+                              backend.readyForX86 && backend.readyForX64;
+                          final overrideOpen = showOverride ?? !allReady;
+                          final installedCount = backend.components
+                              .where((c) => c.installed)
+                              .length;
+                          return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              FSelect<String>(
-                                label: Text(t.component),
-                                enabled: !installing,
-                                control: .lifted(
-                                  value: kind,
-                                  onChange: (value) {
-                                    if (value != null) {
-                                      setState(() => kind = value);
-                                    }
-                                  },
+                              FTileGroup(
+                                physics: const NeverScrollableScrollPhysics(),
+                                label: Text(t.runtime),
+                                description: Text(
+                                  allReady
+                                      ? t.runtimeBundledHint
+                                      : t.runtimeMissingHint,
                                 ),
-                                items: {for (final k in _kinds) k: k},
+                                children: [
+                                  for (final (arch, ready, missing) in [
+                                    (
+                                      'x86',
+                                      backend.readyForX86,
+                                      backend.missingForX86,
+                                    ),
+                                    (
+                                      'x64',
+                                      backend.readyForX64,
+                                      backend.missingForX64,
+                                    ),
+                                  ])
+                                    FTile(
+                                      prefix: Icon(
+                                        ready
+                                            ? FLucideIcons.circleCheck
+                                            : FLucideIcons.circleAlert,
+                                      ),
+                                      title: Text(arch),
+                                      subtitle: Text(
+                                        ready
+                                            ? t.ready
+                                            : '${t.missing} · ${missing.join(', ')}',
+                                      ),
+                                      suffix: FBadge(
+                                        variant: ready ? .secondary : .outline,
+                                        child: Text(
+                                          ready ? t.ready : t.missing,
+                                        ),
+                                      ),
+                                    ),
+                                  if (backend.components.isNotEmpty)
+                                    FTile(
+                                      prefix: const Icon(FLucideIcons.package),
+                                      title: Text(t.bundledComponents),
+                                      details: Text(
+                                        '$installedCount / ${backend.components.length}',
+                                      ),
+                                      suffix: Icon(
+                                        showComponents
+                                            ? FLucideIcons.chevronUp
+                                            : FLucideIcons.chevronDown,
+                                      ),
+                                      onPress: () => setState(
+                                        () => showComponents = !showComponents,
+                                      ),
+                                    ),
+                                  if (showComponents)
+                                    for (final c in backend.components)
+                                      FTile(
+                                        prefix: Icon(
+                                          c.installed
+                                              ? FLucideIcons.check
+                                              : FLucideIcons.minus,
+                                        ),
+                                        title: Text(c.kind),
+                                        subtitle:
+                                            (c.version?.isNotEmpty == true ||
+                                                c.detail?.isNotEmpty == true)
+                                            ? Text(
+                                                c.version?.isNotEmpty == true
+                                                    ? c.version!
+                                                    : c.detail!,
+                                              )
+                                            : null,
+                                        suffix: FBadge(
+                                          variant: c.installed
+                                              ? .secondary
+                                              : .outline,
+                                          child: Text(
+                                            c.installed ? t.ready : t.missing,
+                                          ),
+                                        ),
+                                      ),
+                                ],
                               ),
                               const SizedBox(height: 12),
-                              FButton(
-                                variant: .outline,
-                                prefix: const Icon(FLucideIcons.download),
-                                onPress: installing ? null : _install,
-                                child: Text(t.install),
+                              FTileGroup(
+                                physics: const NeverScrollableScrollPhysics(),
+                                children: [
+                                  FTile(
+                                    prefix: const Icon(FLucideIcons.wrench),
+                                    title: Text(t.overrideComponent),
+                                    subtitle: Text(t.overrideComponentHint),
+                                    suffix: Icon(
+                                      overrideOpen
+                                          ? FLucideIcons.chevronUp
+                                          : FLucideIcons.chevronDown,
+                                    ),
+                                    onPress: () => setState(
+                                      () => showOverride = !overrideOpen,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              if (installing) ...[
-                                const SizedBox(height: 12),
-                                const FProgress(),
+                              if (overrideOpen) ...[
+                                const SizedBox(height: 8),
+                                FCard(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        FSelect<String>(
+                                          label: Text(t.component),
+                                          enabled: !installing,
+                                          control: .lifted(
+                                            value: kind,
+                                            onChange: (value) {
+                                              if (value != null) {
+                                                setState(() => kind = value);
+                                              }
+                                            },
+                                          ),
+                                          items: {for (final k in _kinds) k: k},
+                                        ),
+                                        const SizedBox(height: 12),
+                                        FButton(
+                                          variant: .outline,
+                                          prefix: const Icon(
+                                            FLucideIcons.download,
+                                          ),
+                                          onPress: installing ? null : _install,
+                                          child: Text(t.install),
+                                        ),
+                                        if (installing) ...[
+                                          const SizedBox(height: 12),
+                                          const FProgress(),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ],
                             ],
-                          ),
-                        ),
-                      ),
+                          );
+                        }),
                     ],
                   )
                 : FTileGroup(

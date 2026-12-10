@@ -217,4 +217,121 @@ class StringsEn extends Strings {
 
   @override
   String get period => 'Period';
+
+  @override
+  String get runtimeBundledHint =>
+      'Runtime components are bundled in the app and ready automatically.';
+
+  @override
+  String get runtimeMissingHint =>
+      'Some runtime components are missing. You can install them below.';
+
+  @override
+  String get bundledComponents => 'Bundled components';
+
+  @override
+  String get overrideComponent => 'Advanced: Override component';
+
+  @override
+  String get overrideComponentHint =>
+      'Only needed to override a custom Turnip driver, MIDI SoundFont, or test package.';
+
+  @override
+  String get launchSettings => 'Launch & touch';
+
+  @override
+  String get inputAndOverlay => 'Touch & overlay';
+
+  @override
+  String get showOverlay => 'In-game overlay bar';
+
+  @override
+  String get showOverlayHint =>
+      'Show touch mode, fast-forward, keyboard, scaling, FPS, and exit controls in-game.';
+
+  @override
+  String get touchMode => 'Touch mode';
+
+  @override
+  String get touchDirect => 'Direct touch';
+
+  @override
+  String get touchTrackpad => 'Trackpad (relative cursor)';
+
+  @override
+  String get touchGesturesHint =>
+      'Gestures: two-finger tap = right-click, two-finger drag = scroll wheel.';
+
+  @override
+  String get fastForwardMode => 'Fast-forward (Ctrl) mode';
+
+  @override
+  String get ffHold => 'Hold to fast-forward';
+
+  @override
+  String get ffToggle => 'Tap to toggle';
+
+  @override
+  String get displayAndCompat => 'Display & compatibility';
+
+  @override
+  String get scalingMode => 'Scaling';
+
+  @override
+  String get scaleFit => 'Fit';
+
+  @override
+  String get scaleInteger => 'Integer';
+
+  @override
+  String get scaleStretch => 'Stretch';
+
+  @override
+  String get frameRateCap => 'Frame rate cap';
+
+  @override
+  String get auto => 'Auto';
+
+  @override
+  String get fpsUnlimited => 'Unlimited';
+
+  @override
+  String get graphicsPath => 'Graphics backend';
+
+  @override
+  String get textLocale => 'Text locale';
+
+  @override
+  String get localeJa => 'Japanese (Shift-JIS)';
+
+  @override
+  String get localeZhCn => 'Simplified Chinese (GBK)';
+
+  @override
+  String get localeZhTw => 'Traditional Chinese (Big5)';
+
+  @override
+  String get localeUtf8 => 'UTF-8';
+
+  @override
+  String get prefixMaintenance => 'Prefix maintenance';
+
+  @override
+  String get resetPrefix => 'Reset Wine prefix';
+
+  @override
+  String get resetPrefixConfirm =>
+      'This clears and re-initializes the Wine prefix for this game. Game files stay intact, but saves inside C: user folders will be removed.';
+
+  @override
+  String get resetPrefixDone => 'Wine prefix reset';
+
+  @override
+  String get restoreDefaults => 'Restore defaults';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get saved => 'Settings saved';
 }

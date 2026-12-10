@@ -33,6 +33,7 @@ android {
     }
 
     packaging { jniLibs { useLegacyPackaging = true } }
+    androidResources { noCompress += "zip" }
 
     buildTypes {
         release {

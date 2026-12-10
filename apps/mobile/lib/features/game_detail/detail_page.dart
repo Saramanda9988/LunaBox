@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/widgets.dart';
 import '../../data/db/database.dart';
 import '../../launch/game_launcher.dart';
+import 'launch_settings_sheet.dart';
 import 'metadata_sheet.dart';
 
 class DetailPage extends ConsumerStatefulWidget {
@@ -164,16 +165,40 @@ class _DetailState extends ConsumerState<DetailPage> {
               ),
             ],
             const SizedBox(height: 10),
-            FButton(
-              variant: .outline,
-              prefix: const Icon(FLucideIcons.sparkles),
-              onPress: () => showFSheet<void>(
-                context: context,
-                side: FLayout.btt,
-                mainAxisMaxRatio: 0.86,
-                builder: (_) => MetadataSheet(game),
-              ),
-              child: Text(t.metadata),
+            Row(
+              children: [
+                if (available.asData?.value == true) ...[
+                  Expanded(
+                    child: FButton(
+                      variant: .outline,
+                      prefix: const Icon(FLucideIcons.slidersHorizontal),
+                      onPress: running
+                          ? null
+                          : () => showFSheet<void>(
+                              context: context,
+                              side: FLayout.btt,
+                              mainAxisMaxRatio: 0.88,
+                              builder: (_) => LaunchSettingsSheet(game),
+                            ),
+                      child: Text(t.launchSettings),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: FButton(
+                    variant: .outline,
+                    prefix: const Icon(FLucideIcons.sparkles),
+                    onPress: () => showFSheet<void>(
+                      context: context,
+                      side: FLayout.btt,
+                      mainAxisMaxRatio: 0.86,
+                      builder: (_) => MetadataSheet(game),
+                    ),
+                    child: Text(t.metadata),
+                  ),
+                ),
+              ],
             ),
             if (game.summary.isNotEmpty) ...[
               const SizedBox(height: 16),

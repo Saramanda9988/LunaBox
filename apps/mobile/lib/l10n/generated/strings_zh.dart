@@ -214,4 +214,116 @@ class StringsZh extends Strings {
 
   @override
   String get period => '统计周期';
+
+  @override
+  String get runtimeBundledHint => '运行组件已内置于应用包，首次启动自动准备就绪。';
+
+  @override
+  String get runtimeMissingHint => '检测到部分运行组件缺失，可在下方手动补充安装。';
+
+  @override
+  String get bundledComponents => '内置组件状态';
+
+  @override
+  String get overrideComponent => '高级：覆盖单个组件';
+
+  @override
+  String get overrideComponentHint => '仅在需要替换自定义 Turnip 驱动、MIDI 音色库或测试组件时使用。';
+
+  @override
+  String get launchSettings => '启动与触控';
+
+  @override
+  String get inputAndOverlay => '触控与悬浮控制栏';
+
+  @override
+  String get showOverlay => '游戏内悬浮控制栏';
+
+  @override
+  String get showOverlayHint => '在游戏画面顶部显示触控切换、快进、软键盘、缩放、FPS 与退出按钮。';
+
+  @override
+  String get touchMode => '触控模式';
+
+  @override
+  String get touchDirect => '直接点击（触屏直达）';
+
+  @override
+  String get touchTrackpad => '触控板（相对光标）';
+
+  @override
+  String get touchGesturesHint => '通用手势：双指轻点 = 右键，双指上下滑动 = 鼠标滚轮。';
+
+  @override
+  String get fastForwardMode => '快进键（Ctrl）模式';
+
+  @override
+  String get ffHold => '按住快进';
+
+  @override
+  String get ffToggle => '点击开关';
+
+  @override
+  String get displayAndCompat => '画面与兼容';
+
+  @override
+  String get scalingMode => '画面缩放';
+
+  @override
+  String get scaleFit => '等比适应';
+
+  @override
+  String get scaleInteger => '整数倍像素';
+
+  @override
+  String get scaleStretch => '拉伸铺满';
+
+  @override
+  String get frameRateCap => '帧率上限';
+
+  @override
+  String get auto => '自动';
+
+  @override
+  String get fpsUnlimited => '不限帧';
+
+  @override
+  String get graphicsPath => '图形后端';
+
+  @override
+  String get textLocale => '文本编码';
+
+  @override
+  String get localeJa => '日文 (Shift-JIS)';
+
+  @override
+  String get localeZhCn => '简体中文 (GBK)';
+
+  @override
+  String get localeZhTw => '繁体中文 (Big5)';
+
+  @override
+  String get localeUtf8 => 'UTF-8';
+
+  @override
+  String get prefixMaintenance => '运行环境维护';
+
+  @override
+  String get resetPrefix => '重置 Wine 容器';
+
+  @override
+  String get resetPrefixConfirm =>
+      '将清空此游戏的 Wine 容器并重新初始化（不会删除游戏目录本身，但保存在 C 盘用户目录中的存档会被清除）。';
+
+  @override
+  String get resetPrefixDone => 'Wine 容器已重置';
+
+  @override
+  String get restoreDefaults => '恢复默认';
+
+  @override
+  String get save => '保存';
+
+  @override
+  String get saved => '设置已保存';
 }

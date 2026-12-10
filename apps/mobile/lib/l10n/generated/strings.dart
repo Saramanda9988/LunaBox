@@ -505,6 +505,228 @@ abstract class Strings {
   /// In zh, this message translates to:
   /// **'统计周期'**
   String get period;
+
+  /// No description provided for @runtimeBundledHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行组件已内置于应用包，首次启动自动准备就绪。'**
+  String get runtimeBundledHint;
+
+  /// No description provided for @runtimeMissingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到部分运行组件缺失，可在下方手动补充安装。'**
+  String get runtimeMissingHint;
+
+  /// No description provided for @bundledComponents.
+  ///
+  /// In zh, this message translates to:
+  /// **'内置组件状态'**
+  String get bundledComponents;
+
+  /// No description provided for @overrideComponent.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级：覆盖单个组件'**
+  String get overrideComponent;
+
+  /// No description provided for @overrideComponentHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅在需要替换自定义 Turnip 驱动、MIDI 音色库或测试组件时使用。'**
+  String get overrideComponentHint;
+
+  /// No description provided for @launchSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动与触控'**
+  String get launchSettings;
+
+  /// No description provided for @inputAndOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'触控与悬浮控制栏'**
+  String get inputAndOverlay;
+
+  /// No description provided for @showOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'游戏内悬浮控制栏'**
+  String get showOverlay;
+
+  /// No description provided for @showOverlayHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在游戏画面顶部显示触控切换、快进、软键盘、缩放、FPS 与退出按钮。'**
+  String get showOverlayHint;
+
+  /// No description provided for @touchMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'触控模式'**
+  String get touchMode;
+
+  /// No description provided for @touchDirect.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接点击（触屏直达）'**
+  String get touchDirect;
+
+  /// No description provided for @touchTrackpad.
+  ///
+  /// In zh, this message translates to:
+  /// **'触控板（相对光标）'**
+  String get touchTrackpad;
+
+  /// No description provided for @touchGesturesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'通用手势：双指轻点 = 右键，双指上下滑动 = 鼠标滚轮。'**
+  String get touchGesturesHint;
+
+  /// No description provided for @fastForwardMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'快进键（Ctrl）模式'**
+  String get fastForwardMode;
+
+  /// No description provided for @ffHold.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住快进'**
+  String get ffHold;
+
+  /// No description provided for @ffToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击开关'**
+  String get ffToggle;
+
+  /// No description provided for @displayAndCompat.
+  ///
+  /// In zh, this message translates to:
+  /// **'画面与兼容'**
+  String get displayAndCompat;
+
+  /// No description provided for @scalingMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'画面缩放'**
+  String get scalingMode;
+
+  /// No description provided for @scaleFit.
+  ///
+  /// In zh, this message translates to:
+  /// **'等比适应'**
+  String get scaleFit;
+
+  /// No description provided for @scaleInteger.
+  ///
+  /// In zh, this message translates to:
+  /// **'整数倍像素'**
+  String get scaleInteger;
+
+  /// No description provided for @scaleStretch.
+  ///
+  /// In zh, this message translates to:
+  /// **'拉伸铺满'**
+  String get scaleStretch;
+
+  /// No description provided for @frameRateCap.
+  ///
+  /// In zh, this message translates to:
+  /// **'帧率上限'**
+  String get frameRateCap;
+
+  /// No description provided for @auto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get auto;
+
+  /// No description provided for @fpsUnlimited.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限帧'**
+  String get fpsUnlimited;
+
+  /// No description provided for @graphicsPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'图形后端'**
+  String get graphicsPath;
+
+  /// No description provided for @textLocale.
+  ///
+  /// In zh, this message translates to:
+  /// **'文本编码'**
+  String get textLocale;
+
+  /// No description provided for @localeJa.
+  ///
+  /// In zh, this message translates to:
+  /// **'日文 (Shift-JIS)'**
+  String get localeJa;
+
+  /// No description provided for @localeZhCn.
+  ///
+  /// In zh, this message translates to:
+  /// **'简体中文 (GBK)'**
+  String get localeZhCn;
+
+  /// No description provided for @localeZhTw.
+  ///
+  /// In zh, this message translates to:
+  /// **'繁体中文 (Big5)'**
+  String get localeZhTw;
+
+  /// No description provided for @localeUtf8.
+  ///
+  /// In zh, this message translates to:
+  /// **'UTF-8'**
+  String get localeUtf8;
+
+  /// No description provided for @prefixMaintenance.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行环境维护'**
+  String get prefixMaintenance;
+
+  /// No description provided for @resetPrefix.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置 Wine 容器'**
+  String get resetPrefix;
+
+  /// No description provided for @resetPrefixConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'将清空此游戏的 Wine 容器并重新初始化（不会删除游戏目录本身，但保存在 C 盘用户目录中的存档会被清除）。'**
+  String get resetPrefixConfirm;
+
+  /// No description provided for @resetPrefixDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'Wine 容器已重置'**
+  String get resetPrefixDone;
+
+  /// No description provided for @restoreDefaults.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get restoreDefaults;
+
+  /// No description provided for @save.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get save;
+
+  /// No description provided for @saved.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置已保存'**
+  String get saved;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {
