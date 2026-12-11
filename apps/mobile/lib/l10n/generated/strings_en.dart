@@ -334,4 +334,13 @@ class StringsEn extends Strings {
 
   @override
   String get saved => 'Settings saved';
+
+  @override
+  String get fexTso => 'FEX memory ordering (TSO)';
+
+  @override
+  String get fexTsoOn => 'On (recommended, prevents lock stalls)';
+
+  @override
+  String get fexTsoOff => 'Off (weak ordering)';
 }

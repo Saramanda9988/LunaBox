@@ -104,5 +104,8 @@
   "resetPrefixDone": "Wine 容器已重置",
   "restoreDefaults": "恢复默认",
   "save": "保存",
-  "saved": "设置已保存"
+  "saved": "设置已保存",
+  "fexTso": "FEX 内存序 (TSO)",
+  "fexTsoOn": "开启（推荐，防止多线程卡死）",
+  "fexTsoOff": "关闭（弱内存序）"
 }

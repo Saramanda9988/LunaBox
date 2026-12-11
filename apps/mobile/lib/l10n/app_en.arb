@@ -104,5 +104,8 @@
   "resetPrefixDone": "Wine prefix reset",
   "restoreDefaults": "Restore defaults",
   "save": "Save",
-  "saved": "Settings saved"
+  "saved": "Settings saved",
+  "fexTso": "FEX memory ordering (TSO)",
+  "fexTsoOn": "On (recommended, prevents lock stalls)",
+  "fexTsoOff": "Off (weak ordering)"
 }

@@ -27,6 +27,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
   late String frameRateCap;
   late String graphicsOverride;
   late String textLocale;
+  late String fexTso;
   Map<String, Object?> extra = const {};
 
   @override
@@ -44,6 +45,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
     frameRateCap = options.frameRateCap?.toString() ?? _autoValue;
     graphicsOverride = options.graphicsOverride;
     textLocale = options.textLocale ?? _autoValue;
+    fexTso = options.fexTso;
     extra = options.extra;
   }
 
@@ -73,6 +75,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
         : int.tryParse(frameRateCap),
     graphicsOverride: graphicsOverride,
     textLocale: textLocale == _autoValue ? null : textLocale,
+    fexTso: fexTso,
     extra: extra,
   );
 
@@ -325,6 +328,24 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
                                       t.localeZhCn: 'zh_cn_gbk',
                                       t.localeZhTw: 'zh_tw_big5',
                                       t.localeUtf8: 'utf8',
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                  FSelect<String>(
+                                    label: Text(t.fexTso),
+                                    enabled: !busy,
+                                    control: .lifted(
+                                      value: fexTso,
+                                      onChange: (value) {
+                                        if (value != null) {
+                                          setState(() => fexTso = value);
+                                        }
+                                      },
+                                    ),
+                                    items: {
+                                      t.auto: 'auto',
+                                      t.fexTsoOn: 'on',
+                                      t.fexTsoOff: 'off',
                                     },
                                   ),
                                 ],

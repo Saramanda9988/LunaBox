@@ -727,6 +727,24 @@ abstract class Strings {
   /// In zh, this message translates to:
   /// **'设置已保存'**
   String get saved;
+
+  /// No description provided for @fexTso.
+  ///
+  /// In zh, this message translates to:
+  /// **'FEX 内存序 (TSO)'**
+  String get fexTso;
+
+  /// No description provided for @fexTsoOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启（推荐，防止多线程卡死）'**
+  String get fexTsoOn;
+
+  /// No description provided for @fexTsoOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭（弱内存序）'**
+  String get fexTsoOff;
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

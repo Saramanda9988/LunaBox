@@ -326,4 +326,13 @@ class StringsZh extends Strings {
 
   @override
   String get saved => '设置已保存';
+
+  @override
+  String get fexTso => 'FEX 内存序 (TSO)';
+
+  @override
+  String get fexTsoOn => '开启（推荐，防止多线程卡死）';
+
+  @override
+  String get fexTsoOff => '关闭（弱内存序）';
 }

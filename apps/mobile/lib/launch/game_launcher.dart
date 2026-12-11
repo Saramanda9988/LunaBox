@@ -18,6 +18,7 @@ class GameLaunchOptions {
     this.frameRateCap,
     this.graphicsOverride = 'auto',
     this.textLocale,
+    this.fexTso = 'auto',
     this.extra = const {},
   });
 
@@ -30,6 +31,7 @@ class GameLaunchOptions {
     'frame_rate_cap',
     'graphics_override',
     'text_locale',
+    'fex_tso',
   };
 
   final bool showOverlay;
@@ -39,6 +41,7 @@ class GameLaunchOptions {
   final int? frameRateCap;
   final String graphicsOverride;
   final String? textLocale;
+  final String fexTso;
   final Map<String, Object?> extra;
 
   factory GameLaunchOptions.fromSettingsJson(String? raw) {
@@ -75,6 +78,9 @@ class GameLaunchOptions {
         textLocale: decoded['text_locale'] is String
             ? decoded['text_locale'] as String
             : null,
+        fexTso: decoded['fex_tso'] is String
+            ? decoded['fex_tso'] as String
+            : 'auto',
         extra: extra,
       );
     } on FormatException {
@@ -89,6 +95,7 @@ class GameLaunchOptions {
       frameRateCap != null ||
       graphicsOverride != 'auto' ||
       textLocale != null ||
+      fexTso != 'auto' ||
       extra.isNotEmpty;
 
   Map<String, Object?> _umeshuFields() => {
@@ -100,6 +107,7 @@ class GameLaunchOptions {
     if (frameRateCap != null) 'frame_rate_cap': frameRateCap,
     if (graphicsOverride != 'auto') 'graphics_override': graphicsOverride,
     if (textLocale != null) 'text_locale': textLocale,
+    if (fexTso != 'auto') 'fex_tso': fexTso,
   };
 
   /// Returns pure Umeshu `GameSettings` JSON (without LunaBox-only keys),

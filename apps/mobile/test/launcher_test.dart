@@ -195,6 +195,7 @@ void main() {
         frameRateCap: 45,
         graphicsOverride: 'cnc_ddraw',
         textLocale: 'ja_jp_sjis',
+        fexTso: 'on',
       );
       await games.saveSettings(id, custom.toProfileJson());
       final profile = await games.profile(id);
@@ -212,6 +213,7 @@ void main() {
       expect(plannedSettings['frame_rate_cap'], 45);
       expect(plannedSettings['graphics_override'], 'cnc_ddraw');
       expect(plannedSettings['text_locale'], 'ja_jp_sjis');
+      expect(plannedSettings['fex_tso'], 'on');
 
       await games.saveSettings(id, const GameLaunchOptions().toProfileJson());
       final reset = await games.profile(id);
