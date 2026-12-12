@@ -133,6 +133,18 @@ func (m *Manager) getScrollBar(inst *Instance, key string) *components.ScrollBar
 	return sb
 }
 
+func (m *Manager) getScrollAuto(inst *Instance, key string) *scrollAutoState {
+	if inst.ScrollAuto == nil {
+		inst.ScrollAuto = make(map[string]*scrollAutoState)
+	}
+	st, ok := inst.ScrollAuto[key]
+	if !ok {
+		st = &scrollAutoState{pinned: true}
+		inst.ScrollAuto[key] = st
+	}
+	return st
+}
+
 func (m *Manager) getCollapsibleState(inst *Instance, key string, defaultOpen bool) *bool {
 	open, ok := inst.Collapsibles[key]
 	if !ok {
@@ -141,6 +153,65 @@ func (m *Manager) getCollapsibleState(inst *Instance, key string, defaultOpen bo
 		inst.Collapsibles[key] = open
 	}
 	return open
+}
+
+func (m *Manager) getMenuState(inst *Instance, key string) *bool {
+	if inst.Menus == nil {
+		inst.Menus = make(map[string]*bool)
+	}
+	open, ok := inst.Menus[key]
+	if !ok {
+		v := false
+		open = &v
+		inst.Menus[key] = open
+	}
+	return open
+}
+
+func (m *Manager) hasOpenDescendantMenu(inst *Instance, n *plugin.UINode, fallbackKey string) bool {
+	if n == nil || len(inst.Menus) == 0 {
+		return false
+	}
+	key := n.Key
+	if key == "" {
+		key = fallbackKey
+	}
+	if n.Type == "DropdownMenu" {
+		if open, ok := inst.Menus[key]; ok && open != nil && *open {
+			return true
+		}
+	}
+	for i, child := range n.Children {
+		if m.hasOpenDescendantMenu(inst, child, fmt.Sprintf("%s-%d", key, i)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *Instance, el ui.Element, n *plugin.UINode, key string, natives NativeSlots) {
+	hasHoverChild := false
+	for _, child := range n.Children {
+		if child != nil && (propBool(child.Props, "showOnHover") || propBool(child.Props, "hideOnHover")) {
+			hasHoverChild = true
+			break
+		}
+	}
+	hoverReveal := false
+	if hasHoverChild {
+		hoverReveal = el.Hovered() || m.hasOpenDescendantMenu(inst, n, key)
+	}
+	for i, child := range n.Children {
+		if child != nil && hasHoverChild {
+			if propBool(child.Props, "showOnHover") && !hoverReveal {
+				continue
+			}
+			if propBool(child.Props, "hideOnHover") && hoverReveal {
+				continue
+			}
+		}
+		m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+	}
 }
 
 func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, fallbackKey string, natives NativeSlots) ui.Element {
@@ -158,9 +229,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		el := ui.Column(c.Key(key))
 		m.applyLayoutProps(el, t, p, n.Events, inst)
 		el.Children(func() {
-			for i, child := range n.Children {
-				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
-			}
+			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
 		return el
 
@@ -168,9 +237,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		el := ui.Row(c.Key(key))
 		m.applyLayoutProps(el, t, p, n.Events, inst)
 		el.Children(func() {
-			for i, child := range n.Children {
-				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
-			}
+			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
 		return el
 
@@ -181,9 +248,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		el := ui.Box(c.Key(key))
 		m.applyLayoutProps(el, t, p, n.Events, inst)
 		el.Children(func() {
-			for i, child := range n.Children {
-				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
-			}
+			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
 		return el
 
@@ -191,53 +256,60 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		el := ui.Box(c.Key(key))
 		m.applyLayoutProps(el, t, p, n.Events, inst)
 		el.Children(func() {
-			for i, child := range n.Children {
-				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
-			}
+			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
 		return el
 
 	case "ScrollArea":
 		sb := m.getScrollBar(inst, key)
-		pad := propSpacing(p, "padding")
 		h := propFloat(p, "height")
 		autoBottom := propBool(p, "autoScrollBottom")
-		var outer ui.Element
-		components.ScrollArea(c, t, key, sb, func(w ui.Element) {
-			outer = w
-			w.FillWidth()
-			if h > 0 {
-				w.Height(h)
-			} else if g := propFloat(p, "grow"); g > 0 {
-				w.Grow(g).Basis(0)
+		if autoBottom {
+			st := m.getScrollAuto(inst, key)
+			curY, curMaxY := sb.State.Y, sb.State.MaxY
+			maxGrew := curMaxY > st.lastMaxY+0.5
+			if !st.initialized {
+				st.pinned = true
+				sb.State.Y = math.MaxFloat32
+				st.initialized = true
+			} else if maxGrew && st.pinned && curY >= st.lastMaxY-1 && curY < curMaxY-1 {
+				sb.State.Y = math.MaxFloat32
 			} else {
-				w.Fill()
+				st.pinned = curY >= curMaxY-1
+				if st.pinned && inst.Version != st.lastVersion {
+					sb.State.Y = math.MaxFloat32
+				}
 			}
-		}, func(sc ui.Element) {
-			if pad > 0 {
-				sc.Padding(pad)
-			}
-			sc.Children(func() {
-				ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
-					for i, child := range n.Children {
-						m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
-					}
-				})
+			st.lastVersion = inst.Version
+			st.lastMaxY = curMaxY
+		}
+		sc := ui.Scroll(c.Key(key)).TrackScroll(&sb.State)
+		sc.FillWidth()
+		if h > 0 {
+			sc.Height(h)
+		} else if g := propFloat(p, "grow"); g > 0 {
+			sc.Grow(g).Basis(0).MinHeight(0)
+		} else {
+			sc.Fill()
+		}
+		applyPaddingProps(sc, p)
+		sc.Children(func() {
+			ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
 			})
 		})
-		if autoBottom && sb.State.MaxY > 0 {
-			sb.State.Y = sb.State.MaxY
-		}
 		if reachHandler := eventID(n, "reachBottom", "ReachBottom"); reachHandler != "" {
 			if sb.State.MaxY > 0 && sb.State.Y >= sb.State.MaxY-24 {
-				lastMax := ui.Local(outer, "reach-max", func() float32 { return -1 })
+				lastMax := ui.Local(sc, "reach-max", func() float32 { return -1 })
 				if *lastMax != sb.State.MaxY {
 					*lastMax = sb.State.MaxY
 					m.dispatch(inst, reachHandler, nil)
 				}
 			}
 		}
-		return outer
+		return sc
 
 	case "Grid":
 		gap := propSpacing(p, "gap")
@@ -343,6 +415,78 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		}
 		return btn
 
+	case "DropdownMenu":
+		selectID := eventID(n, "select")
+		open := m.getMenuState(inst, key)
+		icon := assets.SafeIcon(propStr(p, "icon"), "dots-horizontal")
+		disabled := propBool(p, "disabled")
+		sz := float32(28)
+		iconSz := float32(16)
+		if propStr(p, "size") == "sm" {
+			sz = 22
+			iconSz = 15
+		}
+		trigger := ui.ButtonBase(c.Key(key+"-trigger")).Size(sz, sz).Radius(6).Center().Shrink(0).FocusRing(false)
+		if lbl := propStr(p, "label"); lbl != "" {
+			trigger.Label(lbl)
+		}
+		fg := t.TextMuted
+		if !disabled && (trigger.Hovered() || *open) {
+			trigger.Background(t.MenuHover)
+			fg = t.TextStrong
+		}
+		if disabled {
+			components.Disable(trigger, 0.5)
+		}
+		trigger.Transition(theme.ColorsTransition(120 * time.Millisecond)).Children(func() {
+			components.Icon(c, icon, iconSz, fg)
+		})
+
+		var items []better.MenuItem
+		if rawItems, ok := p["items"].([]any); ok {
+			for _, raw := range rawItems {
+				mp, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				itemKey := strVal(mp["key"])
+				ic := assets.SafeIcon(strVal(mp["icon"]), "")
+				var icCol ui.Color
+				if danger, _ := mp["danger"].(bool); danger {
+					icCol = t.Pick(theme.Error500, theme.Error400)
+				}
+				divBefore, _ := mp["dividerBefore"].(bool)
+				itemDisabled, _ := mp["disabled"].(bool)
+				kCopy := itemKey
+				items = append(items, better.MenuItem{
+					Key:           itemKey,
+					Label:         strVal(mp["label"]),
+					Description:   strVal(mp["description"]),
+					Icon:          ic,
+					IconColor:     icCol,
+					DividerBefore: divBefore,
+					Disabled:      itemDisabled,
+					OnClick: func() {
+						if selectID != "" {
+							m.dispatch(inst, selectID, kCopy)
+						}
+					},
+				})
+			}
+		}
+		minW := propFloat(p, "minWidth")
+		if minW <= 0 {
+			minW = 160
+		}
+		better.DropdownMenu(c, t, trigger, better.MenuProps{
+			Open:       open,
+			Items:      items,
+			MinWidth:   minW,
+			Disabled:   disabled,
+			AlignStart: propStr(p, "align") == "start",
+		})
+		return trigger
+
 	case "Input":
 		st := m.getInputState(inst, key, propStr(p, "value"))
 		changeID := eventID(n, "change")
@@ -380,6 +524,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 			Placeholder: propStr(p, "placeholder"),
 			Rows:        rows,
 			Disabled:    propBool(p, "disabled"),
+			Borderless:  propBool(p, "borderless"),
 		})
 		if ta.Changed() && changeID != "" {
 			st.Dirty = true

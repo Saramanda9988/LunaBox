@@ -371,7 +371,7 @@ func (s *State) modals(c *ui.Context, t *theme.Theme, p panel.Settings, sp *spec
 		TopOffset:   panel.TopOffset,
 		OnConfirm:   func() { s.startSync(p, sp, cs) },
 	})
-	progressModal(c, t, "account-sync-progress-"+key, cs, sp.name())
+	progressModal(c, t, "account-sync-progress-"+key, cs, sp.name(), func() { s.cancelSync(cs) })
 	components.ConfirmModal(c, t, "account-disconnect-confirm-"+key, components.ConfirmProps{
 		Open:        &cs.disconnectConfirm,
 		Title:       sp.text.disconnectTitle(),

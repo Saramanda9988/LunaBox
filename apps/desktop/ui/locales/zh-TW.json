@@ -1772,5 +1772,10 @@
   "native_plugins_detail_homepage": "主頁",
   "native_plugins_detail_directory": "外掛目錄",
   "native_plugins_detail_order": "執行順序",
-  "native_plugins_detail_notFound": "找不到該外掛"
+  "native_plugins_detail_notFound": "找不到該外掛",
+  "native_remoteStatusSyncCancelledTitle": "已取消同步 {provider} 遊戲狀態",
+  "native_metadataRefreshCancelledTitle": "已取消批次更新中繼資料",
+  "native_plugins_cloudProviderUnavailable": "雲端儲存外掛未啟用或已解除安裝（{id}）",
+  "native_plugins_cloudTestSuccess": "{name} 連線成功",
+  "native_plugins_cloudTestFailed": "{name} 連線失敗：{error}"
 }

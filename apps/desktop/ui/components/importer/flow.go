@@ -240,9 +240,10 @@ type Flow struct {
 	Progress   Progress
 	Pause      string // matchPauseMessage
 
-	abort  bool // abortMatchRef
-	gen    int  // Reset 后之前的异步结果不再生效
-	manual manualState
+	abort    bool // abortMatchRef
+	gen      int  // Reset 后之前的异步结果不再生效
+	matchGen int  // 每次 StartMatch / Stop / Reset 递增，避免停止后立即重启时旧的延迟回调继续触发
+	manual   manualState
 
 	match       env.Request // 自动匹配进行中的那一次请求，Stop、Reset 时取消
 	manualFetch env.Request // 手动选择弹窗里的搜索，关闭弹窗时取消
@@ -257,6 +258,7 @@ func newFlow(e *env.Env) *Flow { return &Flow{env: e} }
 func (f *Flow) Reset() {
 	f.abort = true
 	f.gen++
+	f.matchGen++
 	f.match.Cancel()
 	f.Candidates, f.Skipped, f.Result, f.Pause = nil, nil, nil, ""
 	f.Progress = Progress{}
@@ -269,6 +271,7 @@ func (f *Flow) SetCandidates(cands, skipped []Candidate) { f.Candidates, f.Skipp
 // Stop 对应 stopMatching：同时取消正在进行的那一次请求，这个候选项保持待匹配。
 func (f *Flow) Stop() {
 	f.abort = true
+	f.matchGen++
 	f.match.Cancel()
 }
 
@@ -319,8 +322,9 @@ func (f *Flow) StartMatch(s matchSettings, onDone func()) {
 			total++
 		}
 	}
+	f.matchGen++
 	f.Progress = Progress{Total: total}
-	m := &matcher{f: f, s: s, onDone: onDone, gen: f.gen}
+	m := &matcher{f: f, s: s, onDone: onDone, gen: f.gen, matchGen: f.matchGen}
 	m.next(0)
 }
 
@@ -330,11 +334,12 @@ type matcher struct {
 	s        matchSettings
 	onDone   func()
 	gen      int
+	matchGen int
 	count    int // matchedCount
 	failures int // consecutiveFetchFailures
 }
 
-func (m *matcher) live() bool { return m.gen == m.f.gen }
+func (m *matcher) live() bool { return m.gen == m.f.gen && m.matchGen == m.f.matchGen }
 
 // next 从下标 i 开始找下一个要匹配的候选项。
 func (m *matcher) next(i int) {

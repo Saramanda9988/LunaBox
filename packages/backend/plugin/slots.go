@@ -20,8 +20,9 @@ const (
 	SlotGameActions      = "game.actions"
 	SlotGameLaunchCompat = "game.launch.compat"
 	SlotDownloadsHeader  = "downloads.header"
-	SlotAppDecoration    = "app.decoration"
-	SlotSettingsSection  = "settings.section"
+	SlotAppDecoration         = "app.decoration"
+	SlotSettingsSection       = "settings.section"
+	SlotSettingsCloudProvider = "settings.cloud.provider"
 )
 
 // SlotRegistration 描述一个由插件注册到指定插槽的条目。

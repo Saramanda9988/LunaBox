@@ -128,7 +128,10 @@ func (b *BatchImport) View(c *ui.Context, t *theme.Theme, onComplete func()) {
 				resultStep(c, t, *r, batchResultLabels(), theme.Success600, theme.Success700, b.close)
 			}
 		default:
-			b.commonSteps(c, t, nil)
+			b.commonSteps(c, t, func() {
+				b.flow.Stop()
+				b.step = "preview"
+			})
 		}
 	})
 	enabled, _ := b.sources()

@@ -350,6 +350,27 @@ func TestStopCancelsInFlightMatch(t *testing.T) {
 	}
 }
 
+// 批量导入弹窗在匹配步骤也提供“停止匹配”按钮，点击后取消进行中的请求并回到预览步骤。
+func TestBatchImportStopButton(t *testing.T) {
+	h := newHarness(t)
+	var b *BatchImport
+	view := func(h *harness, c *ui.Context, th *theme.Theme) { b.View(c, th, nil) }
+	b = NewBatchImport(h.env)
+	b.Open()
+	b.step = "match"
+	b.flow.SetCandidates([]Candidate{{SearchName: "a", Selected: true, MatchStatus: MatchPending}}, nil)
+	b.flow.Progress = Progress{Current: 1, Total: 5, Name: "a"}
+	ctx := b.flow.match.Start()
+	h.run(view)
+	h.frames(2)
+	h.expect(t, locales.BatchImportModalMatching(), locales.CommonStop())
+
+	h.click(t, locales.CommonStop())
+	if ctx.Err() == nil || b.step != "preview" {
+		t.Fatalf("stop did not cancel match and return to preview: ctx %v step %q", ctx.Err(), b.step)
+	}
+}
+
 // 导入结果：跳过与失败的留下并取消选中，其余按成功数量移除；只导入已匹配的时不提交其他候选项。
 func TestImportAppliesResult(t *testing.T) {
 	g := models.Game{Name: "Matched"}

@@ -23,6 +23,7 @@ func (a *App) routes(c *ui.Context) ui.Element {
 			a.plugins.UnmountBySlot(plugin.SlotSidebarPage)
 			a.plugins.UnmountBySlot(plugin.SlotDownloadsHeader)
 			a.plugins.UnmountBySlot(plugin.SlotSettingsSection)
+			a.plugins.UnmountBySlot(plugin.SlotSettingsCloudProvider)
 		}
 	}
 	a.location = loc
@@ -119,10 +120,16 @@ func (a *App) pluginPage(c *ui.Context, pluginID, regID, rawPath string) {
 		a.notFoundPage(c, locales.NativeNotFoundPage(rawPath))
 		return
 	}
-	ui.Column(c.Key("plugin-page-"+pluginID+"-"+regID)).Fill().Padding(24).Children(func() {
+	// 插件侧边栏整页全宽贴边铺满主内容区（不加外层 padding，避免把页面内部滚动条挤离窗口右边缘）；
+	// 隐藏顶栏时声明 FullBleedTop 关闭顶部渐隐，并通过 safeTop 把顶部避让高度传给插件自行处理。
+	if t.TopbarHidden {
+		a.env.FullBleedTop = true
+	}
+	ui.Column(c.Key("plugin-page-"+pluginID+"-"+regID)).Fill().Children(func() {
 		a.plugins.RenderSlot(c, t, plugin.SlotSidebarPage, pluginID, regID, rawPath, map[string]any{
-			"params": map[string]string{"pluginId": pluginID, "id": regID},
-			"path":   rawPath,
+			"params":  map[string]string{"pluginId": pluginID, "id": regID},
+			"path":    rawPath,
+			"safeTop": env.TopbarHeight - t.TopOffset(env.TopbarHeight),
 		})
 	})
 }

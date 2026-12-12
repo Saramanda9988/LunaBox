@@ -54,7 +54,7 @@ func (s *CloudSync) track(e *env.Env, cfg *appconf.AppConfig, hovered bool) {
 		deps = fmt.Sprint(cfg.BackupUserID, cfg.CloudBackupEnabled, cfg.CloudBackupProvider, cfg.CloudSyncEnabled,
 			cfg.AutoCloudSyncEnabled, cfg.LastCloudSyncError, cfg.LastCloudSyncStatus, cfg.LastCloudSyncTime,
 			cfg.OneDriveRefreshToken != "", cfg.S3AccessKey, cfg.S3Endpoint, cfg.TimeZone, cfg.UmbraAuthenticated,
-			cfg.UmbraBaseURL, cfg.WebDAVURL)
+			cfg.UmbraBaseURL, cfg.WebDAVURL, cloudbackup.ProviderConfigured(cfg))
 	}
 	enter := hovered && !s.hovered
 	s.hovered = hovered

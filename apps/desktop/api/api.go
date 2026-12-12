@@ -111,8 +111,8 @@ type GameService interface {
 	UpdateGameFromRemoteWithStrategyContext(ctx context.Context, gameID string, source enums.SourceType) error
 	UpdateGameFromRemoteWithFieldsContext(ctx context.Context, gameID string, fields []enums.MetadataUpdateField) error
 	ResolveMetadataSourceIDs(game models.Game) map[enums.SourceType]string
-	RefreshGamesMetadataWithFields(gameIDs []string, fields []enums.MetadataUpdateField) (vo.MetadataRefreshResult, error)
-	RefreshAllGamesMetadataWithFields(fields []enums.MetadataUpdateField) (vo.MetadataRefreshResult, error)
+	RefreshGamesMetadataWithFieldsContext(ctx context.Context, gameIDs []string, fields []enums.MetadataUpdateField) (vo.MetadataRefreshResult, error)
+	RefreshAllGamesMetadataWithFieldsContext(ctx context.Context, fields []enums.MetadataUpdateField) (vo.MetadataRefreshResult, error)
 	SetDefaultMetadataSource(gameID string, source enums.SourceType) error
 	UpsertGameMetadataSource(gameID string, source enums.SourceType, sourceID string) error
 	DeleteGameMetadataSource(gameID string, source enums.SourceType) error
@@ -205,6 +205,7 @@ type BackupService interface {
 	TestOneDriveConnection(config appconf.AppConfig) error
 	TestWebDAVConnection(config appconf.AppConfig) error
 	TestUmbraConnection(config appconf.AppConfig) error
+	TestCloudProviderConnection(provider string, config appconf.AppConfig) error
 	StartOneDriveAuthContext(ctx context.Context, clientID string) (string, error)
 	StartUmbraAuth(config appconf.AppConfig) error
 	CancelUmbraAuth() bool
@@ -248,13 +249,13 @@ type GameReviewService interface {
 }
 
 // AccountService 是 Bangumi、Hikarinagi、Kungal 三个账号来源共有的授权与同步方法，Status、Profile 是各自的 vo 类型。
-// StartAuthContext 等待浏览器里的授权回调，ctx 取消时停止等待。
+// StartAuthContext 等待浏览器里的授权回调，SyncAllGameStatusesContext 批量同步状态，两者都在 ctx 取消时停止。
 type AccountService[Status, Profile any] interface {
 	GetAuthStatus() (Status, error)
 	GetProfile() (Profile, error)
 	StartAuthContext(ctx context.Context) (Status, error)
 	Disconnect() (Status, error)
-	SyncAllGameStatuses() (vo.RemoteStatusSyncProgress, error)
+	SyncAllGameStatusesContext(ctx context.Context) (vo.RemoteStatusSyncProgress, error)
 }
 
 // DownloadService 对应 service.DownloadService。

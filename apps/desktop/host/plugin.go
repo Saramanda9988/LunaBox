@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
 	"lunabox/desktop/api"
 )
@@ -164,6 +165,9 @@ func (b *PluginBridge) MountSlot(inst, pid, slot, reg string, props any)    { b.
 func (b *PluginBridge) UnmountSlot(inst, pid string)                        { b.mgr.UnmountSlot(inst, pid) }
 func (b *PluginBridge) LaunchRunners(goos string) []launcher.RunnerMeta {
 	return b.mgr.LaunchRunners(goos)
+}
+func (b *PluginBridge) CloudProviders() []cloudprovider.ExternalProviderMeta {
+	return b.mgr.CloudProviders()
 }
 func (b *PluginBridge) UpdateSlot(inst, pid, slot, reg string, props any) {
 	b.mgr.UpdateSlot(inst, pid, slot, reg, props)

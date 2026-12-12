@@ -85,15 +85,17 @@ type progressModalProps struct {
 	open          bool
 	progress      refreshProgress
 	refreshing    bool
+	onCancel      func()
 	onRetryFailed func()
 	onClose       func()
 }
 
 // progressModal 对应 MetadataRefreshProgressModal.tsx：遮罩 p-4，面板 w-full max-w-xl rounded-xl border border-brand-200 bg-white p-6
 // shadow-2xl dark:border-brand-700 dark:bg-brand-800；里面 py-8 text-center 的状态图标、标题、进度、当前游戏、进度条、
-// 四格统计，最后是提示（更新中）或“完成”与“重试失败项”。
+// 四格统计，最后是提示与“取消”（更新中）或“完成”与“重试失败项”。
 func progressModal(c *ui.Context, t *theme.Theme, p progressModalProps) {
 	pr := p.progress
+	isCancelled := pr.status == "cancelled"
 	winW, _ := c.Size()
 	sm := winW >= 640
 	width := float32(0)
@@ -117,7 +119,7 @@ func progressModal(c *ui.Context, t *theme.Theme, p progressModalProps) {
 					switch {
 					case p.refreshing:
 						icon = components.Spinner(c, 48, theme.Info500)
-					case failedCount > 0:
+					case isCancelled || failedCount > 0:
 						icon = components.Icon(c, "alert-circle-outline", 48, theme.Warning500)
 					default:
 						icon = components.Icon(c, "check-circle-outline", 48, theme.Success500)
@@ -127,6 +129,8 @@ func progressModal(c *ui.Context, t *theme.Theme, p progressModalProps) {
 					switch {
 					case p.refreshing:
 						title = locales.SettingsMetadataProgressTitle()
+					case isCancelled:
+						title = locales.NativeMetadataRefreshCancelledTitle()
 					case failedCount > 0:
 						title = locales.SettingsMetadataProgressFailedTitle()
 					}
@@ -137,16 +141,18 @@ func progressModal(c *ui.Context, t *theme.Theme, p progressModalProps) {
 						t.Pick(theme.Brand400, theme.Brand500), 8, 0, 0, 0)
 					// mt-2 min-h-5 truncate text-sm text-neutral-500 dark:text-neutral-400
 					name := pr.gameName
-					if name == "" {
+					if name == "" && !isCancelled {
 						name = locales.SettingsMetadataProgressPreparing()
 					}
 					ui.Row(c.Key("game")).FillWidth().MinHeight(20).Margin(8, 0, 0, 0).Justify(ui.Center).Children(func() {
-						components.Text(c, name, theme.TextSM, theme.WeightNormal, t.Pick(theme.Neutral500, theme.Neutral400)).SingleLine().MinWidth(0)
+						if name != "" {
+							components.Text(c, name, theme.TextSM, theme.WeightNormal, t.Pick(theme.Neutral500, theme.Neutral400)).SingleLine().MinWidth(0)
+						}
 					})
 					// mx-auto mt-4 h-2 w-full max-w-md rounded-full bg-brand-200 dark:bg-brand-700；里面 h-2 rounded-full
-					// transition-all duration-300 bg-info-500（完成且有失败时 bg-warning-500），宽度是百分比。
+					// transition-all duration-300 bg-info-500（完成且有失败或已取消时 bg-warning-500），宽度是百分比。
 					bar := theme.Info500
-					if failedCount > 0 && !p.refreshing {
+					if (failedCount > 0 || isCancelled) && !p.refreshing {
 						bar = theme.Warning500
 					}
 					track := ui.Box(c.Key("bar")).FillWidth().MaxWidth(448).Height(8).Margin(16, 0, 0, 0).Radius(999).
@@ -173,6 +179,11 @@ func progressModal(c *ui.Context, t *theme.Theme, p progressModalProps) {
 						// mt-4 text-xs text-brand-400
 						components.TextMargin(c, locales.SettingsMetadataProgressHint(), theme.TextXS, theme.WeightNormal, theme.Brand400, 16, 0, 0, 0).
 							TextAlign(ui.Center)
+						if p.onCancel != nil {
+							ui.Row(c.Key("buttons")).Margin(20, 0, 0, 0).Justify(ui.Center).Children(func() {
+								better.Button(c, t, "cancel", better.ButtonProps{Label: locales.CommonCancel()}).OnClick(p.onCancel)
+							})
+						}
 						return
 					}
 					// mt-6 flex flex-col-reverse justify-center gap-3 sm:flex-row

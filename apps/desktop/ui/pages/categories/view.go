@@ -41,21 +41,17 @@ func (p *Page) View(c *ui.Context) {
 
 	list := p.visible()
 	fp := p.filterProps(c, t, list)
-	gutter := t.Gutter()
-	contentW := p.env.MainWidth - 2*pagePadding - gutter
-	components.ScrollArea(c, t, "categories-scroll", &p.scroll, func(w ui.Element) {
-		w.Fill()
-		if p.loading { // opacity-50 pointer-events-none
-			w.Opacity(0.5).PassThrough()
-		}
-	}, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding+bar.BatchIslandInset(p.filters.Batch), pagePadding)
-		sc.Children(func() {
-			ui.Column(c).Width(contentW).Children(func() {
-				components.Text(c, locales.CategoriesTitle(), theme.Text4XL, theme.WeightBold, t.TextStrong)
-				bar.FilterBar(c, t, fp)
-				p.grid(c, t, list, contentW)
-			})
+	contentW := p.env.MainWidth - 2*pagePadding
+	sc := components.PageScroll(c, t, "categories-scroll", &p.scroll).
+		Padding(pagePadding, pagePadding, pagePadding+bar.BatchIslandInset(p.filters.Batch), pagePadding)
+	if p.loading { // opacity-50 pointer-events-none
+		sc.Opacity(0.5).PassThrough()
+	}
+	sc.Children(func() {
+		ui.Column(c).Width(contentW).Children(func() {
+			components.Text(c, locales.CategoriesTitle(), theme.Text4XL, theme.WeightBold, t.TextStrong)
+			bar.FilterBar(c, t, fp)
+			p.grid(c, t, list, contentW)
 		})
 	})
 	bar.BatchIsland(c, t, fp)
@@ -201,11 +197,10 @@ func (p *Page) skeleton(c *ui.Context, t *theme.Theme) {
 	if winW >= 1024 {
 		padX, padY = 32, 36
 	}
-	gutter := t.Gutter()
-	width := p.env.MainWidth - 2*padX - gutter
+	width := p.env.MainWidth - 2*padX
 	cols, colW := gridColumns(width)
 	cardW := min(card.CategoryMaxWidth, colW)
-	wrap := ui.Column(c.Key("skeleton")).Fill().Clip().Padding(padY, padX+gutter, padY, padX).PassThrough()
+	wrap := ui.Column(c.Key("skeleton")).Fill().Clip().Padding(padY, padX).PassThrough()
 	wrap.Opacity(components.Pulse(wrap)).Children(func() {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Margin(0, 0, 16, 0).Children(func() {
 			ui.Box(c).Size(44, 44).Radius(16).Background(bg)

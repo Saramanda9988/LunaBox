@@ -110,15 +110,11 @@ func (p *Page) View(c *ui.Context) {
 	}
 	p.debugScrollTo(c)
 
-	gutter := float32(0)
-	if p.scroll.Overflowing() {
-		gutter = t.Gutter()
-	}
-	contentW := max(0, min(p.env.MainWidth-gutter-2*pagePadding, sectionMaxWidth))
+	contentW := max(0, min(p.env.MainWidth-2*pagePadding, sectionMaxWidth))
 	props := p.props()
-	components.ScrollArea(c, t, "settings-scroll", &p.scroll, func(w ui.Element) { w.Fill() }, func(sc ui.Element) {
-		sc.Padding(pagePadding, pagePadding+gutter, pagePadding, pagePadding)
-		sc.Children(func() {
+	components.PageScroll(c, t, "settings-scroll", &p.scroll).
+		Padding(pagePadding).
+		Children(func() {
 			ui.Column(c.Key("page")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
 				// flex items-center justify-between：text-4xl font-bold text-brand-900 dark:text-white
 				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -134,7 +130,6 @@ func (p *Page) View(c *ui.Context) {
 				p.footer(c, t)
 			})
 		})
-	})
 }
 
 // debugScrollTo 把 focus 指定的分区（SetDebugState 或路径里的 section；有 focusGroup 时是分区里的那一组）滚到

@@ -381,11 +381,7 @@ func TestWideViewportCentersAtMaxWidth(t *testing.T) {
 		t.Fatalf("expected period button %q", locales.StatsPeriodWeek())
 	}
 
-	gutter := float32(0)
-	if h.scroll.Overflowing() {
-		gutter = h.env.Theme.Gutter()
-	}
-	availW := float32(mainW) - gutter - 2*pagePadding
+	availW := float32(mainW) - 2*pagePadding
 	wantLeft := pagePadding + (availW-pageMaxW)/2
 	if diff := titleRect.X - wantLeft; diff < -2 || diff > 2 {
 		t.Fatalf("title x=%.1f, want centered container left %.1f", titleRect.X, wantLeft)

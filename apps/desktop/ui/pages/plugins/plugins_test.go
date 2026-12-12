@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
 	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
@@ -20,7 +21,8 @@ type stubPluginService struct {
 	slots    []plugin.SlotRegistration
 }
 
-func (s *stubPluginService) LaunchRunners(string) []launcher.RunnerMeta { return nil }
+func (s *stubPluginService) LaunchRunners(string) []launcher.RunnerMeta             { return nil }
+func (s *stubPluginService) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *stubPluginService) List() []plugin.PluginInfo                  { return s.list }
 func (s *stubPluginService) DevPaths() []string                         { return s.devPaths }
@@ -263,7 +265,7 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	}
 
 	// On wide viewports where page is centered (listMaxW < contentW), title and toolbar both align with the centered 1200px container.
-	contentW := mainW - 2*pagePadding - e.Theme.Gutter()
+	contentW := float32(mainW - 2*pagePadding)
 	bodyLeft := pagePadding + (contentW-listMaxW)/2
 	bodyRight := bodyLeft + listMaxW
 	if diff := titleRect.X - bodyLeft; diff < -1 || diff > 1 {

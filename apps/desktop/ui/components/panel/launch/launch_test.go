@@ -15,6 +15,7 @@ import (
 	"lunabox/backend/models"
 	"lunabox/backend/plugin"
 	"lunabox/backend/service"
+	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
 	"lunabox/backend/utils/processutils"
 	"lunabox/desktop/api"
@@ -782,6 +783,8 @@ func (s *launchPluginStub) LaunchRunners(goos string) []launcher.RunnerMeta {
 	s.platform = goos
 	return s.runners
 }
+
+func (s *launchPluginStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *launchPluginStub) Slots(slotName string) []plugin.SlotRegistration {
 	if slotName == plugin.SlotGameLaunchCompat {

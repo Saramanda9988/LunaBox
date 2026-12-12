@@ -3,8 +3,14 @@ package plugin
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
+	"crypto/sha1"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"hash"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -428,6 +434,9 @@ func (c *pluginConfig) SetValues(next map[string]any) error {
 			}
 		})
 	}
+	if c.p.manager != nil && c.p.manager.clouds != nil {
+		c.p.manager.clouds.refreshForPlugin(c.p)
+	}
 	return nil
 }
 
@@ -715,6 +724,50 @@ func (p *Plugin) buildFSAPI() map[string]any {
 				_ = json.Unmarshal(args[0], &path)
 			}
 			return nil, os.RemoveAll(path)
+		}),
+		"stat": p.asyncNative("fs.stat", func(_ context.Context, args []json.RawMessage) (any, error) {
+			var path string
+			if len(args) > 0 {
+				_ = json.Unmarshal(args[0], &path)
+			}
+			fi, err := os.Stat(path)
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{
+				"size":     fi.Size(),
+				"is_dir":   fi.IsDir(),
+				"mod_time": fi.ModTime().UTC().Format(time.RFC3339),
+			}, nil
+		}),
+		"hashFile": p.asyncNative("fs.hashFile", func(_ context.Context, args []json.RawMessage) (any, error) {
+			var path, algo string
+			if len(args) > 0 {
+				_ = json.Unmarshal(args[0], &path)
+			}
+			if len(args) > 1 {
+				_ = json.Unmarshal(args[1], &algo)
+			}
+			var h hash.Hash
+			switch strings.ToLower(strings.TrimSpace(algo)) {
+			case "", "sha256":
+				h = sha256.New()
+			case "sha1":
+				h = sha1.New()
+			case "md5":
+				h = md5.New()
+			default:
+				return nil, fmt.Errorf("不支持的哈希算法: %s", algo)
+			}
+			f, err := os.Open(path)
+			if err != nil {
+				return nil, err
+			}
+			defer f.Close()
+			if _, err := io.Copy(h, f); err != nil {
+				return nil, err
+			}
+			return hex.EncodeToString(h.Sum(nil)), nil
 		}),
 	}
 }

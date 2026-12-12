@@ -1,12 +1,20 @@
 package cloudbackup
 
-import "lunabox/backend/appconf"
+import (
+	"strings"
+
+	"lunabox/backend/appconf"
+	"lunabox/backend/service/cloudprovider"
+)
 
 // ProviderConfigured 对应 utils/cloudSync.ts 的 isCloudProviderConfigured：云服务已启用，并且当前提供商的
-// 授权与备份密码（Umbra 不需要密码）都已设置。自动备份、数据库备份等面板共用。
+// 授权与备份密码（Umbra 或声明无需密码的插件不需要密码）都已设置。自动备份、数据库备份等面板共用。
 func ProviderConfigured(cfg *appconf.AppConfig) bool {
 	if cfg == nil || !cfg.CloudBackupEnabled {
 		return false
+	}
+	if strings.HasPrefix(cfg.CloudBackupProvider, "plugin:") {
+		return cloudprovider.IsConfigured(cfg)
 	}
 	if cfg.CloudBackupProvider == "umbra" {
 		return cfg.UmbraBaseURL != "" && cfg.UmbraAuthenticated
