@@ -37,6 +37,64 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// NativeSteamTimingTitle says "Steam 游戏模式计时"
+// in the language the app shows.
+//
+// SteamOS integration in AppImage settings
+func NativeSteamTimingTitle() string { return In(i18n.Locale()).NativeSteamTimingTitle() }
+
+// NativeSteamTimingTitle says "Steam 游戏模式计时"
+// in the language of msgs.
+//
+// SteamOS integration in AppImage settings
+func (msgs Messages) NativeSteamTimingTitle() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingTitle", nil)
+}
+
+// NativeSteamTimingHint says "启用计时后台，并为当前 Steam 账号下已加入 LunaBox …"
+// in the language the app shows.
+//
+// Steam timing batch setup scope
+func NativeSteamTimingHint() string { return In(i18n.Locale()).NativeSteamTimingHint() }
+
+// NativeSteamTimingHint says "启用计时后台，并为当前 Steam 账号下已加入 LunaBox …"
+// in the language of msgs.
+//
+// Steam timing batch setup scope
+func (msgs Messages) NativeSteamTimingHint() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingHint", nil)
+}
+
+// NativeSteamTimingEnable says "为已入库的 Steam 游戏启用计时"
+// in the language the app shows.
+//
+// Enable timing for matching Steam games
+func NativeSteamTimingEnable() string { return In(i18n.Locale()).NativeSteamTimingEnable() }
+
+// NativeSteamTimingEnable says "为已入库的 Steam 游戏启用计时"
+// in the language of msgs.
+//
+// Enable timing for matching Steam games
+func (msgs Messages) NativeSteamTimingEnable() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingEnable", nil)
+}
+
+// NativeSteamTimingSummary says "已启用 {enabled} 个，跳过 {skipped} 个，失败 {failed} 个"
+// in the language the app shows.
+//
+// Steam timing setup result
+func NativeSteamTimingSummary(enabled string, skipped string, failed string) string {
+	return In(i18n.Locale()).NativeSteamTimingSummary(enabled, skipped, failed)
+}
+
+// NativeSteamTimingSummary says "已启用 {enabled} 个，跳过 {skipped} 个，失败 {failed} 个"
+// in the language of msgs.
+//
+// Steam timing setup result
+func (msgs Messages) NativeSteamTimingSummary(enabled string, skipped string, failed string) string {
+	return Catalog.Format(msgs.locale, "native_steamTimingSummary", map[string]any{"enabled": enabled, "skipped": skipped, "failed": failed})
+}
+
 // CommonConfirm says "确定"
 // in the language the app shows.
 //

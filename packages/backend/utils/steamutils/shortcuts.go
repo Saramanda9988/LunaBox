@@ -55,6 +55,38 @@ func (f *ShortcutFile) Find(executable string, launchID string) (uint32, bool) {
 	return findSteamShortcut(f.entries, executable, launchID)
 }
 
+// LaunchOptionsByID reads the user's current Steam settings rather than the
+// options LunaBox last imported. A shortcut ID is local to a Steam account.
+func (f *ShortcutFile) LaunchOptionsByID(appID uint32) (string, bool) {
+	entry := f.shortcutByID(appID)
+	if entry == nil {
+		return "", false
+	}
+	options := binaryVDFEntryByKey(entry.Children, "LaunchOptions")
+	if options == nil {
+		return "", true
+	}
+	return options.String, options.Type == binaryVDFString
+}
+
+func (f *ShortcutFile) SetLaunchOptionsByID(appID uint32, options string) {
+	if entry := f.shortcutByID(appID); entry != nil {
+		setBinaryVDFStringChild(entry, "LaunchOptions", options)
+	}
+}
+
+func (f *ShortcutFile) shortcutByID(id uint32) *binaryVDFEntry {
+	container := steamShortcutContainer(f.entries)
+	if container != nil {
+		for i := range container.Children {
+			if appID, ok := steamShortcutAppID(container.Children[i]); ok && appID == id {
+				return &container.Children[i]
+			}
+		}
+	}
+	return nil
+}
+
 func (f *ShortcutFile) SetLaunchOptions(executable string, launchID string, launchOptions string) (uint32, bool) {
 	if f == nil {
 		return 0, false
