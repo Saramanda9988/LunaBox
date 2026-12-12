@@ -20,6 +20,7 @@ type savedFilters struct {
 	StatusInverted     bool             `json:"statusFilterInverted,omitempty"`
 	Source             enums.SourceType `json:"metadataSourceFilter,omitempty"`
 	SourceInverted     bool             `json:"metadataSourceFilterInverted,omitempty"`
+	Installed          string           `json:"installedFilter,omitempty"`
 }
 
 // filterStore 记录 Filters 保存在哪里，以及上次保存的值（变化时才写）。
@@ -65,6 +66,9 @@ func (f *Filters) apply(v savedFilters, sortBy []string) {
 	if v.Source != "" && validSource(v.Source) {
 		f.Source, f.SourceInverted = v.Source, v.SourceInverted
 	}
+	if v.Installed != "" && validInstalled(v.Installed) {
+		f.Installed = v.Installed
+	}
 }
 
 func validStatus(s enums.GameStatus) bool {
@@ -85,6 +89,15 @@ func validSource(s enums.SourceType) bool {
 	return false
 }
 
+func validInstalled(s string) bool {
+	for _, o := range InstalledOptions {
+		if o.Value == s {
+			return true
+		}
+	}
+	return false
+}
+
 func validOrder(o enums.SortOrder) bool { return o == enums.SortOrderAsc || o == enums.SortOrderDesc }
 
 // snapshot 是当前要保存的筛选。
@@ -95,6 +108,7 @@ func (f *Filters) snapshot() savedFilters {
 		SortOrder: f.SortOrder,
 		Status:    f.Status,
 		Source:    f.Source,
+		Installed: f.Installed,
 	}
 	if f.SecondarySortBy != "" {
 		v.SecondarySortBy, v.SecondarySortOrder = f.SecondarySortBy, f.SecondarySortOrder
