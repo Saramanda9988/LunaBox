@@ -14815,6 +14815,38 @@ func (msgs Messages) SettingsGameRecordActiveOnlyHint() string {
 	return Catalog.Format(msgs.locale, "settings_game_recordActiveOnlyHint", nil)
 }
 
+// SettingsGameDetectExternalLaunches says "检测在 LunaBox 外启动的游戏"
+// in the language the app shows.
+//
+// settings.game.detectExternalLaunches
+func SettingsGameDetectExternalLaunches() string {
+	return In(i18n.Locale()).SettingsGameDetectExternalLaunches()
+}
+
+// SettingsGameDetectExternalLaunches says "检测在 LunaBox 外启动的游戏"
+// in the language of msgs.
+//
+// settings.game.detectExternalLaunches
+func (msgs Messages) SettingsGameDetectExternalLaunches() string {
+	return Catalog.Format(msgs.locale, "settings_game_detectExternalLaunches", nil)
+}
+
+// SettingsGameDetectExternalLaunchesHint says "LunaBox 运行时（包括最小化到托盘）会定期检查库中的游戏是否通过 Steam…"
+// in the language the app shows.
+//
+// settings.game.detectExternalLaunchesHint
+func SettingsGameDetectExternalLaunchesHint() string {
+	return In(i18n.Locale()).SettingsGameDetectExternalLaunchesHint()
+}
+
+// SettingsGameDetectExternalLaunchesHint says "LunaBox 运行时（包括最小化到托盘）会定期检查库中的游戏是否通过 Steam…"
+// in the language of msgs.
+//
+// settings.game.detectExternalLaunchesHint
+func (msgs Messages) SettingsGameDetectExternalLaunchesHint() string {
+	return Catalog.Format(msgs.locale, "settings_game_detectExternalLaunchesHint", nil)
+}
+
 // SettingsGamePauseWhenIdle says "长时间无操作时暂停计时"
 // in the language the app shows.
 //

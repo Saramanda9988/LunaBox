@@ -998,6 +998,8 @@
   "settings_appearance_toast_cropFailed": "Failed to crop and save: {error}",
   "settings_game_recordActiveOnly": "Record Active Play Time Only",
   "settings_game_recordActiveOnlyHint": "When enabled, play time is only recorded when the game window is in the foreground focus. This provides a more accurate measure of actual play time, excluding idle and background time.",
+  "settings_game_detectExternalLaunches": "Detect Games Started Outside LunaBox",
+  "settings_game_detectExternalLaunchesHint": "While LunaBox is running, including minimized to the tray, it periodically checks whether library games were started from Steam, another launcher or a shortcut, and records their play time. Processes are matched by launch path.",
   "settings_game_pauseWhenIdle": "Pause When Idle",
   "settings_game_pauseWhenIdleHint": "When enabled, timing pauses if the game window is in the foreground but there has been no keyboard, mouse or controller input for 5 minutes, and resumes on the next input. The 5 minutes before the pause are still counted. Visual novels on auto-play will also be paused. Only XInput controllers are detected.",
   "settings_game_pauseWhenIdleHintMacOS": "When enabled, timing pauses if the game window is in the foreground but there has been no keyboard or mouse input for 5 minutes, and resumes on the next input. The 5 minutes before the pause are still counted. Visual novels on auto-play, or playing with only a controller, will also be paused.",

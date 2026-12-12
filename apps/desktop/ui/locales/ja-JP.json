@@ -998,6 +998,8 @@
   "settings_appearance_gameCardLayout_landscape": "横長",
   "settings_game_recordActiveOnly": "アクティブプレイ時間のみ記録",
   "settings_game_recordActiveOnlyHint": "有効にすると、ゲームウィンドウが前面でフォーカスされている場合のみプレイ時間を記録します。放置やバックグラウンド実行時間を除外でき、より正確に統計できます。",
+  "settings_game_detectExternalLaunches": "LunaBox 以外から起動したゲームを検出",
+  "settings_game_detectExternalLaunchesHint": "LunaBox の実行中（トレイに最小化している間も含む）、ライブラリのゲームが Steam や他のランチャー、ショートカットから起動されたかを定期的に確認し、プレイ時間を自動で記録します。起動パスでプロセスを照合します。",
   "settings_game_pauseWhenIdle": "操作がないときは計測を一時停止",
   "settings_game_pauseWhenIdleHint": "有効にすると、ゲームウィンドウが前面にあっても 5 分間キーボード・マウス・コントローラーの入力がない場合は計測を一時停止し、入力があると再開します。停止前の 5 分間は計上されます。ビジュアルノベルのオートモード中も一時停止されます。コントローラーは XInput のみ対応です。",
   "settings_game_pauseWhenIdleHintMacOS": "有効にすると、ゲームウィンドウが前面にあっても 5 分間キーボード・マウスの入力がない場合は計測を一時停止し、入力があると再開します。停止前の 5 分間は計上されます。ビジュアルノベルのオートモード中や、コントローラーのみでプレイしている場合も一時停止されます。",
