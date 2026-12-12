@@ -35,7 +35,7 @@ func (l *Page) View(c *ui.Context) {
 
 	_, winH := c.Size()
 	contentW := l.env.MainWidth - 2*pagePadding
-	l.grid = grid.NewGeometry(contentW, l.landscape)
+	l.grid = grid.NewGeometry(contentW, l.landscape())
 
 	// 批量模式下底部给浮动岛留出空白
 	inset := bar.BatchIslandInset(l.filters.Batch)
@@ -96,6 +96,8 @@ func (l *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 	if l.filters.ShowSortField {
 		sortField = enums.GameListSortBy(l.filters.SortBy)
 	}
+	blurNSFW := l.blurNSFW()
+	landscape := l.landscape()
 	launcher := launch.For(l.env)
 	grid.VirtualGrid(c, grid.Props{
 		Geometry:   l.grid,
@@ -106,18 +108,18 @@ func (l *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 		Item: func(c *ui.Context, i int) {
 			g := l.pages.Games[i]
 			if g == nil {
-				card.Placeholder(c.Key(fmt.Sprintf("placeholder-%d", i)), t, l.grid.CardW, l.landscape)
+				card.Placeholder(c.Key(fmt.Sprintf("placeholder-%d", i)), t, l.grid.CardW, landscape)
 				return
 			}
 			running, ending := launcher.Status(g.ID)
 			props := card.GameCardProps{
 				Game:           g,
 				Width:          l.grid.CardW,
-				Landscape:      l.landscape,
+				Landscape:      landscape,
 				Cover:          l.env.Covers.Get(g),
 				NoCover:        l.env.Covers.Missing(g),
 				SortField:      sortField,
-				BlurNSFW:       l.blurNSFW,
+				BlurNSFW:       blurNSFW,
 				Highlight:      l.filters.Debounced,
 				Batch:          l.filters.Batch,
 				Selected:       l.selected[g.ID],
@@ -175,9 +177,10 @@ func (l *Page) loadingGrid(c *ui.Context, t *theme.Theme) {
 	minW := max(128, l.grid.Width*0.11)
 	cols := max(1, int((l.grid.Width+grid.Gap)/(minW+grid.Gap)))
 	cardW := (l.grid.Width - grid.Gap*float32(cols-1)) / float32(cols)
+	landscape := l.landscape()
 	ui.Row(c).Wrap().GapX(grid.Gap).GapY(grid.Gap).Children(func() {
 		for i := range 16 {
-			card.Placeholder(c.Key(i), t, cardW, l.landscape)
+			card.Placeholder(c.Key(i), t, cardW, landscape)
 		}
 	})
 }

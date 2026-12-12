@@ -18,10 +18,8 @@ import (
 type Page struct {
 	env *env.Env
 
-	filters   bar.Filters
-	pages     *grid.Pages
-	blurNSFW  bool
-	landscape bool
+	filters bar.Filters
+	pages   *grid.Pages
 
 	// 界面
 	scroll        components.ScrollBar
@@ -39,7 +37,7 @@ type Page struct {
 	gameImport  *importer.GameImport
 }
 
-// New 创建页面并按配置初始化卡片布局与“封面展示排序字段”。数据在 Reload 时加载。
+// New 创建页面并按配置初始化“封面展示排序字段”。数据在 Reload 时加载。
 func New(e *env.Env) *Page {
 	l := &Page{
 		env: e,
@@ -56,11 +54,21 @@ func New(e *env.Env) *Page {
 	}
 	if cfg := e.Config(); cfg != nil {
 		l.filters.ShowSortField = cfg.ShowSortFieldOnCover
-		l.blurNSFW = cfg.BlurNSFWGameCovers
-		l.landscape = cfg.GameCardLayout == "landscape"
 	}
 	l.filters.Restore(e.Storage, "library", bar.GameSortOptions())
 	return l
+}
+
+// blurNSFW 对应 config.blur_nsfw_game_covers !== false：每帧从生效配置读取，设置页修改后立即生效。
+func (l *Page) blurNSFW() bool {
+	cfg := l.env.Config()
+	return cfg == nil || cfg.BlurNSFWGameCovers
+}
+
+// landscape 对应 config.game_card_layout === "landscape"：每帧从生效配置读取，设置页修改后立即生效。
+func (l *Page) landscape() bool {
+	cfg := l.env.Config()
+	return cfg != nil && cfg.GameCardLayout == "landscape"
 }
 
 // Scroll 是页面的滚动状态（压测用）。

@@ -60,7 +60,7 @@ func (p *Page) View(c *ui.Context) {
 
 	_, winH := c.Size()
 	contentW := p.env.MainWidth - 2*pagePadding
-	p.geometry = grid.NewGeometry(contentW, p.landscape)
+	p.geometry = grid.NewGeometry(contentW, p.landscape())
 	if p.pendingScrollY > 0 && !p.pages.Loading && !p.pages.Waiting(p.filters.Settling()) {
 		if p.pages.Total > 0 {
 			p.scroll.State.Y = p.pendingScrollY
@@ -303,6 +303,8 @@ func (p *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 	if p.filters.ShowSortField {
 		sortField = enums.GameListSortBy(p.filters.SortBy)
 	}
+	blurNSFW := p.blurNSFW()
+	landscape := p.landscape()
 	launcher := launch.For(p.env)
 	grid.VirtualGrid(c, grid.Props{
 		Geometry:   p.geometry,
@@ -313,18 +315,18 @@ func (p *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 		Item: func(c *ui.Context, i int) {
 			g := p.pages.Games[i]
 			if g == nil {
-				card.Placeholder(c.Key(fmt.Sprintf("placeholder-%d", i)), t, p.geometry.CardW, p.landscape)
+				card.Placeholder(c.Key(fmt.Sprintf("placeholder-%d", i)), t, p.geometry.CardW, landscape)
 				return
 			}
 			running, ending := launcher.Status(g.ID)
 			props := card.GameCardProps{
 				Game:           g,
 				Width:          p.geometry.CardW,
-				Landscape:      p.landscape,
+				Landscape:      landscape,
 				Cover:          p.env.Covers.Get(g),
 				NoCover:        p.env.Covers.Missing(g),
 				SortField:      sortField,
-				BlurNSFW:       p.blurNSFW,
+				BlurNSFW:       blurNSFW,
 				Highlight:      p.filters.Debounced,
 				Batch:          p.filters.Batch,
 				Selected:       p.selected[g.ID],

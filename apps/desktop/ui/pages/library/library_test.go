@@ -92,3 +92,33 @@ func TestEmptyStateImportButtons(t *testing.T) {
 		}
 	}
 }
+
+func TestReflectsLiveConfigChanges(t *testing.T) {
+	b := envtest.NewBackend(3)
+	b.Cfg.BlurNSFWGameCovers = true
+	b.Cfg.GameCardLayout = "portrait"
+	e := &env.Env{Backend: b, Router: ui.NewRouter(env.PathLibrary), Covers: covers.New(), Theme: theme.New(true, 1.5), MainWidth: 1024}
+	l := New(e)
+	l.Reload()
+	tt := ui.NewTester(l.View, 1024, 800)
+	tt.SetScale(1.5)
+	tt.SetDark(true)
+	for range 3 {
+		tt.Frame()
+	}
+	if !l.blurNSFW() || l.landscape() {
+		t.Fatalf("initial blurNSFW=%v landscape=%v, want true/false", l.blurNSFW(), l.landscape())
+	}
+	portraitW := l.grid.CardW
+
+	// 运行期间修改生效配置后，下一帧立即反映新的模糊开关与卡片布局。
+	b.Cfg.BlurNSFWGameCovers = false
+	b.Cfg.GameCardLayout = "landscape"
+	tt.Frame()
+	if l.blurNSFW() || !l.landscape() {
+		t.Fatalf("updated blurNSFW=%v landscape=%v, want false/true", l.blurNSFW(), l.landscape())
+	}
+	if l.grid.CardW <= portraitW {
+		t.Fatalf("landscape card width %.1f did not grow past portrait width %.1f", l.grid.CardW, portraitW)
+	}
+}

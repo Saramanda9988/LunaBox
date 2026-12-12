@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"lunabox/backend/appconf"
 	"lunabox/backend/common/enums"
 	"lunabox/backend/service/gamehelper"
 	"lunabox/desktop/host"
@@ -307,5 +308,29 @@ func TestPreservesAndRestoresScrollPosition(t *testing.T) {
 	}
 	if p.scroll.State.Y != 0 {
 		t.Fatalf("scroll Y after filter change = %.1f, want 0", p.scroll.State.Y)
+	}
+}
+
+func TestReflectsLiveConfigChanges(t *testing.T) {
+	tp := newTestPage(t)
+	tp.svc.Services.Config.SetConfigSaverForTest(func(*appconf.AppConfig) error { return nil })
+	if !tp.blurNSFW() || tp.landscape() {
+		t.Fatalf("initial blurNSFW=%v landscape=%v, want true/false", tp.blurNSFW(), tp.landscape())
+	}
+	portraitW := tp.geometry.CardW
+
+	next := *tp.svc.Config
+	next.BlurNSFWGameCovers = false
+	next.GameCardLayout = "landscape"
+	if err := tp.svc.Services.Config.UpdateAppConfig(next); err != nil {
+		t.Fatal(err)
+	}
+	tp.frames(1)
+
+	if tp.blurNSFW() || !tp.landscape() {
+		t.Fatalf("updated blurNSFW=%v landscape=%v, want false/true", tp.blurNSFW(), tp.landscape())
+	}
+	if tp.geometry.CardW <= portraitW {
+		t.Fatalf("landscape card width %.1f did not grow past portrait width %.1f", tp.geometry.CardW, portraitW)
 	}
 }
