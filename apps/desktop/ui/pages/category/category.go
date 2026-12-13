@@ -37,10 +37,8 @@ type Page struct {
 	category  *vo.CategoryVO
 	loading   bool // 收藏夹本身还在加载
 	openedAt  time.Time
-	filters   bar.Filters
-	pages     *grid.Pages
-	blurNSFW  bool
-	landscape bool
+	filters bar.Filters
+	pages   *grid.Pages
 
 	selected       map[string]bool
 	drag           grid.DragSelection // 批量模式下按住右键拖过卡片选择（useDragSelection）
@@ -73,11 +71,21 @@ func New(e *env.Env) *Page {
 	}
 	if cfg := e.Config(); cfg != nil {
 		p.filters.ShowSortField = cfg.ShowSortFieldOnCover
-		p.blurNSFW = cfg.BlurNSFWGameCovers
-		p.landscape = cfg.GameCardLayout == "landscape"
 	}
 	p.filters.Restore(e.Storage, "category", bar.GameSortOptions())
 	return p
+}
+
+// blurNSFW 对应 config.blur_nsfw_game_covers !== false：每帧从生效配置读取，设置页修改后立即生效。
+func (p *Page) blurNSFW() bool {
+	cfg := p.env.Config()
+	return cfg == nil || cfg.BlurNSFWGameCovers
+}
+
+// landscape 对应 config.game_card_layout === "landscape"：每帧从生效配置读取，设置页修改后立即生效。
+func (p *Page) landscape() bool {
+	cfg := p.env.Config()
+	return cfg != nil && cfg.GameCardLayout == "landscape"
 }
 
 // Open 进入某个收藏夹：回到当前已加载收藏夹时保留滚动位置与列表内容并在后台静默刷新；

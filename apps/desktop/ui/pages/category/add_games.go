@@ -190,7 +190,7 @@ func (p *Page) candidateGrid(c *ui.Context, t *theme.Theme, winW float32) {
 		inner -= t.Gutter()
 	}
 	coverH := ((inner-16*float32(cols-1))/float32(cols) - 16) * 4 / 3
-	blur := p.blurNSFW
+	blur := p.blurNSFW()
 	ui.Grid(c.Key("candidate-grid")).Columns(cols).GapX(16).GapY(16).Children(func() {
 		for i := range m.games {
 			g := &m.games[i]

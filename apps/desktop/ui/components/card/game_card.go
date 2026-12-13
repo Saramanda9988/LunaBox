@@ -51,7 +51,7 @@ type GameCardProps struct {
 }
 
 // GameCard 对应 GameCard.tsx：rounded-xl border 卡片，封面 + 标题/开发商，悬停显示开始游戏与详情按钮；
-// 批量模式下点击切换选中，左上角显示勾选框。
+// 点击卡片本体（含无悬停的触控点击）直接进入详情，批量模式下点击切换选中，左上角显示勾选框。
 func GameCard(c *ui.Context, t *theme.Theme, p GameCardProps) {
 	g := p.Game
 	// 玻璃模式：data-glass:border-white/22 data-glass:bg-transparent data-glass:hover:border-white/35
@@ -73,6 +73,11 @@ func GameCard(c *ui.Context, t *theme.Theme, p GameCardProps) {
 		if card.Clicked() && p.OnToggleSelect != nil {
 			p.OnToggleSelect()
 			selected = !selected
+		}
+	} else if p.OnDetail != nil {
+		card.Cursor(ui.CursorPointer)
+		if card.Clicked() {
+			p.OnDetail()
 		}
 	}
 	overlay := card.AnimateWith("hover", theme.Bool(hovered && !p.Batch), 200*time.Millisecond, theme.EaseTailwind)
