@@ -170,7 +170,7 @@
   "addGameModal_toast_fillGameName": "請填寫遊戲名稱",
   "addGameModal_toast_selectExecutableRequired": "請選擇啟動程式",
   "addGameModal_toast_duplicateSource": "資料來源 {source} 保留了多個結果，請刪除錯誤項後再匯入",
-  "addGameModal_executablePlaceholder": "請選擇一個可執行程式",
+  "addGameModal_executablePlaceholder": "選擇啟動程式或貼上完整路徑",
   "addGameModal_gameName": "遊戲名稱",
   "addGameModal_searchMeta": "搜尋元資訊",
   "addGameModal_whichResult": "哪些結果是您期望的？",

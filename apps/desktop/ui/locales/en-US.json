@@ -170,7 +170,7 @@
   "addGameModal_toast_fillGameName": "Please enter a game name",
   "addGameModal_toast_selectExecutableRequired": "Please select a launch executable",
   "addGameModal_toast_duplicateSource": "Multiple {source} results remain. Remove the incorrect one before importing",
-  "addGameModal_executablePlaceholder": "Please select an executable program",
+  "addGameModal_executablePlaceholder": "Select an executable or paste its full path",
   "addGameModal_gameName": "Game Name",
   "addGameModal_searchMeta": "Search Metadata",
   "addGameModal_whichResult": "Which results are the ones you expect?",

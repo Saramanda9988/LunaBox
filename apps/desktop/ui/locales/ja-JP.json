@@ -170,7 +170,7 @@
   "addGameModal_toast_fillGameName": "ゲーム名を入力してください",
   "addGameModal_toast_selectExecutableRequired": "起動プログラムを選択してください",
   "addGameModal_toast_duplicateSource": "{source} の結果が複数残っています。誤った候補を削除してからインポートしてください",
-  "addGameModal_executablePlaceholder": "実行ファイルを選択してください",
+  "addGameModal_executablePlaceholder": "実行ファイルを選択するかフルパスを貼り付けてください",
   "addGameModal_gameName": "ゲーム名",
   "addGameModal_searchMeta": "メタデータを検索",
   "addGameModal_whichResult": "期待した結果はどれですか？",
