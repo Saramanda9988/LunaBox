@@ -50,6 +50,7 @@ var tabs = []struct {
 
 const (
 	skeletonDelay = 300 * time.Millisecond // 原版显示骨架屏前的等待，数据很快返回时不闪一下骨架
+	heroTimeout   = 10 * time.Second       // 插件无响应时仍允许使用游戏详情，时长与插件初始化超时一致
 	autoSaveDelay = 500 * time.Millisecond // 原版自动保存的防抖
 )
 
@@ -68,6 +69,9 @@ type Page struct {
 	openedAt time.Time
 	dirty    bool      // 编辑后尚未自动保存
 	dirtyAt  time.Time // 最后一次编辑的时间（View 用 c.Now() 记下，与防抖用同一个时钟）
+
+	heroWait     time.Time // 游戏数据就绪后开始等待插件首帧的时间
+	heroTimedOut bool
 
 	tab             string
 	launchMode      enums.LaunchMode
@@ -136,7 +140,8 @@ func (p *Page) Open(id string, now time.Time) {
 	p.gen++
 	p.game, p.tags = nil, nil
 	p.loading, p.openedAt = true, now
-	p.tab = p.defaultTab()
+	p.heroWait, p.heroTimedOut = time.Time{}, false
+	p.tab = "" // 等插件完成注册后再选择默认标签页，保留显式指定的标签页。
 	if p.debugTab != "" {
 		p.tab = p.debugTab
 	}
@@ -216,6 +221,7 @@ func (p *Page) autoSave(now time.Time) (wait time.Duration) {
 // Leave 在离开页面、进入另一个游戏前调用：补存未保存的修改，以及编辑面板里还没到期的来源 ID（抽屉打开时离开页面）。
 func (p *Page) Leave() {
 	p.Flush()
+	p.heroWait = time.Time{}
 	edit.Flush(&p.editPanel, p.panel())
 	if p.plugins != nil {
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailTab)
@@ -286,7 +292,7 @@ func (p *Page) Title() string {
 }
 
 // Loading 报告游戏数据是否还在加载（截图用）。
-func (p *Page) Loading() bool { return p.loading || p.stats.loading }
+func (p *Page) Loading() bool { return p.loading || p.stats.loading || !p.heroWait.IsZero() }
 
 // SetTab 让之后进入的详情页停在某个标签页（截图调试用）。
 func (p *Page) SetTab(tab string) { p.tab, p.debugTab = tab, tab }

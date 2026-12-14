@@ -54,7 +54,7 @@ func TopBar(c *ui.Context, t *theme.Theme, p TopBarProps) {
 // 消除卡片与滚动条直接撞到窗口边缘的无界感并保证按钮可读性。
 // visible 为 false（页面内容贴顶的全出血头图尚未滚动）时淡出，滚动后再淡入。
 func TopBarFade(c *ui.Context, t *theme.Theme, left float32, visible bool) {
-	fade := ui.Box(c.Key("topbar-fade"))
+	fade := ui.Box(c)
 	opacity := fade.Animate("show", theme.Bool(visible), 200*time.Millisecond)
 	if opacity <= 0 {
 		return

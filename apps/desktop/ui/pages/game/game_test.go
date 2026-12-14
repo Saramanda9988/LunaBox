@@ -12,12 +12,15 @@ import (
 
 	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
+	"lunabox/backend/plugin"
 	"lunabox/desktop/host"
 	"lunabox/desktop/host/hosttest"
 	"lunabox/desktop/ui/components/chart"
 	"lunabox/desktop/ui/covers"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/env/envtest"
+	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/pluginui"
 	"lunabox/desktop/ui/theme"
 	"lunabox/desktop/ui/timefmt"
 )
@@ -94,6 +97,36 @@ func TestShowsDetails(t *testing.T) {
 	)
 	if tp.Title() != "橘光柠水随想曲" {
 		t.Errorf("title = %q", tp.Title())
+	}
+}
+
+func TestHeroKeepsTopClearWhileGameLoadsAndRecoversFromTimeout(t *testing.T) {
+	tp := newTestPage(t, 960)
+	tp.SetPluginUI(pluginui.New(tp.env, pluginui.HostCallbacks{}))
+	tp.svc.Plugin.UI().RegisterSlot(plugin.SlotRegistration{
+		SlotName: plugin.SlotGameDetailHero, PluginID: "demo", ID: "hero", HasRender: true,
+	})
+	game := tp.game
+	tp.env.Theme.TopbarHidden = true
+	tp.game, tp.loading = nil, true
+	tp.tt.Frame()
+	if !tp.env.FullBleedTop || tp.tt.HasText(locales.CommonBack()) {
+		t.Fatal("expected full bleed while fetching game data")
+	}
+	tp.game, tp.loading = game, false
+	tp.tt.Frame()
+	if !tp.Loading() || !tp.env.FullBleedTop || tp.tt.HasText(locales.CommonBack()) {
+		t.Fatal("expected to wait for the plugin before rendering the header")
+	}
+	tp.tt.Advance(heroTimeout)
+	tp.tt.Frame()
+	if tp.Loading() || tp.env.FullBleedTop || !tp.tt.HasText(locales.CommonBack()) {
+		t.Fatal("unresponsive plugin blocked the native game detail")
+	}
+	tp.Open("0", tp.tt.Now())
+	tp.tt.Frame()
+	if !tp.Loading() || !tp.env.FullBleedTop {
+		t.Fatal("reopening the game did not retry the plugin")
 	}
 }
 

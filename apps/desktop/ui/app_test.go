@@ -13,12 +13,15 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/appconf"
+	"lunabox/backend/plugin"
+	"lunabox/desktop/api"
 	"lunabox/desktop/host/hosttest"
 	"lunabox/desktop/ui/components/bar"
 	"lunabox/desktop/ui/covers"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/env/envtest"
 	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/pluginui"
 	"lunabox/desktop/ui/theme"
 )
 
@@ -385,6 +388,95 @@ func TestHideTopBarLayoutShift(t *testing.T) {
 	titleRestored, _ := tt.Find(locales.LibraryTitle())
 	if titleRestored.Y != titleBefore.Y {
 		t.Fatalf("restored title Y=%.1f, want %.1f", titleRestored.Y, titleBefore.Y)
+	}
+}
+
+type detailPluginService struct {
+	api.PluginService
+	started bool
+	mounts  int
+}
+
+func (s *detailPluginService) Started() bool { return s.started }
+func (s *detailPluginService) MountSlot(_, _, slot, _ string, _ any) {
+	if slot == plugin.SlotGameDetailHero {
+		s.mounts++
+	}
+}
+
+func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {
+	b := envtest.NewBackend(1)
+	svc := newServices(t)
+	hosttest.AddGame(t, svc, b.Games[0])
+	svc.Config.HideTopBar = true
+	svc.Config.Plugins = []appconf.PluginEntry{{ID: "demo", Enabled: true}}
+	services := svc.API()
+	plugins := &detailPluginService{PluginService: services.Plugin}
+	services.Plugin = plugins
+	a := New(b, services, Options{Route: env.PathLibrary})
+	cache := t.TempDir()
+	t.Setenv("HOME", cache)
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("LocalAppData", cache)
+	a.plugins.Attach(nil)
+	t.Cleanup(a.plugins.Close)
+	tt := ui.NewTester(a.View, 1280, 800)
+	tt.SetDark(true)
+	tt.Frame()
+
+	checkWaiting := func() {
+		t.Helper()
+		tt.Frame()
+		if !a.env.FullBleedTop || tt.HasText(locales.CommonBack()) || tt.HasText(locales.GameTabsStats()) {
+			t.Errorf("painted detail before hero was ready: fullBleed=%v texts=%q", a.env.FullBleedTop, tt.Texts())
+		}
+	}
+	a.router.Push(env.GamePath("0"))
+	checkWaiting()
+	registry := svc.Plugin.UI()
+	registry.RegisterSlot(plugin.SlotRegistration{SlotName: plugin.SlotGameDetailHero, PluginID: "demo", ID: "hero", HasRender: true})
+	registry.RegisterSlot(plugin.SlotRegistration{SlotName: plugin.SlotGameDetailTab, PluginID: "demo", ID: "intro", Title: "Intro", Order: -1, HasRender: true})
+	plugins.started = true
+	checkWaiting()
+	if plugins.mounts != 1 {
+		t.Fatalf("hero mounted %d times, want 1", plugins.mounts)
+	}
+
+	update := plugin.UITreeUpdate{
+		InstanceID: pluginui.InstanceID(plugin.SlotGameDetailHero, "demo", "hero", "0"),
+		PluginID:   "demo", Version: 1,
+		Tree: &plugin.UINode{Type: "Box", Props: map[string]any{"width": "full", "height": 100, "background": "#ffffff"}},
+	}
+	registry.EmitTreeUpdate(update)
+	tt.Frame()
+	if !a.env.FullBleedTop || tt.HasText(locales.CommonBack()) || !tt.HasText(locales.GameTabsStats()) || a.detail.Tab() != "plugin:demo/intro" {
+		t.Errorf("unexpected plugin layout: fullBleed=%v tab=%q texts=%q", a.env.FullBleedTop, a.detail.Tab(), tt.Texts())
+	}
+	// 从游戏库切换后，头图首帧的白色背景应没有上一页的顶部渐隐。
+	if px := tt.Image().RGBAAt(600, 14); px.R != 255 || px.G != 255 || px.B != 255 {
+		t.Errorf("first hero frame still tinted by the library top bar: %v", px)
+	}
+
+	// 插件明确返回空内容时，仍显示原生页头。
+	update.Version, update.Tree = 2, nil
+	registry.EmitTreeUpdate(update)
+	tt.Frame()
+	if a.env.FullBleedTop || !tt.HasText(locales.CommonBack()) {
+		t.Errorf("missing native header after empty hero: %q", tt.Texts())
+	}
+
+	// 首次执行 render 抛出异常时版本也可能为零，此时应显示插件错误提示。
+	a.router.Back()
+	tt.Frame()
+	a.router.Push(env.GamePath("0"))
+	checkWaiting()
+	tt.Advance(350 * time.Millisecond)
+	checkWaiting()
+	update.Version, update.Error = 0, "render failed"
+	registry.EmitTreeUpdate(update)
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsUiError("demo")) || a.detail.Loading() {
+		t.Errorf("missing error boundary after failed first render: %q", tt.Texts())
 	}
 }
 

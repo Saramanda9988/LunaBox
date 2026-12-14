@@ -51,31 +51,52 @@ func (p *Page) View(c *ui.Context) {
 		p.env.Toast(c, env.Error(p.failed()))
 		p.failed = nil
 	}
-	switch {
-	case p.loading && p.game == nil:
+	if !p.loading && p.game == nil {
+		p.notFound(c, t)
+		return
+	}
+	// 游戏数据和插件首帧都可能异步到达。先确定页头与顶部渐隐，再构建正文。
+	hero, pending := p.prepareHero(t)
+	if pending && p.game != nil {
+		if p.heroWait.IsZero() {
+			p.heroWait = c.Now()
+		}
+		if wait := heroTimeout - c.Now().Sub(p.heroWait); wait > 0 {
+			c.After(wait)
+		} else {
+			// 本次停留沿用原生页头，避免迟到的插件结果再次改变布局。
+			p.heroTimedOut, pending = true, false
+		}
+	}
+	if !pending {
+		p.heroWait = time.Time{}
+	}
+	p.env.FullBleedTop = (pending || hero != nil) && p.scroll.State.Y < heroFadeScroll
+	if pending || p.game == nil {
 		if wait := skeletonDelay - c.Now().Sub(p.openedAt); wait > 0 {
 			c.After(wait)
 			return
 		}
-		p.skeleton(c, t)
-		return
-	case p.game == nil:
-		p.notFound(c, t)
+		if pending {
+			ui.Box(c.Key("hero-loading")).Fill().Center().Children(func() {
+				components.Spinner(c, 30, theme.Brand500)
+			})
+		} else {
+			p.skeleton(c, t)
+		}
 		return
 	}
 
 	fullW := p.env.MainWidth
 	availW := fullW - 2*pagePadding
 	hidden := p.hiddenTabs()
-	if hidden[p.tab] || (strings.HasPrefix(p.tab, "plugin:") && !p.hasPluginTab(p.tab)) {
+	if p.tab == "" || hidden[p.tab] || (strings.HasPrefix(p.tab, "plugin:") && !p.hasPluginTab(p.tab)) {
 		p.tab = p.defaultTab()
 	}
-	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
-	hasHeroSlot := p.plugins != nil && len(heroSlots) > 0
 	asideSlots := p.pluginSlots(plugin.SlotGameDetailAside)
 	hasAside := p.plugins != nil && len(asideSlots) > 0
 	contentW := availW
-	if hasHeroSlot || hasAside {
+	if hero != nil || hasAside {
 		contentW = min(availW, detailContentMaxW)
 	}
 
@@ -107,23 +128,11 @@ func (p *Page) View(c *ui.Context) {
 	}
 
 	sc := components.PageScroll(c, t, "game-scroll", &p.scroll)
-	if hasHeroSlot {
+	if hero != nil {
 		// 全出血 Hero 布局：顶部与左右紧贴边缘，底部渐变融入页面，正文区再加水平内边距对齐
 		sc.Padding(0, 0, pagePadding, 0).Children(func() {
 			ui.Column(c).Width(fullW).Gap(0).Children(func() {
-				hasHero := p.renderHero(c, t, contentW)
-				// 全出血头图贴着窗口顶部：未滚动时隐藏顶栏的顶部渐隐，避免盖住头图和返回按钮
-				if hasHero && p.scroll.State.Y < heroFadeScroll {
-					p.env.FullBleedTop = true
-				}
-				if !hasHero {
-					ui.Column(c).FillWidth().Padding(pagePadding, pagePadding, 24, pagePadding).Children(func() {
-						ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
-							p.backButton(c, t)
-							p.header(c, t, contentW)
-						})
-					})
-				}
+				p.plugins.RenderInstanceWithNatives(c, t, hero, p.detailNatives(contentW))
 				ui.Column(c.Key("detail-body-wrap")).FillWidth().Padding(8, pagePadding, 0, pagePadding).Children(func() {
 					ui.Column(c.Key("detail-body-inner")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(renderBody)
 				})
@@ -312,25 +321,43 @@ func (p *Page) detailNatives(contentW float32) pluginui.NativeSlots {
 	}
 }
 
-func (p *Page) renderHero(c *ui.Context, t *theme.Theme, contentW float32) bool {
-	if p.plugins == nil || p.game == nil {
-		return false
+func (p *Page) prepareHero(t *theme.Theme) (hero *pluginui.Instance, pending bool) {
+	if p.heroTimedOut || p.plugins == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return nil, false
+	}
+	// 启动期间插槽可能只注册了一部分，插件运行时也可能尚未接受挂载请求。
+	if cfg := p.env.Config(); cfg != nil && !p.env.Svc.Plugin.Started() {
+		if len(cfg.PluginDevPaths) > 0 {
+			return nil, true
+		}
+		for _, entry := range cfg.Plugins {
+			if entry.Enabled {
+				return nil, true
+			}
+		}
 	}
 	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
-	if len(heroSlots) == 0 {
-		return false
+	if len(heroSlots) == 0 || !heroSlots[0].HasRender {
+		return nil, false
+	}
+	if p.game == nil {
+		return nil, true
 	}
 	slot := heroSlots[0]
 	g := p.game
-	ready := p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailHero, slot.PluginID, slot.ID, g.ID, map[string]any{
+	hero = p.plugins.EnsureMounted(plugin.SlotGameDetailHero, slot.PluginID, slot.ID, g.ID, map[string]any{
 		"gameId":          g.ID,
 		"game":            g,
 		"blurNsfw":        blurNSFW(p.env),
 		"contentMaxWidth": detailContentMaxW,
 		// 隐藏顶栏时窗口顶部 28px 是拖动区与窗口按钮，头图的返回胶囊按此下移避让
 		"safeTop": env.TopbarHeight - t.TopOffset(env.TopbarHeight),
-	}, p.detailNatives(contentW))
-	return ready
+	})
+	if hero.Tree == nil && hero.Error == "" {
+		// 首次提交前版本为零。插件主动返回空内容时，沿用原生页头。
+		return nil, hero.Version == 0
+	}
+	return hero, false
 }
 
 func (p *Page) asideColumn(c *ui.Context, t *theme.Theme, slots []plugin.SlotRegistration, contentW float32) {

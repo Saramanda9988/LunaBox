@@ -396,7 +396,8 @@ func (a *App) View(c *ui.Context) {
 		// 隐藏顶栏时：主内容区顶部叠加渐进式毛玻璃与同底色渐隐，页面声明 FullBleedTop（首页的全屏模糊封面、
 		// 详情页贴顶的头图）时渐隐淡出；上方叠加 28px 可拖动区域（避开侧边栏与右上角窗口按钮/滚动条），
 		// 放在灵动岛之前以免遮挡灵动岛的点击与拖动。
-		bar.TopBarFade(c, t, a.sidebar.Width(), !a.env.FullBleedTop)
+		// 渐隐动画仅跟随当前页面的滚动，切换页面时从新页面的初始状态开始。
+		bar.TopBarFade(c.Key("topbar-fade-"+a.location), t, a.sidebar.Width(), !a.env.FullBleedTop)
 		rightInset := t.Gutter()
 		if !barProps.HideWindowButtons {
 			rightInset = bar.WindowControlsWidth
