@@ -190,6 +190,18 @@ func (m *Manager) hasOpenDescendantMenu(inst *Instance, n *plugin.UINode, fallba
 }
 
 func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *Instance, el ui.Element, n *plugin.UINode, key string, natives NativeSlots) {
+	// 快捷键只在当前容器具有焦点时处理，按住按键时忽略系统重复事件。
+	if !propBool(n.Props, "disabled") {
+		if propBool(n.Props, "autoFocus") {
+			el.Focusable().AutoFocus(ui.FocusOptions{PreventScroll: true})
+		}
+		if id := n.Events["enter"]; id != "" && el.Focusable().Shortcut(0, ui.KeyEnter) && !c.ShortcutRepeated() {
+			m.dispatch(inst, id, nil)
+		}
+		if id := n.Events["escape"]; id != "" && el.Shortcut(0, ui.KeyEscape) && !c.ShortcutRepeated() {
+			m.dispatch(inst, id, nil)
+		}
+	}
 	hasHoverChild := false
 	for _, child := range n.Children {
 		if child != nil && (propBool(child.Props, "showOnHover") || propBool(child.Props, "hideOnHover")) {
@@ -242,6 +254,10 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		return el
 
 	case "Box":
+		if propBool(p, "modal") && eventID(n, "close") != "" {
+			m.renderModal(c, t, inst, n, key, natives)
+			return ui.Element{}
+		}
 		if propBool(p, "springPress") {
 			return m.renderSpringPressBox(c, t, inst, key, p, n.Events, n.Children, natives)
 		}
@@ -393,9 +409,21 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 			Disabled: propBool(p, "disabled"),
 			Loading:  propBool(p, "loading"),
 			OnClick: func() {
-				if pressID != "" {
-					m.dispatch(inst, pressID, nil)
+				if pressID == "" {
+					return
 				}
+				// 表单提交可能早于输入框的防抖事件，按需读取此实例内最新的文字。
+				if keys, ok := p["inputKeys"].([]any); ok {
+					values := make(map[string]string, len(keys))
+					for _, raw := range keys {
+						if k, ok := raw.(string); ok && inst.Inputs[k] != nil {
+							values[k] = inst.Inputs[k].Value
+						}
+					}
+					m.dispatch(inst, pressID, values)
+					return
+				}
+				m.dispatch(inst, pressID, nil)
 			},
 		})
 

@@ -357,6 +357,7 @@ type ShadowSpec =
 | 边框 | `border`、`borderColor`、`borderBottom`、`borderLeft` | `boolean \| number` / `ColorValue` | 描边与单边分隔线 |
 | 装饰 | `radius`、`clip`、`shadow`、`opacity` | 见上 | 圆角、裁切、阴影、不透明度 |
 | 交互 | `onPress`、`onContextMenu`、`disabled`、`dragWindow`、`label` | 函数 / 布尔 / 字符串 | 点击、右键、禁用、窗口拖动区、无障碍名 |
+| 键盘 | `autoFocus`、`onEnter`、`onEscape` | 布尔、函数 | 容器首次显示时可获取焦点。回车和 Esc 仅在焦点位于容器内时生效。 |
 
 ---
 
@@ -376,6 +377,10 @@ type ShadowSpec =
 | `Grid` | `GridProps` | `cols`、`minColWidth`、`gap`（自适应网格） |
 | `Divider` | `DividerProps` | `subtle`、`marginY` |
 | `Spacer` | `SpacerProps` | 弹性空白占位 |
+
+在 `Box` 上同时设置 `modal` 和 `onClose` 可将内容显示在窗口中央的原生弹窗里。`maxWidth` 指定面板最大宽度，默认值为 448。内容超过窗口高度时可滚动。按 Esc 或点击遮罩会调用 `onClose`，插件应在回调中关闭弹窗。
+
+弹窗中的保存按钮可通过 `inputKeys` 指定同一实例内的 `Input` 和 `Textarea` 的 `k` 值。点击时，`onPress` 会收到以这些键为索引的最新文本，包括尚在等待触发 `onChange` 的输入。
 
 ### 5.2 文本与富文本
 

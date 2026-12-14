@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/desktop/api"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
@@ -628,3 +629,40 @@ func TestPluginScrollAreaAutoScrollBottomAllowsUserScroll(t *testing.T) {
 
 
 
+
+func TestPluginFocusedShortcuts(t *testing.T) {
+	stub := &formStub{}
+	m := New(&env.Env{Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("chat", "demo", plugin.SlotSidebarPage, "chat", "")
+	inst.Tree = &plugin.UINode{
+		Type: "Column", Key: "card", Events: map[string]string{"escape": "deny"},
+		Children: []*plugin.UINode{{
+			Type: "Row", Key: "accept",
+			Props:  map[string]any{"label": "Accept", "autoFocus": true, "width": 120.0, "height": 36.0},
+			Events: map[string]string{"enter": "allow", "press": "click"},
+		}},
+	}
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			m.RenderInstance(c, th, inst)
+			ui.ButtonBase(c.Key("other")).Size(120, 36).Label("Other")
+		})
+	}, 400, 300)
+	tt.Frame()
+	if !tt.Focused("Accept") {
+		t.Fatal("expected focus on the default action")
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.KeyRepeat(0, ui.KeyEnter)
+	tt.Key(0, ui.KeyEscape)
+	tt.KeyRepeat(0, ui.KeyEscape)
+	if err := tt.Click("Other"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Key(0, ui.KeyEscape)
+	if len(stub.events) != 2 || stub.events[0].HandlerID != "allow" || stub.events[1].HandlerID != "deny" {
+		t.Fatalf("expected exactly one Enter and one Escape: %+v", stub.events)
+	}
+}

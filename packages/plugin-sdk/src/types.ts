@@ -219,6 +219,11 @@ export interface LayoutProps {
   /** 无障碍标签 */
   label?: string;
   disabled?: boolean;
+  /** 首次显示时获取键盘焦点，保留滚动位置。 */
+  autoFocus?: boolean;
+  /** 快捷键仅在容器及其子元素具有焦点时生效。 */
+  onEnter?: () => void;
+  onEscape?: () => void;
   onPress?: () => void;
   onContextMenu?: () => void;
   /** 滚轮与触控板捏合缩放事件（消费后阻止外层滚动容器跟随滚动） */
@@ -232,6 +237,10 @@ export type RowProps = LayoutProps;
 export type StackProps = LayoutProps;
 
 export interface BoxProps extends LayoutProps {
+  /** 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。 */
+  modal?: boolean;
+  /** 点击遮罩或按 Esc 时关闭弹窗。 */
+  onClose?: () => void;
   /** 开启原生帧率弹簧按压形变动画 */
   springPress?: boolean;
   /** springPress 按下时的横向缩放比例（默认 1.05） */
@@ -305,7 +314,9 @@ export interface ButtonProps {
   size?: ButtonSize;
   disabled?: boolean;
   loading?: boolean;
-  onPress?: () => void;
+  /** 点击时按 k 获取当前实例内 Input 和 Textarea 的最新值，包含尚在防抖期的输入。 */
+  inputKeys?: string[];
+  onPress?: (values?: Record<string, string>) => void;
   onClick?: () => void;
 }
 

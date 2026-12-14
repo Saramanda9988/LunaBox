@@ -100,3 +100,57 @@ func TestPluginDialogsAnswerInOrder(t *testing.T) {
 		t.Fatalf("closeDialog should drop the dialog silently: dialogs=%d ids=%v", len(m.dialogs), stub.ids)
 	}
 }
+
+type formStub struct {
+	api.PluginService
+	events []plugin.UIEvent
+}
+
+func (s *formStub) DispatchEvent(event plugin.UIEvent) {
+	s.events = append(s.events, event)
+}
+
+func TestModalBoxInsideScroll(t *testing.T) {
+	stub := &formStub{}
+	m := New(&env.Env{Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("settings", "example", plugin.SlotSettingsSection, "providers", "")
+	inst.Tree = &plugin.UINode{Type: "Box", Key: "form",
+		Props:  map[string]any{"modal": true, "maxWidth": 400.0},
+		Events: map[string]string{"close": "cancel"},
+		Children: []*plugin.UINode{
+			{Type: "Input", Key: "name", Props: map[string]any{"value": "old"}},
+			{Type: "Textarea", Key: "models", Props: map[string]any{"value": "alpha"}},
+			{Type: "Button", Key: "save", Props: map[string]any{
+				"label": "Save", "inputKeys": []any{"name", "models"},
+			}, Events: map[string]string{"press": "submit"}},
+		},
+	}
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Scroll(c).Size(180, 80).Children(func() {
+			m.RenderInstance(c, th, inst)
+		})
+	}, 800, 640)
+	tt.Frame()
+	tt.Frame()
+	if r, ok := tt.Find("Save"); !ok || r.X < 180 || r.Y < 80 {
+		t.Fatalf("expected a modal outside the parent scroll area, got %+v", r)
+	}
+	inst.Inputs["name"].Value = "current"
+	inst.Inputs["private"] = &InputState{Value: "unrelated"}
+	if err := tt.Click("Save"); err != nil {
+		t.Fatal(err)
+	}
+	if len(stub.events) != 1 || stub.events[0].HandlerID != "submit" {
+		t.Fatalf("unexpected events: %+v", stub.events)
+	}
+	values, ok := stub.events[0].Payload.(map[string]string)
+	if !ok || len(values) != 2 || values["name"] != "current" || values["models"] != "alpha" {
+		t.Fatalf("expected latest values for requested keys only: %v", values)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.ClickAt(60, 120)
+	if len(stub.events) != 3 || stub.events[1].HandlerID != "cancel" || stub.events[2].HandlerID != "cancel" {
+		t.Fatalf("expected close events from Esc and backdrop, got %+v", stub.events)
+	}
+}

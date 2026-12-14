@@ -7,9 +7,37 @@ import (
 
 	"lunabox/backend/plugin"
 	"lunabox/desktop/ui/components"
+	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/theme"
 )
+
+// renderModal 将插件表单挂到窗口浮层，避免受到设置页滚动区域的裁剪。
+func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, key string, natives NativeSlots) {
+	_, h := c.Size()
+	closeID := eventID(n, "close")
+	components.Modal(c, t, "plugin-modal-"+inst.ID+"-"+key, components.ModalProps{
+		Open: true, TopOffset: env.TopbarHeight, MaxWidth: propFloat(n.Props, "maxWidth"),
+		Label: propStr(n.Props, "label"), OnClose: func() { m.dispatch(inst, closeID, nil) },
+	}, func(panel ui.Element) {
+		sb := ui.Local(panel, "scroll", func() components.ScrollBar { return components.ScrollBar{} })
+		components.ModalPanel(t, panel).Children(func() {
+			// 遮罩上下各留 16，面板内边距各 24。
+			components.ScrollArea(c, t, "content", sb, func(w ui.Element) {
+				w.FillWidth().MaxHeight(max(1, h-t.TopOffset(env.TopbarHeight)-80-2*t.HL))
+			}, func(sc ui.Element) {
+				sc.Children(func() {
+					body := ui.Column(c.Key(key)).FillWidth()
+					if sb.Overflowing() {
+						body.Padding(0, t.Gutter(), 0, 0)
+					}
+					m.applyLayoutProps(body, t, n.Props, n.Events, inst)
+					body.Children(func() { m.renderContainerChildren(c, t, inst, body, n, key, natives) })
+				})
+			})
+		})
+	})
+}
 
 // pendingDialog 是插件通过 ctx.ui.confirm / ctx.ui.select 请求、等待用户作答的对话框。
 type pendingDialog struct {
