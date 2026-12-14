@@ -42,6 +42,12 @@ type SteamBatchResult struct {
 	BackupPath string
 }
 
+type SteamTimingResult struct {
+	NeedsRestart     bool
+	Enabled, Skipped int
+	Failures         []string
+}
+
 type SteamCompatibilityTool struct {
 	Name        string
 	DisplayName string

@@ -58,9 +58,10 @@ type Options struct {
 
 // App 持有一次运行的服务、数据库与生命周期状态。
 type App struct {
-	Services *Services
-	DB       *sql.DB
-	Config   *appconf.AppConfig
+	Services       *Services
+	DB             *sql.DB
+	releaseDataDir func()
+	Config         *appconf.AppConfig
 
 	o      Options
 	logger *applog.FileLogger
@@ -144,6 +145,15 @@ func (a *App) Open(ctx context.Context) error {
 	if ctx != nil {
 		a.ctx = ctx
 	}
+	dataDir, err := apputils.GetDataDir()
+	if err != nil {
+		return fmt.Errorf("获取应用数据目录失败: %w", err)
+	}
+	// Pending restores replace files before DuckDB can take its own lock.
+	a.releaseDataDir, err = lockDataDir(dataDir)
+	if err != nil {
+		return err
+	}
 	config, err := appconf.LoadConfig()
 	if err != nil {
 		return fmt.Errorf("读取应用配置失败: %w", err)
@@ -155,10 +165,6 @@ func (a *App) Open(ctx context.Context) error {
 		return err
 	}
 
-	dataDir, err := apputils.GetDataDir()
-	if err != nil {
-		return fmt.Errorf("获取应用数据目录失败: %w", err)
-	}
 	a.DB, err = OpenDatabase(a.ctx, filepath.Join(dataDir, "lunabox.db"), config.TimeZone, a.logger)
 	if err != nil {
 		return err
@@ -219,6 +225,7 @@ func (a *App) Start() {
 		a.logger.Error("failed to sync launch-at-login: " + err.Error())
 	}
 	if !a.o.Isolated {
+		a.serveDesktopSteamSessions()
 		if err := s.MCPServer.ApplyConfig(*a.Config); err != nil {
 			a.logger.Error("failed to apply MCP server config: " + err.Error())
 		}
@@ -301,6 +308,9 @@ func (a *App) OnShutdown(name string, fn func()) {
 // Shutdown 在应用退出时按顺序关闭：停止定时任务、IPC 与 MCP 服务，清理待选择的进程，退出时的自动数据库备份
 // （系统会话结束或退出前同步已备份时跳过），关闭数据库，保存配置，最后释放会话结束钩子。
 func (a *App) Shutdown() {
+	if a.releaseDataDir != nil {
+		defer a.releaseDataDir()
+	}
 	a.shuttingDown.Store(true)
 	a.mu.RLock()
 	extra := append([]shutdownStep(nil), a.shutdownSteps...)

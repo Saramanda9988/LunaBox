@@ -46,6 +46,9 @@ var (
 )
 
 func main() {
+	if len(os.Args) == 2 && runSteamMode(os.Args[1]) {
+		return
+	}
 	// 默认的 GOGC=100 让堆在两次 GC 之间涨到存活量的两倍（翻游戏库时解码封面的垃圾一来就是几十 MB）。
 	// 界面程序分配得不多：50 在游戏库滚动压测里帧间隔没有变化，working set 少约 25 MB。环境变量 GOGC 仍然优先。
 	if os.Getenv("GOGC") == "" {

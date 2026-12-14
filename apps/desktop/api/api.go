@@ -222,6 +222,7 @@ type StartService interface {
 
 // IntegrationService 对应 service.IntegrationService（Steam 集成与 Wine / Proton 兼容层工具）。
 type IntegrationService interface {
+	EnableSteamTiming(allowRestart bool) (service.SteamTimingResult, error)
 	GetGameSteamStatus(gameID string) (service.SteamLaunchStatus, error)
 	BatchImportGamesToSteam(gameIDs []string) (service.SteamBatchImportResult, error)
 	ImportGameToSteamWithOptions(gameID string, launchOptions string, compatibilityTool string) (service.SteamImportResult, error)

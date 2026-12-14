@@ -1,5 +1,9 @@
 {
   "@@locale": "zh-TW",
+  "native_steamTimingTitle": "Steam 遊戲模式計時",
+  "native_steamTimingHint": "啟用計時服務，並為目前 Steam 帳號下已加入 LunaBox 的遊戲設定啟動選項。保留原有啟動參數及 Proton 設定。",
+  "native_steamTimingEnable": "為已入庫的 Steam 遊戲啟用計時",
+  "native_steamTimingSummary": "已啟用 {enabled} 個，略過 {skipped} 個，失敗 {failed} 個",
   "common_confirm": "確定",
   "common_cancel": "取消",
   "common_save": "儲存",
