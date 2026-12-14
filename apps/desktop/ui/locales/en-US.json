@@ -1775,5 +1775,6 @@
   "native_metadataRefreshCancelledTitle": "Batch Metadata Refresh Cancelled",
   "native_plugins_cloudProviderUnavailable": "Cloud storage plugin is disabled or uninstalled ({id})",
   "native_plugins_cloudTestSuccess": "{name} connection succeeded",
-  "native_plugins_cloudTestFailed": "{name} connection failed: {error}"
+  "native_plugins_cloudTestFailed": "{name} connection failed: {error}",
+  "native_addGameInvalidExecutablePath": "Launch executable not found. Please check that the path points to a valid file"
 }

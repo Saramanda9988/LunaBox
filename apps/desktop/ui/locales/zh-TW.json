@@ -1775,5 +1775,6 @@
   "native_metadataRefreshCancelledTitle": "已取消批次更新中繼資料",
   "native_plugins_cloudProviderUnavailable": "雲端儲存外掛未啟用或已解除安裝（{id}）",
   "native_plugins_cloudTestSuccess": "{name} 連線成功",
-  "native_plugins_cloudTestFailed": "{name} 連線失敗：{error}"
+  "native_plugins_cloudTestFailed": "{name} 連線失敗：{error}",
+  "native_addGameInvalidExecutablePath": "找不到該啟動程式，請檢查路徑是否為有效檔案"
 }

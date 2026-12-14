@@ -1958,5 +1958,6 @@
   "native_metadataRefreshCancelledTitle": "メタデータの一括更新をキャンセルしました",
   "native_plugins_cloudProviderUnavailable": "クラウドストレージプラグインが無効またはアンインストールされています（{id}）",
   "native_plugins_cloudTestSuccess": "{name} に接続しました",
-  "native_plugins_cloudTestFailed": "{name} への接続に失敗しました：{error}"
+  "native_plugins_cloudTestFailed": "{name} への接続に失敗しました：{error}",
+  "native_addGameInvalidExecutablePath": "起動プログラムが見つかりません。有効なファイルのパスか確認してください"
 }

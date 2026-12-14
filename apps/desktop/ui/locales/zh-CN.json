@@ -3551,5 +3551,7 @@
   "native_plugins_cloudTestSuccess": "{name} 连接成功",
   "@native_plugins_cloudTestSuccess": {"description": "插件云同步源连接测试成功提示", "placeholders": {"name": {"type": "String"}}},
   "native_plugins_cloudTestFailed": "{name} 连接失败：{error}",
-  "@native_plugins_cloudTestFailed": {"description": "插件云同步源连接测试失败提示", "placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}}
+  "@native_plugins_cloudTestFailed": {"description": "插件云同步源连接测试失败提示", "placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}},
+  "native_addGameInvalidExecutablePath": "找不到该启动程序，请检查路径是否为有效文件",
+  "@native_addGameInvalidExecutablePath": {"description": "添加本地游戏时粘贴或输入的启动程序路径不存在或不是文件时的提示"}
 }

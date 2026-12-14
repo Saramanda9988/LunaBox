@@ -2,8 +2,6 @@ package importer
 
 import (
 	"log"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -37,8 +35,12 @@ type AddGame struct {
 	results   []vo.GameMetadataFromWebVO
 	resultsUI SearchResults
 	leadBase  enums.SourceType // 组合卡片上选的基底；为空时用默认的（见 StrategyLead）
-	loading   bool
-	search    env.Request // 进行中的按名称或 ID 获取元数据，可以取消
+	loading      bool
+	checkingExe  bool
+	exeCheckSeq  int
+	pastedExe    string
+	hasPastedExe bool
+	search       env.Request // 进行中的按名称或 ID 获取元数据，可以取消
 	searchBy  string      // 进行中的是 "name" 还是 "id"：对应的按钮显示加载并可以点击取消
 	manualID  string
 	source    enums.SourceType // manualSource
@@ -111,33 +113,66 @@ func rawInferName(path string) string {
 	return file
 }
 
-func (a *AddGame) editExecutable(path string) {
-	if q := strings.TrimSpace(path); len(q) >= 2 && q[0] == '"' && q[len(q)-1] == '"' {
-		path = q[1 : len(q)-1]
+func (a *AddGame) cancelExeCheck() {
+	if a.checkingExe {
+		a.checkingExe = false
+		a.exeCheckSeq++
 	}
+}
+
+func (a *AddGame) editExecutable(path string) {
+	a.cancelExeCheck()
+	path = gamehelper.StripOuterQuotes(path)
 	if a.name == "" || a.name == inferName(a.exe) {
 		a.name = inferName(path)
 	}
 	a.exe = path
 }
 
+func (a *AddGame) pasteExecutable(text string) bool {
+	if a.loading || a.checkingExe {
+		return true
+	}
+	trimmed := strings.TrimSpace(text)
+	if strings.ContainsAny(trimmed, "\r\n") {
+		return true
+	}
+	cleaned := gamehelper.StripOuterQuotes(trimmed)
+	if cleaned == text {
+		return false
+	}
+	a.pastedExe, a.hasPastedExe = cleaned, true
+	return true
+}
+
 // 网络盘上的路径检查可能较慢，只在进入下一步时异步检查。
 func (a *AddGame) withExecutable(next func()) {
+	if a.checkingExe {
+		return
+	}
+	if strings.TrimSpace(a.exe) == "" {
+		a.env.Notify(env.Error(locales.AddGameModalToastSelectExecutableRequired()))
+		return
+	}
 	path, gen := a.exe, a.gen
+	a.checkingExe = true
+	a.exeCheckSeq++
+	seq := a.exeCheckSeq
 	a.env.Async(func() func() {
-		valid := false
-		if filepath.IsAbs(path) {
-			info, err := os.Stat(path)
-			valid = err == nil && (info.Mode().IsRegular() || gamehelper.IsMacAppBundlePath(path))
-		}
+		clean, valid := gamehelper.ValidateExecutablePath(path)
 		return func() {
-			if gen != a.gen || a.step != "local" || path != a.exe {
+			if gen != a.gen || seq != a.exeCheckSeq {
+				return
+			}
+			a.checkingExe = false
+			if a.step != "local" || path != a.exe {
 				return
 			}
 			if !valid {
-				a.env.Notify(env.Error(locales.AddGameModalToastSelectExecutableRequired()))
+				a.env.Notify(env.Error(locales.NativeAddGameInvalidExecutablePath()))
 				return
 			}
+			a.exe = clean
 			next()
 		}
 	})
@@ -158,7 +193,7 @@ func (a *AddGame) selectExecutable(c *ui.Context) {
 				return
 			}
 			if path != "" {
-				a.exe, a.name = path, inferName(path)
+				a.editExecutable(path)
 			}
 		}
 	})
@@ -174,14 +209,16 @@ func (a *AddGame) cancelSearch() {
 // back 是各步骤的“返回”：先取消进行中的搜索，否则结果回来时会跳到结果步骤。
 func (a *AddGame) back(step string) {
 	a.cancelSearch()
+	a.cancelExeCheck()
 	a.step = step
 }
 
 // searchByName 对应 handleSearchByName：按名称获取各来源的元数据，进入结果。可以用 cancelSearch 取消。
 func (a *AddGame) searchByName(c *ui.Context) {
-	if a.name == "" || a.loading {
+	if strings.TrimSpace(a.name) == "" || a.loading {
 		return
 	}
+	a.cancelExeCheck()
 	a.loading, a.searchBy = true, "name"
 	svc, name, gen, ctx := a.env.Svc.Game, a.name, a.gen, a.search.Start()
 	a.env.Async(func() func() {
@@ -450,18 +487,30 @@ func (a *AddGame) searchButton(c *ui.Context, t *theme.Theme, key, by, idle stri
 // localStep（space-y-6）：选择可执行文件（w-full py-4 bg-neutral-500 的按钮）、可粘贴的路径、游戏名，底部返回、手动添加与搜索。
 func (a *AddGame) localStep(c *ui.Context, t *theme.Theme) {
 	ui.Column(c.Key("local-step")).Gap(24).Children(func() {
+		busy := a.loading || a.checkingExe
 		btn := ui.ButtonBase(c.Key("select-exe")).FillWidth().Padding(16, 0).Radius(t.ControlRadius(8)).Center().Gap(8).FocusRing(false)
 		bg := theme.Neutral500
-		if btn.Hovered() {
+		if btn.Hovered() && !busy {
 			bg = theme.Neutral600
 		}
-		btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond)).OnClick(func() { a.selectExecutable(c) }).Children(func() {
+		btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond))
+		if busy {
+			components.Disable(btn, 0.5)
+		} else {
+			btn.OnClick(func() { a.selectExecutable(c) })
+		}
+		btn.Children(func() {
 			components.Icon(c, "file-find", 20, theme.White)
 			components.Text(c, locales.AddGameModalSelectExecutable(), theme.TextBase, theme.WeightNormal, theme.White)
 		})
 		exe := a.exe
 		input := field(c, t, "exe", &exe, locales.AddGameModalExecutablePlaceholder(), locales.AddGameModalExecutablePlaceholder())
-		input.ReadOnly(a.loading).OnPaste(func(text string) bool { return strings.ContainsAny(strings.TrimSpace(text), "\r\n") })
+		input.ReadOnly(busy).OnPaste(a.pasteExecutable)
+		if a.hasPastedExe {
+			start, end := input.TextSelection()
+			input.ReplaceText(start, end, a.pastedExe)
+			a.pastedExe, a.hasPastedExe = "", false
+		}
 		if input.Changed() {
 			a.editExecutable(exe)
 		}
@@ -471,11 +520,13 @@ func (a *AddGame) localStep(c *ui.Context, t *theme.Theme) {
 		ui.Row(c).Justify(ui.SpaceBetween).Gap(16).Children(func() {
 			outlineButton(c, t, "back", locales.CommonBack(), false, 20, 10).OnClick(func() { a.back("type") })
 			ui.Row(c).Gap(16).Children(func() {
-				manual := outlineButton(c, t, "manual", locales.CommonManualAdd(), a.exe == "", 20, 10)
-				if a.exe != "" {
+				hasExe := strings.TrimSpace(a.exe) != ""
+				manualDisabled := !hasExe || a.checkingExe
+				manual := outlineButton(c, t, "manual", locales.CommonManualAdd(), manualDisabled, 20, 10)
+				if !manualDisabled {
 					manual.OnClick(func() { a.withExecutable(a.toManual) })
 				}
-				a.searchButton(c, t, "search", "name", locales.AddGameModalSearchMeta(), a.exe == "" || a.name == "" || a.loading, func() {
+				a.searchButton(c, t, "search", "name", locales.AddGameModalSearchMeta(), !hasExe || strings.TrimSpace(a.name) == "" || busy, func() {
 					a.withExecutable(func() { a.searchByName(c) })
 				})
 			})

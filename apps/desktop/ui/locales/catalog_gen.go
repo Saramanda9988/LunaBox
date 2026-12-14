@@ -26500,3 +26500,19 @@ func NativePluginsCloudTestFailed(name string, error string) string {
 func (msgs Messages) NativePluginsCloudTestFailed(name string, error string) string {
 	return Catalog.Format(msgs.locale, "native_plugins_cloudTestFailed", map[string]any{"name": name, "error": error})
 }
+
+// NativeAddGameInvalidExecutablePath says "找不到该启动程序，请检查路径是否为有效文件"
+// in the language the app shows.
+//
+// 添加本地游戏时粘贴或输入的启动程序路径不存在或不是文件时的提示
+func NativeAddGameInvalidExecutablePath() string {
+	return In(i18n.Locale()).NativeAddGameInvalidExecutablePath()
+}
+
+// NativeAddGameInvalidExecutablePath says "找不到该启动程序，请检查路径是否为有效文件"
+// in the language of msgs.
+//
+// 添加本地游戏时粘贴或输入的启动程序路径不存在或不是文件时的提示
+func (msgs Messages) NativeAddGameInvalidExecutablePath() string {
+	return Catalog.Format(msgs.locale, "native_addGameInvalidExecutablePath", nil)
+}

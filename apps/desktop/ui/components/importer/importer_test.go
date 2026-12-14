@@ -519,13 +519,28 @@ func TestAddGameLocalNeedsExecutable(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.click(t, locales.AddGameModalExecutablePlaceholder())
+	// Multi-line paste is ignored.
+	h.tt.SetClipboard(exe + "\n" + exe)
+	h.tt.Command("paste")
+	h.frames(2)
+	if a.exe != "" {
+		t.Fatalf("multiline paste mutated exe: %q", a.exe)
+	}
+	// Unquoted paste with trailing newline strips whitespace/newline cleanly.
+	h.tt.SetClipboard(exe + "\r\n")
+	h.tt.Command("paste")
+	h.frames(2)
+	if a.exe != exe || a.name != "Sakura" {
+		t.Fatalf("pasted unquoted %q, name %q", a.exe, a.name)
+	}
+	// Quoted paste replaces selection and strips quotes.
+	h.tt.Command("selectAll")
 	h.tt.SetClipboard(`"` + exe + `"`)
 	h.tt.Command("paste")
 	h.frames(2)
 	if a.exe != exe || a.name != "Sakura" {
 		t.Fatalf("pasted %q, name %q", a.exe, a.name)
 	}
-	h.frames(1)
 	h.click(t, locales.CommonManualAdd())
 	h.click(t, locales.CommonSave())
 	h.frames(2)

@@ -48,7 +48,11 @@ func ExecutableDialogDirectory(currentPath string) string {
 
 // IsMacAppBundlePath reports whether path points at a macOS .app bundle.
 func IsMacAppBundlePath(path string) bool {
-	return goruntime.GOOS == "darwin" && strings.EqualFold(filepath.Ext(strings.TrimSpace(path)), ".app")
+	trimmed := strings.TrimSpace(path)
+	if trimmed == "" {
+		return false
+	}
+	return goruntime.GOOS == "darwin" && strings.EqualFold(filepath.Ext(filepath.Clean(trimmed)), ".app")
 }
 
 // ExecutableOpenDialogOptions builds open-dialog options for selecting a game executable.
