@@ -467,7 +467,46 @@ interface SlotDef {
 
 `game.launch.compat` 使用 `LaunchCompatSlotDef`。`id` 和 `render` 为必填项，`title` 可省略。`when` 与 `render` 均接收 `LaunchCompatSlotProps`，其中 `runner` 是当前选中的运行器 ID，`goos` 是宿主平台。
 
-### 6.2 全部 15 个插槽
+### 6.2 整页接管
+
+宿主在构建窗口布局前检查 `page.*` 注册。插件接管主内容区后，宿主保留侧边栏、窗口按钮和导航历史。原生页面的 `Open` 和 `View` 会跳过，原生页面内部的局部插槽也随之停用。`exclusive` 用于限制同类插件同时启用，整页接管还需调用 `ctx.ui.slot`。
+
+| 插槽 | 页面 | 地址 | 必需的独占类别 |
+| --- | --- | --- | --- |
+| `page.home` | 首页 | `/` | `home` |
+| `page.library` | 游戏库 | `/library` | `library` |
+| `page.stats` | 统计 | `/stats` | `stats` |
+| `page.categories` | 收藏列表 | `/categories` | `categories` |
+| `page.category` | 收藏详情 | `/categories/{id}` | `categories` |
+| `page.downloads` | 下载 | `/downloads` | `downloads` |
+| `page.settings` | 设置 | `/settings` | `settings` |
+| `page.game` | 游戏详情 | `/game/{id}` | `game` |
+
+每个页面允许注册一次。插件管理页和插件详情页始终使用宿主界面。仅替换游戏页头时，继续使用 `game.detail.hero`，这样可以保留原生标签页和启动栏等组件。
+
+例如，在 `plugin.json` 的 `exclusive` 数组中声明 `"game"` 后，可以在 `apply` 中注册游戏详情页。
+
+```tsx
+ctx.ui.slot('page.game', {
+  id: 'detail',
+  hideTopBar: true,
+  render({ params, safeTop }) {
+    return (
+      <Column width="full" paddingTop={safeTop}>
+        <Text text={`游戏 ID ${params.id}`} />
+      </Column>
+    )
+  },
+})
+```
+
+`PageSlotProps` 提供省略查询字符串的 `path`、路由参数 `params` 和查询参数 `query`。详情页的 `params.id` 是解码后的 ID。`query` 的类型为 `Record<string, string[]>`，例如 `?tag=a&tag=b` 对应 `{ tag: ['a', 'b'] }`。
+
+顶栏默认遵循全局设置。`hideTopBar: true` 仅在当前页面生效，离开后恢复全局设置。顶栏隐藏时，页面内容可以铺到窗口顶端，交互控件应按 `safeTop` 预留顶部空间。顶栏可见时 `safeTop` 为 0。
+
+等待插件首次提交期间，宿主暂缓绘制原生页面。插件返回空内容、渲染出错或等待超过 10 秒时，宿主在本次访问中恢复原生页面。需要异步获取数据时，首次渲染应返回加载界面。切换地址或停用插件时，宿主会卸载对应实例。
+
+### 6.3 局部扩展与独立页面
 
 | 插槽名 | 位置与用途 | 关键 props / 行为 |
 | --- | --- | --- |

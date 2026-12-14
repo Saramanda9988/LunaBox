@@ -60,12 +60,33 @@ func (p *Plugin) buildUIAPI() map[string]any {
 			}
 
 			renderFn, _ := p.rt.Get(def, "render")
+			page := strings.HasPrefix(slotName, "page.")
+			hideTopBar := false
+			if page {
+				if _, ok := slotRequiredExclusive[slotName]; !ok {
+					return moejs.Undefined(), throwJSError(r, "不支持接管此页面: "+slotName)
+				}
+				if !idVal.IsString() || !engine.IsCallable(renderFn) {
+					return moejs.Undefined(), throwJSError(r, slotName+" 需要 id 和 render 函数")
+				}
+				if v, err := p.rt.Get(def, "hideTopBar"); err == nil && v.IsBool() {
+					hideTopBar = v.AsBool()
+				}
+			}
 			onPressFn, _ := p.rt.Get(def, "onPress")
 			runFn, _ := p.rt.Get(def, "run")
 			whenFn, _ := p.rt.Get(def, "when")
 
 			key := slotCallbackKey(slotName, id)
 			p.mu.Lock()
+			if page {
+				for registered := range p.renderFns {
+					if strings.HasPrefix(registered, slotName+"::") {
+						p.mu.Unlock()
+						return moejs.Undefined(), throwJSError(r, slotName+" 只能注册一次")
+					}
+				}
+			}
 			if renderFn.IsObject() {
 				p.renderFns[key] = renderFn
 			}
@@ -80,6 +101,7 @@ func (p *Plugin) buildUIAPI() map[string]any {
 			p.mu.Unlock()
 
 			unreg := p.manager.ui.RegisterSlot(SlotRegistration{
+				active:       &p.active,
 				SlotName:     slotName,
 				PluginID:     p.ID,
 				PluginName:   p.Manifest.DisplayName(p.manager.currentLanguage()),
@@ -92,6 +114,7 @@ func (p *Plugin) buildUIAPI() map[string]any {
 				DefaultWidth: defaultWidth,
 				Order:        order,
 				HideTabs:     hideTabs,
+				HideTopBar:   hideTopBar,
 				HasRender:    renderFn.IsObject(),
 				HasOnPress:   onPressFn.IsObject(),
 				HasRun:       runFn.IsObject(),

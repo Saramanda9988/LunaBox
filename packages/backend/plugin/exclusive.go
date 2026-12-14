@@ -31,6 +31,14 @@ var AllExclusiveCategories = []ExclusiveCategory{
 
 // slotRequiredExclusive 列出会接管页面大部分内容的插槽：注册它们的插件必须在 exclusive 里声明对应的路由类别。
 var slotRequiredExclusive = map[string]ExclusiveCategory{
+	SlotPageHome:       ExclusiveHome,
+	SlotPageLibrary:    ExclusiveLibrary,
+	SlotPageStats:      ExclusiveStats,
+	SlotPageCategories: ExclusiveCategories,
+	SlotPageCategory:   ExclusiveCategories,
+	SlotPageDownloads:  ExclusiveDownloads,
+	SlotPageSettings:   ExclusiveSettings,
+	SlotPageGame:       ExclusiveGame,
 	SlotGameDetailHero: ExclusiveGame,
 }
 

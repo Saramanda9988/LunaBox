@@ -118,7 +118,7 @@ func TestHeroKeepsTopClearWhileGameLoadsAndRecoversFromTimeout(t *testing.T) {
 	if !tp.Loading() || !tp.env.FullBleedTop || tp.tt.HasText(locales.CommonBack()) {
 		t.Fatal("expected to wait for the plugin before rendering the header")
 	}
-	tp.tt.Advance(heroTimeout)
+	tp.tt.Advance(10 * time.Second)
 	tp.tt.Frame()
 	if tp.Loading() || tp.env.FullBleedTop || !tp.tt.HasText(locales.CommonBack()) {
 		t.Fatal("unresponsive plugin blocked the native game detail")

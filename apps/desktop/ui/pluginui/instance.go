@@ -63,6 +63,38 @@ type Instance struct {
 	PreviewOpen   bool
 }
 
+// Pending 表示插件尚未提交首帧。空内容也会递增版本，首次渲染抛出异常时版本可能仍为零。
+func (inst *Instance) Pending() bool {
+	return inst.Version == 0 && inst.Tree == nil && inst.Error == ""
+}
+
+// FirstRender 限制页面等待插件首次响应的时间，超时后本次访问保留原生布局。
+type FirstRender struct {
+	since    time.Time
+	TimedOut bool
+}
+
+func (w *FirstRender) Loading() bool { return !w.since.IsZero() }
+
+func (w *FirstRender) Elapsed(c *ui.Context) time.Duration { return c.Now().Sub(w.since) }
+
+func (w *FirstRender) Wait(c *ui.Context, pending bool) bool {
+	if !pending || w.TimedOut {
+		w.since = time.Time{}
+		return false
+	}
+	if w.since.IsZero() {
+		w.since = c.Now()
+	}
+	const timeout = 10 * time.Second
+	if wait := timeout - c.Now().Sub(w.since); wait > 0 {
+		c.After(wait)
+		return true
+	}
+	w.since, w.TimedOut = time.Time{}, true
+	return false
+}
+
 // HostCallbacks 由 ui.App 注入，处理插件发起的全局 UI 动作（抽屉、导入弹窗、导航等）。
 type HostCallbacks struct {
 	OnOpenDrawer      func(pluginID, drawerID string, props json.RawMessage)
@@ -200,6 +232,9 @@ func (m *Manager) Close() {
 func (m *Manager) applyTreeUpdate(u plugin.UITreeUpdate) {
 	inst, ok := m.instances[u.InstanceID]
 	if !ok {
+		if strings.HasPrefix(u.InstanceID, "page.") {
+			return // 页面卸载后到达的提交
+		}
 		// 独立窗口可能在 open 之前就产生了第一棵树，提前建实例缓存
 		inst = newInstance(u.InstanceID, u.PluginID, "", "", "")
 		m.instances[u.InstanceID] = inst

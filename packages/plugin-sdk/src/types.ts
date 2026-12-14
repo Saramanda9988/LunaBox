@@ -10,7 +10,8 @@ export type LocalizedString = string | Record<string, string>;
  *   `home`（/）、`library`（/library）、`stats`（/stats）、`categories`（/categories）、
  *   `downloads`（/downloads）、`settings`（/settings）、`game`（/game/{id}）。
  *
- * 注册 `game.detail.hero` 插槽的插件必须声明 `game`，否则注册时报错。
+ * `page.*` 整页接管需要对应的独占类别，`page.category` 和 `page.categories` 共用 `categories`。
+ * 注册 `game.detail.hero` 需要声明 `game`。
  */
 export type ExclusiveCategory =
   | 'theme'
@@ -1101,7 +1102,38 @@ export interface HTMLSelection {
   map<T>(fn: (el: HTMLSelection, index: number) => T): T[];
 }
 
+/** 内置页面的整页接管。插件管理页与插件详情页保留宿主界面。 */
+export type PageSlotName =
+  | 'page.home'
+  | 'page.library'
+  | 'page.stats'
+  | 'page.categories'
+  | 'page.category'
+  | 'page.downloads'
+  | 'page.settings'
+  | 'page.game';
+
+export interface PageSlotProps {
+  /** 当前页面地址，省略查询字符串。 */
+  path: string;
+  /** page.game 和 page.category 提供解码后的 id。 */
+  params: { id?: string };
+  /** 每个查询参数对应一个数组，保留同名参数。 */
+  query: Record<string, string[]>;
+  /** 顶部需要为拖动区和窗口按钮预留的高度，单位为 DIP。 */
+  safeTop: number;
+}
+
+export interface PageSlotDef {
+  id: string;
+  /** 仅在接管当前页时隐藏顶栏。省略或设为 false 时遵循全局设置。 */
+  hideTopBar?: boolean;
+  /** 返回 null 或 undefined 时，本次访问使用原生页面。 */
+  render(props: PageSlotProps): VNode;
+}
+
 export type SlotName =
+  | PageSlotName
   | 'sidebar.page'
   | 'workspace.drawer'
   | 'topbar.item'
@@ -1497,9 +1529,10 @@ export interface Context {
    */
   on<K extends keyof EventMap>(event: K, listener: EventMap[K], opts?: { prepend?: boolean; timeout?: number }): Disposer;
   ui: {
+    slot(name: PageSlotName, def: PageSlotDef): Disposer;
     slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer;
     slot(name: 'settings.cloud.provider', def: CloudProviderSlotDef): Disposer;
-    slot(name: Exclude<SlotName, 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer;
+    slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer;
     toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void;
     navigate(path: string, params?: Record<string, unknown>): void;
     openDrawer(id: string, props?: Record<string, unknown>): void;

@@ -4,10 +4,20 @@ import (
 	"encoding/json"
 	"slices"
 	"sync"
+	"sync/atomic"
 )
 
 // 插槽名常量（见 docs/plugin-system.md §10）。
 const (
+	SlotPageHome       = "page.home"
+	SlotPageLibrary    = "page.library"
+	SlotPageStats      = "page.stats"
+	SlotPageCategories = "page.categories"
+	SlotPageCategory   = "page.category"
+	SlotPageDownloads  = "page.downloads"
+	SlotPageSettings   = "page.settings"
+	SlotPageGame       = "page.game"
+
 	SlotSidebarPage      = "sidebar.page"
 	SlotWorkspaceDrawer  = "workspace.drawer"
 	SlotTopbarItem       = "topbar.item"
@@ -27,6 +37,8 @@ const (
 
 // SlotRegistration 描述一个由插件注册到指定插槽的条目。
 type SlotRegistration struct {
+	active       *atomic.Bool
+	Generation   uint64   `json:"-"` // 同名插槽在插件重载后属于新的注册
 	SlotName     string   `json:"slot_name"`
 	PluginID     string   `json:"plugin_id"`
 	PluginName   string   `json:"plugin_name"`
@@ -39,6 +51,7 @@ type SlotRegistration struct {
 	DefaultWidth int      `json:"default_width,omitempty"` // workspace.drawer
 	Order        int      `json:"order,omitempty"`         // game.detail.tab 排序权重（>0 时靠前）
 	HideTabs     []string `json:"hide_tabs,omitempty"`     // game.detail.* 隐藏的内置标签页 key（如 "progress"）
+	HideTopBar   bool     `json:"hide_top_bar,omitempty"`  // page.* 仅在接管当前页面时隐藏顶栏
 	HasRender    bool     `json:"has_render"`
 	HasOnPress   bool     `json:"has_on_press"`
 	HasRun       bool     `json:"has_run"`
@@ -46,6 +59,9 @@ type SlotRegistration struct {
 	// 自动生成的设置表单 schema（由 ctx.config.define 注册）
 	ConfigSchema *ConfigSchema `json:"config_schema,omitempty"`
 }
+
+// Ready 区分注册与激活，避免在 apply 尚未结束时投递首次挂载。
+func (s SlotRegistration) Ready() bool { return s.active == nil || s.active.Load() }
 
 // GlassOverride 是主题插件可选的毛玻璃参数覆盖。
 type GlassOverride struct {
@@ -188,6 +204,7 @@ type UIAction struct {
 // UIRegistry 管理全部插件注册的插槽、主题、字体、装饰层与子窗口状态，供界面只读快照与变更订阅。
 type UIRegistry struct {
 	mu          sync.RWMutex
+	nextSlotID  uint64
 	slots       []SlotRegistration
 	themes      []ThemeOverride
 	fonts       []FontRegistration
@@ -213,6 +230,8 @@ func newUIRegistry() *UIRegistry {
 
 func (r *UIRegistry) RegisterSlot(reg SlotRegistration) func() {
 	r.mu.Lock()
+	r.nextSlotID++
+	reg.Generation = r.nextSlotID
 	r.slots = slices.DeleteFunc(r.slots, func(s SlotRegistration) bool {
 		return s.SlotName == reg.SlotName && s.PluginID == reg.PluginID && s.ID == reg.ID
 	})
@@ -225,7 +244,7 @@ func (r *UIRegistry) RegisterSlot(reg SlotRegistration) func() {
 		once.Do(func() {
 			r.mu.Lock()
 			r.slots = slices.DeleteFunc(r.slots, func(s SlotRegistration) bool {
-				return s.SlotName == reg.SlotName && s.PluginID == reg.PluginID && s.ID == reg.ID
+				return s.Generation == reg.Generation
 			})
 			r.mu.Unlock()
 			r.notifyChange()

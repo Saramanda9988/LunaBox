@@ -5,8 +5,10 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -391,27 +393,37 @@ func TestHideTopBarLayoutShift(t *testing.T) {
 	}
 }
 
-type detailPluginService struct {
+type pagePluginService struct {
 	api.PluginService
-	started bool
-	mounts  int
+	started   bool
+	mounts    int
+	pageProps map[string]any
+	unmounted []string
 }
 
-func (s *detailPluginService) Started() bool { return s.started }
-func (s *detailPluginService) MountSlot(_, _, slot, _ string, _ any) {
+func (s *pagePluginService) Started() bool { return s.started }
+func (s *pagePluginService) MountSlot(_, _, slot, _ string, props any) {
+	if values, ok := props.(map[string]any); ok {
+		s.pageProps = values
+	}
 	if slot == plugin.SlotGameDetailHero {
 		s.mounts++
 	}
 }
 
-func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {
+func (s *pagePluginService) UnmountSlot(id, _ string) {
+	s.unmounted = append(s.unmounted, id)
+}
+
+func newPagePluginApp(t *testing.T, hidden bool) (*App, *ui.Tester, *pagePluginService, *plugin.UIRegistry) {
+	t.Helper()
 	b := envtest.NewBackend(1)
 	svc := newServices(t)
 	hosttest.AddGame(t, svc, b.Games[0])
-	svc.Config.HideTopBar = true
+	svc.Config.HideTopBar = hidden
 	svc.Config.Plugins = []appconf.PluginEntry{{ID: "demo", Enabled: true}}
 	services := svc.API()
-	plugins := &detailPluginService{PluginService: services.Plugin}
+	plugins := &pagePluginService{PluginService: services.Plugin}
 	services.Plugin = plugins
 	a := New(b, services, Options{Route: env.PathLibrary})
 	cache := t.TempDir()
@@ -422,6 +434,11 @@ func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {
 	t.Cleanup(a.plugins.Close)
 	tt := ui.NewTester(a.View, 1280, 800)
 	tt.SetDark(true)
+	return a, tt, plugins, svc.Plugin.UI()
+}
+
+func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {
+	a, tt, plugins, registry := newPagePluginApp(t, true)
 	tt.Frame()
 
 	checkWaiting := func() {
@@ -433,7 +450,6 @@ func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {
 	}
 	a.router.Push(env.GamePath("0"))
 	checkWaiting()
-	registry := svc.Plugin.UI()
 	registry.RegisterSlot(plugin.SlotRegistration{SlotName: plugin.SlotGameDetailHero, PluginID: "demo", ID: "hero", HasRender: true})
 	registry.RegisterSlot(plugin.SlotRegistration{SlotName: plugin.SlotGameDetailTab, PluginID: "demo", ID: "intro", Title: "Intro", Order: -1, HasRender: true})
 	plugins.started = true
@@ -477,6 +493,98 @@ func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText(locales.NativePluginsUiError("demo")) || a.detail.Loading() {
 		t.Errorf("missing error boundary after failed first render: %q", tt.Texts())
+	}
+}
+
+func TestPageHookBeforeLayoutAndOnNavigation(t *testing.T) {
+	a, tt, plugins, registry := newPagePluginApp(t, false)
+	tt.Frame()
+	if a.route.native || !a.env.Theme.TopbarHidden {
+		t.Fatal("native layout shown while waiting for plugin registration")
+	}
+	plugins.started = true
+	for _, page := range []struct {
+		location, slot string
+		hide           bool
+	}{
+		{env.PathLibrary, plugin.SlotPageLibrary, true},
+		{env.PathHome, plugin.SlotPageHome, false},
+		{env.PathCategories, plugin.SlotPageCategories, true},
+		{env.CategoryPath("abc"), plugin.SlotPageCategory, false},
+		{env.PathDownloads, plugin.SlotPageDownloads, false},
+		{env.PathSettings, plugin.SlotPageSettings, true},
+		{env.PathStats, plugin.SlotPageStats, false},
+		{env.GamePath("a/b") + "?tag=a&tag=b", plugin.SlotPageGame, true},
+	} {
+		registry.RegisterSlot(plugin.SlotRegistration{
+			SlotName: page.slot, PluginID: "demo", ID: "test", HasRender: true, HideTopBar: page.hide,
+		})
+		a.router.Push(page.location)
+		tt.Frame()
+		inst := a.route.instance
+		if inst == nil || inst.SlotName != page.slot || a.route.native || !a.route.wait.Loading() {
+			t.Fatalf("%s rendered before the first plugin tree", page.slot)
+		}
+		if a.env.Theme.TopbarHidden != page.hide || a.env.Config().HideTopBar || (plugins.pageProps["safeTop"] == env.TopbarHeight) != page.hide {
+			t.Fatalf("%s topbar mismatch: %v", page.slot, plugins.pageProps)
+		}
+		registry.EmitTreeUpdate(plugin.UITreeUpdate{InstanceID: inst.ID, PluginID: "demo", Version: 1,
+			Tree: &plugin.UINode{Type: "Text", Props: map[string]any{"text": page.slot}}})
+		tt.Frame()
+		rect, ok := tt.Find(page.slot)
+		if !ok || (rect.Y < env.TopbarHeight) != page.hide || a.route.native {
+			t.Fatalf("%s content at %+v with hideTopBar=%v, texts=%q", page.slot, rect, page.hide, tt.Texts())
+		}
+	}
+	if plugins.pageProps["params"].(map[string]string)["id"] != "a/b" ||
+		!slices.Equal(plugins.pageProps["query"].(url.Values)["tag"], []string{"a", "b"}) {
+		t.Fatalf("incorrect page parameters: %v", plugins.pageProps)
+	}
+	old := a.route.instance.ID
+	a.router.Push(env.PathPlugins)
+	tt.Frame()
+	if !a.route.native || a.env.Theme.TopbarHidden || !slices.Contains(plugins.unmounted, old) {
+		t.Fatal("plugin management must restore the native layout")
+	}
+	a.router.Back()
+	tt.Frame()
+	registry.EmitTreeUpdate(plugin.UITreeUpdate{InstanceID: old, PluginID: "demo", Version: 2, Tree: &plugin.UINode{Type: "Box"}})
+	tt.Frame()
+	if a.route.instance == nil || a.route.instance.ID == old || !a.route.wait.Loading() {
+		t.Fatal("stale update reached the new page instance")
+	}
+}
+
+func TestPageHookFallbackAndReload(t *testing.T) {
+	a, tt, plugins, registry := newPagePluginApp(t, false)
+	plugins.started = true
+	a.router.Push(env.GamePath("0"))
+	reg := plugin.SlotRegistration{SlotName: plugin.SlotPageGame, PluginID: "demo", ID: "detail", HasRender: true, HideTopBar: true}
+	for _, message := range []string{"", "render failed"} {
+		registry.RegisterSlot(reg)
+		tt.Frame()
+		inst := a.route.instance
+		if inst == nil || tt.HasText(locales.CommonBack()) {
+			t.Fatal("expected page override")
+		}
+		registry.EmitTreeUpdate(plugin.UITreeUpdate{InstanceID: inst.ID, PluginID: "demo", Version: 1, Error: message})
+		tt.Frame()
+		tt.Frame()
+		if a.route.instance != nil || a.env.Theme.TopbarHidden || !tt.HasText(locales.CommonBack()) {
+			t.Fatalf("native detail did not open after fallback: %q", tt.Texts())
+		}
+	}
+	reg.HideTopBar = false
+	a.env.Config().HideTopBar = true
+	remove := registry.RegisterSlot(reg)
+	tt.Frame()
+	if !a.env.Theme.TopbarHidden || a.route.instance == nil {
+		t.Fatal("global hidden setting should take precedence")
+	}
+	remove()
+	tt.Frame()
+	if !tt.HasText(locales.CommonBack()) || !a.env.Theme.TopbarHidden {
+		t.Fatal("unregistering an active override did not restore the native detail")
 	}
 }
 

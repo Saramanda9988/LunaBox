@@ -381,6 +381,7 @@ func (m *Manager) loadPlugin(id string) error {
 			cur.status = StatusActive
 			cur.lastError = ""
 			cur.runtime = rtPlugin
+			rtPlugin.active.Store(true)
 		}
 	} else if rtPlugin != nil {
 		rtPlugin.Dispose()
@@ -402,6 +403,7 @@ func (m *Manager) unloadPlugin(id string) {
 		return
 	}
 	rt := mp.runtime
+	rt.active.Store(false)
 	mp.runtime = nil
 	mp.status = StatusDisposing
 	m.mu.Unlock()
@@ -834,8 +836,8 @@ func (m *Manager) notifyDevDirs() {
 
 func (m *Manager) activePlugin(id string) *Plugin {
 	m.mu.RLock()
+	defer m.mu.RUnlock()
 	mp := m.plugins[id]
-	m.mu.RUnlock()
 	if mp == nil {
 		return nil
 	}

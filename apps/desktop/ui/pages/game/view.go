@@ -57,19 +57,8 @@ func (p *Page) View(c *ui.Context) {
 	}
 	// 游戏数据和插件首帧都可能异步到达。先确定页头与顶部渐隐，再构建正文。
 	hero, pending := p.prepareHero(t)
-	if pending && p.game != nil {
-		if p.heroWait.IsZero() {
-			p.heroWait = c.Now()
-		}
-		if wait := heroTimeout - c.Now().Sub(p.heroWait); wait > 0 {
-			c.After(wait)
-		} else {
-			// 本次停留沿用原生页头，避免迟到的插件结果再次改变布局。
-			p.heroTimedOut, pending = true, false
-		}
-	}
-	if !pending {
-		p.heroWait = time.Time{}
+	if p.game != nil {
+		pending = p.heroWait.Wait(c, pending)
 	}
 	p.env.FullBleedTop = (pending || hero != nil) && p.scroll.State.Y < heroFadeScroll
 	if pending || p.game == nil {
@@ -322,25 +311,14 @@ func (p *Page) detailNatives(contentW float32) pluginui.NativeSlots {
 }
 
 func (p *Page) prepareHero(t *theme.Theme) (hero *pluginui.Instance, pending bool) {
-	if p.heroTimedOut || p.plugins == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+	if p.heroWait.TimedOut || p.plugins == nil {
 		return nil, false
-	}
-	// 启动期间插槽可能只注册了一部分，插件运行时也可能尚未接受挂载请求。
-	if cfg := p.env.Config(); cfg != nil && !p.env.Svc.Plugin.Started() {
-		if len(cfg.PluginDevPaths) > 0 {
-			return nil, true
-		}
-		for _, entry := range cfg.Plugins {
-			if entry.Enabled {
-				return nil, true
-			}
-		}
 	}
 	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
 	if len(heroSlots) == 0 || !heroSlots[0].HasRender {
 		return nil, false
 	}
-	if p.game == nil {
+	if p.game == nil || !heroSlots[0].Ready() {
 		return nil, true
 	}
 	slot := heroSlots[0]
@@ -354,8 +332,7 @@ func (p *Page) prepareHero(t *theme.Theme) (hero *pluginui.Instance, pending boo
 		"safeTop": env.TopbarHeight - t.TopOffset(env.TopbarHeight),
 	})
 	if hero.Tree == nil && hero.Error == "" {
-		// 首次提交前版本为零。插件主动返回空内容时，沿用原生页头。
-		return nil, hero.Version == 0
+		return nil, hero.Pending()
 	}
 	return hero, false
 }

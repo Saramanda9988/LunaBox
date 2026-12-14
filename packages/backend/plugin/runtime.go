@@ -102,6 +102,7 @@ type Plugin struct {
 	pendingMu    sync.Mutex
 	pendingTrees map[string]UITreeUpdate
 
+	active atomic.Bool // apply 完成且 Manager 能接收插槽挂载请求
 	closed atomic.Bool
 }
 

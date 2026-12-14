@@ -98,7 +98,8 @@ type App struct {
 	downloads  *downloads.Page
 	stats      *stats.Page
 	dragDrop   *importer.DragDrop // 根布局的拖放导入（DragDropImportModal）
-	location   string             // 上一次构建时的路由位置，变化时详情页、收藏页重新加载
+	route      routeState         // 当前路由、页面接管状态与首次渲染进度
+	pageMount  uint64             // 每次挂载使用独立实例，隔离上一次访问的异步结果
 	scale      float64            // 窗口所在显示器的缩放比例
 	maximised  bool
 
@@ -312,7 +313,7 @@ func (a *App) View(c *ui.Context) {
 	// 背景层：absolute inset-0 bg-cover bg-center，filter: blur(background_blur px)，scale(1.1)。图在后台裁好、模糊好，
 	// 画在根元素的底色之上、所有子元素之下；还没算好时先露出底色。
 	cfg := a.env.Config()
-	hideTopBar := cfg != nil && cfg.HideTopBar
+	hideTopBar := a.prepareRoute(c, cfg)
 	hideWindowButtons := runtime.GOOS == "darwin"
 	t.TopbarHidden = hideTopBar
 	if hideTopBar && !hideWindowButtons {
@@ -397,7 +398,7 @@ func (a *App) View(c *ui.Context) {
 		// 详情页贴顶的头图）时渐隐淡出；上方叠加 28px 可拖动区域（避开侧边栏与右上角窗口按钮/滚动条），
 		// 放在灵动岛之前以免遮挡灵动岛的点击与拖动。
 		// 渐隐动画仅跟随当前页面的滚动，切换页面时从新页面的初始状态开始。
-		bar.TopBarFade(c.Key("topbar-fade-"+a.location), t, a.sidebar.Width(), !a.env.FullBleedTop)
+		bar.TopBarFade(c.Key("topbar-fade-"+a.route.location), t, a.sidebar.Width(), !a.env.FullBleedTop)
 		rightInset := t.Gutter()
 		if !barProps.HideWindowButtons {
 			rightInset = bar.WindowControlsWidth
@@ -617,7 +618,7 @@ func (a *App) Screenshot(path string) {
 		pending := make(chan int, 1)
 		a.env.Win.Update(func() {
 			n := a.env.Covers.Pending()
-			if a.home.Loading() || a.library.Loading() || a.detail.Loading() || a.categories.Loading() || a.category.Loading() || a.settings.Loading() {
+			if a.route.wait.Loading() || a.home.Loading() || a.library.Loading() || a.detail.Loading() || a.categories.Loading() || a.category.Loading() || a.settings.Loading() {
 				n++
 			}
 			pending <- n
