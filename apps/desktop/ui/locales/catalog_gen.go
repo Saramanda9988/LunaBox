@@ -2473,7 +2473,7 @@ func (msgs Messages) AddGameModalToastDuplicateSource(source string) string {
 	return Catalog.Format(msgs.locale, "addGameModal_toast_duplicateSource", map[string]any{"source": source})
 }
 
-// AddGameModalExecutablePlaceholder says "请选择一个可执行程序"
+// AddGameModalExecutablePlaceholder says "选择启动程序或粘贴完整路径"
 // in the language the app shows.
 //
 // addGameModal.executablePlaceholder
@@ -2481,7 +2481,7 @@ func AddGameModalExecutablePlaceholder() string {
 	return In(i18n.Locale()).AddGameModalExecutablePlaceholder()
 }
 
-// AddGameModalExecutablePlaceholder says "请选择一个可执行程序"
+// AddGameModalExecutablePlaceholder says "选择启动程序或粘贴完整路径"
 // in the language of msgs.
 //
 // addGameModal.executablePlaceholder

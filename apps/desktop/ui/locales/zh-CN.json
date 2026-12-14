@@ -340,7 +340,7 @@
   "@addGameModal_toast_selectExecutableRequired": {"description": "addGameModal.toast.selectExecutableRequired"},
   "addGameModal_toast_duplicateSource": "数据源 {source} 保留了多个结果，请删除错误项后再导入",
   "@addGameModal_toast_duplicateSource": {"description": "addGameModal.toast.duplicateSource", "placeholders": {"source": {"type": "String"}}},
-  "addGameModal_executablePlaceholder": "请选择一个可执行程序",
+  "addGameModal_executablePlaceholder": "选择启动程序或粘贴完整路径",
   "@addGameModal_executablePlaceholder": {"description": "addGameModal.executablePlaceholder"},
   "addGameModal_gameName": "游戏名称",
   "@addGameModal_gameName": {"description": "addGameModal.gameName"},

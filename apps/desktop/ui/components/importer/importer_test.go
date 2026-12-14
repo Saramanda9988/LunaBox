@@ -510,7 +510,21 @@ func TestAddGameLocalNeedsExecutable(t *testing.T) {
 	if a.step != "local" {
 		t.Fatalf("manual add without an executable: step %q", a.step)
 	}
-	a.exe, a.name = `D:\Games\Sakura\sakura.exe`, "Sakura"
+	dir := filepath.Join(t.TempDir(), "Sakura")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dir, "game chs.exe")
+	if err := os.WriteFile(exe, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	h.click(t, locales.AddGameModalExecutablePlaceholder())
+	h.tt.SetClipboard(`"` + exe + `"`)
+	h.tt.Command("paste")
+	h.frames(2)
+	if a.exe != exe || a.name != "Sakura" {
+		t.Fatalf("pasted %q, name %q", a.exe, a.name)
+	}
 	h.frames(1)
 	h.click(t, locales.CommonManualAdd())
 	h.click(t, locales.CommonSave())
@@ -519,7 +533,7 @@ func TestAddGameLocalNeedsExecutable(t *testing.T) {
 	if err := h.svc.DB.QueryRow(`SELECT path, status FROM games WHERE name = 'Sakura'`).Scan(&path, &status); err != nil {
 		t.Fatal(err)
 	}
-	if path != `D:\Games\Sakura\sakura.exe` || status != string(enums.StatusNotStarted) {
+	if path != exe || status != string(enums.StatusNotStarted) {
 		t.Fatalf("path %q, status %q", path, status)
 	}
 }

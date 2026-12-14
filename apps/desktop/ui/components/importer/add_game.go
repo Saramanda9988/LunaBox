@@ -2,6 +2,8 @@ package importer
 
 import (
 	"log"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -107,6 +109,38 @@ func rawInferName(path string) string {
 		return parts[len(parts)-2]
 	}
 	return file
+}
+
+func (a *AddGame) editExecutable(path string) {
+	if q := strings.TrimSpace(path); len(q) >= 2 && q[0] == '"' && q[len(q)-1] == '"' {
+		path = q[1 : len(q)-1]
+	}
+	if a.name == "" || a.name == inferName(a.exe) {
+		a.name = inferName(path)
+	}
+	a.exe = path
+}
+
+// 网络盘上的路径检查可能较慢，只在进入下一步时异步检查。
+func (a *AddGame) withExecutable(next func()) {
+	path, gen := a.exe, a.gen
+	a.env.Async(func() func() {
+		valid := false
+		if filepath.IsAbs(path) {
+			info, err := os.Stat(path)
+			valid = err == nil && (info.Mode().IsRegular() || gamehelper.IsMacAppBundlePath(path))
+		}
+		return func() {
+			if gen != a.gen || a.step != "local" || path != a.exe {
+				return
+			}
+			if !valid {
+				a.env.Notify(env.Error(locales.AddGameModalToastSelectExecutableRequired()))
+				return
+			}
+			next()
+		}
+	})
 }
 
 // selectExecutable 对应 handleSelectExecutable。
@@ -413,7 +447,7 @@ func (a *AddGame) searchButton(c *ui.Context, t *theme.Theme, key, by, idle stri
 	return btn
 }
 
-// localStep（space-y-6）：选择可执行文件（w-full py-4 bg-neutral-500 的按钮）、只读的路径、游戏名，底部返回、手动添加与搜索。
+// localStep（space-y-6）：选择可执行文件（w-full py-4 bg-neutral-500 的按钮）、可粘贴的路径、游戏名，底部返回、手动添加与搜索。
 func (a *AddGame) localStep(c *ui.Context, t *theme.Theme) {
 	ui.Column(c.Key("local-step")).Gap(24).Children(func() {
 		btn := ui.ButtonBase(c.Key("select-exe")).FillWidth().Padding(16, 0).Radius(t.ControlRadius(8)).Center().Gap(8).FocusRing(false)
@@ -426,7 +460,11 @@ func (a *AddGame) localStep(c *ui.Context, t *theme.Theme) {
 			components.Text(c, locales.AddGameModalSelectExecutable(), theme.TextBase, theme.WeightNormal, theme.White)
 		})
 		exe := a.exe
-		field(c, t, "exe", &exe, locales.AddGameModalExecutablePlaceholder(), locales.AddGameModalExecutablePlaceholder()).ReadOnly(true)
+		input := field(c, t, "exe", &exe, locales.AddGameModalExecutablePlaceholder(), locales.AddGameModalExecutablePlaceholder())
+		input.ReadOnly(a.loading).OnPaste(func(text string) bool { return strings.ContainsAny(strings.TrimSpace(text), "\r\n") })
+		if input.Changed() {
+			a.editExecutable(exe)
+		}
 		labeled(c, t, "name", locales.AddGameModalGameName(), func() {
 			field(c, t, "name-input", &a.name, locales.AddGameModalGameName(), "")
 		})
@@ -435,9 +473,11 @@ func (a *AddGame) localStep(c *ui.Context, t *theme.Theme) {
 			ui.Row(c).Gap(16).Children(func() {
 				manual := outlineButton(c, t, "manual", locales.CommonManualAdd(), a.exe == "", 20, 10)
 				if a.exe != "" {
-					manual.OnClick(a.toManual)
+					manual.OnClick(func() { a.withExecutable(a.toManual) })
 				}
-				a.searchButton(c, t, "search", "name", locales.AddGameModalSearchMeta(), a.exe == "" || a.name == "" || a.loading, func() { a.searchByName(c) })
+				a.searchButton(c, t, "search", "name", locales.AddGameModalSearchMeta(), a.exe == "" || a.name == "" || a.loading, func() {
+					a.withExecutable(func() { a.searchByName(c) })
+				})
 			})
 		})
 	})
