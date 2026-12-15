@@ -11485,13 +11485,13 @@ func (msgs Messages) SettingsSectionsMetadata() string {
 	return Catalog.Format(msgs.locale, "settings_sections_metadata", nil)
 }
 
-// SettingsSectionsAppData says "应用数据"
+// SettingsSectionsAppData says "应用数据与诊断"
 // in the language the app shows.
 //
 // settings.sections.appData
 func SettingsSectionsAppData() string { return In(i18n.Locale()).SettingsSectionsAppData() }
 
-// SettingsSectionsAppData says "应用数据"
+// SettingsSectionsAppData says "应用数据与诊断"
 // in the language of msgs.
 //
 // settings.sections.appData
@@ -12227,38 +12227,6 @@ func SettingsBasicCloseToTray() string { return In(i18n.Locale()).SettingsBasicC
 // settings.basic.closeToTray
 func (msgs Messages) SettingsBasicCloseToTray() string {
 	return Catalog.Format(msgs.locale, "settings_basic_closeToTray", nil)
-}
-
-// SettingsBasicIsolateFilePicker says "文件选择兼容模式（独立进程）"
-// in the language the app shows.
-//
-// settings.basic.isolateFilePicker
-func SettingsBasicIsolateFilePicker() string {
-	return In(i18n.Locale()).SettingsBasicIsolateFilePicker()
-}
-
-// SettingsBasicIsolateFilePicker says "文件选择兼容模式（独立进程）"
-// in the language of msgs.
-//
-// settings.basic.isolateFilePicker
-func (msgs Messages) SettingsBasicIsolateFilePicker() string {
-	return Catalog.Format(msgs.locale, "settings_basic_isolateFilePicker", nil)
-}
-
-// SettingsBasicIsolateFilePickerHint says "打开文件选择窗口后出现闪退或网络异常时，可以试试这个选项。"
-// in the language the app shows.
-//
-// settings.basic.isolateFilePickerHint
-func SettingsBasicIsolateFilePickerHint() string {
-	return In(i18n.Locale()).SettingsBasicIsolateFilePickerHint()
-}
-
-// SettingsBasicIsolateFilePickerHint says "打开文件选择窗口后出现闪退或网络异常时，可以试试这个选项。"
-// in the language of msgs.
-//
-// settings.basic.isolateFilePickerHint
-func (msgs Messages) SettingsBasicIsolateFilePickerHint() string {
-	return Catalog.Format(msgs.locale, "settings_basic_isolateFilePickerHint", nil)
 }
 
 // SettingsBasicLaunchAtLogin says "开机自启动"
@@ -14083,6 +14051,38 @@ func SettingsPortableSetupToastCliUnregisterFailed(error string) string {
 // settings.portableSetup.toast.cliUnregisterFailed
 func (msgs Messages) SettingsPortableSetupToastCliUnregisterFailed(error string) string {
 	return Catalog.Format(msgs.locale, "settings_portableSetup_toast_cliUnregisterFailed", map[string]any{"error": error})
+}
+
+// SettingsAppDataIsolateFilePicker says "文件选择兼容模式"
+// in the language the app shows.
+//
+// settings.appData.isolateFilePicker
+func SettingsAppDataIsolateFilePicker() string {
+	return In(i18n.Locale()).SettingsAppDataIsolateFilePicker()
+}
+
+// SettingsAppDataIsolateFilePicker says "文件选择兼容模式"
+// in the language of msgs.
+//
+// settings.appData.isolateFilePicker
+func (msgs Messages) SettingsAppDataIsolateFilePicker() string {
+	return Catalog.Format(msgs.locale, "settings_appData_isolateFilePicker", nil)
+}
+
+// SettingsAppDataIsolateFilePickerHint says "…"
+// in the language the app shows.
+//
+// settings.appData.isolateFilePickerHint
+func SettingsAppDataIsolateFilePickerHint() string {
+	return In(i18n.Locale()).SettingsAppDataIsolateFilePickerHint()
+}
+
+// SettingsAppDataIsolateFilePickerHint says "…"
+// in the language of msgs.
+//
+// settings.appData.isolateFilePickerHint
+func (msgs Messages) SettingsAppDataIsolateFilePickerHint() string {
+	return Catalog.Format(msgs.locale, "settings_appData_isolateFilePickerHint", nil)
 }
 
 // SettingsAppDataLogsTitle says "日志导出"

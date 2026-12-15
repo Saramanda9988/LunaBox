@@ -5,8 +5,35 @@ import (
 	"path/filepath"
 	"testing"
 
+	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
 )
+
+type executablePicker struct {
+	api.GameService
+	during func()
+}
+
+func (p executablePicker) SelectGameExecutable(string) (string, error) {
+	p.during()
+	return "old.exe", nil
+}
+
+func TestLateExecutableSelection(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "new.exe")
+	if err := os.WriteFile(exe, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	a := AddGame{env: &env.Env{Svc: &api.Services{}}, step: "local"}
+	a.env.Svc.Game = executablePicker{during: func() {
+		a.editExecutable(exe)
+		a.withExecutable(a.toManual)
+	}}
+	a.selectExecutable(nil)
+	if a.step != "manual" || a.exe != exe {
+		t.Fatalf("late picker result changed validated selection: step=%q exe=%q", a.step, a.exe)
+	}
+}
 
 func TestEditExecutable(t *testing.T) {
 	var a AddGame

@@ -180,11 +180,12 @@ func (a *AddGame) withExecutable(next func()) {
 
 // selectExecutable 对应 handleSelectExecutable。
 func (a *AddGame) selectExecutable(c *ui.Context) {
-	svc, cur, gen := a.env.Svc.Game, a.exe, a.gen
+	svc, cur, gen, seq := a.env.Svc.Game, a.exe, a.gen, a.exeCheckSeq
 	a.env.Async(func() func() {
 		path, err := svc.SelectGameExecutable(cur)
 		return func() {
-			if gen != a.gen {
+			// 文件选择期间可能发生手动编辑或开始校验，保留较新的输入。
+			if gen != a.gen || a.step != "local" || cur != a.exe || seq != a.exeCheckSeq {
 				return
 			}
 			if err != nil {

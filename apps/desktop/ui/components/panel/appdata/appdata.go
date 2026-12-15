@@ -1,9 +1,12 @@
-// Package appdata 对应原版 components/panel/AppDataSettingsPanel.tsx（设置页“应用数据”分区）：导出日志 ZIP、打开数据目录。
+// Package appdata 提供设置页的“应用数据与诊断”分区。
 package appdata
 
 import (
+	"runtime"
+
 	"github.com/egoist/mygo/ui"
 
+	"lunabox/backend/appconf"
 	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/components/panel"
 	"lunabox/desktop/ui/env"
@@ -34,8 +37,7 @@ func (s *State) config(p panel.Settings) configAPI {
 	return p.Env.Svc.AppConfig
 }
 
-// View 构建面板：space-y-5 的两行，每行 flex items-center justify-between gap-4，左侧 flex-1 space-y-2 的标题与说明，
-// 右侧 BetterButton。
+// View 在日志和数据目录操作下方显示 Windows 文件选择兼容选项。
 func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 	for _, msg := range s.toasts {
 		p.Toast(c, msg)
@@ -57,6 +59,16 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 				Variant: better.ButtonSecondary, Icon: "folder-open-outline", Loading: s.opening, Label: locales.SettingsAppDataOpenDataDir(),
 			}).OnClick(func() { s.openDataDir(p) })
 		})
+		if runtime.GOOS == "windows" {
+			better.SettingSwitchRow(c, t, "isolate-file-picker", better.SettingSwitchRowProps{
+				Label:   locales.SettingsAppDataIsolateFilePicker(),
+				Hint:    locales.SettingsAppDataIsolateFilePickerHint(),
+				Checked: p.Config.IsolateFilePicker,
+				OnChange: func(v bool) {
+					p.Change(func(cfg *appconf.AppConfig) { cfg.IsolateFilePicker = v })
+				},
+			})
+		}
 	})
 }
 

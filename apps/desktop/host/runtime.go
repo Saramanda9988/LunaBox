@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -114,13 +113,6 @@ func (r *Runtime) ShowWindow() {
 	if r.Win != nil {
 		r.Win.Show()
 	}
-}
-
-func (r *Runtime) OpenFile(o appruntime.OpenDialogOptions) (string, error) {
-	if runtime.GOOS == "windows" && r.IsolateFilePicker.Load() {
-		return isolatedFile(r.PickerContext, o)
-	}
-	return r.open(o, false)
 }
 
 func (r *Runtime) OpenDirectory(o appruntime.OpenDialogOptions) (string, error) {
