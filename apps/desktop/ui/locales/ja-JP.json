@@ -833,6 +833,8 @@
   "settings_basic_timezoneHint": "ゲーム時間を正しく表示・記録するために使用します",
   "settings_basic_timezonePlaceholder": "タイムゾーンを選択してください",
   "settings_basic_closeToTray": "ウィンドウを閉じたときにシステムトレイへ最小化",
+  "settings_basic_isolateFilePicker": "ファイル選択の互換モード（別プロセス）",
+  "settings_basic_isolateFilePickerHint": "ファイル選択後にアプリが終了したり通信エラーが起きたりする場合にお試しください。",
   "settings_basic_launchAtLogin": "自動起動",
   "settings_basic_selectGameLibraryTitle": "ゲームライブラリフォルダーを選択",
   "settings_basic_gameLibraryPath": "ゲームライブラリディレクトリ",

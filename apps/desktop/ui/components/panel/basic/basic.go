@@ -3,6 +3,7 @@
 package basic
 
 import (
+	"runtime"
 	"strconv"
 	"time"
 
@@ -137,6 +138,14 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 			p.Change(func(cfg *appconf.AppConfig) { cfg.LaunchAtLogin = v })
 		})
 	})
+	if runtime.GOOS == "windows" {
+		ui.Column(c.Key("isolate-file-picker")).FillWidth().Gap(8).Children(func() {
+			switchRow(c, t, "row", locales.SettingsBasicIsolateFilePicker(), true, cfg.IsolateFilePicker, func(v bool) {
+				p.Change(func(cfg *appconf.AppConfig) { cfg.IsolateFilePicker = v })
+			})
+			panel.FieldHint(c, t, locales.SettingsBasicIsolateFilePickerHint())
+		})
+	}
 }
 
 // switchRow 对应 flex items-center justify-between gap-4：左侧 label（block text-sm font-medium text-brand-700

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -190,6 +191,14 @@ func TestVNDBToken(t *testing.T) {
 
 // TestSwitchRows：关闭到托盘只能点开关；开机自启的 label 有 htmlFor，点文字也切换。
 func TestSwitchRows(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		h := newHarness(t, func(cfg *appconf.AppConfig) { cfg.IsolateFilePicker = false })
+		h.click(t, locales.SettingsBasicIsolateFilePicker())
+		if !h.cfg.IsolateFilePicker {
+			t.Fatal("file picker setting did not toggle")
+		}
+	}
+
 	h := newHarness(t, func(cfg *appconf.AppConfig) { cfg.CloseToTray, cfg.LaunchAtLogin = false, false })
 	h.click(t, locales.SettingsBasicCloseToTray())
 	if h.cfg.CloseToTray {

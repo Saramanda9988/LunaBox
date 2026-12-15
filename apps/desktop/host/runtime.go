@@ -3,8 +3,10 @@ package host
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/egoist/mygo"
 
@@ -82,7 +84,9 @@ type Runtime struct {
 	Events *Events
 	Win    *mygo.Window
 	// Autostart 为 false 时 SetAutostart 只记日志、不改系统设置：开发运行不能把开发版注册成开机启动。
-	Autostart bool
+	Autostart         bool
+	PickerContext     context.Context
+	IsolateFilePicker atomic.Bool
 }
 
 var _ appruntime.Runtime = (*Runtime)(nil)
@@ -113,6 +117,9 @@ func (r *Runtime) ShowWindow() {
 }
 
 func (r *Runtime) OpenFile(o appruntime.OpenDialogOptions) (string, error) {
+	if runtime.GOOS == "windows" && r.IsolateFilePicker.Load() {
+		return isolatedFile(r.PickerContext, o)
+	}
 	return r.open(o, false)
 }
 

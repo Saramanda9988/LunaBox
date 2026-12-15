@@ -51,12 +51,13 @@ type Options struct {
 }
 
 type app struct {
-	o       Options
-	dataDir string
-	logger  *applog.FileLogger
-	core    *bootstrap.App
-	backend *host.Backend
-	ui      *ui.App
+	cancelPicker context.CancelFunc
+	o            Options
+	dataDir      string
+	logger       *applog.FileLogger
+	core         *bootstrap.App
+	backend      *host.Backend
+	ui           *ui.App
 
 	tray        *mygo.Tray
 	relabelTray func()
@@ -249,11 +250,15 @@ func (a *app) attach(preloaded *covers.PreloadedBackground) {
 	if a.o.Repeat > 1 {
 		list = repeatedBackend{listBackend: listBackend{a.backend}, n: a.o.Repeat}
 	}
+	rt := &host.Runtime{Events: a.backend.Events, Autostart: !a.o.Dev}
+	rt.PickerContext, a.cancelPicker = context.WithCancel(context.Background())
+	rt.IsolateFilePicker.Store(core.Config.IsolateFilePicker)
 	a.ui = ui.New(list, a.backend.API(), ui.Options{
 		Route: a.o.Route, HUD: a.o.HUD, Bench: a.o.Bench, BenchExit: a.o.BenchExit,
 		SkipUpdateCheck:     a.o.Screenshot != "" || a.o.Bench,
 		PreloadedBackground: preloaded,
 		ConfigSaved: func(prev, next appconf.AppConfig) {
+			rt.IsolateFilePicker.Store(next.IsolateFilePicker)
 			if next.Language != prev.Language && a.relabelTray != nil {
 				a.relabelTray()
 			}
@@ -263,7 +268,7 @@ func (a *app) attach(preloaded *covers.PreloadedBackground) {
 
 	win := a.newMainWindow()
 	a.backend.Events.SetDispatcher(win.Update)
-	rt := &host.Runtime{Events: a.backend.Events, Win: win, Autostart: !a.o.Dev}
+	rt.Win = win
 	core.Attach(host.Window{Window: win}, rt, mygo.App.Quit)
 	a.ui.Attach(win)
 	win.OnClose(func(e *mygo.CloseEvent) {
@@ -470,6 +475,9 @@ func (a *app) newStartupWindow(page *startup.Page) *mygo.Window {
 
 // shutdown 在事件循环结束后按 bootstrap 的顺序关闭服务。
 func (a *app) shutdown() {
+	if a.cancelPicker != nil {
+		a.cancelPicker()
+	}
 	if a.backend != nil {
 		// 窗口已经关闭：之后的服务事件不再交给界面。
 		a.backend.Events.SetDispatcher(func(func()) {})
