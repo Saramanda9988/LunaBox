@@ -833,6 +833,8 @@
   "settings_basic_timezoneHint": "用於正確顯示和記錄遊戲時長",
   "settings_basic_timezonePlaceholder": "請選擇時區",
   "settings_basic_closeToTray": "關閉視窗時最小化到系統托盤",
+  "settings_basic_isolateFilePicker": "檔案選擇相容模式（獨立處理程序）",
+  "settings_basic_isolateFilePickerHint": "開啟檔案選擇視窗後若出現閃退或網路異常，可以試試這個選項。",
   "settings_basic_launchAtLogin": "開機自啟動",
   "settings_basic_selectGameLibraryTitle": "選擇遊戲庫目錄",
   "settings_basic_gameLibraryPath": "遊戲庫目錄",

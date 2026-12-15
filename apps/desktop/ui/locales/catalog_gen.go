@@ -12229,6 +12229,38 @@ func (msgs Messages) SettingsBasicCloseToTray() string {
 	return Catalog.Format(msgs.locale, "settings_basic_closeToTray", nil)
 }
 
+// SettingsBasicIsolateFilePicker says "文件选择兼容模式（独立进程）"
+// in the language the app shows.
+//
+// settings.basic.isolateFilePicker
+func SettingsBasicIsolateFilePicker() string {
+	return In(i18n.Locale()).SettingsBasicIsolateFilePicker()
+}
+
+// SettingsBasicIsolateFilePicker says "文件选择兼容模式（独立进程）"
+// in the language of msgs.
+//
+// settings.basic.isolateFilePicker
+func (msgs Messages) SettingsBasicIsolateFilePicker() string {
+	return Catalog.Format(msgs.locale, "settings_basic_isolateFilePicker", nil)
+}
+
+// SettingsBasicIsolateFilePickerHint says "打开文件选择窗口后出现闪退或网络异常时，可以试试这个选项。"
+// in the language the app shows.
+//
+// settings.basic.isolateFilePickerHint
+func SettingsBasicIsolateFilePickerHint() string {
+	return In(i18n.Locale()).SettingsBasicIsolateFilePickerHint()
+}
+
+// SettingsBasicIsolateFilePickerHint says "打开文件选择窗口后出现闪退或网络异常时，可以试试这个选项。"
+// in the language of msgs.
+//
+// settings.basic.isolateFilePickerHint
+func (msgs Messages) SettingsBasicIsolateFilePickerHint() string {
+	return Catalog.Format(msgs.locale, "settings_basic_isolateFilePickerHint", nil)
+}
+
 // SettingsBasicLaunchAtLogin says "开机自启动"
 // in the language the app shows.
 //
