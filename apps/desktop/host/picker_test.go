@@ -18,15 +18,21 @@ func TestMain(m *testing.M) {
 	if len(os.Args) != 2 || os.Args[1] != PickerArg {
 		os.Exit(m.Run())
 	}
-	var opts appruntime.OpenDialogOptions
-	if err := json.NewDecoder(os.Stdin).Decode(&opts); err != nil {
+	var req pickerRequest
+	if err := json.NewDecoder(os.Stdin).Decode(&req); err != nil {
 		os.Exit(2)
 	}
-	if opts.Title == "fail" {
+	if req.Options.Title == "fail" {
 		fmt.Fprintln(os.Stderr, "dialog failed\n"+strings.Repeat("x", 4096)+"end-of-stderr")
 		os.Exit(3)
 	}
-	if err := json.NewEncoder(os.Stdout).Encode(opts.Directory); err != nil {
+	if req.Options.Title == "echo-meta" {
+		if err := json.NewEncoder(os.Stdout).Encode(fmt.Sprintf("%d:%d", req.Owner, req.ParentPID)); err != nil {
+			os.Exit(4)
+		}
+		os.Exit(0)
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(req.Options.Directory); err != nil {
 		os.Exit(4)
 	}
 	os.Exit(0)
@@ -34,10 +40,18 @@ func TestMain(m *testing.M) {
 
 func TestIsolatedFile(t *testing.T) {
 	for _, path := range []string{"", `D:\ゲーム\中文 目录\game.exe`} {
-		got, err := isolatedFile(t.Context(), appruntime.OpenDialogOptions{Directory: path})
+		got, err := isolatedFile(t.Context(), pickerRequest{Options: appruntime.OpenDialogOptions{Directory: path}})
 		if err != nil || got != path {
 			t.Fatalf("picker returned %q, %v, want %q", got, err, path)
 		}
+	}
+	got, err := isolatedFile(t.Context(), pickerRequest{
+		Options:   appruntime.OpenDialogOptions{Title: "echo-meta"},
+		Owner:     12345,
+		ParentPID: 67890,
+	})
+	if err != nil || got != "12345:67890" {
+		t.Fatalf("picker meta = %q, %v, want 12345:67890", got, err)
 	}
 }
 
@@ -51,7 +65,7 @@ func TestIsolatedFileFailure(t *testing.T) {
 	prev := os.Stderr
 	os.Stderr = f
 	defer func() { os.Stderr = prev }()
-	_, err = isolatedFile(t.Context(), appruntime.OpenDialogOptions{Title: "fail"})
+	_, err = isolatedFile(t.Context(), pickerRequest{Options: appruntime.OpenDialogOptions{Title: "fail"}})
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 3 || strings.Contains(err.Error(), "dialog failed") {
 		t.Fatalf("unexpected picker error: %v", err)

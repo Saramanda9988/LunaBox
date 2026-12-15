@@ -86,6 +86,7 @@ type Runtime struct {
 	Autostart         bool
 	PickerContext     context.Context
 	IsolateFilePicker atomic.Bool
+	pickerOpen        atomic.Bool
 }
 
 var _ appruntime.Runtime = (*Runtime)(nil)
