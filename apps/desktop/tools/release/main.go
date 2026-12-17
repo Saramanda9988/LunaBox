@@ -831,7 +831,7 @@ func writeDMG(cfg config, t target, cli, updater, dir, pkg string) error {
 	// 同 build.sh：映像的容量是内容的两倍再加 64 MiB。
 	size := fmt.Sprintf("%dm", (kb+1023)/1024*2+64)
 	return runTool("hdiutil", "create", "-volname", "LunaBox", "-srcfolder", dir, "-size", size,
-		"-fs", "HFS+", "-ov", "-format", "UDZO", pkg)
+		"-fs", "HFS+", "-ov", "-format", "ULMO", pkg)
 }
 
 // runTool 运行打包用的外部工具，输出直接打印。
