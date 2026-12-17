@@ -1,4 +1,4 @@
-# LunaBox plugin SDK 1.0.1
+# LunaBox plugin SDK 1.1.0
 
 Run lunabox-plugin info <name> --json for signatures, or demo <name> for a complete example.
 The offline catalog is in api.json. Built-in icon names are in icons.json.

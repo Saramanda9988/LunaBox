@@ -1,6 +1,6 @@
 {
   "name": "lunabox",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "LunaBox Plugin SDK, TypeScript types, JSX runtime, and CLI",
   "license": "AGPL-3.0-only",
   "repository": {
