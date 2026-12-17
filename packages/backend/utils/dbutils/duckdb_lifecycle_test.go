@@ -8,9 +8,26 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 )
+
+func TestOpenDuckDBWithWALRecoveryCreatesCompatibleFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lunabox.db")
+	db, err := OpenDuckDBWithWALRecovery(t.Context(), path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var storage string
+	if err := db.QueryRow("SELECT tags['storage_version'] FROM duckdb_databases() WHERE database_name = current_database()").Scan(&storage); err != nil {
+		t.Fatal(err)
+	}
+	if storage != "v1.4.0+" {
+		t.Fatalf("storage version = %q, want v1.4.0+", storage)
+	}
+}
 
 func TestIsWALReplayError(t *testing.T) {
 	tests := []struct {

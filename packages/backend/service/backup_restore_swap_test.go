@@ -208,6 +208,10 @@ func TestExecuteDBRestoreImportsIntoStagingThenSwaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer restored.Close()
+	var storage string
+	if err := restored.QueryRow("SELECT tags['storage_version'] FROM duckdb_databases() WHERE database_name = current_database()").Scan(&storage); err != nil || storage != "v1.4.0+" {
+		t.Fatalf("restored storage version = %q, want v1.4.0+, err = %v", storage, err)
+	}
 	var name string
 	if err := restored.QueryRow("SELECT name FROM games").Scan(&name); err != nil || name != "restored" {
 		t.Fatalf("restored database: name = %q, err = %v", name, err)

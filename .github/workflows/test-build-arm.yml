@@ -170,6 +170,18 @@ jobs:
             Write-Host "$Path is ARM64."
           }
 
+      - name: Test DuckDB with the packaged ARM64 DLL
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $Lib = Join-Path $PWD 'build/duckdb/windows-arm64'
+          $Portable = Join-Path $PWD "build/release/LunaBox-$env:VERSION-windows-arm64-portable"
+          $env:PATH = "$Portable;$env:PATH"
+          $env:CGO_ENABLED = '1'
+          $env:CGO_LDFLAGS = '-L' + $Lib.Replace('\', '/')
+          go -C ../../packages/backend test -p 4 -count=1 -tags=duckdb_use_lib ./utils/dbutils/... ./migrations
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build installer (unsigned)
         shell: pwsh
         run: |
