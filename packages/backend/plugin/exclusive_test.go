@@ -203,3 +203,15 @@ func TestThemeOverridesPutFullThemesFirst(t *testing.T) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 }
+
+func TestDecorationReloadKeepsLatestRegistration(t *testing.T) {
+	reg := newUIRegistry()
+	d := DecorationRegistration{PluginID: "demo", ID: "badge", HasRender: true}
+	old := reg.RegisterDecoration(d)
+	before := reg.Decorations()[0]
+	reg.RegisterDecoration(d)
+	old()
+	if got := reg.Decorations(); len(got) != 1 || got[0].Generation == before.Generation {
+		t.Fatalf("expected a fresh registration, got %v", got)
+	}
+}

@@ -112,7 +112,7 @@ func flattenLocaleMap(prefix string, src map[string]any, dst map[string]string) 
 }
 
 func (i *pluginI18n) translate(key string, args map[string]any) string {
-	lang := i.p.manager.currentLanguage()
+	lang := i.p.language()
 	i.mu.RLock()
 	tpl := ""
 	if b, ok := i.bundles[lang]; ok {
@@ -173,9 +173,9 @@ func (i *pluginI18n) notifyLanguageChange(lang string) {
 
 func (p *Plugin) buildI18nAPI() map[string]any {
 	return map[string]any{
-		"language": p.manager.currentLanguage(),
+		"language": p.language(),
 		"getLanguage": p.safeNative("i18n.getLanguage", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
-			return moejs.String(p.manager.currentLanguage()), nil
+			return moejs.String(p.language()), nil
 		}),
 		"t": p.safeNative("i18n.t", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			key := argString(args, 0)
@@ -477,7 +477,7 @@ func (p *Plugin) buildConfigAPI() map[string]any {
 				}
 			}
 			if schema.Title == "" {
-				schema.Title = p.Manifest.DisplayName(p.manager.currentLanguage())
+				schema.Title = p.Manifest.DisplayName(p.language())
 			}
 			if schema.Icon == "" {
 				if ic := strings.TrimSpace(p.Manifest.Icon); ic != "" && !strings.ContainsAny(ic, "/\\.") {
@@ -494,7 +494,7 @@ func (p *Plugin) buildConfigAPI() map[string]any {
 			dispose := p.scope.Effect(p.manager.ui.RegisterSlot(SlotRegistration{
 				SlotName:     SlotSettingsSection,
 				PluginID:     p.ID,
-				PluginName:   p.Manifest.DisplayName(p.manager.currentLanguage()),
+				PluginName:   p.Manifest.DisplayName(p.language()),
 				ID:           "__config__",
 				Title:        schema.Title,
 				Icon:         schema.Icon,

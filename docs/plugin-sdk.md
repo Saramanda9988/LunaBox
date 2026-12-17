@@ -93,6 +93,12 @@ lunabox-plugin demo <name> [--json]
 # 检查插件目录和源码
 lunabox-plugin doctor [dir] [--source] [--strict] [--host=<version>] [--market] [--json]
 
+# 在 LunaBox 插件管理页开启开发者模式，然后连接当前窗口。在另一个终端中执行 ui 命令。
+lunabox-plugin dev [dir] [--route=<route>] [--lang=en-US] [--theme=dark]
+lunabox-plugin ui snapshot --json
+lunabox-plugin ui screenshot --json
+lunabox-plugin ui --help
+
 # 使用 esbuild 打包 src/index.tsx|ts -> manifest.main（默认 main.js）
 # 自动将 lunabox、lunabox/jsx-runtime、node:buffer 标为 external
 # 默认 platform=browser（moejs 提供的是 Web API 而不是 Node 内置模块，OpenAI / Anthropic SDK 等会选用浏览器版实现）
@@ -106,6 +112,10 @@ lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]
 lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]
                     [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]
 ```
+
+插件开发命令通过本机 IPC 连接运行中的 LunaBox。预览与用户共享游戏库和插件存储，截图包含所选窗口中的所有可见内容。每次允许连接一个项目。请仅加载可信的插件。
+
+`ui snapshot` 显示当前插件的控件和支持的操作。截图时指定主题、语言或尺寸会暂时改变当前界面，切换语言会重新加载插件。运行 `ui stop` 或按 Ctrl+C 可以结束会话，保留手动添加的开发目录和正在运行的 LunaBox。关闭开发者模式或退出应用后，本次授权失效。详情见 [SDK 预览指南](../packages/plugin-sdk/README.md#native-ui-preview)。
 
 在插件根目录执行 `npm exec --offline -- lunabox-plugin info Button` 可查询当前依赖版本的组件属性和示例。使用 `info ctx.games.tags.list` 查询嵌套方法，使用 `info page.game` 查看整页接管所需的独占类别和渲染参数。通过 `search timer` 查找内置图标，通过 `list demos` 查看示例名称。查询和诊断命令默认使用英文，`--json` 输出包含 SDK 版本的单个 JSON 对象。
 

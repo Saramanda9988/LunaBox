@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -80,8 +81,9 @@ func (w Window) IsMaximised() bool { return w.IsMaximized() }
 // Runtime 用 MyGo 实现 appruntime.Runtime：对话框是系统原生对话框，事件交给 Events。
 // 对话框会阻塞到用户选择，所以服务里弹对话框的方法要在后台 goroutine 里调用（env.Async）。
 type Runtime struct {
-	Events *Events
-	Win    *mygo.Window
+	PluginDevelopment func(*http.ServeMux, int)
+	Events            *Events
+	Win               *mygo.Window
 	// Autostart 为 false 时 SetAutostart 只记日志、不改系统设置：开发运行不能把开发版注册成开机启动。
 	Autostart         bool
 	PickerContext     context.Context
@@ -159,4 +161,10 @@ func filters(fs []appruntime.FileFilter) []mygo.FileFilter {
 		out = append(out, mygo.FileFilter{Name: f.DisplayName, Extensions: exts})
 	}
 	return out
+}
+
+func (r *Runtime) BindPluginDevelopment(mux *http.ServeMux, port int) {
+	if r.PluginDevelopment != nil {
+		r.PluginDevelopment(mux, port)
+	}
 }

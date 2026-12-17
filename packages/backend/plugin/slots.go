@@ -122,6 +122,8 @@ type FontRegistration struct {
 
 // DecorationRegistration 描述插件通过 ctx.theme.registerDecoration 或 app.decoration 注册的装饰层。
 type DecorationRegistration struct {
+	active        *atomic.Bool
+	Generation    uint64   `json:"-"`
 	PluginID      string   `json:"plugin_id"`
 	ID            string   `json:"id"`
 	Layer         string   `json:"layer"`  // "background" | "foreground"
@@ -136,6 +138,8 @@ type DecorationRegistration struct {
 	ImagePath     string   `json:"image_path,omitempty"` // 绝对路径或 http URL
 	HasRender     bool     `json:"has_render"`
 }
+
+func (d DecorationRegistration) Ready() bool { return d.active == nil || d.active.Load() }
 
 // PluginWindowSpec 描述插件通过 ctx.window.open 打开的独立子窗口配置。
 type PluginWindowSpec struct {
@@ -328,6 +332,8 @@ func (r *UIRegistry) Fonts() []FontRegistration {
 
 func (r *UIRegistry) RegisterDecoration(reg DecorationRegistration) func() {
 	r.mu.Lock()
+	r.nextSlotID++
+	reg.Generation = r.nextSlotID
 	r.decorations = slices.DeleteFunc(r.decorations, func(d DecorationRegistration) bool {
 		return d.PluginID == reg.PluginID && d.ID == reg.ID
 	})
@@ -340,7 +346,7 @@ func (r *UIRegistry) RegisterDecoration(reg DecorationRegistration) func() {
 		once.Do(func() {
 			r.mu.Lock()
 			r.decorations = slices.DeleteFunc(r.decorations, func(d DecorationRegistration) bool {
-				return d.PluginID == reg.PluginID && d.ID == reg.ID
+				return d.Generation == reg.Generation
 			})
 			r.mu.Unlock()
 			r.notifyChange()

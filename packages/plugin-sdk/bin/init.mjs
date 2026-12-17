@@ -304,7 +304,7 @@ export async function initCommand(args) {
     console.log(`  cd ${/\s/.test(rel) ? `"${rel}"` : rel}`);
     if (pkg) console.log(`  ${pm} install`);
     console.log(pkg?.scripts?.build ? `  ${run} build` : '  lunabox-plugin build');
-    console.log('  Then add this folder in LunaBox: Plugins -> Add dev directory');
+    console.log('  Enable Developer mode in LunaBox > Plugins, then run lunabox-plugin dev');
     if (!wantSkills) console.log(`  (AI skill: npx skills add ${src.skillSource})`);
   } finally {
     prompt.close();

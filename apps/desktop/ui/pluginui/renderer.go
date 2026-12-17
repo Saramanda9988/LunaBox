@@ -226,13 +226,16 @@ func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *I
 	}
 }
 
-func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, fallbackKey string, natives NativeSlots) ui.Element {
+func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, fallbackKey string, natives NativeSlots) (result ui.Element) {
 	if n == nil {
 		return ui.Element{}
 	}
 	key := n.Key
 	if key == "" {
 		key = fallbackKey
+	}
+	if m.recording != nil && m.recording.pluginID == inst.PluginID {
+		defer func() { m.recordNode(inst, n, key, fallbackKey, result) }()
 	}
 	p := n.Props
 
@@ -409,21 +412,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 			Disabled: propBool(p, "disabled"),
 			Loading:  propBool(p, "loading"),
 			OnClick: func() {
-				if pressID == "" {
-					return
-				}
-				// 表单提交可能早于输入框的防抖事件，按需读取此实例内最新的文字。
-				if keys, ok := p["inputKeys"].([]any); ok {
-					values := make(map[string]string, len(keys))
-					for _, raw := range keys {
-						if k, ok := raw.(string); ok && inst.Inputs[k] != nil {
-							values[k] = inst.Inputs[k].Value
-						}
-					}
-					m.dispatch(inst, pressID, values)
-					return
-				}
-				m.dispatch(inst, pressID, nil)
+				m.pressNode(inst, n, pressID)
 			},
 		})
 
@@ -569,12 +558,11 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 
 	case "Switch":
 		changeID := eventID(n, "change")
-		better.Switch(c, t, key, propBool(p, "checked"), propBool(p, "disabled"), func(v bool) {
+		return better.Switch(c, t, key, propBool(p, "checked"), propBool(p, "disabled"), func(v bool) {
 			if changeID != "" {
 				m.dispatch(inst, changeID, v)
 			}
 		})
-		return ui.Element{}
 
 	case "Checkbox":
 		changeID := eventID(n, "change")
@@ -608,7 +596,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 				}
 			}
 		}
-		better.Select(c, t, key, better.SelectProps{
+		return better.Select(c, t, key, better.SelectProps{
 			Value:       propStr(p, "value"),
 			Options:     opts,
 			Placeholder: propStr(p, "placeholder"),
@@ -619,7 +607,6 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 				}
 			},
 		})
-		return ui.Element{}
 
 	case "NumberInput":
 		changeID := eventID(n, "change")
@@ -666,11 +653,11 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 						col = t.Text
 					}
 					tabKey := tk
-					btn.OnClick(func() {
-						if changeID != "" {
-							m.dispatch(inst, changeID, tabKey)
-						}
-					}).Children(func() {
+					press := func() { m.dispatch(inst, changeID, tabKey) }
+					if m.recording != nil && changeID != "" {
+						m.DevelopmentButton(inst.PluginID, key+"-tab-"+tk, lbl, btn.Bounds(), press)
+					}
+					btn.OnClick(press).Children(func() {
 						components.Text(c, lbl, theme.TextSM, theme.WeightMedium, col).NoWrap()
 						if badge != "" {
 							ui.Box(c).Padding(1, 6).Radius(999).Background(t.ChipBg).Children(func() {
@@ -2103,4 +2090,22 @@ func eventID(n *plugin.UINode, names ...string) string {
 		}
 	}
 	return ""
+}
+
+func (m *Manager) pressNode(inst *Instance, n *plugin.UINode, pressID string) {
+	if pressID == "" {
+		return
+	}
+	// 表单提交可能早于输入框的防抖事件，按需读取此实例内最新的文字。
+	if keys, ok := n.Props["inputKeys"].([]any); ok {
+		values := make(map[string]string, len(keys))
+		for _, raw := range keys {
+			if k, ok := raw.(string); ok && inst.Inputs[k] != nil {
+				values[k] = inst.Inputs[k].Value
+			}
+		}
+		m.dispatch(inst, pressID, values)
+		return
+	}
+	m.dispatch(inst, pressID, nil)
 }

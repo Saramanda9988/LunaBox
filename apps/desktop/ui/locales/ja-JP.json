@@ -1900,6 +1900,8 @@
   "native_plugins_empty": "プラグインはインストールされていません",
   "native_plugins_emptyHint": ".zip パッケージをインストールするか、ローカル開発ディレクトリを追加してプラグインを読み込みます。",
   "native_plugins_installZip": "プラグインをインストール (.zip)",
+  "native_plugins_developerMode": "開発者モード",
+  "native_plugins_developerModeHint": "ローカルのプラグイン CLI にコードの読み込み、プラグインの操作、ウィンドウの撮影を許可します。オフにするかアプリを終了すると許可が解除されます。",
   "native_plugins_addDevDir": "開発ディレクトリを追加",
   "native_plugins_openDir": "プラグインフォルダを開く",
   "native_plugins_statusActive": "実行中",

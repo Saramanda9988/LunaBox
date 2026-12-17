@@ -67,7 +67,7 @@ export async function buildPlugin(dir, options = {}) {
   }
 
   const esbuild = await loadEsbuild(cwd);
-  await esbuild.build({
+  const config = {
     entryPoints: [entry],
     outfile: outFile,
     bundle: true,
@@ -81,7 +81,34 @@ export async function buildPlugin(dir, options = {}) {
     jsxImportSource: 'lunabox',
     external: ['lunabox', 'lunabox/jsx-runtime', 'node:buffer'],
     sourcemap: false,
-  });
+  };
+  if (options.watch) {
+    let first = true;
+    let resolveFirst;
+    const initial = new Promise(resolve => { resolveFirst = resolve; });
+    config.plugins = [{
+      name: 'lunabox-dev-watch',
+      setup(build) {
+        build.onEnd(result => {
+          const error = result.errors[0]?.text;
+          if (first) resolveFirst(error);
+          else options.watch(error);
+          first = false;
+        });
+      },
+    }];
+    const context = await esbuild.context(config);
+    try {
+      await context.watch();
+      const error = await initial;
+      if (error) throw new Error(error);
+      return { built: true, outFile, dispose: () => context.dispose() };
+    } catch (err) {
+      await context.dispose();
+      throw err;
+    }
+  }
+  await esbuild.build(config);
   if (!options.quiet) {
     console.log(`Built ${manifest.id}@${manifest.version} -> ${outFile}`);
   }
@@ -93,6 +120,10 @@ function printUsage() {
   console.log('                           [--source=<owner/repo[#ref]|dir>] [--skills|--no-skills] [--yes] [--force]');
   console.log('       lunabox-plugin skills [dir] [--source=<owner/repo|dir>] [--yes]');
   console.log('       lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]');
+  console.log('       lunabox-plugin dev [dir] [--minify] [--platform=browser|neutral] [--route=<path>] [--state=<state>]');
+  console.log('                           [--theme=light|dark|system] [--lang=<locale>] [--width=<dip>] [--height=<dip>]');
+  console.log('       lunabox-plugin ui windows|snapshot|screenshot|click|fill|scroll|wait|stop [--dir=<project>] [--json]');
+  console.log('         ui --help  Show selectors, window targeting and screenshot options.');
   console.log('       lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]');
   console.log('                           [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]');
   console.log('       lunabox-plugin list [components|hooks|helpers|api|slots|events|tokens|types|icons|demos] [--json]');
@@ -115,6 +146,9 @@ async function main() {
     await initCommand(rest);
   } else if (cmd === 'skills') {
     await skillsCommand(rest);
+  } else if (cmd === 'dev' || cmd === 'ui') {
+    const { previewCommand } = await import('./preview.mjs');
+    await previewCommand(cmd, rest, buildPlugin);
   } else if (cmd === 'build') {
     const opts = parseBuildArgs(rest);
     await buildPlugin(opts.positional[0] || '.', {

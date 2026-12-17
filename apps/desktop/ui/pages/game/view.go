@@ -887,10 +887,15 @@ func (p *Page) tabBar(c *ui.Context, t *theme.Theme, hidden map[string]bool) {
 			color, border = t.TabHover, theme.Brand300
 		}
 		bounds := btn.Bounds()
-		btn.OnClick(func() {
+		press := func() {
 			p.tab = tabKey
 			revealTab(bounds)
-		}).Children(func() {
+		}
+		if p.plugins != nil && strings.HasPrefix(tabKey, "plugin:") {
+			pid, _, _ := strings.Cut(strings.TrimPrefix(tabKey, "plugin:"), "/")
+			p.plugins.DevelopmentButton(pid, tabKey, label, bounds, press)
+		}
+		btn.OnClick(press).Children(func() {
 			components.TextMargin(c, label, theme.TextSM, theme.WeightMedium, color, 0, 4, 14, 4).NoWrap()
 			ui.Box(c).Height(2).FillWidth().Background(border)
 		})
