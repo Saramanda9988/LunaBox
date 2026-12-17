@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { collectPackFiles, readManifest, SEMVER_PATTERN } from './pack.mjs';
+import { collectPackFiles, findEntry, readManifest, SEMVER_PATTERN } from './pack.mjs';
+import { checkSource } from './source.mjs';
 
 // Match the host's CheckSemverRange, including its major-only ^ and major.minor ~.
 // Host prereleases compare as releases, so a comparator's prerelease sorts before an equal core.
@@ -33,11 +34,13 @@ function matchesHost(version, range) {
   }));
 }
 
-export function diagnose(args, icons) {
+export function diagnose(args, icons, entries) {
   let host, dir;
   const market = args.includes('--market');
+  const strict = args.includes('--strict');
+  const source = strict || args.includes('--source');
   for (const arg of args) {
-    if (arg === '--market') continue;
+    if (['--market', '--source', '--strict'].includes(arg)) continue;
     if (arg.startsWith('--host=') && host === undefined) host = arg.slice(7);
     else if (!arg.startsWith('-') && !dir) dir = arg;
     else throw new Error(`Unexpected argument: ${arg}`);
@@ -45,7 +48,7 @@ export function diagnose(args, icons) {
   const root = path.resolve(dir || '.');
   const checks = [];
   const record = (status, message) => checks.push({ status, message });
-  const report = () => ({ ok: checks.every(check => check.status !== 'error'), checks });
+  const report = () => ({ ok: !checks.some(c => c.status === 'error' || (strict && c.status === 'warn')), checks });
   let manifest;
   try {
     manifest = readManifest(root);
@@ -75,9 +78,15 @@ export function diagnose(args, icons) {
       `Local platform: ${current}. Declared targets: ${manifest.platforms.join(', ')}.`);
   }
 
+  const entry = source && findEntry(root);
+  let files;
   try {
-    const files = collectPackFiles(root, manifest);
-    record('ok', `Entry and runtime files: ${files.length} files, including ${manifest.main}.`);
+    files = collectPackFiles(root, manifest, { allowMissingEntry: Boolean(entry) });
+    if (files.some(file => file.relPath === manifest.main)) {
+      record('ok', `Entry and runtime files: ${files.length} files, including ${manifest.main}.`);
+    } else {
+      record(market ? 'error' : 'skip', `Build the plugin to check ${manifest.main}.`);
+    }
     const icon = manifest.icon;
     const file = files.find(item => item.relPath === icon);
     if (icon && !file && !icons.includes(icon)) {
@@ -89,6 +98,13 @@ export function diagnose(args, icons) {
     }
   } catch (error) {
     record('error', error.message);
+  }
+  if (source) {
+    try {
+      for (const check of checkSource({ root, manifest, entry, icons, entries, files })) checks.push(check);
+    } catch (error) {
+      record('error', error.message);
+    }
   }
   return report();
 }

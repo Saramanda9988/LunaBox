@@ -4,21 +4,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { initCommand, skillsCommand } from './init.mjs';
-import { packCommand } from './pack.mjs';
+import { ENTRY_CANDIDATES, findEntry, packCommand } from './pack.mjs';
 
-const ENTRY_CANDIDATES = [
-  'src/index.tsx',
-  'src/index.ts',
-  'src/main.tsx',
-  'src/main.ts',
-  'index.tsx',
-  'index.ts',
-];
 const VALID_PLATFORMS = new Set(['browser', 'neutral']);
-
-function findEntry(cwd) {
-  return ENTRY_CANDIDATES.map((c) => path.join(cwd, c)).find((p) => fs.existsSync(p));
-}
 
 async function loadEsbuild(cwd) {
   try {
@@ -111,7 +99,9 @@ function printUsage() {
   console.log('       lunabox-plugin info <name> [--json]');
   console.log('       lunabox-plugin search <keyword> [--json]');
   console.log('       lunabox-plugin demo <name> [--json]');
-  console.log('       lunabox-plugin doctor [dir] [--host=<version>] [--market] [--json]');
+  console.log('       lunabox-plugin doctor [dir] [--source] [--strict] [--host=<version>] [--market] [--json]');
+  console.log('         --source  Check the plugin source with TypeScript, even before the first build.');
+  console.log('         --strict  Include source checks and fail on warnings.');
 }
 
 async function main() {

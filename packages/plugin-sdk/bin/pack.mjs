@@ -8,6 +8,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
+export const ENTRY_CANDIDATES = [
+  'src/index.tsx', 'src/index.ts', 'src/main.tsx', 'src/main.ts', 'index.tsx', 'index.ts',
+];
+
+export function findEntry(cwd) {
+  return ENTRY_CANDIDATES.map(c => path.join(cwd, c)).find(p => fs.existsSync(p));
+}
+
 // Keep in sync with packages/backend/plugin/manifest.go & exclusive.go.
 export const SUPPORTED_API_VERSION = 1;
 export const ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
@@ -255,12 +263,13 @@ export function collectPackFiles(pluginDir, manifest, options = {}) {
 
   // 2. Entry file (required)
   const entryAbs = path.join(pluginDir, ...manifest.main.split('/'));
-  if (!fs.existsSync(entryAbs) || !fs.statSync(entryAbs).isFile()) {
+  if (fs.existsSync(entryAbs) && fs.statSync(entryAbs).isFile()) {
+    addFile(manifest.main, entryAbs, fs.statSync(entryAbs));
+  } else if (!options.allowMissingEntry || fs.existsSync(entryAbs)) {
     throw new Error(
       `Plugin entry file "${manifest.main}" not found in ${pluginDir} (run "lunabox-plugin build" first or pass --build)`
     );
   }
-  addFile(manifest.main, entryAbs, fs.statSync(entryAbs));
 
   // 3. Optional standard runtime directories: locales/, assets/
   for (const dirName of ['locales', 'assets']) {

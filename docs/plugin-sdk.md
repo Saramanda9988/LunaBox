@@ -90,8 +90,8 @@ lunabox-plugin info <name> [--json]
 lunabox-plugin search <keyword> [--json]
 lunabox-plugin demo <name> [--json]
 
-# 构建后检查插件目录
-lunabox-plugin doctor [dir] [--host=<version>] [--market] [--json]
+# 检查插件目录和源码
+lunabox-plugin doctor [dir] [--source] [--strict] [--host=<version>] [--market] [--json]
 
 # 使用 esbuild 打包 src/index.tsx|ts -> manifest.main（默认 main.js）
 # 自动将 lunabox、lunabox/jsx-runtime、node:buffer 标为 external
@@ -110,6 +110,10 @@ lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]
 在插件根目录执行 `npm exec --offline -- lunabox-plugin info Button` 可查询当前依赖版本的组件属性和示例。使用 `info ctx.games.tags.list` 查询嵌套方法，使用 `info page.game` 查看整页接管所需的独占类别和渲染参数。通过 `search timer` 查找内置图标，通过 `list demos` 查看示例名称。查询和诊断命令默认使用英文，`--json` 输出包含 SDK 版本的单个 JSON 对象。
 
 `doctor` 复用打包器检查清单、入口文件、语言包和资源。指定 `--host=2.1.2` 可核对宿主版本范围。本机平台与目标平台有差异时会给出警告。使用 `--market` 可将内置图标名、格式错误或超过 512 KiB 的市场图标视为错误。最终 ZIP 仍由 Umbra CLI 校验。
+
+首次构建前可运行 `lunabox-plugin doctor --source`。命令使用项目安装的 TypeScript 检查构建入口及其导入的本地模块。纯 JavaScript 插件使用清单指定的入口。源码检查涵盖 `apply` 导出、组件类型、内置图标、插槽与独占类别、宿主缺少的运行环境功能、条件分支中的 Hooks，以及界面文字和翻译占位符。动态生成的名称只有在静态分析能确定取值时才会检查。
+
+构建后可运行 `lunabox-plugin doctor --strict --market --json`。`--market` 要求构建产物存在。`--strict` 自动启用源码检查，并将警告计入失败条件，保留原始诊断级别。失败时退出码为 1。JSON 中的 `checks` 包含诊断代码及可定位问题的文件名、行号和列号，行列均从 1 开始。
 
 维护 SDK 时，在 `packages/plugin-sdk` 运行 `npm run generate:api`，将类型声明、图标名称、运行规则与通过类型检查的示例生成到 `docs/`。运行 `npm run check:api` 可检查索引是否过期。npm 打包前会自动重新生成。
 

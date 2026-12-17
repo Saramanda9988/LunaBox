@@ -96,7 +96,16 @@ function format(result) {
   if (result.source) return result.source;
   if (result.items) return result.items.join('\n');
   if (result.matches) return result.matches.map(m => `${m.category}  ${m.name}`).join('\n') || 'No matches.';
-  if (result.checks) return result.checks.map(c => `[${c.status}] ${c.message}`).join('\n');
+  if (result.checks) {
+    const lines = result.checks.map(c => {
+      const where = c.file ? `${c.file}:${c.line}:${c.column} ` : '';
+      return `[${c.status}] ${where}${c.code ? c.code + ' ' : ''}${c.message}`;
+    });
+    if (!result.ok && !result.checks.some(c => c.status === 'error')) {
+      lines.push('Strict mode failed because of warnings.');
+    }
+    return lines.join('\n');
+  }
   return formatInfo(result);
 }
 
@@ -106,7 +115,7 @@ export function infoCommand(command, args) {
     const positional = args.filter(arg => arg !== '--json');
     let result;
     if (command === 'doctor') {
-      result = diagnose(positional, icons);
+      result = diagnose(positional, icons, entries);
       if (!result.ok) process.exitCode = 1;
     } else {
       if (positional.length > 1 || positional[0]?.startsWith('-')) {
