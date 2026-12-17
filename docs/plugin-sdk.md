@@ -118,6 +118,7 @@ Saramanda9988/LunaBox-plugins/
 | `apiVersion` | `number` | 是 | 插件 API 主版本，当前为 `1` |
 | `name` | `Record<string, string>` | 是 | 多语言插件名称（如 `{ "zh-CN": "...", "en-US": "..." }`） |
 | `main` | `string` | 否 | 入口文件名（相对插件根目录，默认 `"main.js"`） |
+| `platforms` | `PluginPlatform[]` | 否 | 省略表示通用版本。填写时使用互异的非空组合，例如 `["darwin-arm64"]`。系统限 `darwin`、`linux`、`windows`，架构限 `amd64`、`arm64`，两者以连字符连接。宿主按自身编译目标检查安装与加载。 |
 | `engines` | `{ lunabox?: string }` | 否 | 兼容宿主版本范围 |
 | `description` | `Record<string, string>` | 否 | 多语言简介 |
 | `author` | `string` | 否 | 作者名 |

@@ -163,6 +163,15 @@ export function validateManifest(raw) {
     }
   }
 
+  if (raw.platforms !== undefined) {
+    const allowed = ['darwin-amd64', 'darwin-arm64', 'linux-amd64', 'linux-arm64', 'windows-amd64', 'windows-arm64'];
+    const { platforms } = raw;
+    if (!Array.isArray(platforms) || !platforms.length || platforms.some(p => !allowed.includes(p))
+        || new Set(platforms).size !== platforms.length) {
+      throw new Error(`plugin.json "platforms" must be a non-empty array of unique values from: ${allowed.join(', ')}`);
+    }
+  }
+
   if (raw.engines !== undefined) {
     if (!raw.engines || typeof raw.engines !== 'object' || Array.isArray(raw.engines)) {
       throw new Error('plugin.json "engines" must be an object');
