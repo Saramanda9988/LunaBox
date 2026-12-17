@@ -122,10 +122,14 @@ async function readTemplateFile(src, name, rel) {
   return fetchRaw(src, `${TEMPLATES_DIR}/${name}/${rel}`);
 }
 
-function pickLocale(map) {
-  if (!map || typeof map !== 'object') return typeof map === 'string' ? map : '';
-  const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-  return map[locale] || map[locale.split('-')[0]] || map['en-US'] || Object.values(map)[0] || '';
+export function englishDescription(descriptions) {
+  if (!descriptions || typeof descriptions !== 'object') return '';
+  const locales = ['en-US', 'en', ...Object.keys(descriptions).filter((key) => /^en-/i.test(key))];
+  for (const locale of locales) {
+    const text = descriptions[locale];
+    if (typeof text === 'string' && text.trim()) return text.trim();
+  }
+  return '';
 }
 
 async function describeTemplates(src, templates) {
@@ -134,7 +138,7 @@ async function describeTemplates(src, templates) {
     let desc = '';
     try {
       const manifest = JSON.parse((await readTemplateFile(src, name, 'plugin.json')).toString('utf8'));
-      desc = pickLocale(manifest.description);
+      desc = englishDescription(manifest.description);
     } catch {
       // A broken manifest only loses the description here; copying reports the real error.
     }

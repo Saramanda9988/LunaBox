@@ -103,9 +103,11 @@ lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]
 ```text
 Saramanda9988/LunaBox-plugins/
 ├── templates/<name>/          # 每个模板是一个完整插件项目，必须有 plugin.json
-│                              # 复制时跳过 node_modules、.git 与 *.zip；plugin.json 的 description 会显示在模板列表里
+│                              # 复制时跳过 node_modules、.git 与 *.zip
 └── skills/<skill>/SKILL.md    # 供 npx skills add 发现的 agent skill
 ```
+
+`init` 的模板列表只显示英文简介。CLI 从 `plugin.json` 的 `description` 中依次查找 `en-US`、`en` 和其他英语地区的译文。缺少英文简介时，列表只显示模板名。生成的项目保留所有语言的简介。
 
 `init` 会把 `plugin.json` 的 `id` 改成新插件 id，把 `name` 里每种语言都改成显示名称，并把 `package.json`（如果有）的 `name` 改成插件 id。
 
@@ -125,7 +127,7 @@ Saramanda9988/LunaBox-plugins/
 | `homepage` | `string` | 否 | 主页 URL |
 | `repository` | `string` | 否 | 仓库 URL |
 | `license` | `string` | 否 | 开源协议（如 `"MIT"`） |
-| `icon` | `string` | 否 | 相对插件目录的图片路径（如 `"assets/icon.svg"`）或内置 MDI 图标名 |
+| `icon` | `string` | 否 | 发布到 Umbra 市场时可省略。填写时须引用 ZIP 内的 SVG、PNG 或 WebP 文件，例如 `"assets/icon.svg"`，上限为 512 KiB。内置 MDI 图标名仅供 LunaBox 本地使用。 |
 | `iconBg` | `string` | 否 | 可选图标背景色（如 `"#fef2f2"`） |
 | `keywords` | `string[]` | 否 | 关键词标签 |
 | `exclusive` | `ExclusiveCategory[]` | 否 | 独占类别，同类插件同时只能启用一个（见下文） |
