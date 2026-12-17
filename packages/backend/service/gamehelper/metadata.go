@@ -33,8 +33,21 @@ func MetadataGetterOptions(config *appconf.AppConfig) []metadata.GetterOption {
 	if config == nil {
 		return nil
 	}
+	return metadataGetterOptions(config, metadata.WithProxyConfig(config))
+}
+
+// ImportMetadataGetterOptions shares the HTTP client, but keeps cancellation and metadata settings per lookup.
+func ImportMetadataGetterOptions(ctx context.Context, config *appconf.AppConfig, cache *metadata.ClientCache) []metadata.GetterOption {
+	if config == nil {
+		return MetadataGetterOptionsContext(ctx, config)
+	}
+	opts := metadataGetterOptions(config, cache.WithProxy(config.NetworkProxyConfig()))
+	return append(opts, metadata.WithContext(ctx))
+}
+
+func metadataGetterOptions(config *appconf.AppConfig, proxy metadata.GetterOption) []metadata.GetterOption {
 	return []metadata.GetterOption{
-		metadata.WithProxyConfig(config),
+		proxy,
 		metadata.WithTagLimit(config.ScrapedTagLimit),
 		metadata.WithErogameScapeBaseURL(config.ErogameScapeBaseURL),
 		metadata.WithBangumiCoverSource(config.BangumiCoverSource),
