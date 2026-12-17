@@ -107,11 +107,21 @@ function printUsage() {
   console.log('       lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]');
   console.log('       lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]');
   console.log('                           [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]');
+  console.log('       lunabox-plugin list [components|hooks|helpers|api|slots|events|tokens|types|icons|demos] [--json]');
+  console.log('       lunabox-plugin info <name> [--json]');
+  console.log('       lunabox-plugin search <keyword> [--json]');
+  console.log('       lunabox-plugin demo <name> [--json]');
+  console.log('       lunabox-plugin doctor [dir] [--host=<version>] [--market] [--json]');
 }
 
 async function main() {
   const [, , cmd, ...rest] = process.argv;
-  if (cmd === 'init') {
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
+    printUsage();
+  } else if (['list', 'info', 'search', 'demo', 'doctor'].includes(cmd)) {
+    const { infoCommand } = await import('./info.mjs');
+    infoCommand(cmd, rest);
+  } else if (cmd === 'init') {
     await initCommand(rest);
   } else if (cmd === 'skills') {
     await skillsCommand(rest);

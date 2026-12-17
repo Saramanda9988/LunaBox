@@ -25,6 +25,7 @@
   "type": "module",
   "files": [
     "bin",
+    "docs",
     "src",
     "README.md",
     "LICENSE"
@@ -48,9 +49,12 @@
     "access": "public"
   },
   "scripts": {
+    "generate:api": "node scripts/generate-api.mjs",
+    "check:api": "node scripts/generate-api.mjs --check",
+    "prepack": "npm run generate:api",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "prepublishOnly": "npm run typecheck && npm test"
+    "prepublishOnly": "npm run generate:api && npm test"
   },
   "peerDependencies": {
     "esbuild": ">=0.20.0"

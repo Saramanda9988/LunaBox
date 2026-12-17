@@ -465,11 +465,7 @@ export function parsePackArgs(args) {
   return opts;
 }
 
-/**
- * Pack a plugin directory into a distributable .zip archive.
- */
-export async function packPlugin(pluginDir, options = {}) {
-  const dir = path.resolve(pluginDir || '.');
+export function readManifest(dir) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     throw new Error(`Plugin directory not found: ${dir}`);
   }
@@ -485,7 +481,15 @@ export async function packPlugin(pluginDir, options = {}) {
   } catch (err) {
     throw new Error(`Failed to parse ${manifestPath}: ${err.message}`);
   }
-  const manifest = validateManifest(rawManifest);
+  return validateManifest(rawManifest);
+}
+
+/**
+ * Pack a plugin directory into a distributable .zip archive.
+ */
+export async function packPlugin(pluginDir, options = {}) {
+  const dir = path.resolve(pluginDir || '.');
+  const manifest = readManifest(dir);
 
   let built = false;
   if (options.build) {
