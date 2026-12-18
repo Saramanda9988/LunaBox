@@ -14,7 +14,7 @@ func TestResolverPicksUpSystemProxyEnabledAfterStartup(t *testing.T) {
 
 	resolver, _, err := newResolver(ProxyModeSystem, "", func() time.Time { return now }, func() (*ProxySelection, string, error) {
 		loads++
-		return system, "", nil
+		return system, system.Description(), nil
 	})
 	if err != nil {
 		t.Fatalf("newResolver() error = %v", err)
@@ -37,6 +37,9 @@ func TestResolverPicksUpSystemProxyEnabledAfterStartup(t *testing.T) {
 	got, _ := resolver.Proxy(req)
 	if got == nil || got.String() != "http://127.0.0.1:7890" {
 		t.Fatalf("Proxy() after refresh = %v, want http://127.0.0.1:7890", got)
+	}
+	if _, desc := resolver.snapshot(); desc != system.Description() {
+		t.Fatalf("stale proxy description: %q", desc)
 	}
 	if !resolver.IsProxyDialTarget("127.0.0.1:7890") {
 		t.Fatal("IsProxyDialTarget() = false for current system proxy")
