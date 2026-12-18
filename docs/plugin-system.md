@@ -734,7 +734,9 @@ type PluginEntry struct {
 
 ### 插件市场
 
-桌面端通过 [Umbra Go SDK](https://github.com/umbrae-lab/umbra-sdk/blob/main/docs/market.md) 匿名访问 `lunabox` 市场。客户端使用 LunaBox 的网络代理和 User-Agent，API 与静态资源分别位于 `api.umbrae.cc` 和 `cdn.umbrae.cc`。发布插件由系统浏览器打开 [Umbra 作者中心](https://app.umbrae.cc/market/dev)。
+桌面端通过 [Umbra Go SDK](https://github.com/Umbrae-Labs/umbra-sdk/blob/main/docs/market.md) 匿名访问 `lunabox` 市场，沿用 LunaBox 的网络代理和 User-Agent。发布插件由系统浏览器打开 [Umbra 作者中心](https://app.umbrae.cc/market/dev)。
+
+SDK 向 `api.umbrae.cc` 发送市场请求时，会附带公开客户端标识、LunaBox 版本和 SDK 信息，供市场统计使用。客户端标识优先采用 `LUNABOX_UMBRA_CLIENT_ID` 配置的 OAuth 客户端标识，未配置时使用 `lunabox-desktop`。从 `cdn.umbrae.cc` 获取索引、吊销清单和插件包时，SDK 会省略这些统计字段。
 
 安装前从完整发布记录中选择适合当前系统、架构、插件 API 和 LunaBox 版本的最高兼容版本。确认框展示版本说明、吊销警告与插件权限。用户确认后，SDK 重新核对吊销清单，验证下载地址、文件大小与 SHA-256。安装器核对压缩包中的插件 ID、版本和入口文件后再替换旧版。安装成功后向市场提交插件 ID、实际版本和匿名安装标识。统计失败时保留安装结果。
 

@@ -64,6 +64,18 @@ type marketState struct {
 	cancel         context.CancelFunc
 }
 
+func marketConfig(clientID string) umbra.MarketConfig {
+	clientID = strings.TrimSpace(clientID)
+	if clientID == "" {
+		// 未配置 Umbra OAuth 的构建仍可匿名访问市场。
+		clientID = "lunabox-desktop"
+	}
+	return umbra.MarketConfig{
+		BaseURL: "https://api.umbrae.cc", CDNURL: marketCDN, Market: "lunabox",
+		ClientID: clientID, ClientVersion: version.GetVersion(), UserAgent: version.UserAgent(),
+	}
+}
+
 // 复用 SDK 的索引与吊销清单缓存，代理设置变化时重新创建客户端。
 func (m *Manager) marketClient() (*umbra.PublicMarketClient, error) {
 	s := &m.market
@@ -87,10 +99,9 @@ func (m *Manager) marketClient() (*umbra.PublicMarketClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	client, err := umbra.NewMarketClient(umbra.MarketConfig{
-		BaseURL: "https://api.umbrae.cc", CDNURL: marketCDN, Market: "lunabox",
-		HTTPClient: httpClient, UserAgent: version.UserAgent(),
-	})
+	market := marketConfig(version.UmbraOAuthClientID)
+	market.HTTPClient = httpClient
+	client, err := umbra.NewMarketClient(market)
 	if err != nil {
 		return nil, err
 	}

@@ -5,7 +5,7 @@ go 1.27.1
 require (
 	github.com/MoeForge/moejs v0.1.1
 	github.com/PuerkitoBio/goquery v1.10.3
-	github.com/Umbrae-Labs/umbra-sdk/umbra-go v0.5.0
+	github.com/Umbrae-Labs/umbra-sdk/umbra-go v0.5.2
 	github.com/aws/aws-sdk-go-v2 v1.41.5
 	github.com/aws/aws-sdk-go-v2/config v1.32.6
 	github.com/aws/aws-sdk-go-v2/credentials v1.19.6

@@ -47,6 +47,12 @@ func marketArchive(t *testing.T, id, ver string) []byte {
 	return buf.Bytes()
 }
 
+func TestMarketConfiguredClientID(t *testing.T) {
+	if got := marketConfig(" custom-desktop ").ClientID; got != "custom-desktop" {
+		t.Fatalf("market client ID = %q", got)
+	}
+}
+
 func TestMarketVerifiedInstall(t *testing.T) {
 	for _, tc := range []struct{ name, id, ver, fail string }{
 		{"new", "demo", "1.2.0", ""},
@@ -66,6 +72,19 @@ func TestMarketVerifiedInstall(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("Authorization") != "" || r.UserAgent() != version.UserAgent() {
 					t.Errorf("unexpected headers: %v", r.Header)
+				}
+				if strings.HasPrefix(r.URL.Path, "/api/") {
+					if r.Header.Get("X-Umbra-Client-Id") != "lunabox-desktop" ||
+						r.Header.Get("X-Umbra-Client-Version") != version.GetVersion() ||
+						r.Header.Get("X-Umbra-SDK") != "umbra-go" || r.Header.Get("X-Umbra-SDK-Version") == "" {
+						t.Errorf("unexpected market API headers: %v", r.Header)
+					}
+				} else {
+					for key := range r.Header {
+						if strings.HasPrefix(key, "X-Umbra-") {
+							t.Errorf("unexpected CDN header: %s", key)
+						}
+					}
 				}
 				switch r.URL.Path {
 				case "/api/v1/market/lunabox/plugins/demo":
@@ -142,7 +161,9 @@ func TestMarketVerifiedInstall(t *testing.T) {
 
 func marketTestManager(t *testing.T, base string) *Manager {
 	t.Helper()
-	client, err := umbra.NewMarketClient(umbra.MarketConfig{BaseURL: base, Market: "lunabox", UserAgent: version.UserAgent()})
+	market := marketConfig("")
+	market.BaseURL, market.CDNURL = base, base
+	client, err := umbra.NewMarketClient(market)
 	if err != nil {
 		t.Fatal(err)
 	}
