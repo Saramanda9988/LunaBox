@@ -10,7 +10,6 @@ import (
 	"math"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/labstack/gommon/log"
@@ -107,27 +106,6 @@ type getterConfig struct {
 }
 
 type GetterOption func(*getterConfig)
-
-// ClientCache retains one HTTP client per import service across metadata lookups.
-type ClientCache struct {
-	mu             sync.Mutex
-	mode, proxyURL string
-	client         *http.Client
-}
-
-func (c *ClientCache) WithProxy(mode, proxyURL string) GetterOption {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.client == nil || c.mode != mode || c.proxyURL != proxyURL {
-		if c.client != nil {
-			c.client.CloseIdleConnections()
-		}
-		var cfg getterConfig
-		WithProxy(mode, proxyURL)(&cfg)
-		c.client, c.mode, c.proxyURL = cfg.client, mode, proxyURL
-	}
-	return WithHTTPClient(c.client)
-}
 
 func WithHTTPClient(client *http.Client) GetterOption {
 	return func(config *getterConfig) {

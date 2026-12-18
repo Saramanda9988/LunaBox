@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -134,23 +135,54 @@ func ResolveProxy(mode string, manualURL string) (*ProxySelection, string, error
 	}
 }
 
-func NewHTTPClient(timeout time.Duration, mode string, manualURL string) (*http.Client, string, error) {
-	resolver, proxyDesc, err := NewResolver(mode, manualURL)
-	if err != nil {
-		return nil, "", err
-	}
+// Keep one pool per mode. Replacing the manual entry bounds the number of
+// cached transports even when users frequently change proxy addresses.
+var transportPools = map[string]*transportPool{
+	ProxyModeDirect: {},
+	ProxyModeSystem: {},
+	ProxyModeManual: {},
+}
 
-	defaultTransport, ok := http.DefaultTransport.(*http.Transport)
+type transportPool struct {
+	mu              sync.Mutex
+	manualURL       string
+	base, transport *http.Transport
+	resolver        *Resolver
+}
+
+// NewHTTPClient returns an independent client with a shared transport.
+// Callers must not modify the transport after construction.
+func NewHTTPClient(timeout time.Duration, mode string, manualURL string) (*http.Client, string, error) {
+	mode = normalizeProxyMode(mode)
+	if mode != ProxyModeManual {
+		manualURL = ""
+	} else {
+		manualURL = normalizeProxyURL(manualURL, "http")
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return nil, "", fmt.Errorf("default http transport is %T, not *http.Transport", http.DefaultTransport)
 	}
-	transport := defaultTransport.Clone()
-	transport.Proxy = resolver.Proxy
 
-	return &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
-	}, proxyDesc, nil
+	pool := transportPools[mode]
+	pool.mu.Lock()
+	defer pool.mu.Unlock()
+	if pool.transport == nil || pool.base != base || pool.manualURL != manualURL {
+		resolver, _, err := NewResolver(mode, manualURL)
+		if err != nil {
+			return nil, "", err
+		}
+		// Only the downloader needs a history of allowed dial targets.
+		resolver.knownTargets = nil
+		if pool.transport != nil {
+			pool.transport.CloseIdleConnections()
+		}
+		pool.transport = base.Clone()
+		pool.transport.Proxy = resolver.Proxy
+		pool.base, pool.manualURL, pool.resolver = base, manualURL, resolver
+	}
+	_, desc := pool.resolver.snapshot()
+	return &http.Client{Timeout: timeout, Transport: pool.transport}, desc, nil
 }
 
 func NewHTTPClientFromConfig(timeout time.Duration, config ProxyConfigProvider) (*http.Client, string, error) {
@@ -179,15 +211,20 @@ func normalizeProxyMode(mode string) string {
 	}
 }
 
-func parseProxyURL(raw string, defaultScheme string) (*url.URL, error) {
+func normalizeProxyURL(raw, defaultScheme string) string {
 	value := strings.TrimSpace(raw)
-	if value == "" {
-		return nil, nil
-	}
-	if !strings.Contains(value, "://") {
+	if value != "" && !strings.Contains(value, "://") {
 		value = defaultScheme + "://" + value
 	}
 
+	return value
+}
+
+func parseProxyURL(raw string, defaultScheme string) (*url.URL, error) {
+	value := normalizeProxyURL(raw, defaultScheme)
+	if value == "" {
+		return nil, nil
+	}
 	parsed, err := url.Parse(value)
 	if err != nil {
 		return nil, fmt.Errorf("parse proxy url: %w", err)

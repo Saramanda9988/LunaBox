@@ -59,7 +59,6 @@ type LibraryDirectorySelection struct {
 }
 
 type ImportService struct {
-	metadataClient    metadata.ClientCache
 	ctx               context.Context
 	db                *sql.DB
 	config            *appconf.AppConfig
@@ -1053,7 +1052,7 @@ func isMetadataNoResultError(err error) bool {
 }
 
 func (s *ImportService) getConfiguredMetadataSearchSources(ctx context.Context) []metadataSearchSource {
-	getterOptions := gamehelper.ImportMetadataGetterOptions(ctx, s.config, &s.metadataClient)
+	getterOptions := gamehelper.MetadataGetterOptionsContext(ctx, s.config)
 	vndbToken := ""
 	language := ""
 	if s.config != nil {
