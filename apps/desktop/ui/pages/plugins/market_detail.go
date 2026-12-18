@@ -2,6 +2,8 @@ package plugins
 
 import (
 	"context"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,11 +28,11 @@ type marketDetailState struct {
 	item       *plugin.MarketDetail
 	pack       *plugin.MarketCollection
 	members    []marketCard
-	location   *time.Location
+	summary    releaseSummary
 	err        error
 }
 
-// OpenMarketDetail 单独加载市场详情。即使没有安装插件，也能查看全部发布记录。
+// OpenMarketDetail 加载市场插件或插件包的公开资料。
 func (p *Page) OpenMarketDetail(id string, collection bool) {
 	p.enter()
 	p.detailScroll = components.ScrollBar{}
@@ -38,6 +40,9 @@ func (p *Page) OpenMarketDetail(id string, collection bool) {
 	p.marketDetail = d
 	if p.env.Svc == nil || p.env.Svc.Plugin == nil {
 		return
+	}
+	if !collection && len(p.market.categories) == 0 {
+		p.loadCategories()
 	}
 	svc := p.env.Svc.Plugin
 	ctx, cancel := context.WithTimeout(p.ctx, marketTimeout)
@@ -66,12 +71,12 @@ func (p *Page) OpenMarketDetail(id string, collection bool) {
 		} else {
 			item, err = svc.GetMarketPlugin(ctx, id)
 		}
-		loc := timefmt.Location(&cfg)
+		summary := summarizeRelease(item, timefmt.Location(&cfg))
 		return func() {
 			if p.marketDetail != d || p.ctx == nil {
 				return
 			}
-			d.item, d.pack, d.members, d.err, d.location = item, pack, members, err, loc
+			d.item, d.pack, d.members, d.err, d.summary = item, pack, members, err, summary
 		}
 	})
 }
@@ -93,8 +98,12 @@ func (p *Page) ViewMarketDetail(c *ui.Context) {
 	t := p.env.Theme
 	d := p.marketDetail
 	width := min(detailMaxW, max(320, p.env.MainWidth-2*pagePadding))
+	gap := float32(24)
+	if !d.collection {
+		width, gap = min(width, 1024), 32
+	}
 	components.PageScroll(c, t, "market-detail", &p.detailScroll).Padding(pagePadding).Children(func() {
-		ui.Column(c.Key("market-content")).Width(width).Margin(0, ui.Auto).Gap(24).Children(func() {
+		ui.Column(c.Key("market-content")).Width(width).Margin(0, ui.Auto).Gap(gap).Children(func() {
 			p.detailBackButton(c, t, true)
 			switch {
 			case p.env.Svc == nil || p.env.Svc.Plugin == nil:
@@ -106,7 +115,10 @@ func (p *Page) ViewMarketDetail(c *ui.Context) {
 					better.Button(c, t, "retry", better.ButtonProps{Label: locales.HomeRetry(), Icon: "refresh", OnClick: func() { p.OpenMarketDetail(d.id, d.collection) }})
 				})
 			case d.pack != nil:
-				p.marketHero(c, t, d.pack.IconURL, d.pack.Author, d.pack.AuthorAvatarURL, d.pack.Description)
+				p.marketHero(c, t, width, d.pack.IconURL, d.pack.Author, d.pack.AuthorAvatarURL)
+				if d.pack.Description != "" {
+					components.Text(c, d.pack.Description, theme.TextBase, theme.WeightNormal, t.Text)
+				}
 				components.Text(c, locales.NativePluginsMarketMembers(), theme.TextXL, theme.WeightSemibold, t.TextStrong)
 				if len(d.members) == 0 {
 					components.Text(c, locales.NativePluginsMarketEmpty(), theme.TextSM, theme.WeightNormal, t.TextMuted)
@@ -114,11 +126,7 @@ func (p *Page) ViewMarketDetail(c *ui.Context) {
 					p.marketGrid(c, t, width, d.members)
 				}
 			case d.item != nil:
-				item := d.item
-				desc := (plugin.Manifest{Description: item.Description}).DisplayDescription(i18n.Locale())
-				p.marketHero(c, t, item.IconURL, item.Author, item.AuthorAvatarURL, desc)
-				p.marketMetadata(c, t, item)
-				p.marketHistory(c, t, item, d.location)
+				p.marketPluginView(c, t, width, d.item, d.summary)
 			default:
 				ui.Row(c).FillWidth().MinHeight(160).Gap(8).Center().Children(func() {
 					components.Spinner(c, 18, t.TextMuted)
@@ -130,116 +138,337 @@ func (p *Page) ViewMarketDetail(c *ui.Context) {
 	p.installConfirmModal(c, t)
 }
 
-func (p *Page) marketHero(c *ui.Context, t *theme.Theme, icon, author, avatar, desc string) {
-	ui.Column(c.Key("hero")).FillWidth().Gap(16).Children(func() {
-		ui.Row(c).FillWidth().Gap(16).AlignItems(ui.Center).Wrap().Children(func() {
-			p.marketImage(c, t, icon, "puzzle-outline", 72, 24)
-			ui.Column(c).Grow(1).Basis(200).MinWidth(0).Gap(6).Children(func() {
-				components.Text(c, p.MarketTitle(), theme.Text3XL, theme.WeightBold, t.TextStrong)
-				p.marketAuthor(c, t, author, avatar)
-			})
-			if item := p.marketDetail.item; item != nil {
-				if info, installed := p.byID[item.ID]; installed {
-					if item.HasUpdate(info) {
-						p.marketButton(c, t, item.ID, locales.NativePluginsMarketUpdate()+" v"+item.Compatible)
+// 详情展示市场最新发布的数据。安装按钮使用 SDK 选出的最高兼容版本。
+type releaseSummary struct {
+	version, hash, engines, platforms string
+	api                               int
+	size                              uint64
+	updated                           time.Time
+	keywords                          []string
+}
+
+func summarizeRelease(item *plugin.MarketDetail, loc *time.Location) releaseSummary {
+	if item == nil {
+		return releaseSummary{}
+	}
+	s := releaseSummary{version: item.LatestVersion}
+	stamp := item.UpdatedAt
+	platforms := item.Platforms
+	for _, v := range item.Versions {
+		if s.version != "" && v.Version != s.version {
+			continue
+		}
+		s.version, s.hash, s.engines = v.Version, v.SHA256, v.Engines["lunabox"]
+		s.api, s.size = v.APIVersion, v.Size
+		if v.Platforms != nil {
+			platforms = v.Platforms
+		}
+		if stamp == "" && v.PublishedAt != nil {
+			stamp = *v.PublishedAt
+		}
+		break
+	}
+	if date, err := time.Parse(time.RFC3339, stamp); err == nil && date.Year() > 1 {
+		s.updated = date.In(loc)
+	}
+	var names []string
+	for _, platform := range platforms {
+		names = append(names, marketPlatformName(string(platform)))
+	}
+	s.platforms = strings.Join(names, ", ")
+	seen := make(map[string]bool)
+	for _, raw := range item.Keywords {
+		word := strings.TrimSpace(raw)
+		if word != "" && !seen[word] {
+			seen[word] = true
+			s.keywords = append(s.keywords, word)
+		}
+	}
+	return s
+}
+
+func marketPlatformName(key string) string {
+	switch key {
+	case "darwin-arm64":
+		return "macOS · Apple Silicon"
+	case "darwin-amd64":
+		return "macOS · Intel"
+	case "windows-amd64":
+		return "Windows x64"
+	case "windows-arm64":
+		return "Windows ARM64"
+	case "linux-amd64":
+		return "Linux x64"
+	case "linux-arm64":
+		return "Linux ARM64"
+	}
+	return key
+}
+
+func (p *Page) marketPluginView(c *ui.Context, t *theme.Theme, width float32, item *plugin.MarketDetail, s releaseSummary) {
+	numbers := message.NewPrinter(language.Make(timefmt.FormatLocale()))
+	count := numbers.Sprintf("%d", item.Installs)
+	version, date, size := "—", "—", ""
+	if s.version != "" {
+		version = "v" + s.version
+	}
+	if !s.updated.IsZero() {
+		date = timefmt.Date(s.updated, s.updated.Location())
+	}
+	if s.size > 0 {
+		// 市场包最大为 32 MB，三位数的 KB 按整单位展示。
+		if s.size >= 100*1024 && s.size < 1024*1024 {
+			size = numbers.Sprintf("%d KB", int(math.Round(float64(s.size)/1024)))
+		} else {
+			size = components.FormatFileSize(float64(s.size))
+		}
+	}
+	ui.Column(c.Key("summary")).FillWidth().Gap(24).Children(func() {
+		p.marketHero(c, t, width, item.IconURL, item.Author, item.AuthorAvatarURL)
+		p.marketStatus(c, t, item)
+		stats := []marketField{
+			{"count", locales.NativePluginsMarketCount(), count},
+			{"latest", locales.UpdateDialogLatestVersion(), version},
+			{"recent", locales.NativePluginsMarketRecent(), date},
+		}
+		if size != "" {
+			stats = append(stats, marketField{"size", locales.NativePluginsMarketPackageSize(), size})
+		}
+		marketStats(c, t, width, stats)
+		if len(item.Categories) > 0 {
+			p.marketTags(c, t, "categories", locales.NativePluginsMarketCategory(), item.Categories, true)
+		}
+		if len(s.keywords) > 0 {
+			p.marketTags(c, t, "keywords", locales.NativePluginsMarketKeywords(), s.keywords, false)
+		}
+	})
+	ui.Box(c).FillWidth().Height(t.HL).Background(t.Divider)
+	ui.Column(c.Key("overview")).FillWidth().Gap(14).Children(func() {
+		components.Text(c, locales.NativePluginsMarketOverview(), theme.Text2XL, theme.WeightSemibold, t.TextStrong)
+		desc := (plugin.Manifest{Description: item.Description}).DisplayDescription(i18n.Locale())
+		if desc == "" {
+			desc = locales.NativePluginsMarketNoDescription()
+		}
+		components.Text(c, desc, theme.TextBase, theme.WeightNormal, t.Text).MaxWidth(768).FixedLineHeight(theme.TextLG.Line)
+	})
+	ui.Box(c).FillWidth().Height(t.HL).Background(t.Divider)
+	fields := []marketField{{"version", locales.NativePluginsMarketVersion(), version}, {"date", locales.NativePluginsMarketDate(), date}}
+	if size != "" {
+		fields = append(fields, marketField{"size", locales.InstallModalSize(), size})
+	}
+	fields = append(fields, marketField{"count", locales.NativePluginsMarketCount(), count})
+	if item.Author != "" {
+		fields = append(fields, marketField{"author", locales.NativePluginsDetailAuthor(), item.Author})
+	}
+	if s.api > 0 {
+		fields = append(fields, marketField{"api", locales.NativePluginsMarketApi(), "v" + strconv.Itoa(s.api)})
+	}
+	if s.engines != "" {
+		fields = append(fields, marketField{"engines", locales.NativePluginsDetailEngines(), "LunaBox " + s.engines})
+	}
+	license := item.License
+	if license == "" {
+		license = locales.NativePluginsMarketNoLicense()
+	}
+	fields = append(fields, marketField{"license", locales.NativePluginsDetailLicense(), license})
+	if item.Homepage != "" {
+		fields = append(fields, marketField{"homepage", locales.NativePluginsDetailHomepage(), item.Homepage})
+	}
+	if item.Repository != "" {
+		fields = append(fields, marketField{"repository", locales.NativePluginsMarketRepository(), item.Repository})
+	}
+	if s.hash != "" {
+		fields = append(fields, marketField{"hash", "SHA-256", s.hash})
+	}
+	if local, ok := p.byID[item.ID]; ok {
+		fields = append(fields, marketField{"installed", locales.NativePluginsDetailVersion(), "v" + local.Version})
+	}
+	p.marketMetadata(c, t, width, item, fields)
+}
+
+func (p *Page) marketHero(c *ui.Context, t *theme.Theme, width float32, icon, author, avatar string) {
+	d := p.marketDetail
+	size, font := float32(80), theme.Text4XL
+	if width < 640 {
+		size, font = 64, theme.Text3XL
+	}
+	ui.Row(c.Key("hero")).FillWidth().Wrap().Gap(20).AlignItems(ui.Start).Children(func() {
+		ui.Row(c.Key("identity")).Basis(min(340, width)).Grow(1).MinWidth(0).Gap(16).AlignItems(ui.Start).Children(func() {
+			p.marketImage(c, t, icon, "puzzle-outline", size, 24)
+			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
+				components.Text(c, p.MarketTitle(), font, theme.WeightSemibold, t.TextStrong)
+				ui.Row(c.Key("byline")).FillWidth().Wrap().GapX(8).GapY(4).AlignItems(ui.Center).Children(func() {
+					if author != "" {
+						p.marketImage(c, t, avatar, "account", 20, 10)
+						components.Text(c, author, theme.TextBase, theme.WeightNormal, t.TextMuted).SingleLine().MinWidth(0).Shrink(1)
+						components.Text(c, "·", theme.TextBase, theme.WeightNormal, t.TextMuted)
 					}
-					better.Button(c, t, "manage", better.ButtonProps{Label: locales.NativePluginsMarketManage(), Icon: "cog-outline", OnClick: func() {
-						p.env.Router.Push(env.PluginDetailPath(item.ID))
-					}})
-				} else if item.Compatible != "" {
-					p.marketButton(c, t, item.ID, locales.NativePluginsMarketInstall())
-				}
-			}
+					p.marketCopy(c, t, "id", d.id, d.id, locales.NativePluginsMarketCopyId(), theme.TextBase)
+				})
+			})
 		})
-		if desc != "" {
-			components.Text(c, desc, theme.TextBase, theme.WeightNormal, t.Text)
-		}
-	})
-}
-
-func (p *Page) marketMetadata(c *ui.Context, t *theme.Theme, item *plugin.MarketDetail) {
-	svc := p.env.Svc.Plugin
-	ui.Column(c.Key("meta")).FillWidth().Gap(12).Children(func() {
-		fields := []string{item.ID}
-		if item.License != "" {
-			fields = append(fields, item.License)
-		}
-		numbers := message.NewPrinter(language.Make(timefmt.FormatLocale()))
-		fields = append(fields, locales.NativePluginsMarketCount()+" "+numbers.Sprintf("%d", item.Installs))
-		if local, ok := p.byID[item.ID]; ok {
-			fields = append(fields, locales.NativePluginsDetailVersion()+" v"+local.Version)
-		}
-		components.Text(c, strings.Join(fields, "   ·   "), theme.TextSM, theme.WeightMedium, t.TextMuted)
-		if len(item.Keywords) > 0 {
-			components.Text(c, strings.Join(item.Keywords, "  ·  "), theme.TextSM, theme.WeightNormal, t.TextMuted)
-		}
-		if item.Homepage != "" || item.Repository != "" {
-			ui.Row(c).FillWidth().Wrap().Gap(8).Children(func() {
-				for _, link := range []struct{ key, icon, label, raw string }{
-					{"homepage", "web", locales.NativePluginsDetailHomepage(), item.Homepage},
-					{"repository", "open-in-new", locales.NativePluginsMarketRepository(), item.Repository},
-				} {
-					if link.raw == "" {
-						continue
-					}
-					btn := better.Button(c, t, link.key, better.ButtonProps{Label: link.label, Icon: link.icon, Size: better.ButtonSM, OnClick: func() {
-						p.runAction(c, func() error { return svc.OpenMarketLink(link.raw) })
-					}})
-					better.Tooltip(c, t, btn, link.raw)
-				}
-			})
-		}
-		switch {
-		case item.CheckError != nil:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				components.Text(c, locales.NativePluginsMarketCheckFailed(), theme.TextSM, theme.WeightMedium, t.TextMuted)
-				better.Button(c, t, "retry-check", better.ButtonProps{Label: locales.HomeRetry(), Size: better.ButtonSM, OnClick: func() { p.OpenMarketDetail(item.ID, false) }})
-			})
-		case item.Compatible == "":
-			components.Text(c, locales.NativePluginsMarketIncompatible(), theme.TextSM, theme.WeightMedium, t.TextMuted)
-		case item.Warning != "":
-			marketWarning(c, t, plugin.PluginInfo{MarketWarning: item.Warning})
-		}
-	})
-}
-
-func (p *Page) marketHistory(c *ui.Context, t *theme.Theme, item *plugin.MarketDetail, loc *time.Location) {
-	bg, border := t.GlassCard(t.CardBg, t.CardBorder)
-	ui.Column(c.Key("versions")).FillWidth().Gap(12).Children(func() {
-		components.Text(c, locales.NativePluginsMarketVersions(), theme.TextXL, theme.WeightSemibold, t.TextStrong)
-		for _, v := range item.Versions {
-			ui.Column(c.Key("release-"+v.Version)).FillWidth().Gap(8).Padding(16).Radius(t.PanelRadius(12)).Background(bg).Border(t.HL, border).Children(func() {
-				ui.Row(c).FillWidth().Wrap().Gap(12).AlignItems(ui.Center).Children(func() {
-					components.Text(c, "v"+v.Version, theme.TextBase, theme.WeightSemibold, t.TextStrong)
-					if v.Version == item.Compatible {
-						ui.Box(c).Radius(12).Padding(2, 8).Background(t.ChipBg).Children(func() {
-							components.Text(c, locales.NativePluginsMarketCompatible(), theme.TextXS, theme.WeightSemibold, t.ChipText)
-						})
-					}
-					if v.PublishedAt != nil {
-						if stamp, err := time.Parse(time.RFC3339, *v.PublishedAt); err == nil {
-							components.Text(c, timefmt.Date(stamp, loc), theme.TextSM, theme.WeightNormal, t.TextMuted)
+		if item := d.item; item != nil {
+			alignment := ui.End
+			if width < 640 {
+				alignment = ui.Start
+			}
+			ui.Column(c.Key("actions")).MaxWidth(min(340, width)).Gap(8).AlignItems(alignment).Padding(4, 0, 0, 0).Children(func() {
+				local, installed := p.byID[item.ID]
+				ui.Row(c).Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+					if item.Compatible != "" && (!installed || item.HasUpdate(local)) {
+						label := locales.NativePluginsMarketDownload(item.Compatible)
+						if installed {
+							label = locales.NativePluginsMarketUpdate() + " v" + item.Compatible
 						}
+						props := p.marketButtonProps(c, item.ID, label)
+						props.Size, props.Icon = better.ButtonMD, "download"
+						better.Button(c, t, "install-"+item.ID, props).Radius(999).Padding(0, 24)
+					}
+					if installed {
+						better.Button(c, t, "manage", better.ButtonProps{Label: locales.NativePluginsMarketManage(), Icon: "cog-outline", OnClick: func() {
+							p.env.Router.Push(env.PluginDetailPath(item.ID))
+						}}).Radius(999)
 					}
 				})
-				var meta []string
-				for _, platform := range v.Platforms {
-					meta = append(meta, string(platform))
-				}
-				if len(meta) == 0 {
-					meta = append(meta, locales.NativePluginsMarketUniversal())
-				}
-				if expr := v.Engines["lunabox"]; expr != "" {
-					meta = append(meta, "LunaBox "+expr)
-				}
-				if v.Size > 0 {
-					meta = append(meta, components.FormatFileSize(float64(v.Size)))
-				}
-				components.Text(c, strings.Join(meta, "  ·  "), theme.TextXS, theme.WeightMedium, t.TextMuted)
-				if v.Changelog != "" {
-					components.Text(c, v.Changelog, theme.TextSM, theme.WeightNormal, t.Text)
+				if d.summary.platforms != "" {
+					components.Text(c, locales.NativePluginsMarketPlatforms(d.summary.platforms), theme.TextSM, theme.WeightNormal, t.TextMuted)
 				}
 			})
 		}
+	})
+}
+
+func (p *Page) marketStatus(c *ui.Context, t *theme.Theme, item *plugin.MarketDetail) {
+	switch {
+	case item.CheckError != nil:
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			components.Text(c, locales.NativePluginsMarketCheckFailed(), theme.TextSM, theme.WeightMedium, t.TextMuted)
+			better.Button(c, t, "retry-check", better.ButtonProps{Label: locales.HomeRetry(), Size: better.ButtonSM, OnClick: func() { p.OpenMarketDetail(item.ID, false) }})
+		})
+	case item.Compatible == "":
+		components.Text(c, locales.NativePluginsMarketIncompatible(), theme.TextSM, theme.WeightMedium, t.TextMuted)
+	case item.Warning != "":
+		marketWarning(c, t, plugin.PluginInfo{MarketWarning: item.Warning})
+	}
+}
+
+type marketField struct{ key, label, value string }
+
+func marketStats(c *ui.Context, t *theme.Theme, width float32, stats []marketField) {
+	ui.Row(c.Key("stats")).FillWidth().Wrap().GapY(12).Children(func() {
+		for i, field := range stats {
+			col := ui.Column(c.Key(field.key)).Gap(2)
+			if width < 640 {
+				col.Width(width / 2)
+			} else if i > 0 {
+				col.Margin(0, 0, 0, 28).Padding(0, 0, 0, 28).BorderWidth(0, 0, 0, t.HL).BorderColor(t.Divider)
+			}
+			col.Children(func() {
+				components.Text(c, field.value, theme.TextLG, theme.WeightSemibold, t.TextStrong)
+				components.Text(c, field.label, theme.TextSM, theme.WeightNormal, t.TextMuted)
+			})
+		}
+	})
+}
+
+func (p *Page) marketTags(c *ui.Context, t *theme.Theme, key, label string, values []string, category bool) {
+	ui.Row(c.Key(key)).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+		components.Text(c, label, theme.TextSM, theme.WeightNormal, t.TextMuted)
+		for _, value := range values {
+			name := value
+			btn := ui.ButtonBase(c.Key(value)).Radius(999).FocusRing(false).MinWidth(0).Shrink(1)
+			fg, border := t.TextStrong, t.Divider
+			font := theme.TextXS
+			btn.Padding(2, 8)
+			if category {
+				for _, cat := range p.market.categories {
+					if cat.Key == value && cat.Label != "" {
+						name = cat.Label
+						break
+					}
+				}
+				fg, border, font = t.Accent.Mix(t.TextStrong, 0.25), t.Accent.Alpha(0.3), theme.TextSM
+				btn.Padding(4, 10).Radius(12).Background(t.Accent.Alpha(0.1))
+			}
+			if btn.Hovered() {
+				btn.Background(t.Accent.Alpha(0.16))
+				border = t.Accent
+			}
+			btn.Border(t.HL, border).Label(name).OnClick(func() {
+				p.market.search, p.market.category = "", ""
+				if category {
+					p.market.category = value
+				} else {
+					p.market.search = value
+				}
+				p.market.page, p.market.result = 1, nil
+				p.env.Router.Push(env.PathPlugins)
+			}).Children(func() {
+				components.Text(c, name, font, theme.WeightMedium, fg).SingleLine().Shrink(1).MinWidth(0)
+			})
+		}
+	})
+}
+
+func (p *Page) marketCopy(c *ui.Context, t *theme.Theme, key, visible, value, label string, font theme.FontStep) {
+	services := c.Services()
+	btn := ui.ButtonBase(c.Key("copy-" + key)).Gap(6).Justify(ui.Start).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label(label)
+	fg := t.TextMuted
+	if btn.Hovered() {
+		fg = t.Accent
+	}
+	btn.OnClick(func() {
+		services.WriteClipboard(value)
+		p.env.Toast(c, env.Success(locales.NativePluginsCopied()))
+	}).Children(func() {
+		components.Text(c, visible, font, theme.WeightNormal, fg).SingleLine().MinWidth(0).Shrink(1)
+		components.Icon(c, "content-copy", 16, fg).Shrink(0)
+	})
+	better.Tooltip(c, t, btn, label)
+}
+
+func (p *Page) marketMetadata(c *ui.Context, t *theme.Theme, width float32, item *plugin.MarketDetail, fields []marketField) {
+	cols := 2
+	if width >= 920 {
+		cols = 4
+	} else if width >= 640 {
+		cols = 3
+	}
+	const gap = 32
+	// 三列平分后产生的小数可能让最后一列超出容器，提前换行。
+	w := float32(math.Floor(float64(width-float32(cols-1)*gap) / float64(cols)))
+	ui.Column(c.Key("details")).FillWidth().Gap(20).Children(func() {
+		components.Text(c, locales.NativeViewDetails(), theme.Text2XL, theme.WeightSemibold, t.TextStrong)
+		ui.Row(c).FillWidth().Wrap().GapX(gap).GapY(24).Children(func() {
+			for _, field := range fields {
+				ui.Column(c.Key(field.key)).Width(w).Gap(6).Children(func() {
+					components.Text(c, field.label, theme.TextSM, theme.WeightMedium, t.TextStrong)
+					switch field.key {
+					case "author":
+						p.marketAuthor(c, t, item.Author, item.AuthorAvatarURL)
+					case "hash":
+						p.marketCopy(c, t, "hash", field.value[:min(7, len(field.value))], field.value, locales.NativePluginsMarketCopyHash(), theme.TextSM)
+					case "homepage", "repository":
+						label := locales.NativePluginsMarketVisit()
+						if field.key == "repository" {
+							label = locales.NativePluginsMarketViewRepo()
+						}
+						svc := p.env.Svc.Plugin
+						btn := ui.ButtonBase(c.Key("link")).Gap(4).AlignSelf(ui.Start).AlignItems(ui.Center).Label(label)
+						fg := t.Accent.Mix(t.TextStrong, 0.25)
+						if btn.Hovered() {
+							fg = t.Accent
+						}
+						btn.OnClick(func() { p.runAction(c, func() error { return svc.OpenMarketLink(field.value) }) }).Children(func() {
+							components.Text(c, label, theme.TextSM, theme.WeightNormal, fg)
+							components.Icon(c, "open-in-new", 14, fg)
+						})
+						better.Tooltip(c, t, btn, field.value)
+					default:
+						components.Text(c, field.value, theme.TextSM, theme.WeightNormal, t.TextMuted)
+					}
+				})
+			}
+		})
 	})
 }

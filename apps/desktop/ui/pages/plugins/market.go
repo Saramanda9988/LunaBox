@@ -212,13 +212,13 @@ func (p *Page) marketList(c *ui.Context, t *theme.Theme, width float32, result *
 	}
 }
 
-func (p *Page) marketButton(c *ui.Context, t *theme.Theme, id, label string) {
-	better.Button(c, t, "install-"+id, better.ButtonProps{Label: label, Size: better.ButtonSM, Variant: better.ButtonPrimary,
-		Disabled: p.market.resolving != "" || p.busy || p.installing, Loading: p.market.resolving == id, OnClick: func() { p.previewMarket(c, id) }})
+func (p *Page) marketButtonProps(c *ui.Context, id, label string) better.ButtonProps {
+	return better.ButtonProps{Label: label, Size: better.ButtonSM, Variant: better.ButtonPrimary,
+		Disabled: p.market.resolving != "" || p.busy || p.installing, Loading: p.market.resolving == id, OnClick: func() { p.previewMarket(c, id) }}
 }
 
 func (p *Page) updateButton(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
-	p.marketButton(c, t, info.ID, locales.NativePluginsMarketUpdate()+" v"+info.MarketUpdate)
+	better.Button(c, t, "install-"+info.ID, p.marketButtonProps(c, info.ID, locales.NativePluginsMarketUpdate()+" v"+info.MarketUpdate))
 }
 
 func marketWarning(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {

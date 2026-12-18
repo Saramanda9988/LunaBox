@@ -590,7 +590,7 @@ func TestMarketDetailRoutes(t *testing.T) {
 	}
 	a.router.Push(env.MarketPluginPath("demo"))
 	tt.Frame()
-	if !tt.HasText("Market demo") || !tt.HasText(locales.NativePluginsMarketIncompatible()) || slices.Contains(tt.Texts(), locales.NativePluginsMarketInstall()) {
+	if !tt.HasText("Market demo") || !tt.HasText(locales.NativePluginsMarketIncompatible()) || tt.HasText(locales.NativePluginsMarketDownload("")) {
 		t.Fatalf("plugin route: %v", tt.Texts())
 	}
 	a.router.Back()

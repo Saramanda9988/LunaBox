@@ -37,7 +37,14 @@ func (s *marketStub) GetMarketPlugin(_ context.Context, id string) (*plugin.Mark
 		return nil, errors.New("offline")
 	}
 	var detail plugin.MarketDetail
-	err := json.Unmarshal([]byte(`{"id":"demo","name":{"en-US":"Demo"},"description":{"en-US":"Full description"},"author":"LunaBox","license":"MIT","homepage":"https://example.org","versions":[{"version":"1.0.1","changelog":"Other platform","platforms":["linux-amd64"]},{"version":"1.0.0","changelog":"First release","size":2048,"published_at":"2026-12-01T12:00:00Z"}]}`), &detail)
+	err := json.Unmarshal([]byte(`{
+		"id":"demo","name":{"en-US":"Demo"},"description":{"en-US":"Full description"},"author":"LunaBox",
+		"license":"MIT","homepage":"https://example.org","latest_version":"1.0.1","categories":["theme"],"keywords":["demo-key","demo-key"],
+		"versions":[
+			{"version":"1.0.0","changelog":"First release","size":2048,"published_at":"2026-12-01T12:00:00Z"},
+			{"version":"1.0.1","api_version":1,"changelog":"Other platform","platforms":["darwin-arm64"],"size":177723,
+			 "sha256":"a9cb00b86fbe0e2001426bb2a90f31d9e40f543f43b90af4e321116eb337e441","published_at":"2026-12-17T12:00:00Z"}
+		]}`), &detail)
 	detail.Compatible = "1.0.0"
 	return &detail, err
 }
@@ -113,15 +120,18 @@ func TestMarketDefaultSearchAndConfirmation(t *testing.T) {
 	}
 	page.OpenMarketDetail("demo", false)
 	tt.Frame()
-	for _, label := range []string{"Full description", "First release", "Other platform", locales.NativePluginsMarketCompatible()} {
+	for _, label := range []string{"Full description", "v1.0.1", "174 KB", "Themes", "demo-key", locales.NativePluginsMarketPlatforms("macOS · Apple Silicon"), locales.NativePluginsMarketOverview(), locales.NativeViewDetails()} {
 		if !tt.HasText(label) {
 			t.Fatalf("missing detail %q, texts: %v", label, tt.Texts())
 		}
 	}
+	if tt.HasText("First release") || tt.HasText("Other platform") || tt.HasText(locales.NativePluginsMarketDownload("1.0.1")) {
+		t.Fatal("unexpected version history or incompatible download")
+	}
 	if stub.installs != 0 || tt.HasText(locales.NativePluginsTrustWarning()) {
 		t.Fatal("browsing triggered installation")
 	}
-	click(locales.NativePluginsMarketInstall())
+	click(locales.NativePluginsMarketDownload("1.0.0"))
 	if !tt.HasText(locales.NativePluginsTrustWarning()) || !tt.HasText("Initial release") || !tt.HasText(locales.NativePluginsMarketPrivacy()) || stub.installs != 0 {
 		t.Fatalf("confirmation: %v", tt.Texts())
 	}
@@ -129,7 +139,7 @@ func TestMarketDefaultSearchAndConfirmation(t *testing.T) {
 	if stub.installs != 0 || page.installPreview != nil {
 		t.Fatal("cancelled install should be discarded")
 	}
-	click(locales.NativePluginsMarketInstall())
+	click(locales.NativePluginsMarketDownload("1.0.0"))
 	click(locales.NativePluginsConfirmInstall())
 	if stub.installs != 1 || !tt.HasText(locales.NativePluginsMarketManage()) {
 		t.Fatalf("installed: %v", tt.Texts())
@@ -241,5 +251,73 @@ func TestMarketDetailRetryAndBack(t *testing.T) {
 	page.Open()
 	if page.env.Router.Path() != env.PathPlugins || page.market.search != "demo" || page.market.result == nil {
 		t.Fatal("market state lost")
+	}
+}
+
+func TestMarketDetailCopiesAndFilters(t *testing.T) {
+	for _, tc := range []struct{ label, category, search string }{{"Themes", "theme", ""}, {"demo-key", "", "demo-key"}} {
+		stub := &marketStub{}
+		page, tt := newMarketPage(t, stub)
+		tt.SetSize(960, 940)
+		page.env.Router.Push(env.MarketPluginPath("demo"))
+		page.OpenMarketDetail("demo", false)
+		tt.Frame()
+		for label, expected := range map[string]string{
+			locales.NativePluginsMarketCopyId():   "demo",
+			locales.NativePluginsMarketCopyHash(): "a9cb00b86fbe0e2001426bb2a90f31d9e40f543f43b90af4e321116eb337e441",
+		} {
+			if err := tt.Click(label); err != nil || tt.Clipboard() != expected {
+				t.Fatalf("copy %s: %q %v", label, tt.Clipboard(), err)
+			}
+		}
+		if err := tt.Click(tc.label); err != nil {
+			t.Fatal(err)
+		}
+		if page.env.Router.Path() != env.PathPlugins {
+			t.Fatal("expected tag to open market")
+		}
+		page.Open()
+		if stub.query.Category != tc.category || stub.query.Query != tc.search || stub.query.Page != 1 {
+			t.Fatalf("filter: %+v", stub.query)
+		}
+	}
+}
+
+func TestMarketDetailResponsiveLayout(t *testing.T) {
+	page, tt := newMarketPage(t, &marketStub{})
+	page.OpenMarketDetail("demo", false)
+	// 这里的宽度为主内容区。960 宽的桌面窗口减去默认和最宽侧边栏后分别剩 704 和 600。
+	for _, width := range []int{1168, 820, 704, 600, 496} {
+		page.env.MainWidth = float32(width)
+		tt.SetSize(width, 1280)
+		tt.Frame()
+		find := func(label string) ui.Rect {
+			t.Helper()
+			rect, ok := tt.Find(label)
+			if !ok || rect.X < 0 || rect.X+rect.W > float32(width)+1 {
+				t.Fatalf("%d: %q at %+v", width, label, rect)
+			}
+			return rect
+		}
+		find(locales.NativePluginsMarketDownload("1.0.0"))
+		find(locales.NativePluginsMarketCopyHash())
+		first := find(locales.NativePluginsMarketVersion())
+		size := find(locales.InstallModalSize())
+		author := find(locales.NativePluginsDetailAuthor())
+		api := find(locales.NativePluginsMarketApi())
+		switch width {
+		case 1168:
+			if size.Y != first.Y || author.X != first.X {
+				t.Fatal("expected four columns")
+			}
+		case 820, 704:
+			if size.Y != first.Y || api.X != size.X {
+				t.Fatalf("expected three columns: first=%+v size=%+v author=%+v api=%+v", first, size, author, api)
+			}
+		case 600, 496:
+			if size.Y <= first.Y || size.X != first.X {
+				t.Fatal("expected two columns")
+			}
+		}
 	}
 }
