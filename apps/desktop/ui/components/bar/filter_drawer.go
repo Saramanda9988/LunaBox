@@ -72,6 +72,14 @@ func drawerBody(c *ui.Context, t *theme.Theme, p FilterBarProps) {
 					}
 				}
 			})
+			chipSection(c, t, "installed", locales.FilterBarInstallation(), "", false, false, nil, func() {
+				for _, o := range InstalledOptions {
+					if chip(c, t, o.Value, o.Label(), f.Installed == o.Value).Clicked() {
+						f.Installed = o.Value
+						p.changed()
+					}
+				}
+			})
 			components.Divider(c, t)
 			presetSection(c, t, p)
 			components.Divider(c, t)
@@ -190,6 +198,9 @@ func chipSection(c *ui.Context, t *theme.Theme, key, title, invertLabel string, 
 	ui.Column(c.Key(key)).Padding(6, 8).Children(func() {
 		ui.Row(c).Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Margin(0, 0, 6, 0).Children(func() {
 			components.SectionLabel(c, t, title)
+			if invertLabel == "" { // 不能反选的分组（如安装状态）不显示反选按钮
+				return
+			}
 			if smallActionButton(c, t, "invert", "swap-horizontal", locales.FilterBarInvert(), invertLabel, canInvert, canInvert && inverted).Clicked() && canInvert {
 				onInvert()
 			}

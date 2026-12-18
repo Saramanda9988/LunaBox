@@ -51,6 +51,22 @@ func sourceOptions() []SourceOption {
 	return opts
 }
 
+// 安装状态筛选的取值：按游戏是否设置了启动路径区分。
+const (
+	InstalledFilterInstalled    = "installed"
+	InstalledFilterNotInstalled = "not_installed"
+)
+
+// InstalledOptions 是安装状态筛选的选项：全部、已安装（有启动路径）、未安装（只在库里登记，例如从 VNDB 导入的清单）。
+var InstalledOptions = []struct {
+	Label func() string
+	Value string
+}{
+	{locales.FilterBarAllInstallStates, ""},
+	{locales.FilterBarInstalled, InstalledFilterInstalled},
+	{locales.FilterBarNotInstalled, InstalledFilterNotInstalled},
+}
+
 // GameSortOptions 对应 consts/options.ts 的 sortOptions。文字按当前语言取，每帧重建。
 func GameSortOptions() []better.SelectOption {
 	return []better.SelectOption{
