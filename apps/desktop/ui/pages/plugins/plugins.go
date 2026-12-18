@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	tabMine   = "installed"
-	tabMarket = "market"
-	minePath  = env.PathPlugins + "?tab=" + tabMine
+	tabMine    = "installed"
+	tabMarket  = "market"
+	minePath   = env.PathPlugins + "?tab=" + tabMine
+	marketPath = env.PathPlugins + "?tab=" + tabMarket
 )
 
 // Page 是插件列表与插件详情页的状态。
@@ -104,9 +105,9 @@ func (p *Page) Open() {
 	p.enter()
 	returning := p.marketDetail != nil && p.market.result != nil
 	p.marketDetail = nil
-	p.tab = tabMarket
-	if r := p.env.Router; r != nil && r.Query("tab") == tabMine {
-		p.tab = tabMine
+	p.tab = tabMine
+	if r := p.env.Router; r != nil && r.Query("tab") == tabMarket {
+		p.tab = tabMarket
 	}
 	if !returning || p.tab == tabMine {
 		p.scroll = components.ScrollBar{}

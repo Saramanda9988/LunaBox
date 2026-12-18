@@ -72,7 +72,7 @@ func (s *marketStub) InstallMarket(plugin.MarketRelease) (plugin.PluginInfo, err
 
 func newMarketPage(t *testing.T, stub *marketStub) (*Page, *ui.Tester) {
 	t.Helper()
-	e := &env.Env{Theme: theme.New(false, 1), MainWidth: 960, Router: ui.NewRouter(env.PathPlugins), Svc: &api.Services{Plugin: stub}}
+	e := &env.Env{Theme: theme.New(false, 1), MainWidth: 960, Router: ui.NewRouter(marketPath), Svc: &api.Services{Plugin: stub}}
 	page := New(e)
 	page.Open()
 	t.Cleanup(page.Leave)
@@ -87,7 +87,7 @@ func newMarketPage(t *testing.T, stub *marketStub) (*Page, *ui.Tester) {
 	return page, tt
 }
 
-func TestMarketDefaultSearchAndConfirmation(t *testing.T) {
+func TestMarketSearchAndConfirmation(t *testing.T) {
 	stub := &marketStub{}
 	page, tt := newMarketPage(t, stub)
 	click := func(label string) {
@@ -98,7 +98,7 @@ func TestMarketDefaultSearchAndConfirmation(t *testing.T) {
 		tt.Frame()
 	}
 	if !tt.HasText(locales.NativePluginsMarket()) || !tt.HasText("Demo") || tt.HasText(locales.NativePluginsInstallZip()) {
-		t.Fatalf("default tab: %v", tt.Texts())
+		t.Fatalf("market tab: %v", tt.Texts())
 	}
 	page.market.search = "  demo "
 	click(locales.CommonSearch())
@@ -249,7 +249,7 @@ func TestMarketDetailRetryAndBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	page.Open()
-	if page.env.Router.Path() != env.PathPlugins || page.market.search != "demo" || page.market.result == nil {
+	if page.env.Router.Location() != marketPath || page.market.search != "demo" || page.market.result == nil {
 		t.Fatal("market state lost")
 	}
 }
@@ -273,7 +273,7 @@ func TestMarketDetailCopiesAndFilters(t *testing.T) {
 		if err := tt.Click(tc.label); err != nil {
 			t.Fatal(err)
 		}
-		if page.env.Router.Path() != env.PathPlugins {
+		if page.env.Router.Location() != marketPath {
 			t.Fatal("expected tag to open market")
 		}
 		page.Open()

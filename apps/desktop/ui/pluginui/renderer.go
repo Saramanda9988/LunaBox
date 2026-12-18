@@ -1441,6 +1441,9 @@ func (m *Manager) renderImage(
 
 	m.applyLayoutProps(box, t, p, nil, inst)
 
+	if degrees := propFloat(p, "rotate"); degrees != 0 && degrees >= -360 && degrees <= 360 {
+		box.Rotate(degrees)
+	}
 	if !transparent {
 		box.Clip().Background(t.CoverBg)
 	} else if rad > 0 {

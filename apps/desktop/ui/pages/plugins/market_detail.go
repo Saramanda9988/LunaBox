@@ -402,7 +402,7 @@ func (p *Page) marketTags(c *ui.Context, t *theme.Theme, key, label string, valu
 					p.market.search = value
 				}
 				p.market.page, p.market.result = 1, nil
-				p.env.Router.Push(env.PathPlugins)
+				p.env.Router.Push(marketPath)
 			}).Children(func() {
 				components.Text(c, name, font, theme.WeightMedium, fg).SingleLine().Shrink(1).MinWidth(0)
 			})

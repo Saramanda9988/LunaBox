@@ -472,6 +472,8 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   fallbackSrc?: string;
   aspectRatio?: number;
   fit?: 'cover' | 'contain';
+  /** 绕图片中心顺时针旋转的角度，范围为 -360 至 360。布局尺寸保持原值。 */
+  rotate?: number;
   blur?: boolean | number;
   previewable?: boolean;
   /** 透明背景，不绘制默认封面占位底色 */

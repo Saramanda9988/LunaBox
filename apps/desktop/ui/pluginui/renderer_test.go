@@ -196,6 +196,29 @@ func TestRenderPrimitivesStackGradientAndSafeIcon(t *testing.T) {
 	tt.Advance(20 * time.Millisecond)
 }
 
+func TestImageRotatesAroundCenter(t *testing.T) {
+	mgr := New(&env.Env{MainWidth: 100}, HostCallbacks{})
+	inst := newInstance("image-rotation", "demo", plugin.SlotSettingsSection, "sec", "")
+	props := map[string]any{
+		"position": "absolute", "left": 20, "top": 40, "width": 60, "height": 20,
+		"transparent": true, "background": "#ff0000", "radius": 4,
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(100, 100).Background(theme.White).Children(func() {
+			mgr.renderImage(c, theme.New(false, 1), inst, "cover", &plugin.UINode{Type: "Image", Props: props})
+		})
+	}, 100, 100)
+	tt.Frame()
+	if img := tt.Image(); img.RGBAAt(25, 50).G != 0 || img.RGBAAt(50, 25).G != 255 {
+		t.Fatal("expected horizontal image before rotation")
+	}
+	props["rotate"] = -90.0
+	tt.Frame()
+	if img := tt.Image(); img.RGBAAt(25, 50).G != 255 || img.RGBAAt(50, 25).G != 0 {
+		t.Fatal("expected vertical image centered at (50,50)")
+	}
+}
+
 func TestLoadImageSourceUntypedNilAndUncachedImagePrimitives(t *testing.T) {
 	e := &env.Env{MainWidth: 1200}
 	mgr := New(e, HostCallbacks{})

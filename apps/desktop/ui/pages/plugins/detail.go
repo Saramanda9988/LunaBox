@@ -71,7 +71,7 @@ func (p *Page) detailBackButton(c *ui.Context, t *theme.Theme, market bool) {
 		} else if r.CanGoBack() {
 			r.Back()
 		} else {
-			r.Push(env.PathPlugins)
+			r.Push(marketPath)
 		}
 	}).Children(func() {
 		components.Icon(c, "arrow-left", 24, color).Margin(0, 4, 0, 0)

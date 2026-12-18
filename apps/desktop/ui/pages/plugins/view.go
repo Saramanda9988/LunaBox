@@ -77,7 +77,7 @@ func (p *Page) header(c *ui.Context, t *theme.Theme) {
 					if tab == tabMine {
 						p.env.Router.Push(minePath)
 					} else {
-						p.env.Router.Push(env.PathPlugins)
+						p.env.Router.Push(marketPath)
 					}
 				},
 			})

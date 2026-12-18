@@ -45,9 +45,10 @@ func (s *stubPluginService) Slots(slotName string) []plugin.SlotRegistration {
 
 func (s *stubPluginService) CheckMarketUpdates(context.Context) error { return nil }
 
-func TestEmptyPluginsPage(t *testing.T) {
+func TestPluginsPageDefaultsToMine(t *testing.T) {
 	e := &env.Env{
-		Router:    ui.NewRouter(minePath),
+		Router:    ui.NewRouter(env.PathPlugins),
+		Svc:       &api.Services{Plugin: &stubPluginService{}},
 		Theme:     theme.New(false, 1),
 		MainWidth: 960,
 	}

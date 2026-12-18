@@ -2827,6 +2827,11 @@
           "type": "'cover' | 'contain'"
         },
         {
+          "name": "rotate",
+          "optional": true,
+          "type": "number"
+        },
+        {
           "name": "blur",
           "optional": true,
           "type": "boolean | number"
