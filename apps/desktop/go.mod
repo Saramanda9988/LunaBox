@@ -18,7 +18,7 @@ require (
 	github.com/MoeForge/moejs v0.1.1 // indirect
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/PuerkitoBio/goquery v1.10.3 // indirect
-	github.com/Umbrae-Labs/umbra-sdk/umbra-go v0.3.0 // indirect
+	github.com/Umbrae-Labs/umbra-sdk/umbra-go v0.5.0 // indirect
 	github.com/andybalholm/brotli v1.2.0 // indirect
 	github.com/andybalholm/cascadia v1.3.3 // indirect
 	github.com/apache/arrow-go/v18 v18.5.2 // indirect

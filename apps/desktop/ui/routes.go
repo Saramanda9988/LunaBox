@@ -70,6 +70,7 @@ func (a *App) leaveNativeRoute() {
 	}
 	a.route.native = false
 	a.detail.Leave()
+	a.pluginsPage.Leave()
 	a.settings.Flush()
 	if a.plugins != nil {
 		a.plugins.UnmountBySlot(plugin.SlotSidebarPage)
@@ -231,6 +232,12 @@ func (a *App) routes(c *ui.Context) ui.Element {
 			}
 			r.Title(locales.NativeSideBarPlugins())
 			a.pluginsPage.View(c)
+		case r.Match(env.PathMarketPlugin), r.Match(env.PathMarketCollection):
+			if entered {
+				a.pluginsPage.OpenMarketDetail(r.Param("id"), r.Match(env.PathMarketCollection))
+			}
+			r.Title(a.pluginsPage.MarketTitle())
+			a.pluginsPage.ViewMarketDetail(c)
 		case r.Match(env.PathPluginDetail):
 			pid := r.Param("id")
 			if entered {

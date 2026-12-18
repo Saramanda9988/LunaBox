@@ -140,6 +140,30 @@ func (b *PluginBridge) watchDevDir(ctx context.Context, dir string) {
 	}
 }
 
+func (b *PluginBridge) OpenMarketAuthor() error { return b.mgr.OpenMarketAuthor() }
+func (b *PluginBridge) OpenMarketLink(raw string) error { return b.mgr.OpenMarketLink(raw) }
+func (b *PluginBridge) GetMarketPlugin(ctx context.Context, id string) (*plugin.MarketDetail, error) {
+	return b.mgr.GetMarketPlugin(ctx, id)
+}
+func (b *PluginBridge) GetMarketCollection(ctx context.Context, id string) (*plugin.MarketCollection, error) {
+	return b.mgr.GetMarketCollection(ctx, id)
+}
+func (b *PluginBridge) ListMarket(ctx context.Context, query plugin.MarketQuery) (*plugin.MarketPage, error) {
+	return b.mgr.ListMarket(ctx, query)
+}
+func (b *PluginBridge) MarketCategories(ctx context.Context) ([]plugin.MarketCategory, error) {
+	return b.mgr.MarketCategories(ctx)
+}
+func (b *PluginBridge) PreviewMarket(ctx context.Context, id string) (plugin.ZipInstallPreview, error) {
+	return b.mgr.PreviewMarket(ctx, id)
+}
+func (b *PluginBridge) InstallMarket(release plugin.MarketRelease) (plugin.PluginInfo, error) {
+	return b.mgr.InstallMarket(release)
+}
+func (b *PluginBridge) CheckMarketUpdates(ctx context.Context) error {
+	return b.mgr.CheckMarketUpdates(ctx)
+}
+
 func (b *PluginBridge) List() []plugin.PluginInfo                           { return b.mgr.List() }
 func (b *PluginBridge) Enable(id string) ([]string, error)                   { return b.mgr.Enable(id) }
 func (b *PluginBridge) Disable(id string) error                             { return b.mgr.Disable(id) }

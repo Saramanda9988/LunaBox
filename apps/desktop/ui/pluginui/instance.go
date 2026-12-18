@@ -97,6 +97,7 @@ func (w *FirstRender) Wait(c *ui.Context, pending bool) bool {
 
 // HostCallbacks 由 ui.App 注入，处理插件发起的全局 UI 动作（抽屉、导入弹窗、导航等）。
 type HostCallbacks struct {
+	OnStateChanged    func()
 	OnOpenDrawer      func(pluginID, drawerID string, props json.RawMessage)
 	OnCloseDrawer     func()
 	OnOpenImportModal func(props json.RawMessage)
@@ -184,6 +185,9 @@ func (m *Manager) Attach(win *mygo.Window) {
 		runOnUI(func() {
 			m.syncRegistrations()
 			m.syncFonts()
+			if m.callbacks.OnStateChanged != nil {
+				m.callbacks.OnStateChanged()
+			}
 			if win != nil {
 				win.Invalidate()
 			}

@@ -34,9 +34,9 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 		Padding(pagePadding).
 		Children(func() {
 			ui.Column(c.Key("detail-page-"+id)).Width(pageW).Margin(0, ui.Auto).Gap(24).Children(func() {
-				p.detailBackButton(c, t)
+				p.detailBackButton(c, t, false)
 
-				ui.Column(c.Key("detail-body-"+id)).FillWidth().Gap(24).Children(func() {
+				ui.Column(c.Key("detail-body-" + id)).FillWidth().Gap(24).Children(func() {
 					if !found {
 						p.detailNotFound(c, t)
 						return
@@ -44,7 +44,7 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 
 					p.detailHeader(c, t, info)
 					ui.Box(c).FillWidth().Height(t.HL).Background(t.Divider)
-					p.detailSettingsSection(c, t, info)
+					p.settingsSection(c, t, info)
 					p.detailSourceInfoSection(c, t, all, idx, info)
 				})
 			})
@@ -54,7 +54,7 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 }
 
 // detailBackButton 与游戏详情页（ui/pages/game/view.go）的返回按钮样式完全一致。
-func (p *Page) detailBackButton(c *ui.Context, t *theme.Theme) {
+func (p *Page) detailBackButton(c *ui.Context, t *theme.Theme, market bool) {
 	btn := ui.ButtonBase(c.Key("back")).AlignSelf(ui.Start).AlignItems(ui.Center).Radius(t.ControlRadius(6)).FocusRing(false)
 	color := t.Pick(theme.Brand750, theme.Brand400)
 	if btn.Hovered() {
@@ -62,8 +62,16 @@ func (p *Page) detailBackButton(c *ui.Context, t *theme.Theme) {
 	}
 	color = btn.AnimateColor("text", color, theme.Tween(150*time.Millisecond))
 	btn.OnClick(func() {
-		if p.env != nil && p.env.Router != nil {
-			p.env.Router.Push(env.PathPlugins)
+		r := p.env.Router
+		if r == nil {
+			return
+		}
+		if !market {
+			r.Push(minePath)
+		} else if r.CanGoBack() {
+			r.Back()
+		} else {
+			r.Push(env.PathPlugins)
 		}
 	}).Children(func() {
 		components.Icon(c, "arrow-left", 24, color).Margin(0, 4, 0, 0)
@@ -124,7 +132,7 @@ func (p *Page) detailHeader(c *ui.Context, t *theme.Theme, info plugin.PluginInf
 
 				ui.Box(c).Width(4)
 				pid := info.ID
-				better.Switch(c, t, "detail-enable-"+info.ID, info.Enabled, info.Status == plugin.StatusLoading, func(next bool) {
+				better.Switch(c, t, "detail-enable-"+info.ID, info.Enabled, info.MarketBlocked || info.Status == plugin.StatusLoading, func(next bool) {
 					p.setEnabled(c, pid, next)
 				})
 			})
@@ -144,6 +152,7 @@ func (p *Page) detailHeader(c *ui.Context, t *theme.Theme, info plugin.PluginInf
 			}
 		})
 
+		marketWarning(c, t, info)
 		if info.LastError != "" {
 			errBg := t.Pick(theme.Error50, theme.Error900.Alpha(0.25))
 			errBorder := t.Pick(theme.Error200, theme.Error700)
@@ -155,21 +164,13 @@ func (p *Page) detailHeader(c *ui.Context, t *theme.Theme, info plugin.PluginInf
 	})
 }
 
-func (p *Page) detailSettingsSection(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
-	if p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
-		return
-	}
-	var sections []plugin.SlotRegistration
-	for _, s := range p.env.Svc.Plugin.Slots(plugin.SlotSettingsSection) {
-		if s.PluginID == info.ID {
-			sections = append(sections, s)
-		}
-	}
+func (p *Page) settingsSection(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
+	sections := p.sections[info.ID]
 	if len(sections) == 0 {
 		return
 	}
 
-	ui.Column(c.Key("detail-settings-"+info.ID)).FillWidth().Gap(12).Children(func() {
+	ui.Column(c.Key("detail-settings-" + info.ID)).FillWidth().Gap(12).Children(func() {
 		components.Text(c, locales.NativePluginsDetailSettings(), theme.TextBase, theme.WeightSemibold, t.TextStrong)
 		for _, slot := range sections {
 			s := slot
@@ -197,9 +198,11 @@ func (p *Page) detailSourceInfoSection(c *ui.Context, t *theme.Theme, all []plug
 	sourceLabel := locales.NativePluginsDetailSourceInstalled()
 	if info.IsDev {
 		sourceLabel = locales.NativePluginsDetailSourceDev()
+	} else if info.FromMarket {
+		sourceLabel = locales.NativePluginsMarket()
 	}
 
-	ui.Column(c.Key("detail-source-"+info.ID)).FillWidth().Gap(8).Children(func() {
+	ui.Column(c.Key("detail-source-" + info.ID)).FillWidth().Gap(8).Children(func() {
 		components.Text(c, locales.NativePluginsDetailSourceInfo(), theme.TextBase, theme.WeightSemibold, t.TextStrong)
 
 		ui.Column(c).FillWidth().Children(func() {
@@ -244,7 +247,7 @@ func (p *Page) infoRow(c *ui.Context, t *theme.Theme, label, value string, onCli
 		Justify(ui.SpaceBetween).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
 		components.Text(c, label, theme.TextSM, theme.WeightNormal, t.TextMuted).NoWrap().Shrink(0)
 		if onClick != nil {
-			btn := ui.ButtonBase(c.Key("info-link-"+label)).FocusRing(false).Label(value).OnClick(onClick)
+			btn := ui.ButtonBase(c.Key("info-link-" + label)).FocusRing(false).Label(value).OnClick(onClick)
 			fg := t.TextStrong
 			if btn.Hovered() {
 				fg = t.Accent

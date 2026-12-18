@@ -190,6 +190,7 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 		}
 	}
 	a.plugins = pluginui.New(e, pluginui.HostCallbacks{
+		OnStateChanged: a.pluginsPage.Refresh,
 		OnOpenDrawer: func(pluginID, drawerID string, props json.RawMessage) {
 			a.openWorkspaceDrawer(pluginID, drawerID, props)
 		},

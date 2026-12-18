@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -401,6 +402,28 @@ type pagePluginService struct {
 	unmounted []string
 }
 
+func (s *pagePluginService) ListMarket(context.Context, plugin.MarketQuery) (*plugin.MarketPage, error) {
+	return &plugin.MarketPage{}, nil
+}
+
+func (s *pagePluginService) GetMarketPlugin(_ context.Context, id string) (*plugin.MarketDetail, error) {
+	d := &plugin.MarketDetail{}
+	d.ID, d.Name = id, map[string]string{"en-US": "Market " + id}
+	return d, nil
+}
+
+func (s *pagePluginService) GetMarketCollection(_ context.Context, id string) (*plugin.MarketCollection, error) {
+	d := &plugin.MarketCollection{}
+	d.ID, d.Name = id, "Bundle " + id
+	return d, nil
+}
+
+func (s *pagePluginService) CheckMarketUpdates(context.Context) error { return nil }
+
+func (s *pagePluginService) MarketCategories(context.Context) ([]plugin.MarketCategory, error) {
+	return nil, nil
+}
+
 func (s *pagePluginService) Started() bool { return s.started }
 func (s *pagePluginService) MountSlot(_, _, slot, _ string, props any) {
 	if values, ok := props.(map[string]any); ok {
@@ -552,6 +575,28 @@ func TestPageHookBeforeLayoutAndOnNavigation(t *testing.T) {
 	tt.Frame()
 	if a.route.instance == nil || a.route.instance.ID == old || !a.route.wait.Loading() {
 		t.Fatal("stale update reached the new page instance")
+	}
+}
+
+func TestMarketDetailRoutes(t *testing.T) {
+	a, tt, plugins, _ := newPagePluginApp(t, false)
+	plugins.started = true
+	a.router.Push(env.PathPlugins)
+	tt.Frame()
+	a.router.Push(env.MarketCollectionPath("themes"))
+	tt.Frame()
+	if !tt.HasText("Bundle themes") || !tt.HasText(locales.NativePluginsMarketMembers()) {
+		t.Fatalf("collection route: %v", tt.Texts())
+	}
+	a.router.Push(env.MarketPluginPath("demo"))
+	tt.Frame()
+	if !tt.HasText("Market demo") || !tt.HasText(locales.NativePluginsMarketIncompatible()) || slices.Contains(tt.Texts(), locales.NativePluginsMarketInstall()) {
+		t.Fatalf("plugin route: %v", tt.Texts())
+	}
+	a.router.Back()
+	tt.Frame()
+	if !tt.HasText("Bundle themes") {
+		t.Fatalf("expected return to collection: %v", tt.Texts())
 	}
 }
 

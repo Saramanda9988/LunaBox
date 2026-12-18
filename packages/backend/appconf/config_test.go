@@ -344,3 +344,17 @@ func TestEnsureConfigBackupKeepsExistingValidSnapshot(t *testing.T) {
 		t.Fatalf("valid recovery snapshot was rewritten: got %s", backup)
 	}
 }
+
+func TestNormalizePluginSource(t *testing.T) {
+	var cfg AppConfig
+	if err := json.Unmarshal([]byte(`{"plugins":[{"id":"legacy","enabled":true},{"id":"demo","source":"market"},{"id":"other","source":"unknown"}]}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if !NormalizePlugins(&cfg) || NormalizePlugins(&cfg) {
+		t.Fatal("expected source normalization to be idempotent")
+	}
+	want := []PluginEntry{{ID: "legacy", Enabled: true}, {ID: "demo", Source: PluginSourceMarket}, {ID: "other"}}
+	if !reflect.DeepEqual(cfg.Plugins, want) {
+		t.Fatalf("plugins = %+v", cfg.Plugins)
+	}
+}

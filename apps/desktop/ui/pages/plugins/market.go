@@ -1,0 +1,306 @@
+package plugins
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/text/language"
+	"golang.org/x/text/message"
+
+	"lunabox/backend/plugin"
+	"lunabox/desktop/ui/components"
+	"lunabox/desktop/ui/components/better"
+	"lunabox/desktop/ui/env"
+	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/theme"
+	"lunabox/desktop/ui/timefmt"
+)
+
+type marketState struct {
+	search, category  string
+	page              int
+	loading, checking bool
+	resolving         string
+	err               error
+	result            *plugin.MarketPage
+	cards             []marketCard
+	categories        []plugin.MarketCategory
+	cancel            context.CancelFunc
+	request           uint64
+}
+
+const marketTimeout = 20 * time.Second
+
+func (p *Page) loadCategories() {
+	ctx, cancel := context.WithTimeout(p.ctx, marketTimeout)
+	svc := p.env.Svc.Plugin
+	p.env.Async(func() func() {
+		categories, err := svc.MarketCategories(ctx)
+		return func() {
+			defer cancel()
+			if ctx.Err() == nil && err == nil {
+				p.market.categories = categories
+			}
+		}
+	})
+}
+
+func (p *Page) loadMarket(page int) {
+	m := &p.market
+	if m.cancel != nil {
+		m.cancel()
+	}
+	ctx, cancel := context.WithTimeout(p.ctx, marketTimeout)
+	m.request++
+	request := m.request
+	m.cancel, m.page, m.loading, m.err = cancel, page, true, nil
+	p.scroll = components.ScrollBar{}
+	query := plugin.MarketQuery{Query: strings.TrimSpace(m.search), Category: m.category, Sort: "updated", Page: page, PageSize: 12}
+	svc := p.env.Svc.Plugin
+	p.env.Async(func() func() {
+		result, err := svc.ListMarket(ctx, query)
+		cards := catalogCards(result)
+		return func() {
+			defer cancel()
+			if request != m.request || ctx.Err() == context.Canceled {
+				return
+			}
+			m.loading, m.result, m.err, m.cards = false, result, err, cards
+		}
+	})
+}
+
+func (p *Page) checkUpdates(c *ui.Context) {
+	if p.market.checking {
+		return
+	}
+	p.market.checking = true
+	ctx, cancel := context.WithTimeout(p.ctx, marketTimeout)
+	svc := p.env.Svc.Plugin
+	p.env.Async(func() func() {
+		err := svc.CheckMarketUpdates(ctx)
+		return func() {
+			defer cancel()
+			if ctx.Err() == context.Canceled {
+				return
+			}
+			p.market.checking = false
+			if c != nil {
+				if err != nil {
+					p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
+				} else {
+					p.env.Toast(c, env.Success(locales.NativePluginsMarketChecked()))
+				}
+			}
+		}
+	})
+}
+
+func (p *Page) previewMarket(c *ui.Context, id string) {
+	if p.market.resolving != "" || p.installing {
+		return
+	}
+	p.market.resolving = id
+	ctx, cancel := context.WithTimeout(p.ctx, marketTimeout)
+	svc := p.env.Svc.Plugin
+	p.env.Async(func() func() {
+		preview, err := svc.PreviewMarket(ctx, id)
+		return func() {
+			defer cancel()
+			if ctx.Err() == context.Canceled {
+				return
+			}
+			p.market.resolving = ""
+			switch {
+			case errors.Is(err, plugin.ErrNoMarketVersion):
+				p.env.Toast(c, env.Error(locales.NativePluginsMarketIncompatible()))
+			case errors.Is(err, plugin.ErrMarketCurrent):
+				p.env.Toast(c, env.Info(locales.NativePluginsMarketCurrent()))
+			case err != nil:
+				p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
+			default:
+				p.installPreview = &preview
+			}
+		}
+	})
+}
+
+func (p *Page) marketView(c *ui.Context, t *theme.Theme, width float32) {
+	m := &p.market
+	if p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		components.Text(c, locales.NativePluginsMarketFailed(), theme.TextSM, theme.WeightNormal, t.TextMuted)
+		return
+	}
+	search := func() { p.loadMarket(1) }
+	ui.Row(c.Key("search")).FillWidth().AlignItems(ui.Center).Wrap().Gap(8).Children(func() {
+		ui.Box(c).Grow(1).Basis(160).MinWidth(130).Children(func() {
+			better.Input(c, t, "query", &m.search, better.InputProps{Placeholder: locales.NativePluginsMarketSearch()}).OnSubmit(search)
+		})
+		if len(m.categories) > 0 {
+			opts := []better.SelectOption{{Label: locales.NativePluginsMarketAll()}}
+			for _, cat := range m.categories {
+				if cat.Enabled {
+					opts = append(opts, better.SelectOption{Label: cat.Label, Value: cat.Key})
+				}
+			}
+			ui.Box(c).Width(168).Children(func() {
+				better.Select(c, t, "category", better.SelectProps{Value: m.category, Options: opts, OnChange: func(v string) { m.category = v; search() }})
+			})
+		}
+		better.Button(c, t, "submit", better.ButtonProps{Label: locales.CommonSearch(), Icon: "magnify", OnClick: search})
+	})
+	switch {
+	case m.loading:
+		ui.Row(c.Key("loading")).FillWidth().MinHeight(180).Center().Gap(10).Children(func() {
+			components.Spinner(c, 18, t.TextMuted)
+			components.Text(c, locales.CommonLoading(), theme.TextSM, theme.WeightNormal, t.TextMuted)
+		})
+	case m.err != nil:
+		ui.Column(c.Key("error")).FillWidth().MinHeight(180).Center().Gap(12).Children(func() {
+			components.Text(c, locales.NativePluginsMarketFailed(), theme.TextBase, theme.WeightSemibold, t.TextStrong)
+			components.Text(c, m.err.Error(), theme.TextSM, theme.WeightNormal, t.TextMuted).TextAlign(ui.Center)
+			better.Button(c, t, "retry", better.ButtonProps{Label: locales.HomeRetry(), Icon: "refresh", OnClick: func() { p.loadCategories(); p.loadMarket(m.page) }})
+		})
+	case len(m.cards) == 0:
+		components.Text(c, locales.NativePluginsMarketEmpty(), theme.TextBase, theme.WeightMedium, t.TextMuted).TextAlign(ui.Center)
+	default:
+		p.marketList(c, t, width, m.result)
+	}
+}
+
+type marketCard struct {
+	id, icon, author, avatar, updated string
+	manifest                          plugin.Manifest
+	packName, packDescription         string
+	collection, unavailable           bool
+	count                             int
+}
+
+func catalogCards(result *plugin.MarketPage) []marketCard {
+	if result == nil {
+		return nil
+	}
+	cards := make([]marketCard, 0, len(result.Items)+len(result.Collections))
+	for _, item := range result.Items {
+		cards = append(cards, marketCard{id: item.ID, icon: item.IconURL, author: item.Author, avatar: item.AuthorAvatarURL, updated: item.UpdatedAt,
+			manifest: plugin.Manifest{ID: item.ID, Name: item.Name, Description: item.Description}})
+	}
+	for _, item := range result.Collections {
+		cards = append(cards, marketCard{id: item.ID, icon: item.IconURL, author: item.Author, avatar: item.AuthorAvatarURL, updated: item.UpdatedAt,
+			collection: true, count: item.PluginCount, packName: item.Name, packDescription: item.Description})
+	}
+	slices.SortStableFunc(cards, func(a, b marketCard) int { return strings.Compare(b.updated, a.updated) })
+	return cards
+}
+
+func (p *Page) marketList(c *ui.Context, t *theme.Theme, width float32, result *plugin.MarketPage) {
+	p.marketGrid(c, t, width, p.market.cards)
+	numbers := message.NewPrinter(language.Make(timefmt.FormatLocale()))
+	total := max(result.Total, result.CollectionTotal)
+	if result.PageSize > 0 && total > int64(result.PageSize) {
+		ui.Row(c.Key("pagination")).FillWidth().Gap(12).Center().Children(func() {
+			page := p.market.page
+			better.Button(c, t, "prev", better.ButtonProps{Label: locales.NativePluginsMarketPrev(), Disabled: page <= 1, OnClick: func() { p.loadMarket(page - 1) }})
+			components.Text(c, numbers.Sprintf("%d", page), theme.TextSM, theme.WeightMedium, t.TextStrong)
+			better.Button(c, t, "next", better.ButtonProps{Label: locales.NativePluginsMarketNext(), Disabled: int64(page*result.PageSize) >= total, OnClick: func() { p.loadMarket(page + 1) }})
+		})
+	}
+}
+
+func (p *Page) marketButton(c *ui.Context, t *theme.Theme, id, label string) {
+	better.Button(c, t, "install-"+id, better.ButtonProps{Label: label, Size: better.ButtonSM, Variant: better.ButtonPrimary,
+		Disabled: p.market.resolving != "" || p.busy || p.installing, Loading: p.market.resolving == id, OnClick: func() { p.previewMarket(c, id) }})
+}
+
+func (p *Page) updateButton(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
+	p.marketButton(c, t, info.ID, locales.NativePluginsMarketUpdate()+" v"+info.MarketUpdate)
+}
+
+func marketWarning(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
+	if info.MarketWarning == "" {
+		return
+	}
+	label := locales.NativePluginsMarketWarning()
+	if info.MarketBlocked {
+		label = locales.NativePluginsMarketBlocked()
+	}
+	components.Text(c, label+" · "+info.MarketWarning, theme.TextSM, theme.WeightMedium, t.Pick(theme.Warning800, theme.Warning300))
+}
+
+// marketGrid 在常规桌面宽度显示三列，缩窄时依次切换为两列和单列。
+func (p *Page) marketGrid(c *ui.Context, t *theme.Theme, width float32, cards []marketCard) {
+	const gap = 16
+	cols := min(3, max(1, int((width+gap)/(300+gap))))
+	w := (width - gap*float32(cols-1)) / float32(cols)
+	lang := i18n.Locale()
+	numbers := message.NewPrinter(language.Make(timefmt.FormatLocale()))
+	ui.Row(c.Key("market-grid")).FillWidth().Wrap().Gap(gap).Children(func() {
+		for _, item := range cards {
+			path := env.MarketPluginPath(item.id)
+			if item.collection {
+				path = env.MarketCollectionPath(item.id)
+			}
+			name, desc := item.manifest.DisplayName(lang), item.manifest.DisplayDescription(lang)
+			if item.collection {
+				name, desc = item.packName, item.packDescription
+			}
+			card := ui.ButtonBase(c.Key(path)).Width(w).Height(134).Padding(16).Gap(16).Radius(t.PanelRadius(24)).
+				AlignItems(ui.Start).Justify(ui.Start).Label(name)
+			bg, border := t.GlassCard(t.CardBg, t.CardBorder)
+			fg := t.TextStrong
+			if item.unavailable {
+				components.Disable(card, 0.6)
+			} else {
+				if card.Hovered() || card.Focused() {
+					bg, border, fg = t.Accent.Alpha(0.1), t.Accent.Alpha(0.5), t.Accent
+				}
+				card.OnClick(func() { p.env.Router.Push(path) })
+			}
+			card.Background(bg).Border(t.HL, border).Transition(theme.ColorsTransition(150 * time.Millisecond)).Children(func() {
+				ui.Box(c).Size(56, 56).Shrink(0).Children(func() {
+					p.marketImage(c, t, item.icon, "puzzle-outline", 56, 24)
+					if item.collection {
+						ui.Box(c).Absolute().Left(-6).Bottom(-6).MinWidth(24).Height(24).Padding(0, 5).Center().
+							Radius(12).Background(t.PrimaryBtn).Border(2, t.CardBg).Children(func() {
+							count := numbers.Sprintf("%d", item.count)
+							components.Text(c, count, theme.TextXS, theme.WeightSemibold, t.PrimaryBtnText).NoWrap()
+						})
+					}
+				})
+				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
+					components.Text(c, name, theme.TextBase, theme.WeightSemibold, fg).SingleLine()
+					p.marketAuthor(c, t, item.author, item.avatar)
+					if item.unavailable {
+						desc = locales.NativePluginsMarketUnavailable()
+					}
+					components.Text(c, desc, theme.TextSM, theme.WeightNormal, t.TextMuted).MaxLines(2)
+				})
+			})
+		}
+	})
+}
+
+func (p *Page) marketImage(c *ui.Context, t *theme.Theme, src, fallback string, size, radius float32) {
+	bg, border := t.GlassCard(t.ChipBg, t.CardBorder)
+	ui.Box(c).Size(size, size).Shrink(0).Radius(radius).Clip().Center().Background(bg).Border(t.HL, border).Children(func() {
+		if src != "" && p.plugins != nil {
+			if img := p.plugins.LoadImageSource(src); img != nil {
+				ui.Image(c, img).Size(size, size).Fit(ui.Cover).TextColor(t.TextStrong)
+				return
+			}
+		}
+		components.Icon(c, fallback, size*0.6, t.TextMuted)
+	})
+}
+
+func (p *Page) marketAuthor(c *ui.Context, t *theme.Theme, name, avatar string) {
+	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+		p.marketImage(c, t, avatar, "account", 20, 10)
+		components.Text(c, name, theme.TextSM, theme.WeightNormal, t.TextMuted).SingleLine().MinWidth(0).Shrink(1)
+	})
+}

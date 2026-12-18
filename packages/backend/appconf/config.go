@@ -237,8 +237,11 @@ type AppConfig struct {
 	PluginDevPaths []string      `json:"plugin_dev_paths,omitempty"` // 开发中的插件目录，直接从源目录加载
 }
 
-// PluginEntry 记录已发现插件的启用状态与执行顺序。
+const PluginSourceMarket = "market"
+
+// PluginEntry 记录插件的启用状态、安装来源与执行顺序。旧配置缺少来源时视为本地安装。
 type PluginEntry struct {
+	Source  string `json:"source,omitempty"`
 	ID      string `json:"id"`
 	Enabled bool   `json:"enabled"`
 }

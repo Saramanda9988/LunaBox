@@ -43,6 +43,11 @@ const (
 
 // PluginInfo 是向界面暴露的插件状态快照。
 type PluginInfo struct {
+	FromMarket    bool   `json:"from_market,omitempty"`
+	MarketUpdate  string `json:"market_update,omitempty"`
+	MarketWarning string `json:"market_warning,omitempty"`
+	MarketBlocked bool   `json:"market_blocked,omitempty"`
+
 	ID          string              `json:"id"`
 	Version     string              `json:"version"`
 	APIVersion  int                 `json:"api_version"`

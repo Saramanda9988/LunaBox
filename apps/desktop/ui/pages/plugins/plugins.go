@@ -2,6 +2,7 @@
 package plugins
 
 import (
+	"context"
 	"slices"
 
 	"lunabox/backend/plugin"
@@ -9,6 +10,12 @@ import (
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/pluginui"
+)
+
+const (
+	tabMine   = "installed"
+	tabMarket = "market"
+	minePath  = env.PathPlugins + "?tab=" + tabMine
 )
 
 // Page 是插件列表与插件详情页的状态。
@@ -19,7 +26,16 @@ type Page struct {
 	scroll       components.ScrollBar
 	detailScroll components.ScrollBar
 
-	busy bool
+	tab          string
+	ctx          context.Context
+	cancel       context.CancelFunc
+	list         []plugin.PluginInfo
+	byID         map[string]plugin.PluginInfo
+	sections     map[string][]plugin.SlotRegistration
+	listSeq      uint64
+	market       marketState
+	marketDetail *marketDetailState
+	busy         bool
 
 	// zip 安装确认弹窗
 	installPreview *plugin.ZipInstallPreview
@@ -41,19 +57,79 @@ func (p *Page) SetPluginUI(mgr *pluginui.Manager) {
 	p.plugins = mgr
 }
 
-// Open 进入插件列表页时重置滚动位置。
-func (p *Page) Open() {
-	p.scroll = components.ScrollBar{}
+// Leave 取消查询，避免旧页面的结果覆盖新页面。
+func (p *Page) Leave() {
+	if p.cancel != nil {
+		p.cancel()
+	}
+	p.ctx, p.cancel = nil, nil
+	p.installPreview, p.uninstallTarget = nil, nil
+	p.market.request++
+	p.market.resolving = ""
+	p.market.checking = false
 }
 
-// OpenDetail 进入插件详情页时重置滚动位置。
+func (p *Page) enter() {
+	p.Leave()
+	p.ctx, p.cancel = context.WithCancel(context.Background())
+	p.Refresh()
+}
+
+// Refresh 由插件状态通知触发。List 需要检查本地图标文件。
+func (p *Page) Refresh() {
+	if p.ctx == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return
+	}
+	p.listSeq++
+	ctx, seq, svc := p.ctx, p.listSeq, p.env.Svc.Plugin
+	p.env.Async(func() func() {
+		list := svc.List()
+		index := make(map[string]plugin.PluginInfo, len(list))
+		for _, info := range list {
+			index[info.ID] = info
+		}
+		sections := make(map[string][]plugin.SlotRegistration)
+		for _, slot := range svc.Slots(plugin.SlotSettingsSection) {
+			sections[slot.PluginID] = append(sections[slot.PluginID], slot)
+		}
+		return func() {
+			if ctx.Err() == nil && seq == p.listSeq {
+				p.list, p.byID, p.sections = list, index, sections
+			}
+		}
+	})
+}
+
+func (p *Page) Open() {
+	p.enter()
+	returning := p.marketDetail != nil && p.market.result != nil
+	p.marketDetail = nil
+	p.tab = tabMarket
+	if r := p.env.Router; r != nil && r.Query("tab") == tabMine {
+		p.tab = tabMine
+	}
+	if !returning || p.tab == tabMine {
+		p.scroll = components.ScrollBar{}
+	}
+	if p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return
+	}
+	if p.tab == tabMarket && !returning {
+		p.loadCategories()
+		p.loadMarket(max(1, p.market.page))
+	}
+	p.checkUpdates(nil)
+}
+
 func (p *Page) OpenDetail(_ string) {
+	p.marketDetail = nil
+	p.enter()
 	p.detailScroll = components.ScrollBar{}
 }
 
 // DetailTitle 返回插件详情页的窗口标题。
 func (p *Page) DetailTitle(id string) string {
-	if _, _, info, ok := p.findPlugin(id); ok && info.Name != "" {
+	if info, ok := p.byID[id]; ok && info.Name != "" {
 		return info.Name
 	}
 	return locales.NativeSideBarPlugins()
@@ -63,7 +139,7 @@ func (p *Page) findPlugin(id string) ([]plugin.PluginInfo, int, plugin.PluginInf
 	if p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
 		return nil, -1, plugin.PluginInfo{}, false
 	}
-	list := p.env.Svc.Plugin.List()
+	list := p.list
 	for i, info := range list {
 		if info.ID == id {
 			return list, i, info, true

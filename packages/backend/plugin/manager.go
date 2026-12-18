@@ -47,17 +47,19 @@ type Dependencies struct {
 }
 
 type managedPlugin struct {
-	id        string
-	dir       string
-	dataDir   string
-	isDev     bool
-	temporary bool
-	devLang   string
-	manifest  Manifest
-	status    PluginStatus
-	lastError string
-	enabled   bool
-	runtime   *Plugin
+	id         string
+	dir        string
+	dataDir    string
+	isDev      bool
+	fromMarket bool
+	temporary  bool
+	devLang    string
+	manifest   Manifest
+	status     PluginStatus
+	lastError  string
+	enabled    bool
+	runtime    *Plugin
+	market     marketStatus
 }
 
 // Manager 负责插件的发现、生命周期（加载/卸载/热重载）、状态查询、排序、安装与卸载，
@@ -67,6 +69,7 @@ type Manager struct {
 	deps        Dependencies
 	dataDir     string
 	hostVersion string
+	market      marketState
 
 	runners *RunnerStore
 	clouds  *CloudStore
@@ -174,6 +177,8 @@ func (m *Manager) currentLanguage() string {
 
 // StartAsync 在后台发现并加载所有已启用的插件（不阻塞首帧），加载完毕后触发 app/ready 钩子。
 func (m *Manager) StartAsync() {
+	ctx, cancel := context.WithCancel(m.ctx)
+	m.market.cancel = cancel
 	go func() {
 		m.Discover()
 		m.loadEnabledPlugins()
@@ -181,6 +186,7 @@ func (m *Manager) StartAsync() {
 		m.ui.notifyChange() // 让界面在插件加载完后重新读取主题覆盖与 Started
 		m.hooks.Emit(hooks.EventAppReady, nil)
 		m.notifyDevDirs()
+		m.watchRevocations(ctx)
 	}()
 }
 
@@ -213,12 +219,12 @@ func (m *Manager) Discover() {
 		}
 	}
 
-	cfgEntries := map[string]bool{}
+	cfgEntries := map[string]appconf.PluginEntry{}
 	cfgOrder := map[string]int{}
 	if m.deps.Config != nil {
 		for i, entry := range m.deps.Config.Plugins {
 			id := strings.ToLower(strings.TrimSpace(entry.ID))
-			cfgEntries[id] = entry.Enabled
+			cfgEntries[id] = entry
 			cfgOrder[id] = i
 		}
 	}
@@ -249,7 +255,8 @@ func (m *Manager) Discover() {
 		}
 		id := manifest.ID
 		discoveredIDs[id] = struct{}{}
-		enabled, hasCfg := cfgEntries[id]
+		entry, hasCfg := cfgEntries[id]
+		enabled := entry.Enabled
 		if !hasCfg && cand.isDev {
 			// 开发目录新增插件默认启用，方便开发体验
 			enabled = true
@@ -262,13 +269,14 @@ func (m *Manager) Discover() {
 			existing.enabled = enabled
 		} else {
 			mp := &managedPlugin{
-				id:       id,
-				dir:      cand.dir,
-				dataDir:  filepath.Join(m.PluginsDataDir(), id),
-				isDev:    cand.isDev,
-				manifest: manifest,
-				status:   StatusDiscovered,
-				enabled:  enabled,
+				id:         id,
+				dir:        cand.dir,
+				dataDir:    filepath.Join(m.PluginsDataDir(), id),
+				isDev:      cand.isDev,
+				fromMarket: !cand.isDev && entry.Source == appconf.PluginSourceMarket,
+				manifest:   manifest,
+				status:     StatusDiscovered,
+				enabled:    enabled,
 			}
 			if verr := manifest.Validate(m.hostVersion); verr != nil {
 				mp.status = StatusError
@@ -377,6 +385,10 @@ func (m *Manager) loadPlugin(id string) error {
 		}
 	}
 	mp.manifest = manifest
+	if status := mp.marketStatus(); status.blocked {
+		m.mu.Unlock()
+		return fmt.Errorf("plugin %s revoked: %s", id, status.reason)
+	}
 	if err := manifest.Validate(m.hostVersion); err != nil {
 		mp.status = StatusError
 		mp.lastError = err.Error()
@@ -393,6 +405,13 @@ func (m *Manager) loadPlugin(id string) error {
 	rtPlugin, err := startPluginRuntime(m, manifest, dir, dataDir, isDev, devLang)
 	m.mu.Lock()
 	if cur, exists := m.plugins[id]; exists {
+		if cur.marketStatus().blocked && rtPlugin != nil {
+			cur.status = StatusDisabled
+			m.mu.Unlock()
+			rtPlugin.Dispose()
+			m.notifyState()
+			return fmt.Errorf("plugin %s revoked during startup", id)
+		}
 		if err != nil {
 			cur.status = StatusError
 			cur.lastError = err.Error()
@@ -448,6 +467,10 @@ func (m *Manager) Enable(id string) ([]string, error) {
 	if !ok {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("未找到插件 %s", id)
+	}
+	if status := mp.marketStatus(); status.blocked {
+		m.mu.Unlock()
+		return nil, fmt.Errorf("plugin %s revoked: %s", id, status.reason)
 	}
 	mp.enabled = true
 	var displacedIDs, displaced []string
@@ -637,7 +660,13 @@ func (m *Manager) List() []PluginInfo {
 				iconPath = cand
 			}
 		}
+		market := mp.marketStatus()
 		out = append(out, PluginInfo{
+			FromMarket:    mp.fromMarket && !mp.isDev,
+			MarketUpdate:  market.update,
+			MarketWarning: market.reason,
+			MarketBlocked: market.blocked,
+
 			ID:          mp.id,
 			Version:     mp.manifest.Version,
 			APIVersion:  mp.manifest.APIVersion,
@@ -792,6 +821,9 @@ func (m *Manager) SelectDevDir() (string, error) {
 
 // Shutdown 在应用退出时卸载所有插件，整体限时 2s（见 docs/plugin-system.md §4）。
 func (m *Manager) Shutdown() {
+	if m.market.cancel != nil {
+		m.market.cancel()
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -888,6 +920,14 @@ func (m *Manager) pluginOrderMap() map[string]int {
 	return out
 }
 
+func (mp *managedPlugin) configEntry() appconf.PluginEntry {
+	entry := appconf.PluginEntry{ID: mp.id, Enabled: mp.enabled}
+	if mp.fromMarket && !mp.isDev {
+		entry.Source = appconf.PluginSourceMarket
+	}
+	return entry
+}
+
 func (m *Manager) persistPluginConfig() {
 	if m.deps.ConfigService == nil {
 		return
@@ -900,7 +940,7 @@ func (m *Manager) persistPluginConfig() {
 	entries := make([]appconf.PluginEntry, 0, len(m.order))
 	for _, id := range m.order {
 		if mp := m.plugins[id]; mp != nil && !mp.temporary {
-			entries = append(entries, appconf.PluginEntry{ID: mp.id, Enabled: mp.enabled})
+			entries = append(entries, mp.configEntry())
 		}
 	}
 	m.mu.RUnlock()

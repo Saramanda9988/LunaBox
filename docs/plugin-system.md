@@ -1,6 +1,6 @@
 # 插件系统设计
 
-> 状态：**已实现（P1–P4 核心与 SDK/示例均已落地；插件市场设计中，见 §11）**。本文是实现时的约定来源；实现过程中改了约定，先改这里。
+> 桌面端插件管理与 Umbra 市场接入见第 11 节。
 > SDK 提供的完整能力、UI 原语、组合组件、插槽协议与 TypeScript 类型详见 [plugin-sdk.md](plugin-sdk.md)。
 > 路径约定同 [AGENTS.md](../AGENTS.md)：`packages/...` 相对仓库根，`ui/...`、`host/...`、`api/...` 相对 `apps/desktop/`。
 
@@ -704,6 +704,7 @@ Plugins        []PluginEntry `json:"plugins,omitempty"`          // 顺序 = 钩
 PluginDevPaths []string      `json:"plugin_dev_paths,omitempty"` // 开发中的插件目录，直接从源目录加载
 
 type PluginEntry struct {
+	Source  string `json:"source,omitempty"`
 	ID      string `json:"id"`
 	Enabled bool   `json:"enabled"`
 }
@@ -713,7 +714,13 @@ type PluginEntry struct {
 
 ### 插件管理页与详情页
 
-侧边栏「收藏」下方新增独立的一级导航项「插件」（路由 `/plugins`，原生 Go 页面 `ui/pages/plugins/`，不是插件界面），列表项展示插件图标、名称、简介与启用开关；点击条目进入插件详情页（路由 `/plugins/{id}`），集中展示插件设置（`settings.section` / `ctx.config.define`）、来源信息、重新加载、打开插件目录、执行顺序调整与卸载（可选是否删除数据），设置页不再混入插件自身设置。
+侧边栏「插件」打开原生页面 `/plugins`，默认显示「插件市场」。顶部使用 `SlideButton` 在市场与「我的插件」之间切换。
+
+市场将插件和插件包排列为一至三列的卡片，插件包角标显示成员数量。分类筛选仅适用于单个插件。选择卡片后，`/plugins/market/{id}` 展示插件介绍、作者、主页、版本历史与兼容性，`/plugins/collections/{id}` 展示插件包成员。每个成员都在自己的详情页确认安装。返回市场时保留搜索条件、分页和滚动位置。
+
+「我的插件」使用 `/plugins?tab=installed`。工具栏提供本地 ZIP 安装和更新检查。「更多操作」下拉菜单包含打开插件目录、添加开发目录、作者中心与开发者模式开关。
+
+单个插件的设置仅显示在本机插件详情页 `/plugins/{id}`，支持 `settings.section` 和 `ctx.config.define`。该页面也提供来源信息、执行顺序调整、重新加载与卸载功能。
 
 ### 安装、升级与卸载
 
@@ -725,18 +732,15 @@ type PluginEntry struct {
 
 `PluginDevPaths` 中的目录由 `host` 用 `mygo.WatchFiles` 监听（后端不依赖 MyGo），文件变化防抖 200ms 后调用 `Manager.Reload(id)`。正式安装的插件不监听，只能手动重新加载。
 
-### 插件市场（设计中）
+### 插件市场
 
-市场由 Umbra 提供（`umbra-core` 仓库 `docs/market.md`，市场服务端与协议的约定来源）：作者用 Umbra 账号在 `app.umbrae.cc/market` 申请插件、上传版本，管理员在 Umbra 后台审核、下架、吊销；索引、吊销列表与插件包是 `cdn.umbrae.cc` 上的静态文件。
+桌面端通过 [Umbra Go SDK](https://github.com/umbrae-lab/umbra-sdk/blob/main/docs/market.md) 匿名访问 `lunabox` 市场。客户端使用 LunaBox 的网络代理和 User-Agent，API 与静态资源分别位于 `api.umbrae.cc` 和 `cdn.umbrae.cc`。发布插件由系统浏览器打开 [Umbra 作者中心](https://app.umbrae.cc/market/dev)。
 
-客户端侧要做的事：
+安装前从完整发布记录中选择适合当前系统、架构、插件 API 和 LunaBox 版本的最高兼容版本。确认框展示版本说明、吊销警告与插件权限。用户确认后，SDK 重新核对吊销清单，验证下载地址、文件大小与 SHA-256。安装器核对压缩包中的插件 ID、版本和入口文件后再替换旧版。安装成功后向市场提交插件 ID、实际版本和匿名安装标识。统计失败时保留安装结果。
 
-- 插件管理页增加“市场”标签：读取 `https://cdn.umbrae.cc/market/lunabox/v1/index.json`（带 ETag 缓存），在本地按名称、简介（全部语言）、作者、关键词、标签搜索。
-- 选版本：在索引的 `versions` 里选 `api_version` 受支持且 `engines.lunabox` 满足当前版本的最高版本；没有时提示需要更新 LunaBox。
-- `Manager.InstallFromURL(url, sha256)`：用 `httputils.NewClient`（默认 UA 取 `version.UserAgent()`）下载，流式计算 sha256 比对，一致后走现有 `InspectZip` → 安装确认 → `InstallFromZip`。成功后调用安装计数接口，失败忽略。
-- `PluginEntry` 记录来源（市场 / 本地 zip / 开发目录），只对市场来源检查更新。
-- 启动时与每 24 小时读取 `revocations.json`：`disable` 停用并提示原因，`warn` 只提示；读取失败沿用上次缓存。
-- 客户端只负责浏览、安装、更新，不登录 Umbra、不调用作者接口。“发布插件”“作者门户”入口用系统浏览器打开 `https://app.umbrae.cc/market/dev`。
+市场安装在 `PluginEntry.source` 中记录 `market`。历史配置缺少此字段时按本地安装处理。通过本地 ZIP 覆盖市场版本时清除来源标记。进入市场或「我的插件」时查询市场插件更新，用户也可手动检查，更新前仍需确认。
+
+插件启动加载完成后和此后每 24 小时，宿主为市场和本地安装的插件核对吊销清单。匹配 `disable` 时停用该版本，匹配 `warn` 时展示原因。网络请求失败时保留当前会话中最近一次有效的检查结果。开发目录由作者维护，跳过更新和吊销检查。
 
 ## 12. SDK 与开发体验
 

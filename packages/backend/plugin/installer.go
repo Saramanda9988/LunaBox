@@ -16,6 +16,8 @@ import (
 
 // ZipInstallPreview 描述一个待安装的 .zip 插件包校验结果（用于安装确认框展示）。
 type ZipInstallPreview struct {
+	Market *MarketRelease `json:"-"`
+
 	ZipPath         string   `json:"zip_path"`
 	Manifest        Manifest `json:"manifest"`
 	DisplayName     string   `json:"display_name"`
@@ -44,7 +46,7 @@ func (m *Manager) InspectZip(zipPath string) (ZipInstallPreview, error) {
 		return ZipInstallPreview{}, err
 	}
 	entryPath := filepath.Join(rootDir, filepath.FromSlash(manifest.Main))
-	if _, err := os.Stat(entryPath); err != nil {
+	if entry, err := os.Stat(entryPath); err != nil || !entry.Mode().IsRegular() {
 		return ZipInstallPreview{}, fmt.Errorf("插件入口文件 %s 不存在", manifest.Main)
 	}
 
@@ -66,6 +68,10 @@ func (m *Manager) InspectZip(zipPath string) (ZipInstallPreview, error) {
 
 // InstallFromZip 确认安装或升级一个 .zip 插件包，并立即启用加载。
 func (m *Manager) InstallFromZip(zipPath string) (PluginInfo, error) {
+	return m.installZip(zipPath, nil)
+}
+
+func (m *Manager) installZip(zipPath string, release *MarketRelease) (PluginInfo, error) {
 	tmpDir, err := os.MkdirTemp("", "lunabox-plugin-install-*")
 	if err != nil {
 		return PluginInfo{}, fmt.Errorf("创建临时目录失败: %w", err)
@@ -84,12 +90,29 @@ func (m *Manager) InstallFromZip(zipPath string) (PluginInfo, error) {
 		return PluginInfo{}, err
 	}
 
+	if release != nil {
+		if manifest.ID != release.selected.ID || manifest.Version != release.selected.Version.Version {
+			return PluginInfo{}, fmt.Errorf("market package identity mismatch")
+		}
+	}
+	if entry, err := os.Stat(filepath.Join(rootDir, filepath.FromSlash(manifest.Main))); err != nil || !entry.Mode().IsRegular() {
+		return PluginInfo{}, fmt.Errorf("invalid plugin entry %s", manifest.Main)
+	}
+
 	// 若同 ID 已安装，检查版本并先卸载旧版
 	m.mu.RLock()
 	existing, exists := m.plugins[manifest.ID]
 	existingVer := ""
 	if exists {
 		existingVer = existing.manifest.Version
+		if release != nil && (!existing.fromMarket || existing.isDev || semver.Compare(ensureV(manifest.Version), ensureV(existingVer)) <= 0) {
+			m.mu.RUnlock()
+			return PluginInfo{}, ErrMarketCurrent
+		}
+		if status := existing.marketStatus(); status.blocked && manifest.Version == existingVer {
+			m.mu.RUnlock()
+			return PluginInfo{}, fmt.Errorf("plugin %s revoked: %s", manifest.ID, status.reason)
+		}
 	}
 	m.mu.RUnlock()
 	if exists && existingVer != "" {
@@ -111,6 +134,15 @@ func (m *Manager) InstallFromZip(zipPath string) (PluginInfo, error) {
 	}
 
 	m.Discover()
+	m.mu.Lock()
+	if mp := m.plugins[manifest.ID]; mp != nil {
+		mp.fromMarket = release != nil
+		mp.market = marketStatus{}
+		if release != nil {
+			mp.market = marketStatus{version: manifest.Version, reason: release.Warning}
+		}
+	}
+	m.mu.Unlock()
 	if _, err := m.Enable(manifest.ID); err != nil {
 		// 即使加载报错，目录也已就位，返回当前信息以便界面展示错误原因
 		for _, info := range m.List() {

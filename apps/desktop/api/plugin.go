@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+
 	"lunabox/backend/plugin"
 	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
@@ -15,6 +17,16 @@ type PluginService interface {
 	Reload(id string) error
 	Reorder(ids []string) error
 	OpenPluginDir(id string) error
+
+	OpenMarketAuthor() error
+	OpenMarketLink(string) error
+	GetMarketPlugin(context.Context, string) (*plugin.MarketDetail, error)
+	GetMarketCollection(context.Context, string) (*plugin.MarketCollection, error)
+	ListMarket(context.Context, plugin.MarketQuery) (*plugin.MarketPage, error)
+	MarketCategories(context.Context) ([]plugin.MarketCategory, error)
+	PreviewMarket(context.Context, string) (plugin.ZipInstallPreview, error)
+	InstallMarket(plugin.MarketRelease) (plugin.PluginInfo, error)
+	CheckMarketUpdates(context.Context) error
 
 	InspectZip(zipPath string) (plugin.ZipInstallPreview, error)
 	InstallFromZip(zipPath string) (plugin.PluginInfo, error)
