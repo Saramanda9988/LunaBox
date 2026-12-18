@@ -44,6 +44,26 @@ func (p *Page) View(c *ui.Context) {
 
 				ui.Column(c.Key("body")).FillWidth().Grow(1).Gap(16).Children(func() {
 					p.toolbar(c, t)
+					if p.env.Svc != nil && p.env.Svc.PluginDev != nil {
+						dev := p.env.Svc.PluginDev
+						better.SettingSwitchRow(c, t, "plugin-development", better.SettingSwitchRowProps{
+							Label:   locales.NativePluginsDeveloperMode(),
+							Hint:    locales.NativePluginsDeveloperModeHint(),
+							Checked: dev.Enabled(), Disabled: p.busy,
+							OnChange: func(enabled bool) {
+								p.busy = true
+								p.env.Async(func() func() {
+									err := dev.SetEnabled(enabled)
+									return func() {
+										p.busy = false
+										if err != nil {
+											p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
+										}
+									}
+								})
+							},
+						})
+					}
 					if len(list) == 0 {
 						p.emptyState(c, t, pageW)
 					} else {

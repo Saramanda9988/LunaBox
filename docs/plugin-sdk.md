@@ -84,6 +84,21 @@ lunabox-plugin init [dir] [--template=<name>] [--id=<id>] [--name=<显示名称>
 # 给已有插件项目安装 AI skill（等同于 npx skills add Saramanda9988/LunaBox-plugins）
 lunabox-plugin skills [dir] [--source=<owner/repo|dir>] [--yes]
 
+# 查询项目所安装 SDK 的离线索引
+lunabox-plugin list [components|hooks|helpers|api|slots|events|tokens|types|icons|demos] [--json]
+lunabox-plugin info <name> [--json]
+lunabox-plugin search <keyword> [--json]
+lunabox-plugin demo <name> [--json]
+
+# 检查插件目录和源码
+lunabox-plugin doctor [dir] [--source] [--strict] [--host=<version>] [--market] [--json]
+
+# 在 LunaBox 插件管理页开启开发者模式，然后连接当前窗口。在另一个终端中执行 ui 命令。
+lunabox-plugin dev [dir] [--route=<route>] [--lang=en-US] [--theme=dark]
+lunabox-plugin ui snapshot --json
+lunabox-plugin ui screenshot --json
+lunabox-plugin ui --help
+
 # 使用 esbuild 打包 src/index.tsx|ts -> manifest.main（默认 main.js）
 # 自动将 lunabox、lunabox/jsx-runtime、node:buffer 标为 external
 # 默认 platform=browser（moejs 提供的是 Web API 而不是 Node 内置模块，OpenAI / Anthropic SDK 等会选用浏览器版实现）
@@ -98,14 +113,30 @@ lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]
                     [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]
 ```
 
-`init` 和 `skills` 读取的模板仓库需要按下面的目录约定组织：
+插件开发命令通过本机 IPC 连接运行中的 LunaBox。预览与用户共享游戏库和插件存储，截图包含所选窗口中的所有可见内容。每次允许连接一个项目。请仅加载可信的插件。
+
+`ui snapshot` 显示当前插件的控件和支持的操作。截图时指定主题、语言或尺寸会暂时改变当前界面，切换语言会重新加载插件。运行 `ui stop` 或按 Ctrl+C 可以结束会话，保留手动添加的开发目录和正在运行的 LunaBox。关闭开发者模式或退出应用后，本次授权失效。详情见 [SDK 预览指南](../packages/plugin-sdk/README.md#native-ui-preview)。
+
+在插件根目录执行 `npm exec --offline -- lunabox-plugin info Button` 可查询当前依赖版本的组件属性和示例。使用 `info ctx.games.tags.list` 查询嵌套方法，使用 `info page.game` 查看整页接管所需的独占类别和渲染参数。通过 `search timer` 查找内置图标，通过 `list demos` 查看示例名称。查询和诊断命令默认使用英文，`--json` 输出包含 SDK 版本的单个 JSON 对象。
+
+`doctor` 复用打包器检查清单、入口文件、语言包和资源。指定 `--host=2.1.2` 可核对宿主版本范围。本机平台与目标平台有差异时会给出警告。使用 `--market` 可将内置图标名、格式错误或超过 512 KiB 的市场图标视为错误。最终 ZIP 仍由 Umbra CLI 校验。
+
+首次构建前可运行 `lunabox-plugin doctor --source`。命令使用项目安装的 TypeScript 检查构建入口及其导入的本地模块。纯 JavaScript 插件使用清单指定的入口。源码检查涵盖 `apply` 导出、组件类型、内置图标、插槽与独占类别、宿主缺少的运行环境功能、条件分支中的 Hooks，以及界面文字和翻译占位符。动态生成的名称只有在静态分析能确定取值时才会检查。
+
+构建后可运行 `lunabox-plugin doctor --strict --market --json`。`--market` 要求构建产物存在。`--strict` 自动启用源码检查，并将警告计入失败条件，保留原始诊断级别。失败时退出码为 1。JSON 中的 `checks` 包含诊断代码及可定位问题的文件名、行号和列号，行列均从 1 开始。
+
+维护 SDK 时，在 `packages/plugin-sdk` 运行 `npm run generate:api`，将类型声明、图标名称、运行规则与通过类型检查的示例生成到 `docs/`。运行 `npm run check:api` 可检查索引是否过期。npm 打包前会自动重新生成。
+
+`init` 和 `skills` 读取的模板仓库采用以下目录约定。
 
 ```text
 Saramanda9988/LunaBox-plugins/
 ├── templates/<name>/          # 每个模板是一个完整插件项目，必须有 plugin.json
-│                              # 复制时跳过 node_modules、.git 与 *.zip；plugin.json 的 description 会显示在模板列表里
+│                              # 复制时跳过 node_modules、.git 与 *.zip
 └── skills/<skill>/SKILL.md    # 供 npx skills add 发现的 agent skill
 ```
+
+`init` 的模板列表只显示英文简介。CLI 从 `plugin.json` 的 `description` 中依次查找 `en-US`、`en` 和其他英语地区的译文。缺少英文简介时，列表只显示模板名。生成的项目保留所有语言的简介。
 
 `init` 会把 `plugin.json` 的 `id` 改成新插件 id，把 `name` 里每种语言都改成显示名称，并把 `package.json`（如果有）的 `name` 改成插件 id。
 
@@ -118,13 +149,14 @@ Saramanda9988/LunaBox-plugins/
 | `apiVersion` | `number` | 是 | 插件 API 主版本，当前为 `1` |
 | `name` | `Record<string, string>` | 是 | 多语言插件名称（如 `{ "zh-CN": "...", "en-US": "..." }`） |
 | `main` | `string` | 否 | 入口文件名（相对插件根目录，默认 `"main.js"`） |
+| `platforms` | `PluginPlatform[]` | 否 | 省略表示通用版本。填写时使用互异的非空组合，例如 `["darwin-arm64"]`。系统限 `darwin`、`linux`、`windows`，架构限 `amd64`、`arm64`，两者以连字符连接。宿主按自身编译目标检查安装与加载。 |
 | `engines` | `{ lunabox?: string }` | 否 | 兼容宿主版本范围 |
 | `description` | `Record<string, string>` | 否 | 多语言简介 |
 | `author` | `string` | 否 | 作者名 |
 | `homepage` | `string` | 否 | 主页 URL |
 | `repository` | `string` | 否 | 仓库 URL |
 | `license` | `string` | 否 | 开源协议（如 `"MIT"`） |
-| `icon` | `string` | 否 | 相对插件目录的图片路径（如 `"assets/icon.svg"`）或内置 MDI 图标名 |
+| `icon` | `string` | 否 | 发布到 Umbra 市场时可省略。填写时须引用 ZIP 内的 SVG、PNG 或 WebP 文件，例如 `"assets/icon.svg"`，上限为 512 KiB。内置 MDI 图标名仅供 LunaBox 本地使用。 |
 | `iconBg` | `string` | 否 | 可选图标背景色（如 `"#fef2f2"`） |
 | `keywords` | `string[]` | 否 | 关键词标签 |
 | `exclusive` | `ExclusiveCategory[]` | 否 | 独占类别，同类插件同时只能启用一个（见下文） |

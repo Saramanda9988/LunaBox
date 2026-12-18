@@ -51,6 +51,8 @@ type managedPlugin struct {
 	dir       string
 	dataDir   string
 	isDev     bool
+	temporary bool
+	devLang   string
 	manifest  Manifest
 	status    PluginStatus
 	lastError string
@@ -71,9 +73,10 @@ type Manager struct {
 	hooks   *HookBus
 	ui      *UIRegistry
 
-	mu      sync.RWMutex
-	plugins map[string]*managedPlugin
-	order   []string
+	reloadMu sync.Mutex
+	mu       sync.RWMutex
+	plugins  map[string]*managedPlugin
+	order    []string
 
 	mainWindowVisible func() bool
 	audioPlayer       AudioPlayer
@@ -356,6 +359,23 @@ func (m *Manager) loadPlugin(id string) error {
 		m.notifyState()
 		return err
 	}
+	if mp.isDev && manifest.ID != id {
+		mp.status, mp.lastError = StatusError, "Plugin ID changed. Reconnect the development directory."
+		m.mu.Unlock()
+		m.notifyState()
+		return fmt.Errorf("plugin ID changed from %s to %s", id, manifest.ID)
+	}
+	if mp.temporary {
+		for _, other := range m.plugins {
+			if other != mp && other.enabled && manifest.sharesExclusive(other.manifest) {
+				err := fmt.Errorf("exclusive slot in use by %s", other.id)
+				mp.status, mp.lastError = StatusError, err.Error()
+				m.mu.Unlock()
+				m.notifyState()
+				return err
+			}
+		}
+	}
 	mp.manifest = manifest
 	if err := manifest.Validate(m.hostVersion); err != nil {
 		mp.status = StatusError
@@ -366,11 +386,11 @@ func (m *Manager) loadPlugin(id string) error {
 	}
 	mp.status = StatusLoading
 	mp.lastError = ""
-	dir, dataDir, isDev := mp.dir, mp.dataDir, mp.isDev
+	dir, dataDir, isDev, devLang := mp.dir, mp.dataDir, mp.isDev, mp.devLang
 	m.mu.Unlock()
 	m.notifyState()
 
-	rtPlugin, err := startPluginRuntime(m, manifest, dir, dataDir, isDev)
+	rtPlugin, err := startPluginRuntime(m, manifest, dir, dataDir, isDev, devLang)
 	m.mu.Lock()
 	if cur, exists := m.plugins[id]; exists {
 		if err != nil {
@@ -467,6 +487,12 @@ func (m *Manager) Disable(id string) error {
 
 // Reload 热重载插件（卸载 + 重新加载）；失败时进入 error 状态，不回退旧版。
 func (m *Manager) Reload(id string) error {
+	m.reloadMu.Lock()
+	defer m.reloadMu.Unlock()
+	return m.reload(id)
+}
+
+func (m *Manager) reload(id string) error {
 	m.unloadPlugin(id)
 	m.mu.RLock()
 	mp := m.plugins[id]
@@ -574,10 +600,18 @@ func (m *Manager) RemoveDevPath(dir string) error {
 
 // DevPaths 返回当前配置的所有开发插件目录。
 func (m *Manager) DevPaths() []string {
-	if m.deps.Config == nil {
-		return nil
+	var dirs []string
+	if m.deps.Config != nil {
+		dirs = slices.Clone(m.deps.Config.PluginDevPaths)
 	}
-	return slices.Clone(m.deps.Config.PluginDevPaths)
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, mp := range m.plugins {
+		if mp.temporary {
+			dirs = append(dirs, mp.dir)
+		}
+	}
+	return dirs
 }
 
 // List 返回全部插件的状态快照（按当前顺序）。
@@ -865,7 +899,7 @@ func (m *Manager) persistPluginConfig() {
 	m.mu.RLock()
 	entries := make([]appconf.PluginEntry, 0, len(m.order))
 	for _, id := range m.order {
-		if mp := m.plugins[id]; mp != nil {
+		if mp := m.plugins[id]; mp != nil && !mp.temporary {
 			entries = append(entries, appconf.PluginEntry{ID: mp.id, Enabled: mp.enabled})
 		}
 	}

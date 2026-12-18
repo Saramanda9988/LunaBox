@@ -24,6 +24,11 @@ export type ExclusiveCategory =
   | 'game';
 
 /**
+ * 插件版本支持的操作系统与 CPU 架构。
+ */
+export type PluginPlatform = `${'darwin' | 'linux' | 'windows'}-${'amd64' | 'arm64'}`;
+
+/**
  * 插件清单（plugin.json）类型定义。
  */
 export interface PluginManifest {
@@ -33,6 +38,8 @@ export interface PluginManifest {
   version: string;
   /** 插件 API 主版本（当前为 1） */
   apiVersion: number;
+  /** 省略表示全平台。声明时至少提供一个平台。 */
+  platforms?: PluginPlatform[];
   /** 兼容的 LunaBox 宿主版本范围 */
   engines?: {
     lunabox?: string;

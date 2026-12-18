@@ -25647,6 +25647,28 @@ func (msgs Messages) NativePluginsInstallZip() string {
 	return Catalog.Format(msgs.locale, "native_plugins_installZip", nil)
 }
 
+// NativePluginsDeveloperMode says "开发者模式"
+// in the language the app shows.
+func NativePluginsDeveloperMode() string { return In(i18n.Locale()).NativePluginsDeveloperMode() }
+
+// NativePluginsDeveloperMode says "开发者模式"
+// in the language of msgs.
+func (msgs Messages) NativePluginsDeveloperMode() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developerMode", nil)
+}
+
+// NativePluginsDeveloperModeHint says "允许本机插件 CLI …"
+// in the language the app shows.
+func NativePluginsDeveloperModeHint() string {
+	return In(i18n.Locale()).NativePluginsDeveloperModeHint()
+}
+
+// NativePluginsDeveloperModeHint says "允许本机插件 CLI …"
+// in the language of msgs.
+func (msgs Messages) NativePluginsDeveloperModeHint() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developerModeHint", nil)
+}
+
 // NativePluginsAddDevDir says "添加开发目录"
 // in the language the app shows.
 //

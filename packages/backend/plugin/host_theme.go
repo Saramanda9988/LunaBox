@@ -177,6 +177,7 @@ func (p *Plugin) registerDecorationFromValue(r *moejs.Realm, arg moejs.Value) (m
 	}
 
 	unreg := p.manager.ui.RegisterDecoration(DecorationRegistration{
+		active:        &p.active,
 		PluginID:      p.ID,
 		ID:            id,
 		Layer:         layer,

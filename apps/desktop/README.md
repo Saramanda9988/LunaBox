@@ -77,7 +77,9 @@ go run ./tools/release -version 1.2.0 -arch arm64 -mode installer
 | Linux | `all` | 以上两种 |
 | macOS | `installer`（默认） | `LunaBox-<版本>-macos-<架构>.dmg`，`.app` 的 `Contents/Resources/bin` 带 lunacli 与 7zz，ad-hoc 签名 |
 
-随包的 7z（与 Windows arm64 动态链接的 DuckDB）在 `lib/`。统计页的美化导出用系统的 WebView（WebView2 Runtime、WKWebView、WebKitGTK）预览与截取 HTML 模板，运行时检测，安装包不依赖它，没有时弹窗里提示。Linux 构建需要 gcc，运行需要系统的 GTK 3 与 libepoxy；macOS 构建需要 Xcode 命令行工具。安装版（Windows 安装包、deb、rpm、DMG）装到 Wails 版的位置、用同一个卸载项与包名，会直接替换已安装的 Wails 版。
+随包的 7z 位于 `lib/`。Windows ARM64 发布工具使用 llvm-mingw 动态链接 DuckDB。首次编译时，工具从 DuckDB 官方 GitHub Release 下载 `duckdb-shared-libs-windows-arm64.tar.gz`，缓存到 `build/duckdb/windows-arm64/`。每次编译前都会校验 SHA-256，并用系统的 `tar` 提取 `duckdb.lib` 和 `duckdb.dll`。发布包仅包含运行时所需的 `duckdb.dll`。其他平台通过 Go 模块获取 DuckDB 静态库。
+
+统计页的美化导出用系统的 WebView（WebView2 Runtime、WKWebView、WebKitGTK）预览与截取 HTML 模板，运行时检测，安装包不依赖它，没有时弹窗里提示。Linux 构建需要 gcc，运行需要系统的 GTK 3 与 libepoxy；macOS 构建需要 Xcode 命令行工具。安装版（Windows 安装包、deb、rpm、DMG）装到 Wails 版的位置、用同一个卸载项与包名，会直接替换已安装的 Wails 版。
 
 发布前把 `mygo.json` 的 `version` 改成要发布的版本（exe 的文件版本与安装包的版本取它，`release.yml` 会检查它与 `sync/version.json` 一致）。GitHub Actions：`release.yml` 是正式发布（签名、应用内更新资产、GitHub Release），`autobuild.yml` 是滚动的开发版 `dev-latest`，`update-test.yml` 是应用内更新的测试版，见 [docs/updater.md](../../docs/updater.md)。
 

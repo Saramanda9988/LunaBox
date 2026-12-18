@@ -1,0 +1,7329 @@
+{
+  "version": "1.1.0",
+  "entries": {
+    "useState": {
+      "category": "hooks",
+      "signatures": [
+        "function useState<T>(initial: T | (() => T)): [ T, (next: T | ((prev: T) => T)) => void ]"
+      ],
+      "demos": [
+        "basic"
+      ]
+    },
+    "useEffect": {
+      "category": "hooks",
+      "signatures": [
+        "function useEffect(setup: () => void | (() => void), deps?: readonly unknown[]): void"
+      ],
+      "demos": [
+        "ai-chat"
+      ]
+    },
+    "useRef": {
+      "category": "hooks",
+      "signatures": [
+        "function useRef<T>(initial: T): { current: T; }"
+      ]
+    },
+    "useMemo": {
+      "category": "hooks",
+      "signatures": [
+        "function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T"
+      ]
+    },
+    "h": {
+      "category": "helpers",
+      "signatures": [
+        "function h(type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): VNode"
+      ]
+    },
+    "jsx": {
+      "category": "helpers",
+      "signatures": [
+        "function jsx(type: unknown, props?: Record<string, unknown> | null, key?: string): VNode"
+      ]
+    },
+    "defineThemePreset": {
+      "category": "helpers",
+      "signatures": [
+        "function defineThemePreset(preset: ThemeTokens): ThemeTokens"
+      ],
+      "demos": [
+        "theme"
+      ]
+    },
+    "createPagination": {
+      "category": "helpers",
+      "signatures": [
+        "function createPagination<T>(fetcher: (args: { page: number; pageSize: number; query: string; }) => Promise<T[] | { items: T[]; hasMore: boolean; }>, options?: { pageSize?: number; }): (queryKey: string) => { items: T[]; page: number; loading: boolean; hasMore: boolean; error: string | null; loadMore: () => void; refresh: () => void; }"
+      ],
+      "demos": [
+        "library"
+      ]
+    },
+    "createAIChatStore": {
+      "category": "helpers",
+      "signatures": [
+        "function createAIChatStore(ctx: Context, options?: { system?: string; tools?: unknown[]; model?: string; baseUrl?: string; apiKey?: string; onToolCall?: (call: { id: string; name: string; arguments: Record<string, unknown>; }) => unknown | Promise<unknown>; onError?: (err: { message: string; }) => void; }): { getState(): { messages: Array<{ role: string; content: string; toolCalls?: Array<{ id: string; name: string; status: string; arguments?: unknown; result?: string; }>; }>; streaming: boolean; }; subscribe(fn: () => void): () => void; send(content: string): void; abort(): void; clear(): void; }"
+      ],
+      "demos": [
+        "ai-chat"
+      ]
+    },
+    "Fragment": {
+      "category": "helpers",
+      "signatures": [
+        "const Fragment = Symbol.for('lunabox.Fragment')"
+      ]
+    },
+    "jsxs": {
+      "category": "helpers",
+      "signatures": [
+        "const jsxs: typeof jsx"
+      ]
+    },
+    "ComponentFactory": {
+      "category": "types",
+      "signature": "export type ComponentFactory<P = Record<string, unknown>> = (props?: P & { k?: string; key?: string; children?: unknown; }) => VNode"
+    },
+    "Column": {
+      "category": "components",
+      "propsType": "ColumnProps",
+      "note": "Stack children vertically. Use gap and padding for spacing.",
+      "demos": [
+        "basic"
+      ]
+    },
+    "Row": {
+      "category": "components",
+      "propsType": "RowProps",
+      "note": "Lay out children horizontally. Enable wrap to flow onto another line.",
+      "demos": [
+        "basic"
+      ]
+    },
+    "Box": {
+      "category": "components",
+      "propsType": "BoxProps"
+    },
+    "Stack": {
+      "category": "components",
+      "propsType": "StackProps"
+    },
+    "ScrollArea": {
+      "category": "components",
+      "propsType": "ScrollAreaProps",
+      "demos": [
+        "library"
+      ]
+    },
+    "Grid": {
+      "category": "components",
+      "propsType": "GridProps"
+    },
+    "Text": {
+      "category": "components",
+      "propsType": "TextProps",
+      "demos": [
+        "basic"
+      ]
+    },
+    "Markdown": {
+      "category": "components",
+      "propsType": "MarkdownProps",
+      "demos": [
+        "ai-chat"
+      ]
+    },
+    "CodeBlock": {
+      "category": "components",
+      "propsType": "CodeBlockProps"
+    },
+    "Button": {
+      "category": "components",
+      "propsType": "ButtonProps",
+      "note": "Use label for text. Pass inputKeys to read the latest keyed inputs in onPress, even during a pending debounce.",
+      "demos": [
+        "basic",
+        "game-detail"
+      ]
+    },
+    "IconButton": {
+      "category": "components",
+      "propsType": "IconButtonProps"
+    },
+    "DropdownMenu": {
+      "category": "components",
+      "propsType": "DropdownMenuProps",
+      "note": "Each item needs a unique key. onSelect receives that key.",
+      "demos": [
+        "DropdownMenu"
+      ]
+    },
+    "Input": {
+      "category": "components",
+      "propsType": "InputProps",
+      "note": "onChange is debounced. Use onSubmit or a Button with inputKeys for immediate submission.",
+      "demos": [
+        "ai-chat"
+      ]
+    },
+    "Textarea": {
+      "category": "components",
+      "propsType": "TextareaProps",
+      "demos": [
+        "game-detail"
+      ]
+    },
+    "Switch": {
+      "category": "components",
+      "propsType": "SwitchProps"
+    },
+    "Checkbox": {
+      "category": "components",
+      "propsType": "CheckboxProps"
+    },
+    "Select": {
+      "category": "components",
+      "propsType": "SelectProps"
+    },
+    "NumberInput": {
+      "category": "components",
+      "propsType": "NumberInputProps"
+    },
+    "Tabs": {
+      "category": "components",
+      "propsType": "TabsProps"
+    },
+    "Badge": {
+      "category": "components",
+      "propsType": "BadgeProps"
+    },
+    "Card": {
+      "category": "components",
+      "propsType": "CardProps"
+    },
+    "Collapsible": {
+      "category": "components",
+      "propsType": "CollapsibleProps"
+    },
+    "Progress": {
+      "category": "components",
+      "propsType": "ProgressProps"
+    },
+    "Image": {
+      "category": "components",
+      "propsType": "ImageProps"
+    },
+    "Avatar": {
+      "category": "components",
+      "propsType": "AvatarProps"
+    },
+    "Empty": {
+      "category": "components",
+      "propsType": "EmptyProps"
+    },
+    "Skeleton": {
+      "category": "components",
+      "propsType": "SkeletonProps"
+    },
+    "Tooltip": {
+      "category": "components",
+      "propsType": "TooltipProps"
+    },
+    "Table": {
+      "category": "components",
+      "propsType": "TableProps"
+    },
+    "Divider": {
+      "category": "components",
+      "propsType": "DividerProps"
+    },
+    "Spacer": {
+      "category": "components",
+      "propsType": "SpacerProps"
+    },
+    "Icon": {
+      "category": "components",
+      "propsType": "IconProps",
+      "demos": [
+        "overlay"
+      ]
+    },
+    "NativeSlot": {
+      "category": "components",
+      "propsType": "NativeSlotProps",
+      "note": "Embed a native region provided by the host. Game details expose back, cover, toolbar, tags and summary."
+    },
+    "HeroBanner": {
+      "category": "components",
+      "propsType": "HeroBannerProps",
+      "note": "Use in game.detail.hero. Forward safeTop and respect blurNsfw when displaying artwork.",
+      "demos": [
+        "game.detail.hero"
+      ]
+    },
+    "Disposer": {
+      "category": "types",
+      "signature": "export type Disposer = () => void"
+    },
+    "LocalizedString": {
+      "category": "types",
+      "signature": "export type LocalizedString = string | Record<string, string>"
+    },
+    "ExclusiveCategory": {
+      "category": "types",
+      "signature": "export type ExclusiveCategory = 'theme' | 'home' | 'library' | 'stats' | 'categories' | 'downloads' | 'settings' | 'game'"
+    },
+    "PluginPlatform": {
+      "category": "types",
+      "signature": "export type PluginPlatform = `${'darwin' | 'linux' | 'windows'}-${'amd64' | 'arm64'}`"
+    },
+    "PluginManifest": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "apiVersion",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "platforms",
+          "optional": true,
+          "type": "PluginPlatform[]"
+        },
+        {
+          "name": "engines",
+          "optional": true,
+          "type": "{ lunabox?: string; }"
+        },
+        {
+          "name": "main",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "author",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "homepage",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "repository",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "license",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "iconBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "keywords",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "exclusive",
+          "optional": true,
+          "type": "ExclusiveCategory[]"
+        }
+      ],
+      "note": "For Umbra, omit icon or bundle an SVG, PNG or WebP file up to 512 KiB. Built-in names work locally."
+    },
+    "SpacingToken": {
+      "category": "tokens",
+      "signature": "export type SpacingToken = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number"
+    },
+    "RadiusToken": {
+      "category": "tokens",
+      "signature": "export type RadiusToken = 'sm' | 'md' | 'lg' | 'full' | number"
+    },
+    "SurfaceToken": {
+      "category": "tokens",
+      "signature": "export type SurfaceToken = 'glass' | 'glass-card' | 'panel' | 'card' | 'chip' | 'subtle'"
+    },
+    "AlignToken": {
+      "category": "tokens",
+      "signature": "export type AlignToken = 'start' | 'center' | 'end' | 'stretch'"
+    },
+    "JustifyToken": {
+      "category": "tokens",
+      "signature": "export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between'"
+    },
+    "TextSizeToken": {
+      "category": "tokens",
+      "signature": "export type TextSizeToken = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | number"
+    },
+    "FontWeightToken": {
+      "category": "tokens",
+      "signature": "export type FontWeightToken = 'normal' | 'medium' | 'semibold' | 'bold'"
+    },
+    "ToneToken": {
+      "category": "tokens",
+      "signature": "export type ToneToken = 'default' | 'muted' | 'faint' | 'strong' | 'brand' | 'accent' | 'success' | 'warning' | 'danger' | 'light' | 'light-muted'"
+    },
+    "ButtonVariant": {
+      "category": "tokens",
+      "signature": "export type ButtonVariant = 'secondary' | 'primary' | 'danger' | 'ghost'"
+    },
+    "ButtonSize": {
+      "category": "tokens",
+      "signature": "export type ButtonSize = 'sm' | 'md' | 'lg'"
+    },
+    "ColorToken": {
+      "category": "tokens",
+      "signature": "export type ColorToken = 'transparent' | 'white' | 'black' | 'appBg' | 'fadeBg' | 'scrim' | 'panelBg' | 'panelBorder' | 'cardBg' | 'cardBorder' | 'chipBg' | 'divider' | 'text' | 'textStrong' | 'textMuted' | 'textFaint' | 'primary' | 'brand' | 'accent' | 'accentText' | 'accentSoft' | 'accentSoftText' | 'success' | 'warning' | 'warning400' | 'danger' | 'brand700' | 'brand800' | 'brand900'"
+    },
+    "ColorValue": {
+      "category": "tokens",
+      "signature": "export type ColorValue = ColorToken | (string & {}) | { light?: ColorValue; dark?: ColorValue; } | { color?: ColorValue; token?: ColorValue; alpha?: number; }"
+    },
+    "GradientStop": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "color",
+          "optional": false,
+          "type": "ColorValue"
+        },
+        {
+          "name": "at",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "LinearGradientSpec": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "angle",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "stops",
+          "optional": false,
+          "type": "GradientStop[]"
+        }
+      ]
+    },
+    "ShadowSpec": {
+      "category": "types",
+      "signature": "export type ShadowSpec = 'sm' | 'md' | 'lg' | { x?: number; y?: number; blur: number; spread?: number; color?: ColorValue; }"
+    },
+    "LayoutProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        }
+      ]
+    },
+    "ColumnProps": {
+      "category": "types",
+      "signature": "export type ColumnProps = LayoutProps",
+      "fields": [
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        }
+      ]
+    },
+    "RowProps": {
+      "category": "types",
+      "signature": "export type RowProps = LayoutProps",
+      "fields": [
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        }
+      ]
+    },
+    "StackProps": {
+      "category": "types",
+      "signature": "export type StackProps = LayoutProps",
+      "fields": [
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        }
+      ]
+    },
+    "BoxProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "modal",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onClose",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "springPress",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "squishX",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "squishY",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "flipX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onPressIn",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPressOut",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        }
+      ]
+    },
+    "ScrollAreaProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "autoScrollBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onReachBottom",
+          "optional": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    "GridProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "cols",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minColWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        }
+      ]
+    },
+    "TextProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "text",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "TextSizeToken"
+        },
+        {
+          "name": "lineHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "weight",
+          "optional": true,
+          "type": "FontWeightToken"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "maxLines",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "selectable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "MarkdownProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "content",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "streaming",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onLinkPress",
+          "optional": true,
+          "type": "(href: string) => void"
+        }
+      ]
+    },
+    "CodeBlockProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "code",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "copyable",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "ButtonProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "variant",
+          "optional": true,
+          "type": "ButtonVariant"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "ButtonSize"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "loading",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "inputKeys",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "(values?: Record<string, string>) => void"
+        },
+        {
+          "name": "onClick",
+          "optional": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    "IconButtonProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "icon",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "'sm' | 'md'"
+        },
+        {
+          "name": "active",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onClick",
+          "optional": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    "DropdownMenuItem": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "key",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "danger",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dividerBefore",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        }
+      ],
+      "demos": [
+        "DropdownMenu"
+      ]
+    },
+    "DropdownMenuProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "items",
+          "optional": false,
+          "type": "DropdownMenuItem[]"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "'sm' | 'md'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "'start' | 'end'"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onSelect",
+          "optional": true,
+          "type": "(key: string) => void"
+        }
+      ]
+    },
+    "InputProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "placeholder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "password",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(value: string) => void"
+        },
+        {
+          "name": "onSubmit",
+          "optional": true,
+          "type": "(value: string) => void"
+        }
+      ]
+    },
+    "TextareaProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "placeholder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "rows",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "autoResize",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderless",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(value: string) => void"
+        },
+        {
+          "name": "onSubmit",
+          "optional": true,
+          "type": "(value: string) => void"
+        }
+      ]
+    },
+    "SwitchProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "checked",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(checked: boolean) => void"
+        }
+      ]
+    },
+    "CheckboxProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "checked",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(checked: boolean) => void"
+        }
+      ]
+    },
+    "SelectOption": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "SelectProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "options",
+          "optional": false,
+          "type": "SelectOption[]"
+        },
+        {
+          "name": "placeholder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(value: string) => void"
+        }
+      ]
+    },
+    "NumberInputProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "min",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "max",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "step",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(value: number) => void"
+        }
+      ]
+    },
+    "TabItem": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "key",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "badge",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "TabsProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "items",
+          "optional": false,
+          "type": "TabItem[]"
+        },
+        {
+          "name": "onChange",
+          "optional": true,
+          "type": "(key: string) => void"
+        }
+      ]
+    },
+    "BadgeProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "'default' | 'brand' | 'success' | 'warning' | 'danger'"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "closable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onClose",
+          "optional": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    "CardProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "hoverable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    "CollapsibleProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "title",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "defaultOpen",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "status",
+          "optional": true,
+          "type": "'running' | 'done' | 'error'"
+        }
+      ]
+    },
+    "ProgressProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "value",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "indeterminate",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "'default' | 'success' | 'warning' | 'danger'"
+        }
+      ]
+    },
+    "ImageProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "src",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "fallbackSrc",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "fit",
+          "optional": true,
+          "type": "'cover' | 'contain'"
+        },
+        {
+          "name": "blur",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "previewable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "transparent",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hoverBorder",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideWhenEmpty",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "(src: string) => void"
+        },
+        {
+          "name": "onLoad",
+          "optional": true,
+          "type": "(info: { src: string; width: number; height: number; }) => void"
+        },
+        {
+          "name": "onError",
+          "optional": true,
+          "type": "(info: { src: string; }) => void"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number | 'full'"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        }
+      ]
+    },
+    "AvatarProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "src",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "fallback",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "EmptyProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "SkeletonProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "lines",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "TooltipProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "content",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "TableColumn": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "key",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "TableProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "columns",
+          "optional": false,
+          "type": "Array<TableColumn | string>"
+        },
+        {
+          "name": "rows",
+          "optional": false,
+          "type": "Array<Record<string, unknown>>"
+        },
+        {
+          "name": "onRowPress",
+          "optional": true,
+          "type": "(ev: { index: number; row: Record<string, unknown>; }) => void"
+        }
+      ]
+    },
+    "DividerProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "subtle",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        }
+      ]
+    },
+    "SpacerProps": {
+      "category": "types",
+      "fields": []
+    },
+    "IconProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "fallback",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        }
+      ]
+    },
+    "NativeSlotProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "HeroBannerMetaItem": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "HeroBannerRating": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "score",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "total",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "played",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "HeroBannerPager": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "current",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "total",
+          "optional": false,
+          "type": "number"
+        }
+      ]
+    },
+    "HeroBannerProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "contentMaxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "safeTop",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "coverWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "toolbarMaxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "banner",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "fallbackBanner",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "logo",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "subtitle",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "meta",
+          "optional": true,
+          "type": "Array<HeroBannerMetaItem | string> | string"
+        },
+        {
+          "name": "rating",
+          "optional": true,
+          "type": "HeroBannerRating"
+        },
+        {
+          "name": "blur",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "backSlot",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "coverSlot",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolbarSlot",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "pager",
+          "optional": true,
+          "type": "HeroBannerPager"
+        },
+        {
+          "name": "onPrev",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onNext",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        }
+      ],
+      "demos": [
+        "game.detail.hero"
+      ]
+    },
+    "GameStatus": {
+      "category": "types",
+      "signature": "export type GameStatus = 'not_started' | 'want_to_play' | 'playing' | 'completed' | 'on_hold' | 'dropped'"
+    },
+    "LaunchMode": {
+      "category": "types",
+      "signature": "export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility'"
+    },
+    "GameMetadataSource": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "game_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "source_type",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "source_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "cached_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "created_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "Game": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "aliases",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "cover_url",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cover_source_url",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "company",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "summary",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "rating",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "release_date",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "game_directory",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "save_path",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "process_name",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_runner",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_args",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_prefix",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "launch_mode",
+          "optional": true,
+          "type": "LaunchMode"
+        },
+        {
+          "name": "steam_launch_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "steam_launch_kind",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "steam_user_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "steam_launch_options",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "optional": true,
+          "type": "GameStatus | string"
+        },
+        {
+          "name": "source_type",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "source_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "metadata_sources",
+          "optional": true,
+          "type": "GameMetadataSource[]"
+        },
+        {
+          "name": "use_locale_emulator",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "use_magpie",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "is_nsfw",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "metadata_locked",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "cached_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "created_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "last_played_at",
+          "optional": true,
+          "type": "string"
+        }
+      ],
+      "demos": [
+        "library"
+      ]
+    },
+    "GamePatch": {
+      "category": "types",
+      "signature": "export type GamePatch = Partial<Pick<Game, 'name' | 'aliases' | 'cover_url' | 'company' | 'summary' | 'rating' | 'release_date' | 'path' | 'game_directory' | 'save_path' | 'process_name' | 'wine_runner' | 'wine_args' | 'wine_prefix' | 'launch_mode' | 'steam_launch_options' | 'status' | 'source_type' | 'source_id' | 'use_locale_emulator' | 'use_magpie' | 'is_nsfw' | 'metadata_locked'>>"
+    },
+    "GameCreateInput": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "tags",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "metadata_sources",
+          "optional": true,
+          "type": "Array<{ source: string; source_id: string; }>"
+        },
+        {
+          "name": "category_ids",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "aliases",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "cover_url",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "company",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "summary",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "rating",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "release_date",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "game_directory",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "save_path",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "process_name",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_runner",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_args",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_prefix",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "launch_mode",
+          "optional": true,
+          "type": "LaunchMode"
+        },
+        {
+          "name": "steam_launch_options",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "optional": true,
+          "type": "GameStatus | string"
+        },
+        {
+          "name": "source_type",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "source_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "use_locale_emulator",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "use_magpie",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "is_nsfw",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "metadata_locked",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "GameTag": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "game_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "weight",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "is_spoiler",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "PlaySession": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "game_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "start_time",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "end_time",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "duration",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "updated_at",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "GameProgress": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "game_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "chapter",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "route",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "progress_note",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "spoiler_boundary",
+          "optional": true,
+          "type": "'none' | 'chapter_end' | 'route_end' | 'full'"
+        },
+        {
+          "name": "updated_at",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "GameReview": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "game_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "rating",
+          "optional": false,
+          "type": "number | null"
+        },
+        {
+          "name": "content",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "is_spoiler",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "MetadataUpdateField": {
+      "category": "types",
+      "signature": "export type MetadataUpdateField = 'name' | 'aliases' | 'cover' | 'company' | 'summary' | 'rating' | 'release_date' | 'tags'"
+    },
+    "LaunchOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "use_locale_emulator",
+          "optional": true,
+          "type": "boolean | null"
+        },
+        {
+          "name": "use_magpie",
+          "optional": true,
+          "type": "boolean | null"
+        },
+        {
+          "name": "run_as_admin",
+          "optional": true,
+          "type": "boolean | null"
+        },
+        {
+          "name": "wine_runner",
+          "optional": true,
+          "type": "string | null"
+        },
+        {
+          "name": "wine_args",
+          "optional": true,
+          "type": "string | null"
+        },
+        {
+          "name": "wine_prefix",
+          "optional": true,
+          "type": "string | null"
+        },
+        {
+          "name": "use_steam",
+          "optional": true,
+          "type": "boolean | null"
+        },
+        {
+          "name": "use_compatibility",
+          "optional": true,
+          "type": "boolean | null"
+        }
+      ]
+    },
+    "LaunchPlan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "file",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "optional": false,
+          "type": "string[]"
+        },
+        {
+          "name": "dir",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "env",
+          "optional": false,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "run_as_admin",
+          "optional": false,
+          "type": "boolean"
+        }
+      ]
+    },
+    "InterceptCancel": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "cancel",
+          "optional": false,
+          "type": "true"
+        },
+        {
+          "name": "reason",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchPrepareResult": {
+      "category": "types",
+      "signature": "export type LaunchPrepareResult = { options?: LaunchOptions; } | InterceptCancel | undefined"
+    },
+    "LaunchPlanResult": {
+      "category": "types",
+      "signature": "export type LaunchPlanResult = { plan?: Partial<LaunchPlan>; } | InterceptCancel | undefined"
+    },
+    "RunnerPlatform": {
+      "category": "types",
+      "signature": "export type RunnerPlatform = 'darwin' | 'linux'"
+    },
+    "RunnerTracking": {
+      "category": "types",
+      "signature": "export type RunnerTracking = 'launcher' | 'process-tree' | 'wine'"
+    },
+    "LaunchRunnerPlan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "file",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "dir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "env",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "displayName",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "display_name",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchRunnerPlanResult": {
+      "category": "types",
+      "signature": "export type LaunchRunnerPlanResult = LaunchRunnerPlan | InterceptCancel"
+    },
+    "LaunchRunnerDefinition": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "platforms",
+          "optional": true,
+          "type": "RunnerPlatform[]"
+        },
+        {
+          "name": "extensions",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "supportsArgs",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "supportsPrefix",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "prefixLabel",
+          "optional": true,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "prefixHint",
+          "optional": true,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "tracking",
+          "optional": true,
+          "type": "RunnerTracking"
+        },
+        {
+          "name": "timeout",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "plan",
+          "optional": false,
+          "type": "(payload: { game: Game; options: LaunchOptions; }) => LaunchRunnerPlanResult | Promise<LaunchRunnerPlanResult>"
+        }
+      ]
+    },
+    "TagItem": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "weight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "is_spoiler",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "MetadataResult": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "game",
+          "optional": false,
+          "type": "Partial<Game>"
+        },
+        {
+          "name": "tags",
+          "optional": true,
+          "type": "TagItem[]"
+        }
+      ]
+    },
+    "Category": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "emoji",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "is_system",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "game_count",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "InstallRequestInput": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "downloadUrl",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "fileName",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "archiveFormat",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "startupPath",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "installSubdir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "stripTopLevel",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "headers",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "archivePassword",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "coverUrl",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "sourceId",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "silent",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "metadata",
+          "optional": true,
+          "type": "MetadataResult"
+        }
+      ]
+    },
+    "ThemePaletteTokens": {
+      "category": "tokens",
+      "fields": [
+        {
+          "name": "text",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "textStrong",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "textMuted",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "textFaint",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "appBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "topbarBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "topbarBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "controlIcon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "controlHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "sidebarBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "sidebarBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "navText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "navHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "navActiveBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "navActive",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "inputBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "inputBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "inputFocus",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "inputIcon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "placeholder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnIcon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnActiveBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnActiveBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "toolBtnActiveText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "primaryBtn",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "primaryBtnHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "primaryBtnText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "accent",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "accentText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "accentSoft",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "accentSoftText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tabText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tabHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tabActive",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tabIndicator",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "actionBtnBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "actionBtnHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "actionBtnIcon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "actionBtnIconHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "actionBtnRing",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "actionBtnRingOffset",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cardBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cardBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cardBorderHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "coverBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "scrollThumb",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "scrollThumbHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "panelBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "panelBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "divider",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "menuHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "menuText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "menuSelected",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "menuCheck",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "sectionLabel",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "chipBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "chipText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "chipHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "chipActiveBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "chipActiveText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "chipRing",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "selectBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "selectBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "selectText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "listFocus",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "listSelected",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "switchOff",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "switchThumb",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tooltipBg",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tooltipText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "tooltipBorder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "dangerBtn",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "dangerBtnHover",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "dangerBtnText",
+          "optional": true,
+          "type": "string"
+        }
+      ],
+      "demos": [
+        "theme"
+      ]
+    },
+    "ThemeTokens": {
+      "category": "tokens",
+      "fields": [
+        {
+          "name": "id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "light",
+          "optional": true,
+          "type": "ThemePaletteTokens"
+        },
+        {
+          "name": "dark",
+          "optional": true,
+          "type": "ThemePaletteTokens"
+        },
+        {
+          "name": "glass",
+          "optional": true,
+          "type": "{ enabled?: boolean; opacity?: number; blur?: number; backgroundImage?: string; }"
+        },
+        {
+          "name": "shape",
+          "optional": true,
+          "type": "{ control?: number; panel?: number; }"
+        },
+        {
+          "name": "brand",
+          "optional": true,
+          "type": "{ wordmark?: string; wordmarkDark?: string; icon?: string; iconDark?: string; hideWordmark?: boolean; hideIcon?: boolean; }"
+        },
+        {
+          "name": "material",
+          "optional": true,
+          "type": "{ sidebar?: 'acrylic' | 'mica'; tint?: string; tintDark?: string; }"
+        }
+      ],
+      "note": "Declare exclusive theme for a complete theme. Small overrides can coexist with a complete theme.",
+      "demos": [
+        "theme"
+      ]
+    },
+    "DecorationOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "layer",
+          "optional": true,
+          "type": "'background' | 'foreground'"
+        },
+        {
+          "name": "anchor",
+          "optional": true,
+          "type": "'bottom-right' | 'bottom-left' | 'top-right' | 'top-left' | 'center'"
+        },
+        {
+          "name": "offset",
+          "optional": true,
+          "type": "{ x: number; y: number; }"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "{ width: number; height: number; }"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "routes",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "image",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "render",
+          "optional": true,
+          "type": "(props: { route: string; dark: boolean; }) => VNode"
+        }
+      ]
+    },
+    "WindowOpenOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "width",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "x",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "frameless",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "transparent",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "alwaysOnTop",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "skipTaskbar",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "resizable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "render",
+          "optional": false,
+          "type": "(props: Record<string, unknown>) => VNode"
+        }
+      ]
+    },
+    "PluginWindowHandle": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "setSize",
+          "optional": false,
+          "type": "(w: number, h: number) => void"
+        },
+        {
+          "name": "setPosition",
+          "optional": false,
+          "type": "(x: number, y: number) => void"
+        },
+        {
+          "name": "setAlwaysOnTop",
+          "optional": false,
+          "type": "(v: boolean) => void"
+        },
+        {
+          "name": "show",
+          "optional": false,
+          "type": "() => void"
+        },
+        {
+          "name": "hide",
+          "optional": false,
+          "type": "() => void"
+        },
+        {
+          "name": "close",
+          "optional": false,
+          "type": "() => void"
+        },
+        {
+          "name": "onMove",
+          "optional": false,
+          "type": "(fn: (pos: { x: number; y: number; }) => void) => void"
+        },
+        {
+          "name": "onFocus",
+          "optional": false,
+          "type": "(fn: () => void) => void"
+        },
+        {
+          "name": "onClose",
+          "optional": false,
+          "type": "(fn: () => void) => void"
+        }
+      ],
+      "demos": [
+        "overlay"
+      ]
+    },
+    "ConfigFieldSchema": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "key",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "optional": false,
+          "type": "'string' | 'boolean' | 'number' | 'enum' | 'secret'"
+        },
+        {
+          "name": "label",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "placeholder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "default",
+          "optional": true,
+          "type": "unknown"
+        },
+        {
+          "name": "options",
+          "optional": true,
+          "type": "Array<{ value: string; label: string; }>"
+        },
+        {
+          "name": "min",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "max",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "step",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "ConfigSchema": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "fields",
+          "optional": false,
+          "type": "ConfigFieldSchema[]"
+        }
+      ]
+    },
+    "MetadataSourceDef": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "link",
+          "optional": true,
+          "type": "(sourceId: string) => string"
+        },
+        {
+          "name": "normalizeId",
+          "optional": true,
+          "type": "(input: string) => string | null"
+        },
+        {
+          "name": "rateLimit",
+          "optional": true,
+          "type": "{ perSecond: number; }"
+        },
+        {
+          "name": "fetch",
+          "optional": false,
+          "type": "(sourceId: string, opts: { language: string; signal?: AbortSignal; }) => Promise<MetadataResult>"
+        },
+        {
+          "name": "search",
+          "optional": false,
+          "type": "(name: string, opts: { language: string; limit: number; signal?: AbortSignal; }) => Promise<MetadataResult[]>"
+        },
+        {
+          "name": "fetchBatch",
+          "optional": true,
+          "type": "(ids: string[], opts: { language: string; signal?: AbortSignal; }) => Promise<Record<string, MetadataResult>>"
+        }
+      ],
+      "demos": [
+        "metadata-source"
+      ]
+    },
+    "AIMessage": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "role",
+          "optional": false,
+          "type": "'system' | 'user' | 'assistant' | 'tool'"
+        },
+        {
+          "name": "content",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "tool_call_id",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "AIStreamRequest": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "system",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "messages",
+          "optional": false,
+          "type": "AIMessage[]"
+        },
+        {
+          "name": "tools",
+          "optional": true,
+          "type": "unknown[]"
+        },
+        {
+          "name": "model",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "baseUrl",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "apiKey",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "maxTurns",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "AIStreamHandlers": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "onDelta",
+          "optional": true,
+          "type": "(text: string) => void"
+        },
+        {
+          "name": "onToolCall",
+          "optional": true,
+          "type": "(call: { id: string; name: string; arguments: Record<string, unknown>; rawArgs: string; }) => unknown | Promise<unknown>"
+        },
+        {
+          "name": "onDone",
+          "optional": true,
+          "type": "(usage?: Record<string, unknown>) => void"
+        },
+        {
+          "name": "onError",
+          "optional": true,
+          "type": "(err: { message: string; }) => void"
+        }
+      ]
+    },
+    "HTMLSelection": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "select",
+          "optional": false,
+          "type": "(css: string) => HTMLSelection"
+        },
+        {
+          "name": "first",
+          "optional": false,
+          "type": "() => HTMLSelection"
+        },
+        {
+          "name": "eq",
+          "optional": false,
+          "type": "(index: number) => HTMLSelection"
+        },
+        {
+          "name": "length",
+          "optional": false,
+          "type": "() => number"
+        },
+        {
+          "name": "text",
+          "optional": false,
+          "type": "() => string"
+        },
+        {
+          "name": "attr",
+          "optional": false,
+          "type": "(name: string) => string | undefined"
+        },
+        {
+          "name": "html",
+          "optional": false,
+          "type": "() => string"
+        },
+        {
+          "name": "map",
+          "optional": false,
+          "type": "<T>(fn: (el: HTMLSelection, index: number) => T) => T[]"
+        }
+      ]
+    },
+    "PageSlotName": {
+      "category": "types",
+      "signature": "export type PageSlotName = 'page.home' | 'page.library' | 'page.stats' | 'page.categories' | 'page.category' | 'page.downloads' | 'page.settings' | 'page.game'"
+    },
+    "PageSlotProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "optional": false,
+          "type": "{ id?: string; }"
+        },
+        {
+          "name": "query",
+          "optional": false,
+          "type": "Record<string, string[]>"
+        },
+        {
+          "name": "safeTop",
+          "optional": false,
+          "type": "number"
+        }
+      ],
+      "demos": [
+        "page.game"
+      ]
+    },
+    "PageSlotDef": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "hideTopBar",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "render",
+          "optional": false,
+          "type": "(props: PageSlotProps) => VNode"
+        }
+      ],
+      "demos": [
+        "page.game"
+      ]
+    },
+    "SlotName": {
+      "category": "types",
+      "signature": "export type SlotName = PageSlotName | 'sidebar.page' | 'workspace.drawer' | 'topbar.item' | 'library.add_menu' | 'library.toolbar' | 'game.detail.tab' | 'game.detail.hero' | 'game.detail.header' | 'game.detail.aside' | 'game.launch.compat' | 'game.actions' | 'downloads.header' | 'app.decoration' | 'settings.section' | 'settings.cloud.provider'"
+    },
+    "page.home": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "home",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.library": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "library",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.stats": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "stats",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.categories": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "categories",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.category": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "categories",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.downloads": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "downloads",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.settings": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "settings",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit."
+    },
+    "page.game": {
+      "category": "slots",
+      "definition": "PageSlotDef",
+      "renderProps": "PageSlotProps",
+      "exclusive": "game",
+      "note": "Replace the page body. Reserve safeTop for window controls. Return null to show the native page for this visit.",
+      "demos": [
+        "page.game"
+      ]
+    },
+    "sidebar.page": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Add a sidebar entry and render a page. Respect safeTop when the top bar is hidden.",
+      "demos": [
+        "basic"
+      ]
+    },
+    "workspace.drawer": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Open with ctx.ui.openDrawer(id, props). The drawer receives those props.",
+      "demos": [
+        "ai-chat"
+      ]
+    },
+    "topbar.item": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Add a top bar action with onPress or render.",
+      "demos": [
+        "DropdownMenu"
+      ]
+    },
+    "library.add_menu": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Add an action to the library Add menu with onPress."
+    },
+    "library.toolbar": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Use mode batch or both to receive selectedGameIds in onPress."
+    },
+    "game.detail.tab": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Render a tab with game, gameId and blurNsfw. Negative order selects the tab by default.",
+      "demos": [
+        "game-detail"
+      ]
+    },
+    "game.detail.hero": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "exclusive": "game",
+      "note": "Replace the hero with game, gameId, blurNsfw, contentMaxWidth and safeTop. The rest of the page stays native.",
+      "demos": [
+        "game.detail.hero"
+      ]
+    },
+    "game.detail.header": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Render below the native header with game, gameId and blurNsfw."
+    },
+    "game.detail.aside": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Render game, gameId and blurNsfw in the side panel or below content on narrow screens."
+    },
+    "game.launch.compat": {
+      "category": "slots",
+      "definition": "LaunchCompatSlotDef",
+      "renderProps": "LaunchCompatSlotProps",
+      "note": "Configure the selected compatibility runner in game launch settings."
+    },
+    "game.actions": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Use when(game) for visibility and run(game) for the action."
+    },
+    "downloads.header": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Render above the downloads list."
+    },
+    "app.decoration": {
+      "category": "slots",
+      "definition": "DecorationOptions",
+      "note": "Place an image or a rendered component over or behind the app."
+    },
+    "settings.section": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Render custom plugin settings. Use ctx.config.define for standard fields."
+    },
+    "settings.cloud.provider": {
+      "category": "slots",
+      "definition": "CloudProviderSlotDef",
+      "renderProps": "CloudProviderSlotProps",
+      "note": "Use the registered provider short ID. The settings form is the default."
+    },
+    "CloudProviderSlotProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "providerId",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "localId",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "CloudProviderSlotDef": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "render",
+          "optional": false,
+          "type": "(props: CloudProviderSlotProps) => VNode"
+        }
+      ]
+    },
+    "CloudBatchUploadItem": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "cloudPath",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "localPath",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "CloudProviderDef": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "requiresBackupPassword",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "pathPrefix",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "configured",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "isConfigured",
+          "optional": true,
+          "type": "() => boolean"
+        },
+        {
+          "name": "concurrency",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "timeout",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "getCloudPath",
+          "optional": true,
+          "type": "(userID: string, subPath: string) => string"
+        },
+        {
+          "name": "uploadFile",
+          "optional": false,
+          "type": "(cloudPath: string, localPath: string) => Promise<void> | void"
+        },
+        {
+          "name": "downloadFile",
+          "optional": false,
+          "type": "(cloudPath: string, localPath: string) => Promise<void> | void"
+        },
+        {
+          "name": "listObjects",
+          "optional": false,
+          "type": "(prefix: string) => Promise<string[]> | string[]"
+        },
+        {
+          "name": "deleteObject",
+          "optional": false,
+          "type": "(key: string) => Promise<void> | void"
+        },
+        {
+          "name": "testConnection",
+          "optional": false,
+          "type": "() => Promise<void> | void"
+        },
+        {
+          "name": "ensureDir",
+          "optional": true,
+          "type": "(path: string) => Promise<void> | void"
+        },
+        {
+          "name": "uploadFiles",
+          "optional": true,
+          "type": "(items: CloudBatchUploadItem[]) => Promise<void> | void"
+        }
+      ],
+      "demos": [
+        "cloud-provider"
+      ]
+    },
+    "HttpUploadFileOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "filePath",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "method",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "headers",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "contentType",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "offset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "length",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "timeoutMs",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "HttpUploadFileResponse": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "status",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "ok",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "headers",
+          "optional": false,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "body",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "HttpDownloadFileOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "filePath",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "method",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "headers",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "body",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "timeoutMs",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "HttpDownloadFileResponse": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "status",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "ok",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "headers",
+          "optional": false,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "bytesWritten",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "body",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "FileStatResult": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "size",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "is_dir",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "mod_time",
+          "optional": false,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchCompatSlotProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "gameId",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "game",
+          "optional": false,
+          "type": "Game"
+        },
+        {
+          "name": "runner",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "goos",
+          "optional": false,
+          "type": "'darwin' | 'linux' | string"
+        }
+      ]
+    },
+    "LaunchCompatSlotDef": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "when",
+          "optional": true,
+          "type": "(props: LaunchCompatSlotProps) => boolean"
+        },
+        {
+          "name": "render",
+          "optional": false,
+          "type": "(props: LaunchCompatSlotProps) => VNode"
+        }
+      ]
+    },
+    "SlotDef": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "group",
+          "optional": true,
+          "type": "'main' | 'bottom'"
+        },
+        {
+          "name": "badge",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "mode",
+          "optional": true,
+          "type": "'normal' | 'batch' | 'both'"
+        },
+        {
+          "name": "defaultWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "order",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "hideTabs",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "render",
+          "optional": true,
+          "type": "(props: any) => VNode"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "(payload?: any) => void | Promise<void>"
+        },
+        {
+          "name": "run",
+          "optional": true,
+          "type": "(game: Game) => void | Promise<void>"
+        },
+        {
+          "name": "when",
+          "optional": true,
+          "type": "(game: Game) => boolean"
+        }
+      ]
+    },
+    "VNode": {
+      "category": "types",
+      "signature": "export type VNode = { t: string; k?: string; p?: Record<string, unknown>; on?: Record<string, string>; c?: VNode[]; } | { type: (props: any) => VNode; props?: Record<string, unknown>; } | { __fragment: true; children?: unknown; } | string | number | boolean | null | undefined"
+    },
+    "EventMap": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "app/ready",
+          "optional": false,
+          "type": "() => void"
+        },
+        {
+          "name": "game/added",
+          "optional": false,
+          "type": "(game: Game) => void"
+        },
+        {
+          "name": "game/updated",
+          "optional": false,
+          "type": "(game: Game) => void"
+        },
+        {
+          "name": "game/deleted",
+          "optional": false,
+          "type": "(payload: { id: string; }) => void"
+        },
+        {
+          "name": "launch/prepare",
+          "optional": false,
+          "type": "(payload: { game: Game; options: LaunchOptions; }) => LaunchPrepareResult | Promise<LaunchPrepareResult>"
+        },
+        {
+          "name": "launch/plan",
+          "optional": false,
+          "type": "(payload: { game: Game; plan: LaunchPlan; }) => LaunchPlanResult | Promise<LaunchPlanResult>"
+        },
+        {
+          "name": "game/before-launch",
+          "optional": false,
+          "type": "(payload: { game: Game; plan: LaunchPlan; }) => void"
+        },
+        {
+          "name": "game/launched",
+          "optional": false,
+          "type": "(payload: { game: Game; sessionId: string; }) => void"
+        },
+        {
+          "name": "game/running",
+          "optional": false,
+          "type": "(payload: { game: Game; sessionId: string; pid: number; processName: string; reason: string; }) => void"
+        },
+        {
+          "name": "session/ended",
+          "optional": false,
+          "type": "(payload: { gameId: string; sessionId: string; duration: number; }) => void"
+        },
+        {
+          "name": "metadata/before-search",
+          "optional": false,
+          "type": "(payload: { name: string; source: string; }) => { name: string; } | undefined"
+        },
+        {
+          "name": "metadata/after-fetch",
+          "optional": false,
+          "type": "(payload: { source: string; result: MetadataResult; }) => MetadataResult | undefined"
+        }
+      ]
+    },
+    "app/ready": {
+      "category": "events",
+      "listener": "() => void"
+    },
+    "game/added": {
+      "category": "events",
+      "listener": "(game: Game) => void"
+    },
+    "game/updated": {
+      "category": "events",
+      "listener": "(game: Game) => void"
+    },
+    "game/deleted": {
+      "category": "events",
+      "listener": "(payload: { id: string; }) => void"
+    },
+    "launch/prepare": {
+      "category": "events",
+      "listener": "(payload: { game: Game; options: LaunchOptions; }) => LaunchPrepareResult | Promise<LaunchPrepareResult>",
+      "note": "Change launch options before resolution or return { cancel: true } to stop the launch."
+    },
+    "launch/plan": {
+      "category": "events",
+      "listener": "(payload: { game: Game; plan: LaunchPlan; }) => LaunchPlanResult | Promise<LaunchPlanResult>",
+      "note": "Change the resolved launch plan before execution. Arrays replace previous values."
+    },
+    "game/before-launch": {
+      "category": "events",
+      "listener": "(payload: { game: Game; plan: LaunchPlan; }) => void"
+    },
+    "game/launched": {
+      "category": "events",
+      "listener": "(payload: { game: Game; sessionId: string; }) => void",
+      "demos": [
+        "overlay"
+      ]
+    },
+    "game/running": {
+      "category": "events",
+      "listener": "(payload: { game: Game; sessionId: string; pid: number; processName: string; reason: string; }) => void"
+    },
+    "session/ended": {
+      "category": "events",
+      "listener": "(payload: { gameId: string; sessionId: string; duration: number; }) => void",
+      "note": "Duration is measured in seconds.",
+      "demos": [
+        "overlay"
+      ]
+    },
+    "metadata/before-search": {
+      "category": "events",
+      "listener": "(payload: { name: string; source: string; }) => { name: string; } | undefined"
+    },
+    "metadata/after-fetch": {
+      "category": "events",
+      "listener": "(payload: { source: string; result: MetadataResult; }) => MetadataResult | undefined"
+    },
+    "ProcessOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "cwd",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "env",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "timeout",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "input",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "shell",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "encoding",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "ExecResult": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "code",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "stdout",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "stderr",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "timedOut",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "truncated",
+          "optional": false,
+          "type": "boolean"
+        }
+      ]
+    },
+    "ProcessHandle": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "pid",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "onStdout",
+          "optional": false,
+          "type": "(fn: (text: string) => void) => void"
+        },
+        {
+          "name": "onStderr",
+          "optional": false,
+          "type": "(fn: (text: string) => void) => void"
+        },
+        {
+          "name": "onExit",
+          "optional": false,
+          "type": "(fn: (result: { code: number; error?: string; }) => void) => void"
+        },
+        {
+          "name": "write",
+          "optional": false,
+          "type": "(data: string) => void"
+        },
+        {
+          "name": "closeStdin",
+          "optional": false,
+          "type": "() => void"
+        },
+        {
+          "name": "kill",
+          "optional": false,
+          "type": "() => void"
+        }
+      ]
+    },
+    "ConfirmOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "message",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cancelText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "danger",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "SelectOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "options",
+          "optional": false,
+          "type": "Array<{ value: string; label: string; description?: string; icon?: string; }>"
+        },
+        {
+          "name": "default",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "message",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cancelText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "danger",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "Context": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "logger",
+          "optional": false,
+          "type": "{ info(...args: unknown[]): void; warn(...args: unknown[]): void; error(...args: unknown[]): void; }"
+        },
+        {
+          "name": "i18n",
+          "optional": false,
+          "type": "{ language: string; getLanguage(): string; t(key: string, args?: Record<string, unknown>): string; onChange(fn: (lang: string) => void): Disposer; }"
+        },
+        {
+          "name": "storage",
+          "optional": false,
+          "type": "{ get<T = unknown>(key: string): T | undefined; set(key: string, value: unknown): void; delete(key: string): void; keys(): string[]; }"
+        },
+        {
+          "name": "db",
+          "optional": false,
+          "type": "{ exec(sql: string, params?: unknown[]): Promise<{ rowsAffected: number; lastInsertId: number; }>; query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>; queryOne<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | null>; transaction(statements: Array<{ sql: string; params?: unknown[]; }>): Promise<Array<{ rowsAffected: number; lastInsertId: number; }>>; }"
+        },
+        {
+          "name": "config",
+          "optional": false,
+          "type": "{ define(schema: ConfigSchema | Record<string, Omit<ConfigFieldSchema, 'key'>>): Disposer; get<T = Record<string, unknown>>(): T; onChange<T = Record<string, unknown>>(fn: (next: T) => void): Disposer; }"
+        },
+        {
+          "name": "games",
+          "optional": false,
+          "type": "{ list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number; }>; get(id: string): Promise<Game>; findBySource(source: string, sourceId: string): Promise<Game | null>; create(input: GameCreateInput): Promise<Game>; update(id: string, patch: GamePatch): Promise<Game>; batchUpdate(patches: Array<{ id: string; patch: GamePatch; }>): Promise<{ updated: number; failed?: Array<{ id: string; error: string; }>; }>; delete(id: string): Promise<void>; batchDelete(ids: string[]): Promise<{ deleted: number; }>; setTags(id: string, tags: string[]): Promise<GameTag[]>; refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[]; }): Promise<Game>; setCoverFromURL(id: string, url: string): Promise<string>; start(id: string, options?: LaunchOptions): Promise<boolean>; onChanged(fn: (payload: unknown) => void): Disposer; tags: { list(gameId: string): Promise<GameTag[]>; add(gameId: string, name: string): Promise<GameTag[]>; remove(tagId: string): Promise<void>; search(query: string): Promise<string[]>; gameIds(tagName: string): Promise<string[]>; }; sources: { list(gameId: string): Promise<GameMetadataSource[]>; upsert(gameId: string, source: string, sourceId: string): Promise<GameMetadataSource[]>; setDefault(gameId: string, source: string): Promise<void>; remove(gameId: string, source: string): Promise<void>; }; sessions: { list(gameId: string): Promise<PlaySession[]>; add(gameId: string, input: { start_time: string; duration: number; }): Promise<PlaySession>; update(session: PlaySession): Promise<void>; remove(sessionId: string): Promise<void>; }; progress: { get(gameId: string): Promise<GameProgress | null>; list(gameId: string): Promise<GameProgress[]>; save(progress: GameProgress): Promise<GameProgress>; clear(gameId: string): Promise<void>; }; review: { get(gameId: string): Promise<GameReview | null>; save(review: GameReview): Promise<GameReview>; }; }"
+        },
+        {
+          "name": "launchers",
+          "optional": false,
+          "type": "{ register(def: LaunchRunnerDefinition): Disposer; }"
+        },
+        {
+          "name": "cloud",
+          "optional": false,
+          "type": "{ registerProvider(def: CloudProviderDef): Disposer; setConfigured(id: string, configured: boolean): void; }"
+        },
+        {
+          "name": "categories",
+          "optional": false,
+          "type": "{ list(): Promise<Category[]>; get(id: string): Promise<Category>; listByGame(gameId: string): Promise<Category[]>; games(categoryId: string): Promise<Game[]>; create(input: { name: string; emoji?: string; }): Promise<Category | null>; update(id: string, patch: { name?: string; emoji?: string; }): Promise<void>; delete(id: string): Promise<void>; addGames(categoryId: string, gameIds: string[]): Promise<void>; removeGames(categoryId: string, gameIds: string[]): Promise<void>; }"
+        },
+        {
+          "name": "metadata",
+          "optional": false,
+          "type": "{ registerSource(def: MetadataSourceDef): Disposer; search(name: string, opts?: Record<string, unknown>): Promise<unknown[]>; fetch(source: string, sourceId: string, opts?: Record<string, unknown>): Promise<unknown>; getAuthToken(source: string): Promise<string>; }"
+        },
+        {
+          "name": "downloads",
+          "optional": false,
+          "type": "{ requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean; }>; list(): Promise<unknown[]>; getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<unknown[]>; onProgress(fn: (ev: unknown) => void): Disposer; onImported(fn: (taskId: string) => void): Disposer; }"
+        },
+        {
+          "name": "import",
+          "optional": false,
+          "type": "{ openModal(opts?: string | { path?: string; metadata?: MetadataResult; }): void; fromPath(req: { path: string; exePath?: string; name?: string; source?: string; sourceId?: string; metadata?: MetadataResult; categoryIds?: string[]; }): Promise<unknown>; }"
+        },
+        {
+          "name": "theme",
+          "optional": false,
+          "type": "{ extend(tokens: ThemeTokens): Disposer; registerFont(def: { family: string; file: string; target?: 'ui' | 'mono'; }): Disposer; registerDecoration(def: DecorationOptions): Disposer; }"
+        },
+        {
+          "name": "window",
+          "optional": false,
+          "type": "{ open(id: string, opts: WindowOpenOptions): PluginWindowHandle; main: { show(): void; focus(): void; minimize(): void; isVisible(): boolean; }; }"
+        },
+        {
+          "name": "ai",
+          "optional": false,
+          "type": "{ getConfig(): { configured: boolean; provider: string; model: string; }; getCredentials(): { configured: boolean; provider: string; baseUrl: string; apiKey: string; model: string; }; complete(req: AIStreamRequest): Promise<{ content: string; toolCalls?: unknown[]; usage?: Record<string, unknown>; }>; stream(req: AIStreamRequest, handlers: AIStreamHandlers): Disposer; }"
+        },
+        {
+          "name": "http",
+          "optional": false,
+          "type": "{ uploadFile(url: string, opts: HttpUploadFileOptions): Promise<HttpUploadFileResponse>; downloadFile(url: string, opts: HttpDownloadFileOptions): Promise<HttpDownloadFileResponse>; sse(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; }, handlers: { onEvent?: (ev: { event: string; id: string; data: string; }) => void; onDone?: () => void; onError?: (err: { message: string; }) => void; }): Disposer; }"
+        },
+        {
+          "name": "on",
+          "optional": false,
+          "type": "<K extends keyof EventMap>(event: K, listener: EventMap[K], opts?: { prepend?: boolean; timeout?: number; }) => Disposer"
+        },
+        {
+          "name": "ui",
+          "optional": false,
+          "type": "{ slot(name: PageSlotName, def: PageSlotDef): Disposer; slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer; slot(name: 'settings.cloud.provider', def: CloudProviderSlotDef): Disposer; slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer; toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void; navigate(path: string, params?: Record<string, unknown>): void; openDrawer(id: string, props?: Record<string, unknown>): void; closeDrawer(): void; confirm(opts: ConfirmOptions): Promise<boolean>; select(opts: SelectOptions): Promise<string | null>; }"
+        },
+        {
+          "name": "html",
+          "optional": false,
+          "type": "{ parse(html: string): HTMLSelection; }"
+        },
+        {
+          "name": "shell",
+          "optional": false,
+          "type": "{ openURL(url: string): Promise<void>; openPath(path: string): Promise<void>; }"
+        },
+        {
+          "name": "audio",
+          "optional": false,
+          "type": "{ play(src: string, opts?: { volume?: number; } | number): void; stop(src?: string): void; }"
+        },
+        {
+          "name": "fs",
+          "optional": false,
+          "type": "{ readFile(path: string): Promise<string>; writeFile(path: string, content: string): Promise<void>; exists(path: string): Promise<boolean>; readDir(path: string): Promise<Array<{ name: string; is_dir: boolean; }>>; mkdir(path: string): Promise<void>; remove(path: string): Promise<void>; stat(path: string): Promise<FileStatResult>; hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>; }"
+        },
+        {
+          "name": "process",
+          "optional": false,
+          "type": "{ platform: string; exec(command: string, opts?: ProcessOptions): Promise<ExecResult>; exec(command: string, args: string[], opts?: ProcessOptions): Promise<ExecResult>; spawn(command: string, opts?: ProcessOptions): ProcessHandle; spawn(command: string, args: string[], opts?: ProcessOptions): ProcessHandle; }"
+        },
+        {
+          "name": "paths",
+          "optional": false,
+          "type": "{ plugin: string; data: string; }"
+        },
+        {
+          "name": "effect",
+          "optional": false,
+          "type": "(setup: () => void | Disposer) => Disposer"
+        }
+      ]
+    },
+    "ctx.logger.info": {
+      "category": "api",
+      "signatures": [
+        "ctx.logger.info(...args: unknown[]): void"
+      ]
+    },
+    "ctx.logger.warn": {
+      "category": "api",
+      "signatures": [
+        "ctx.logger.warn(...args: unknown[]): void"
+      ]
+    },
+    "ctx.logger.error": {
+      "category": "api",
+      "signatures": [
+        "ctx.logger.error(...args: unknown[]): void"
+      ]
+    },
+    "ctx.logger": {
+      "category": "api",
+      "members": [
+        "ctx.logger.info",
+        "ctx.logger.warn",
+        "ctx.logger.error"
+      ]
+    },
+    "ctx.i18n.language": {
+      "category": "api",
+      "signatures": [
+        "ctx.i18n.language: string"
+      ]
+    },
+    "ctx.i18n.getLanguage": {
+      "category": "api",
+      "signatures": [
+        "ctx.i18n.getLanguage(): string"
+      ]
+    },
+    "ctx.i18n.t": {
+      "category": "api",
+      "signatures": [
+        "ctx.i18n.t(key: string, args?: Record<string, unknown>): string"
+      ]
+    },
+    "ctx.i18n.onChange": {
+      "category": "api",
+      "signatures": [
+        "ctx.i18n.onChange(fn: (lang: string) => void): Disposer"
+      ]
+    },
+    "ctx.i18n": {
+      "category": "api",
+      "members": [
+        "ctx.i18n.language",
+        "ctx.i18n.getLanguage",
+        "ctx.i18n.t",
+        "ctx.i18n.onChange"
+      ]
+    },
+    "ctx.storage.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.storage.get<T = unknown>(key: string): T | undefined"
+      ]
+    },
+    "ctx.storage.set": {
+      "category": "api",
+      "signatures": [
+        "ctx.storage.set(key: string, value: unknown): void"
+      ],
+      "demos": [
+        "game-detail"
+      ]
+    },
+    "ctx.storage.delete": {
+      "category": "api",
+      "signatures": [
+        "ctx.storage.delete(key: string): void"
+      ]
+    },
+    "ctx.storage.keys": {
+      "category": "api",
+      "signatures": [
+        "ctx.storage.keys(): string[]"
+      ]
+    },
+    "ctx.storage": {
+      "category": "api",
+      "members": [
+        "ctx.storage.get",
+        "ctx.storage.set",
+        "ctx.storage.delete",
+        "ctx.storage.keys"
+      ],
+      "demos": [
+        "basic"
+      ]
+    },
+    "ctx.db.exec": {
+      "category": "api",
+      "signatures": [
+        "ctx.db.exec(sql: string, params?: unknown[]): Promise<{ rowsAffected: number; lastInsertId: number; }>"
+      ]
+    },
+    "ctx.db.query": {
+      "category": "api",
+      "signatures": [
+        "ctx.db.query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>"
+      ]
+    },
+    "ctx.db.queryOne": {
+      "category": "api",
+      "signatures": [
+        "ctx.db.queryOne<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | null>"
+      ]
+    },
+    "ctx.db.transaction": {
+      "category": "api",
+      "signatures": [
+        "ctx.db.transaction(statements: Array<{ sql: string; params?: unknown[]; }>): Promise<Array<{ rowsAffected: number; lastInsertId: number; }>>"
+      ]
+    },
+    "ctx.db": {
+      "category": "api",
+      "members": [
+        "ctx.db.exec",
+        "ctx.db.query",
+        "ctx.db.queryOne",
+        "ctx.db.transaction"
+      ]
+    },
+    "ctx.config.define": {
+      "category": "api",
+      "signatures": [
+        "ctx.config.define(schema: ConfigSchema | Record<string, Omit<ConfigFieldSchema, 'key'>>): Disposer"
+      ]
+    },
+    "ctx.config.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.config.get<T = Record<string, unknown>>(): T"
+      ]
+    },
+    "ctx.config.onChange": {
+      "category": "api",
+      "signatures": [
+        "ctx.config.onChange<T = Record<string, unknown>>(fn: (next: T) => void): Disposer"
+      ]
+    },
+    "ctx.config": {
+      "category": "api",
+      "members": [
+        "ctx.config.define",
+        "ctx.config.get",
+        "ctx.config.onChange"
+      ]
+    },
+    "ctx.games.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number; }>"
+      ],
+      "note": "Use query for a name search, limit and offset for pagination, and status or tags to filter results. The default limit is 100.",
+      "demos": [
+        "library"
+      ]
+    },
+    "ctx.games.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.get(id: string): Promise<Game>"
+      ]
+    },
+    "ctx.games.findBySource": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.findBySource(source: string, sourceId: string): Promise<Game | null>"
+      ]
+    },
+    "ctx.games.create": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.create(input: GameCreateInput): Promise<Game>"
+      ]
+    },
+    "ctx.games.update": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.update(id: string, patch: GamePatch): Promise<Game>"
+      ]
+    },
+    "ctx.games.batchUpdate": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.batchUpdate(patches: Array<{ id: string; patch: GamePatch; }>): Promise<{ updated: number; failed?: Array<{ id: string; error: string; }>; }>"
+      ]
+    },
+    "ctx.games.delete": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.delete(id: string): Promise<void>"
+      ]
+    },
+    "ctx.games.batchDelete": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.batchDelete(ids: string[]): Promise<{ deleted: number; }>"
+      ]
+    },
+    "ctx.games.setTags": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.setTags(id: string, tags: string[]): Promise<GameTag[]>"
+      ]
+    },
+    "ctx.games.refreshMetadata": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[]; }): Promise<Game>"
+      ]
+    },
+    "ctx.games.setCoverFromURL": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.setCoverFromURL(id: string, url: string): Promise<string>"
+      ]
+    },
+    "ctx.games.start": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.start(id: string, options?: LaunchOptions): Promise<boolean>"
+      ]
+    },
+    "ctx.games.onChanged": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.onChanged(fn: (payload: unknown) => void): Disposer"
+      ]
+    },
+    "ctx.games.tags.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.tags.list(gameId: string): Promise<GameTag[]>"
+      ]
+    },
+    "ctx.games.tags.add": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.tags.add(gameId: string, name: string): Promise<GameTag[]>"
+      ]
+    },
+    "ctx.games.tags.remove": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.tags.remove(tagId: string): Promise<void>"
+      ]
+    },
+    "ctx.games.tags.search": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.tags.search(query: string): Promise<string[]>"
+      ]
+    },
+    "ctx.games.tags.gameIds": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.tags.gameIds(tagName: string): Promise<string[]>"
+      ]
+    },
+    "ctx.games.tags": {
+      "category": "api",
+      "members": [
+        "ctx.games.tags.list",
+        "ctx.games.tags.add",
+        "ctx.games.tags.remove",
+        "ctx.games.tags.search",
+        "ctx.games.tags.gameIds"
+      ]
+    },
+    "ctx.games.sources.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sources.list(gameId: string): Promise<GameMetadataSource[]>"
+      ]
+    },
+    "ctx.games.sources.upsert": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sources.upsert(gameId: string, source: string, sourceId: string): Promise<GameMetadataSource[]>"
+      ]
+    },
+    "ctx.games.sources.setDefault": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sources.setDefault(gameId: string, source: string): Promise<void>"
+      ]
+    },
+    "ctx.games.sources.remove": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sources.remove(gameId: string, source: string): Promise<void>"
+      ]
+    },
+    "ctx.games.sources": {
+      "category": "api",
+      "members": [
+        "ctx.games.sources.list",
+        "ctx.games.sources.upsert",
+        "ctx.games.sources.setDefault",
+        "ctx.games.sources.remove"
+      ]
+    },
+    "ctx.games.sessions.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sessions.list(gameId: string): Promise<PlaySession[]>"
+      ]
+    },
+    "ctx.games.sessions.add": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sessions.add(gameId: string, input: { start_time: string; duration: number; }): Promise<PlaySession>"
+      ]
+    },
+    "ctx.games.sessions.update": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sessions.update(session: PlaySession): Promise<void>"
+      ]
+    },
+    "ctx.games.sessions.remove": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.sessions.remove(sessionId: string): Promise<void>"
+      ]
+    },
+    "ctx.games.sessions": {
+      "category": "api",
+      "members": [
+        "ctx.games.sessions.list",
+        "ctx.games.sessions.add",
+        "ctx.games.sessions.update",
+        "ctx.games.sessions.remove"
+      ]
+    },
+    "ctx.games.progress.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.progress.get(gameId: string): Promise<GameProgress | null>"
+      ]
+    },
+    "ctx.games.progress.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.progress.list(gameId: string): Promise<GameProgress[]>"
+      ]
+    },
+    "ctx.games.progress.save": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.progress.save(progress: GameProgress): Promise<GameProgress>"
+      ]
+    },
+    "ctx.games.progress.clear": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.progress.clear(gameId: string): Promise<void>"
+      ]
+    },
+    "ctx.games.progress": {
+      "category": "api",
+      "members": [
+        "ctx.games.progress.get",
+        "ctx.games.progress.list",
+        "ctx.games.progress.save",
+        "ctx.games.progress.clear"
+      ]
+    },
+    "ctx.games.review.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.review.get(gameId: string): Promise<GameReview | null>"
+      ]
+    },
+    "ctx.games.review.save": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.review.save(review: GameReview): Promise<GameReview>"
+      ]
+    },
+    "ctx.games.review": {
+      "category": "api",
+      "members": [
+        "ctx.games.review.get",
+        "ctx.games.review.save"
+      ]
+    },
+    "ctx.games": {
+      "category": "api",
+      "members": [
+        "ctx.games.list",
+        "ctx.games.get",
+        "ctx.games.findBySource",
+        "ctx.games.create",
+        "ctx.games.update",
+        "ctx.games.batchUpdate",
+        "ctx.games.delete",
+        "ctx.games.batchDelete",
+        "ctx.games.setTags",
+        "ctx.games.refreshMetadata",
+        "ctx.games.setCoverFromURL",
+        "ctx.games.start",
+        "ctx.games.onChanged",
+        "ctx.games.tags",
+        "ctx.games.sources",
+        "ctx.games.sessions",
+        "ctx.games.progress",
+        "ctx.games.review"
+      ],
+      "demos": [
+        "library"
+      ]
+    },
+    "ctx.launchers.register": {
+      "category": "api",
+      "signatures": [
+        "ctx.launchers.register(def: LaunchRunnerDefinition): Disposer"
+      ]
+    },
+    "ctx.launchers": {
+      "category": "api",
+      "members": [
+        "ctx.launchers.register"
+      ]
+    },
+    "ctx.cloud.registerProvider": {
+      "category": "api",
+      "signatures": [
+        "ctx.cloud.registerProvider(def: CloudProviderDef): Disposer"
+      ],
+      "demos": [
+        "cloud-provider"
+      ]
+    },
+    "ctx.cloud.setConfigured": {
+      "category": "api",
+      "signatures": [
+        "ctx.cloud.setConfigured(id: string, configured: boolean): void"
+      ]
+    },
+    "ctx.cloud": {
+      "category": "api",
+      "members": [
+        "ctx.cloud.registerProvider",
+        "ctx.cloud.setConfigured"
+      ]
+    },
+    "ctx.categories.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.list(): Promise<Category[]>"
+      ]
+    },
+    "ctx.categories.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.get(id: string): Promise<Category>"
+      ]
+    },
+    "ctx.categories.listByGame": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.listByGame(gameId: string): Promise<Category[]>"
+      ]
+    },
+    "ctx.categories.games": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.games(categoryId: string): Promise<Game[]>"
+      ]
+    },
+    "ctx.categories.create": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.create(input: { name: string; emoji?: string; }): Promise<Category | null>"
+      ]
+    },
+    "ctx.categories.update": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.update(id: string, patch: { name?: string; emoji?: string; }): Promise<void>"
+      ]
+    },
+    "ctx.categories.delete": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.delete(id: string): Promise<void>"
+      ]
+    },
+    "ctx.categories.addGames": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.addGames(categoryId: string, gameIds: string[]): Promise<void>"
+      ]
+    },
+    "ctx.categories.removeGames": {
+      "category": "api",
+      "signatures": [
+        "ctx.categories.removeGames(categoryId: string, gameIds: string[]): Promise<void>"
+      ]
+    },
+    "ctx.categories": {
+      "category": "api",
+      "members": [
+        "ctx.categories.list",
+        "ctx.categories.get",
+        "ctx.categories.listByGame",
+        "ctx.categories.games",
+        "ctx.categories.create",
+        "ctx.categories.update",
+        "ctx.categories.delete",
+        "ctx.categories.addGames",
+        "ctx.categories.removeGames"
+      ]
+    },
+    "ctx.metadata.registerSource": {
+      "category": "api",
+      "signatures": [
+        "ctx.metadata.registerSource(def: MetadataSourceDef): Disposer"
+      ],
+      "demos": [
+        "metadata-source"
+      ]
+    },
+    "ctx.metadata.search": {
+      "category": "api",
+      "signatures": [
+        "ctx.metadata.search(name: string, opts?: Record<string, unknown>): Promise<unknown[]>"
+      ]
+    },
+    "ctx.metadata.fetch": {
+      "category": "api",
+      "signatures": [
+        "ctx.metadata.fetch(source: string, sourceId: string, opts?: Record<string, unknown>): Promise<unknown>"
+      ]
+    },
+    "ctx.metadata.getAuthToken": {
+      "category": "api",
+      "signatures": [
+        "ctx.metadata.getAuthToken(source: string): Promise<string>"
+      ]
+    },
+    "ctx.metadata": {
+      "category": "api",
+      "members": [
+        "ctx.metadata.registerSource",
+        "ctx.metadata.search",
+        "ctx.metadata.fetch",
+        "ctx.metadata.getAuthToken"
+      ]
+    },
+    "ctx.downloads.requestInstall": {
+      "category": "api",
+      "signatures": [
+        "ctx.downloads.requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean; }>"
+      ]
+    },
+    "ctx.downloads.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.downloads.list(): Promise<unknown[]>"
+      ]
+    },
+    "ctx.downloads.getImportStates": {
+      "category": "api",
+      "signatures": [
+        "ctx.downloads.getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<unknown[]>"
+      ]
+    },
+    "ctx.downloads.onProgress": {
+      "category": "api",
+      "signatures": [
+        "ctx.downloads.onProgress(fn: (ev: unknown) => void): Disposer"
+      ]
+    },
+    "ctx.downloads.onImported": {
+      "category": "api",
+      "signatures": [
+        "ctx.downloads.onImported(fn: (taskId: string) => void): Disposer"
+      ]
+    },
+    "ctx.downloads": {
+      "category": "api",
+      "members": [
+        "ctx.downloads.requestInstall",
+        "ctx.downloads.list",
+        "ctx.downloads.getImportStates",
+        "ctx.downloads.onProgress",
+        "ctx.downloads.onImported"
+      ]
+    },
+    "ctx.import.openModal": {
+      "category": "api",
+      "signatures": [
+        "ctx.import.openModal(opts?: string | { path?: string; metadata?: MetadataResult; }): void"
+      ]
+    },
+    "ctx.import.fromPath": {
+      "category": "api",
+      "signatures": [
+        "ctx.import.fromPath(req: { path: string; exePath?: string; name?: string; source?: string; sourceId?: string; metadata?: MetadataResult; categoryIds?: string[]; }): Promise<unknown>"
+      ]
+    },
+    "ctx.import": {
+      "category": "api",
+      "members": [
+        "ctx.import.openModal",
+        "ctx.import.fromPath"
+      ]
+    },
+    "ctx.theme.extend": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.extend(tokens: ThemeTokens): Disposer"
+      ],
+      "demos": [
+        "theme"
+      ]
+    },
+    "ctx.theme.registerFont": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.registerFont(def: { family: string; file: string; target?: 'ui' | 'mono'; }): Disposer"
+      ]
+    },
+    "ctx.theme.registerDecoration": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.registerDecoration(def: DecorationOptions): Disposer"
+      ]
+    },
+    "ctx.theme": {
+      "category": "api",
+      "members": [
+        "ctx.theme.extend",
+        "ctx.theme.registerFont",
+        "ctx.theme.registerDecoration"
+      ]
+    },
+    "ctx.window.open": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.open(id: string, opts: WindowOpenOptions): PluginWindowHandle"
+      ],
+      "note": "Returns a window handle. Call handle.close() to close early. The host closes plugin windows on unload.",
+      "demos": [
+        "overlay"
+      ]
+    },
+    "ctx.window.main.show": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.main.show(): void"
+      ]
+    },
+    "ctx.window.main.focus": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.main.focus(): void"
+      ]
+    },
+    "ctx.window.main.minimize": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.main.minimize(): void"
+      ]
+    },
+    "ctx.window.main.isVisible": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.main.isVisible(): boolean"
+      ]
+    },
+    "ctx.window.main": {
+      "category": "api",
+      "members": [
+        "ctx.window.main.show",
+        "ctx.window.main.focus",
+        "ctx.window.main.minimize",
+        "ctx.window.main.isVisible"
+      ]
+    },
+    "ctx.window": {
+      "category": "api",
+      "members": [
+        "ctx.window.open",
+        "ctx.window.main"
+      ]
+    },
+    "ctx.ai.getConfig": {
+      "category": "api",
+      "signatures": [
+        "ctx.ai.getConfig(): { configured: boolean; provider: string; model: string; }"
+      ]
+    },
+    "ctx.ai.getCredentials": {
+      "category": "api",
+      "signatures": [
+        "ctx.ai.getCredentials(): { configured: boolean; provider: string; baseUrl: string; apiKey: string; model: string; }"
+      ],
+      "note": "Contains secrets. Keep credentials out of logs, UI and model prompts."
+    },
+    "ctx.ai.complete": {
+      "category": "api",
+      "signatures": [
+        "ctx.ai.complete(req: AIStreamRequest): Promise<{ content: string; toolCalls?: unknown[]; usage?: Record<string, unknown>; }>"
+      ]
+    },
+    "ctx.ai.stream": {
+      "category": "api",
+      "signatures": [
+        "ctx.ai.stream(req: AIStreamRequest, handlers: AIStreamHandlers): Disposer"
+      ]
+    },
+    "ctx.ai": {
+      "category": "api",
+      "members": [
+        "ctx.ai.getConfig",
+        "ctx.ai.getCredentials",
+        "ctx.ai.complete",
+        "ctx.ai.stream"
+      ]
+    },
+    "ctx.http.uploadFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.http.uploadFile(url: string, opts: HttpUploadFileOptions): Promise<HttpUploadFileResponse>"
+      ],
+      "demos": [
+        "cloud-provider"
+      ]
+    },
+    "ctx.http.downloadFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.http.downloadFile(url: string, opts: HttpDownloadFileOptions): Promise<HttpDownloadFileResponse>"
+      ],
+      "demos": [
+        "cloud-provider"
+      ]
+    },
+    "ctx.http.sse": {
+      "category": "api",
+      "signatures": [
+        "ctx.http.sse(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; }, handlers: { onEvent?: (ev: { event: string; id: string; data: string; }) => void; onDone?: () => void; onError?: (err: { message: string; }) => void; }): Disposer"
+      ]
+    },
+    "ctx.http": {
+      "category": "api",
+      "members": [
+        "ctx.http.uploadFile",
+        "ctx.http.downloadFile",
+        "ctx.http.sse"
+      ]
+    },
+    "ctx.on": {
+      "category": "api",
+      "signatures": [
+        "ctx.on<K extends keyof EventMap>(event: K, listener: EventMap[K], opts?: { prepend?: boolean; timeout?: number; }): Disposer"
+      ],
+      "note": "Use list events for listener signatures. Launch interceptors default to 3000 ms and allow up to 600000 ms."
+    },
+    "ctx.ui.slot": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.slot(name: PageSlotName, def: PageSlotDef): Disposer",
+        "ctx.ui.slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer",
+        "ctx.ui.slot(name: 'settings.cloud.provider', def: CloudProviderSlotDef): Disposer",
+        "ctx.ui.slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer"
+      ],
+      "note": "Use list slots and info <slot> for definitions, render arguments and manifest requirements."
+    },
+    "ctx.ui.toast": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void"
+      ]
+    },
+    "ctx.ui.navigate": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.navigate(path: string, params?: Record<string, unknown>): void"
+      ]
+    },
+    "ctx.ui.openDrawer": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.openDrawer(id: string, props?: Record<string, unknown>): void"
+      ]
+    },
+    "ctx.ui.closeDrawer": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.closeDrawer(): void"
+      ]
+    },
+    "ctx.ui.confirm": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.confirm(opts: ConfirmOptions): Promise<boolean>"
+      ]
+    },
+    "ctx.ui.select": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.select(opts: SelectOptions): Promise<string | null>"
+      ]
+    },
+    "ctx.ui": {
+      "category": "api",
+      "members": [
+        "ctx.ui.slot",
+        "ctx.ui.toast",
+        "ctx.ui.navigate",
+        "ctx.ui.openDrawer",
+        "ctx.ui.closeDrawer",
+        "ctx.ui.confirm",
+        "ctx.ui.select"
+      ]
+    },
+    "ctx.html.parse": {
+      "category": "api",
+      "signatures": [
+        "ctx.html.parse(html: string): HTMLSelection"
+      ]
+    },
+    "ctx.html": {
+      "category": "api",
+      "members": [
+        "ctx.html.parse"
+      ]
+    },
+    "ctx.shell.openURL": {
+      "category": "api",
+      "signatures": [
+        "ctx.shell.openURL(url: string): Promise<void>"
+      ]
+    },
+    "ctx.shell.openPath": {
+      "category": "api",
+      "signatures": [
+        "ctx.shell.openPath(path: string): Promise<void>"
+      ]
+    },
+    "ctx.shell": {
+      "category": "api",
+      "members": [
+        "ctx.shell.openURL",
+        "ctx.shell.openPath"
+      ]
+    },
+    "ctx.audio.play": {
+      "category": "api",
+      "signatures": [
+        "ctx.audio.play(src: string, opts?: { volume?: number; } | number): void"
+      ]
+    },
+    "ctx.audio.stop": {
+      "category": "api",
+      "signatures": [
+        "ctx.audio.stop(src?: string): void"
+      ]
+    },
+    "ctx.audio": {
+      "category": "api",
+      "members": [
+        "ctx.audio.play",
+        "ctx.audio.stop"
+      ]
+    },
+    "ctx.fs.readFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.readFile(path: string): Promise<string>"
+      ]
+    },
+    "ctx.fs.writeFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.writeFile(path: string, content: string): Promise<void>"
+      ]
+    },
+    "ctx.fs.exists": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.exists(path: string): Promise<boolean>"
+      ]
+    },
+    "ctx.fs.readDir": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.readDir(path: string): Promise<Array<{ name: string; is_dir: boolean; }>>"
+      ]
+    },
+    "ctx.fs.mkdir": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.mkdir(path: string): Promise<void>"
+      ]
+    },
+    "ctx.fs.remove": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.remove(path: string): Promise<void>"
+      ]
+    },
+    "ctx.fs.stat": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.stat(path: string): Promise<FileStatResult>"
+      ]
+    },
+    "ctx.fs.hashFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>"
+      ]
+    },
+    "ctx.fs": {
+      "category": "api",
+      "members": [
+        "ctx.fs.readFile",
+        "ctx.fs.writeFile",
+        "ctx.fs.exists",
+        "ctx.fs.readDir",
+        "ctx.fs.mkdir",
+        "ctx.fs.remove",
+        "ctx.fs.stat",
+        "ctx.fs.hashFile"
+      ]
+    },
+    "ctx.process.platform": {
+      "category": "api",
+      "signatures": [
+        "ctx.process.platform: string"
+      ]
+    },
+    "ctx.process.exec": {
+      "category": "api",
+      "signatures": [
+        "ctx.process.exec(command: string, opts?: ProcessOptions): Promise<ExecResult>",
+        "ctx.process.exec(command: string, args: string[], opts?: ProcessOptions): Promise<ExecResult>"
+      ]
+    },
+    "ctx.process.spawn": {
+      "category": "api",
+      "signatures": [
+        "ctx.process.spawn(command: string, opts?: ProcessOptions): ProcessHandle",
+        "ctx.process.spawn(command: string, args: string[], opts?: ProcessOptions): ProcessHandle"
+      ]
+    },
+    "ctx.process": {
+      "category": "api",
+      "members": [
+        "ctx.process.platform",
+        "ctx.process.exec",
+        "ctx.process.spawn"
+      ],
+      "note": "Commands run with the permissions of the desktop app. Show the full command and confirm before execution."
+    },
+    "ctx.paths.plugin": {
+      "category": "api",
+      "signatures": [
+        "ctx.paths.plugin: string"
+      ]
+    },
+    "ctx.paths.data": {
+      "category": "api",
+      "signatures": [
+        "ctx.paths.data: string"
+      ]
+    },
+    "ctx.paths": {
+      "category": "api",
+      "members": [
+        "ctx.paths.plugin",
+        "ctx.paths.data"
+      ]
+    },
+    "ctx.effect": {
+      "category": "api",
+      "signatures": [
+        "ctx.effect(setup: () => void | Disposer): Disposer"
+      ]
+    },
+    "ctx": {
+      "category": "api",
+      "members": [
+        "ctx.logger",
+        "ctx.i18n",
+        "ctx.storage",
+        "ctx.db",
+        "ctx.config",
+        "ctx.games",
+        "ctx.launchers",
+        "ctx.cloud",
+        "ctx.categories",
+        "ctx.metadata",
+        "ctx.downloads",
+        "ctx.import",
+        "ctx.theme",
+        "ctx.window",
+        "ctx.ai",
+        "ctx.http",
+        "ctx.on",
+        "ctx.ui",
+        "ctx.html",
+        "ctx.shell",
+        "ctx.audio",
+        "ctx.fs",
+        "ctx.process",
+        "ctx.paths",
+        "ctx.effect"
+      ]
+    }
+  },
+  "demos": {
+    "DropdownMenu": "import { DropdownMenu, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('topbar.item', {\n    id: 'quick-actions',\n    title: 'Quick actions',\n    render: () => (\n      <DropdownMenu\n        icon=\"dots-horizontal\"\n        items={[{ key: 'library', label: 'Library' }, { key: 'stats', label: 'Statistics' }]}\n        onSelect={key => ctx.ui.navigate('/' + key)}\n      />\n    ),\n  })\n}",
+    "ai-chat": "import { Column, Input, Markdown, Text, createAIChatStore, useEffect, useState, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  const chat = createAIChatStore(ctx, {\n    tools: [{\n      type: 'function',\n      function: {\n        name: 'search_games', description: 'Find games by title',\n        parameters: { type: 'object', properties: { query: { type: 'string' } } },\n      },\n    }],\n    async onToolCall({ name, arguments: args }) {\n      if (name !== 'search_games') throw new Error('Unknown tool')\n      const { games } = await ctx.games.list({ query: String(args.query ?? ''), limit: 10 })\n      return games.map(game => game.name)\n    },\n    onError: err => ctx.ui.toast(err.message, 'error'),\n  })\n  function Chat() {\n    const [state, setState] = useState(() => chat.getState())\n    useEffect(() => chat.subscribe(() => setState(chat.getState())), [])\n    if (!ctx.ai.getConfig().configured) return <Text text=\"Configure AI in Settings first.\" />\n    const last = state.messages.at(-1)\n    return (\n      <Column gap=\"md\">\n        <Markdown content={last?.content ?? ''} streaming={state.streaming} />\n        <Input placeholder=\"Ask about a game\" disabled={state.streaming} onSubmit={text => chat.send(text)} />\n      </Column>\n    )\n  }\n  ctx.ui.slot('workspace.drawer', { id: 'chat', title: 'Library chat', render: Chat })\n  ctx.ui.slot('topbar.item', { id: 'ask', title: 'Ask', icon: 'robot-happy', onPress: () => ctx.ui.openDrawer('chat') })\n}",
+    "basic": "import { Button, Column, Row, Text, useState, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  function Counter() {\n    const [count, setCount] = useState(() => ctx.storage.get<number>('count') ?? 0)\n    function update(next: number) {\n      ctx.storage.set('count', next)\n      setCount(next)\n    }\n    return (\n      <Column gap=\"md\" padding=\"lg\">\n        <Row gap=\"sm\" align=\"center\">\n          <Button label=\"−\" onPress={() => update(count - 1)} />\n          <Text text={String(count)} weight=\"bold\" />\n          <Button label=\"+\" variant=\"primary\" onPress={() => update(count + 1)} />\n        </Row>\n      </Column>\n    )\n  }\n  ctx.ui.slot('sidebar.page', { id: 'counter', title: 'Counter', render: Counter })\n}",
+    "cloud-provider": "import type { Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Adapt the endpoint, authentication and JSON response to your storage service.\n  const base = 'https://storage.example.invalid'\n  const url = (key: string) => base + '/objects/' + key.split('/').map(encodeURIComponent).join('/')\n  function check(res: { ok: boolean; status: number }) {\n    if (!res.ok) throw new Error('Storage request failed with HTTP ' + res.status)\n  }\n  ctx.cloud.registerProvider({\n    id: 'storage',\n    name: 'Custom storage',\n    async testConnection() { check(await fetch(base + '/health')) },\n    async uploadFile(key, filePath) { check(await ctx.http.uploadFile(url(key), { filePath })) },\n    async downloadFile(key, filePath) { check(await ctx.http.downloadFile(url(key), { filePath })) },\n    async listObjects(prefix) {\n      const res = await fetch(base + '/objects?prefix=' + encodeURIComponent(prefix))\n      check(res)\n      return await res.json() as string[]\n    },\n    async deleteObject(key) {\n      const res = await fetch(url(key), { method: 'DELETE' })\n      if (res.status !== 404) check(res)\n    },\n  })\n}",
+    "game-detail": "import { Button, Column, Textarea, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.tab', {\n    id: 'notes',\n    title: 'Notes',\n    render({ gameId }: { gameId: string }) {\n      const key = 'note-' + gameId\n      return (\n        <Column gap=\"md\">\n          <Textarea key=\"draft\" value={ctx.storage.get<string>(key) ?? ''} rows={6} />\n          <Button label=\"Save\" icon=\"content-save-outline\" inputKeys={['draft']}\n            onPress={values => {\n              if (values?.draft !== undefined) ctx.storage.set(key, values.draft)\n            }} />\n        </Column>\n      )\n    },\n  })\n}",
+    "game.detail.hero": "// Include \"exclusive\": [\"game\"] in plugin.json.\nimport { HeroBanner, type Context, type Game } from 'lunabox'\n\ninterface HeroProps {\n  game: Game\n  safeTop: number\n  blurNsfw: boolean\n  contentMaxWidth: number\n}\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.hero', {\n    id: 'hero',\n    render({ game, safeTop, blurNsfw, contentMaxWidth }: HeroProps) {\n      return (\n        <HeroBanner\n          title={game.name}\n          subtitle={game.company}\n          banner={game.cover_url}\n          blur={blurNsfw}\n          safeTop={safeTop}\n          contentMaxWidth={contentMaxWidth}\n        />\n      )\n    },\n  })\n}",
+    "library": "import { Column, ScrollArea, Text, createPagination, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  const useGames = createPagination(async ({ page, pageSize, query }) => {\n    const offset = (page - 1) * pageSize\n    const { games, total } = await ctx.games.list({ query, limit: pageSize, offset })\n    return { items: games, hasMore: offset + games.length < total }\n  })\n  function Library() {\n    const { items, error, hasMore, loading, loadMore } = useGames('')\n    return (\n      <Column height=\"full\" padding=\"lg\">\n        <ScrollArea grow={1} gap=\"sm\" onReachBottom={() => {\n          if (hasMore && !loading && !error) loadMore()\n        }}>\n          {items.map(game => <Text key={game.id} text={game.name} />)}\n          {loading && <Text text=\"Loading…\" tone=\"muted\" />}\n          {error && <Text text={error} tone=\"danger\" />}\n        </ScrollArea>\n      </Column>\n    )\n  }\n  ctx.ui.slot('sidebar.page', { id: 'games', title: 'Games', render: Library })\n}",
+    "metadata-source": "import type { Context, MetadataResult } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Replace this local catalog with a provider API.\n  const catalog = new Map<string, MetadataResult>([['demo', { game: { name: 'Demo Game', source_id: 'demo' } }]])\n  ctx.metadata.registerSource({\n    id: 'catalog',\n    name: 'Local catalog',\n    normalizeId: id => id.trim().toLowerCase(),\n    async fetch(id) {\n      const result = catalog.get(id)\n      if (!result) throw new Error('Unknown game')\n      return result\n    },\n    async search(query, { limit }) {\n      return [...catalog.values()].filter(item =>\n        item.game.name?.toLowerCase().includes(query.toLowerCase())\n      ).slice(0, limit)\n    },\n  })\n}",
+    "overlay": "import { Row, Text, Icon, type Context, type PluginWindowHandle } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  let win: PluginWindowHandle | undefined\n  ctx.on('game/launched', ({ game }) => {\n    win?.close()\n    const next = ctx.window.open('playing', {\n      width: 260, height: 60, frameless: true, alwaysOnTop: true,\n      render: () => (\n        <Row dragWindow gap=\"sm\" align=\"center\" padding=\"md\">\n          <Icon name=\"gamepad-variant\" />\n          <Text text={game.name} maxLines={1} />\n        </Row>\n      ),\n    })\n    win = next\n    next.onClose(() => { if (win === next) win = undefined })\n  })\n  ctx.on('session/ended', () => win?.close())\n}",
+    "page.game": "// Include \"exclusive\": [\"game\"] in plugin.json.\nimport { Column, Text, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('page.game', {\n    id: 'detail',\n    hideTopBar: true,\n    render({ params, safeTop }) {\n      if (!params.id) return null\n      return (\n        <Column paddingTop={safeTop}>\n          <Text text={'Game ID ' + params.id} />\n        </Column>\n      )\n    },\n  })\n}",
+    "theme": "import { defineThemePreset, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.theme.extend(defineThemePreset({\n    id: 'teal',\n    light: { accent: '#087E75', accentText: '#FFFFFF' },\n    dark: { accent: '#5EEAD4', accentText: '#102E2B' },\n    shape: { control: 8, panel: 12 },\n  }))\n}"
+  }
+}

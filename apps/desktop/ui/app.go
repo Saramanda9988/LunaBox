@@ -287,6 +287,7 @@ func (a *App) View(c *ui.Context) {
 	start := time.Now()
 	// 缩放后一个 DIP 占 a.scale × zoom 个物理像素：发丝线、吸附到设备像素的尺寸与背景图都按它计算。
 	scale := a.scale * a.zoom(c)
+	a.plugins.BeginDevelopmentFrame(a.env.Win, c.Zoom())
 	t := theme.New(c.Theme().Dark, scale)
 	var pluginGlassBg string
 	var pluginGlassBlur int
@@ -588,9 +589,9 @@ func (a *App) topbarPluginItems(c *ui.Context, t *theme.Theme) {
 		if btn.Hovered() {
 			btn.Background(t.ControlHover)
 		}
-		btn.OnClick(func() {
-			svc.InvokeAction(s.PluginID, plugin.SlotTopbarItem, s.ID, nil)
-		}).Children(func() {
+		press := func() { svc.InvokeAction(s.PluginID, plugin.SlotTopbarItem, s.ID, nil) }
+		a.plugins.DevelopmentButton(s.PluginID, "tb-plugin-"+s.PluginID+"-"+s.ID, s.Title, btn.Bounds(), press)
+		btn.OnClick(press).Children(func() {
 			components.Icon(c, icon, 15, col)
 		})
 		if s.Title != "" {

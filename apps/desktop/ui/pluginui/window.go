@@ -105,6 +105,7 @@ func (m *Manager) openPluginWindow(key string, spec plugin.PluginWindowSpec) {
 		DisableShadow: spec.Transparent,
 		DisableResize: !spec.Resizable,
 		Content: ui.View(func(c *ui.Context) {
+			m.BeginDevelopmentFrame(win, c.Zoom())
 			scale := 1.0
 			if win != nil {
 				if d := mygo.Screen.DisplayMatching(win.Bounds()); d.ScaleFactor > 0 {
@@ -151,6 +152,7 @@ func (m *Manager) openPluginWindow(key string, spec plugin.PluginWindowSpec) {
 		}
 	})
 	win.OnClose(func(_ *mygo.CloseEvent) {
+		delete(m.frames, win.ID())
 		delete(m.windows, key)
 		delete(m.instances, spec.InstanceID)
 		if svc != nil {

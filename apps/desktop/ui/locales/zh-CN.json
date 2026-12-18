@@ -3434,6 +3434,8 @@
   "@native_plugins_emptyHint": {"description": "extra:native.plugins.emptyHint"},
   "native_plugins_installZip": "安装插件 (.zip)",
   "@native_plugins_installZip": {"description": "extra:native.plugins.installZip"},
+  "native_plugins_developerMode": "开发者模式",
+  "native_plugins_developerModeHint": "允许本机插件 CLI 加载代码、操作插件控件并截取当前窗口。关闭此开关或退出应用后授权失效。",
   "native_plugins_addDevDir": "添加开发目录",
   "@native_plugins_addDevDir": {"description": "extra:native.plugins.addDevDir"},
   "native_plugins_openDir": "打开插件目录",

@@ -79,6 +79,14 @@ test('validateManifest accepts valid manifests and normalizes defaults', () => {
   assert.equal(m.icon, '');
 });
 
+test('validateManifest checks platform declarations independently of the build machine', () => {
+  const targets = ['darwin-arm64', 'windows-amd64'];
+  assert.deepEqual(validateManifest({ ...VALID_MANIFEST, platforms: targets }).platforms, targets);
+  for (const platforms of [null, [], 'darwin', ['linux-x64'], ['darwin-arm64', 'darwin-arm64']]) {
+    assert.throws(() => validateManifest({ ...VALID_MANIFEST, platforms }), /platforms/);
+  }
+});
+
 test('validateManifest rejects invalid fields', () => {
   assert.throws(() => validateManifest({ ...VALID_MANIFEST, id: 'Bad_ID' }), /Invalid plugin id/);
   assert.throws(() => validateManifest({ ...VALID_MANIFEST, version: '1.2' }), /Invalid plugin version/);

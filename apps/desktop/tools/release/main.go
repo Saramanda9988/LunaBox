@@ -24,7 +24,7 @@
 //
 // 在 apps/desktop 下运行，目标系统是当前系统（Windows、Linux 或 macOS）：DuckDB 需要 cgo，不能交叉编译。
 // 凭据是环境变量 LUNABOX_*，没有设置的从 .env.build、.env 读取（格式见 .env.build.example）。
-// Windows arm64 动态链接 lib/winarm64 的 DuckDB。
+// Windows arm64 构建时下载并校验 DuckDB 动态库。
 //
 // mygo build 的 -ldflags 是固定的（GOFLAGS 里的 -ldflags 会被它覆盖），所以版本号与凭据不用 -X 注入，
 // 而是构建期间在 main 包里写一个 release_gen.go，在 init 里给 lunabox/backend/version 的变量赋值，构建完删除。
@@ -33,6 +33,8 @@ package main
 
 import (
 	"archive/zip"
+	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -51,12 +53,13 @@ import (
 	"time"
 
 	"lunabox/backend/utils"
+	"lunabox/backend/utils/downloadutils"
 )
 
 // genFile 是构建期间写进 main 包的文件（.gitignore 忽略）。
 const genFile = "release_gen.go"
 
-// libDir 是随包的 7z 与 Windows arm64 的 DuckDB，packagingDir 是安装包脚本（NSIS 与 deb、rpm 的安装脚本）。
+// libDir 是随包的 7z，packagingDir 是安装包脚本（NSIS 与 deb、rpm 的安装脚本）。
 var (
 	libDir       = "lib"
 	packagingDir = "packaging"
@@ -266,9 +269,12 @@ func run(arch, ver, mode string) error {
 	if err != nil {
 		return err
 	}
-	tc, err := configureToolchain(t.goos, arch)
-	if err != nil {
-		return err
+	var tc toolchain
+	if mode != "installer-package" {
+		tc, err = configureToolchain(t.goos, arch)
+		if err != nil {
+			return err
+		}
 	}
 	for _, p := range t.sevenZipFiles() {
 		if !fileExists(p) {
@@ -289,7 +295,9 @@ func run(arch, ver, mode string) error {
 	fmt.Println("Target: " + t.goos + "/" + arch)
 	fmt.Println("Version: " + ver)
 	fmt.Println("Commit: " + commit)
-	fmt.Printf("CGO Compiler: %s (%s)\n", tc.cc, tc.ccTarget)
+	if tc.cc != "" {
+		fmt.Printf("CGO Compiler: %s (%s)\n", tc.cc, tc.ccTarget)
+	}
 	if len(envFiles) > 0 {
 		fmt.Println("Build Env File: " + strings.Join(envFiles, ", "))
 	}
@@ -370,7 +378,11 @@ func buildPackage(cfg config, t target, tc toolchain, kind, tool, ver string, va
 	installerPkg, installerDir := filepath.Join(release, installerName+"-setup.exe"), filepath.Join(release, installerName+"-installer")
 	if kind == "installer-package" {
 		fmt.Printf("[%s] Creating NSIS installer...\n", label)
-		for _, name := range []string{"LunaBox.exe", "lunacli.exe", "LunaBoxUpdater.exe"} {
+		files := []string{"LunaBox.exe", "lunacli.exe", "LunaBoxUpdater.exe"}
+		if t.arch == "arm64" {
+			files = append(files, "duckdb.dll")
+		}
+		for _, name := range files {
 			if !fileExists(filepath.Join(installerDir, name)) {
 				return nil, "", fmt.Errorf("缺少 %s（先运行 -mode installer-payload）", filepath.Join(installerDir, name))
 			}
@@ -819,7 +831,7 @@ func writeDMG(cfg config, t target, cli, updater, dir, pkg string) error {
 	// 同 build.sh：映像的容量是内容的两倍再加 64 MiB。
 	size := fmt.Sprintf("%dm", (kb+1023)/1024*2+64)
 	return runTool("hdiutil", "create", "-volname", "LunaBox", "-srcfolder", dir, "-size", size,
-		"-fs", "HFS+", "-ov", "-format", "UDZO", pkg)
+		"-fs", "HFS+", "-ov", "-format", "ULMO", pkg)
 }
 
 // runTool 运行打包用的外部工具，输出直接打印。
@@ -922,27 +934,54 @@ func credentials() ([]assignment, map[string]string, error) {
 	return vars, status, nil
 }
 
+// prepareDuckDBARM64 缓存官方压缩包，每次校验后重新提取导入库与运行库。
+// 升级 duckdb-go 时同步更新 DuckDB 版本和 GitHub Release 公布的 SHA-256。
+func prepareDuckDBARM64() (string, error) {
+	const (
+		version = "v2.0.1"
+		name    = "duckdb-shared-libs-windows-arm64.tar.gz"
+		digest  = "8b5a2b23f78f96bcf8b22204629f02f6b49e08383717338c6b5f951874d1f09e"
+	)
+	dir, err := filepath.Abs(filepath.Join("build", "duckdb", "windows-arm64"))
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	archive := filepath.Join(dir, name)
+	if data, err := os.ReadFile(archive); err != nil || fmt.Sprintf("%x", sha256.Sum256(data)) != digest {
+		fmt.Println("Downloading DuckDB " + version + " for Windows ARM64...")
+		downloader, _, err := downloadutils.NewDownloader(downloadutils.TransferConfig{})
+		if err != nil {
+			return "", err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if err := downloader.Download(ctx, downloadutils.TransferRequest{
+			URL:             "https://github.com/duckdb/duckdb/releases/download/" + version + "/" + name,
+			DestinationPath: archive,
+			ChecksumAlgo:    "sha256",
+			Checksum:        digest,
+		}); err != nil {
+			return "", fmt.Errorf("下载或校验 DuckDB %s 失败: %w", version, err)
+		}
+	}
+	if err := runTool("tar", "-xzf", archive, "-C", dir, "duckdb.dll", "duckdb.lib"); err != nil {
+		return "", fmt.Errorf("解压 DuckDB %s 失败: %w", version, err)
+	}
+	return dir, nil
+}
+
 // configureToolchain 设置 cgo 的环境变量（mygo build 与 go build 继承）：
-// Windows arm64 用 MSYS2 的 clang 并动态链接 lib/winarm64 的 DuckDB（duckdb_use_lib）；
+// Windows arm64 用 llvm-mingw 动态链接 DuckDB（duckdb_use_lib）；
 // Linux 用系统的 gcc 静态链接 DuckDB；macOS 用 Xcode 的 clang，最低 macOS 12.0。
 func configureToolchain(goos, arch string) (toolchain, error) {
 	var tc toolchain
 	os.Setenv("CGO_ENABLED", "1")
 	if goos == "windows" && arch == "arm64" {
-		src := filepath.Join(libDir, "winarm64")
-		dst, err := filepath.Abs(filepath.Join("build", "duckdb", "winarm64"))
+		dir, err := prepareDuckDBARM64()
 		if err != nil {
-			return tc, err
-		}
-		for _, name := range []string{"duckdb.dll", "duckdb.lib"} {
-			if !fileExists(filepath.Join(src, name)) {
-				return tc, fmt.Errorf("缺少 %s", filepath.Join(src, name))
-			}
-		}
-		if err := copyPath(filepath.Join(src, "duckdb.dll"), filepath.Join(dst, "duckdb.dll")); err != nil {
-			return tc, err
-		}
-		if err := copyPath(filepath.Join(src, "duckdb.lib"), filepath.Join(dst, "libduckdb.dll.a")); err != nil {
 			return tc, err
 		}
 		const triple = "aarch64-w64-windows-gnu"
@@ -964,11 +1003,12 @@ func configureToolchain(goos, arch string) (toolchain, error) {
 				os.Setenv("CC", "aarch64-w64-mingw32-gcc")
 			}
 		}
-		os.Setenv("CGO_LDFLAGS", "-L"+dst+" -lduckdb")
+		// duckdb-go-bindings 提供 -lduckdb，llvm-mingw 能识别原名 duckdb.lib。
+		os.Setenv("CGO_LDFLAGS", `"-L`+filepath.ToSlash(dir)+`"`)
 		// mygo build 把 GOFLAGS 里的 -tags 和它自己的合在一起。
 		os.Setenv("GOFLAGS", strings.TrimSpace(os.Getenv("GOFLAGS")+" -tags=duckdb_use_lib"))
-		prependPath(dst)
-		tc.duckdbDLL = filepath.Join(dst, "duckdb.dll")
+		prependPath(dir)
+		tc.duckdbDLL = filepath.Join(dir, "duckdb.dll")
 	}
 	if goos == "darwin" {
 		// mygo build 写进 Info.plist 的 LSMinimumSystemVersion 也是 12.0。

@@ -15,9 +15,15 @@ type Logger interface {
 	Error(message string)
 }
 
+// OpenDuckDBFile 让新建的主库和备份恢复库沿用 DuckDB 1.4 可读的文件格式。
+// DuckDB 2 默认使用最新格式，须在首次打开数据库时指定兼容版本。
+func OpenDuckDBFile(dbPath string) (*sql.DB, error) {
+	return sql.Open("duckdb", dbPath+"?storage_compatibility_version=v1.4.0")
+}
+
 var (
 	openDuckDB = func(ctx context.Context, dbPath string) (*sql.DB, error) {
-		db, err := sql.Open("duckdb", dbPath)
+		db, err := OpenDuckDBFile(dbPath)
 		if err != nil {
 			return nil, err
 		}

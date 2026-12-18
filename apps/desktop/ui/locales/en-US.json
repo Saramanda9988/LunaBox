@@ -1717,6 +1717,8 @@
   "native_plugins_empty": "No plugins installed",
   "native_plugins_emptyHint": "Install a .zip plugin package or add a local development directory.",
   "native_plugins_installZip": "Install Plugin (.zip)",
+  "native_plugins_developerMode": "Developer mode",
+  "native_plugins_developerModeHint": "Allow the local plugin CLI to load code, operate plugin controls and capture the current window until you turn this off or quit.",
   "native_plugins_addDevDir": "Add Dev Directory",
   "native_plugins_openDir": "Open Plugins Folder",
   "native_plugins_statusActive": "Active",
