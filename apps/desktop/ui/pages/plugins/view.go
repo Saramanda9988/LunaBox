@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -131,7 +132,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme) {
 							p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(perr.Error())))
 							return
 						}
-						p.installPreview = &preview
+						p.installPreview = []plugin.ZipInstallPreview{preview}
 					}
 				})
 			},
@@ -381,12 +382,23 @@ func localBadge(c *ui.Context, t *theme.Theme) {
 }
 
 func (p *Page) installConfirmModal(c *ui.Context, t *theme.Theme) {
-	if p.installPreview == nil {
+	previews := p.installPreview
+	if len(previews) == 0 {
 		return
 	}
-	prev := p.installPreview
+	prev := &previews[0]
+	collection := p.marketDetail != nil && p.marketDetail.pack != nil
+	canInstall := !collection
 	title := locales.NativePluginsInstallTitle()
-	if prev.IsUpgrade {
+	if collection {
+		title = p.marketDetail.pack.Name
+		for _, member := range previews {
+			if member.Market != nil {
+				canInstall = true
+				break
+			}
+		}
+	} else if prev.IsUpgrade {
 		title = locales.NativePluginsUpgradeTitle()
 	}
 	components.Modal(c, t, "plugin-install-confirm", components.ModalProps{
@@ -405,6 +417,10 @@ func (p *Page) installConfirmModal(c *ui.Context, t *theme.Theme) {
 				_, height := c.Size()
 				ui.Scroll(c.Key("package-info")).FillWidth().MaxHeight(max(100, height-360)).Children(func() {
 					ui.Column(c).FillWidth().Gap(4).Children(func() {
+						if collection {
+							collectionInstallList(c, t, previews)
+							return
+						}
 						components.Text(c, prev.DisplayName+" (v"+prev.Manifest.Version+")", theme.TextBase, theme.WeightSemibold, t.TextStrong)
 						if release := prev.Market; release != nil {
 							fields := []string{prev.Manifest.ID}
@@ -450,37 +466,93 @@ func (p *Page) installConfirmModal(c *ui.Context, t *theme.Theme) {
 						OnClick:  func() { p.installPreview = nil },
 					})
 					better.Button(c, t, "confirm-install", better.ButtonProps{
-						Label:   locales.NativePluginsConfirmInstall(),
-						Variant: better.ButtonPrimary,
-						Loading: p.installing,
-						OnClick: func() {
-							svc := p.env.Svc.Plugin
-							zipPath := prev.ZipPath
-							name := prev.DisplayName
-							p.installing = true
-							p.env.Async(func() func() {
-								var err error
-								if prev.Market != nil {
-									_, err = svc.InstallMarket(*prev.Market)
-								} else {
-									_, err = svc.InstallFromZip(zipPath)
-								}
-								return func() {
-									p.installing = false
-									p.installPreview = nil
-									p.Refresh()
-									if err != nil {
-										p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
-									} else {
-										p.env.Toast(c, env.Success(locales.NativePluginsInstallSuccess(name)))
-									}
-								}
-							})
-						},
+						Label:    locales.NativePluginsConfirmInstall(),
+						Variant:  better.ButtonPrimary,
+						Disabled: !canInstall,
+						Loading:  p.installing,
+						OnClick:  func() { p.confirmInstall(c, previews, collection) },
 					})
 				})
 			})
 		})
+	})
+}
+
+func collectionInstallList(c *ui.Context, t *theme.Theme, members []plugin.ZipInstallPreview) {
+	for _, member := range members {
+		ui.Column(c.Key("member-"+member.Manifest.ID)).FillWidth().Gap(4).Padding(8, 0).
+			BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
+			name := member.DisplayName
+			if member.Manifest.Version != "" {
+				name += "  v" + member.Manifest.Version
+			}
+			components.Text(c, name, theme.TextBase, theme.WeightSemibold, t.TextStrong)
+			identity := member.Manifest.ID
+			if member.Manifest.Author != "" {
+				identity += " · " + member.Manifest.Author
+			}
+			components.Text(c, identity, theme.TextXS, theme.WeightNormal, t.TextMuted)
+			status, color := locales.NativePluginsCollectionInstall(), t.AccentText
+			switch {
+			case member.IsUpgrade:
+				status = locales.NativePluginsUpgradeFrom(member.ExistingVersion, member.Manifest.Version)
+			case member.Market == nil && member.ExistingVersion != "":
+				status, color = locales.NativePluginsCollectionKeep()+" v"+member.ExistingVersion, t.TextMuted
+			case member.Market == nil:
+				status, color = locales.NativePluginsCollectionSkip(), t.TextMuted
+			}
+			components.Text(c, status, theme.TextSM, theme.WeightMedium, color)
+			if release := member.Market; release != nil && release.Warning != "" {
+				components.Text(c, locales.NativePluginsMarketWarning()+" · "+release.Warning, theme.TextSM, theme.WeightSemibold, t.Pick(theme.Warning800, theme.Warning300))
+			}
+		})
+	}
+	components.Text(c, locales.NativePluginsMarketPrivacy(), theme.TextXS, theme.WeightNormal, t.TextMuted)
+}
+
+func (p *Page) confirmInstall(c *ui.Context, previews []plugin.ZipInstallPreview, collection bool) {
+	if p.installing {
+		return
+	}
+	svc, ctx := p.env.Svc.Plugin, p.ctx
+	p.installing = true
+	p.env.Async(func() func() {
+		var failed []string
+		installed := 0
+		for _, prev := range previews {
+			var err error
+			switch {
+			case prev.Market != nil:
+				_, err = svc.InstallMarket(*prev.Market)
+			case collection:
+				continue
+			default:
+				_, err = svc.InstallFromZip(prev.ZipPath)
+			}
+			if err != nil {
+				failed = append(failed, prev.DisplayName+" · "+err.Error())
+			} else {
+				installed++
+			}
+		}
+		return func() {
+			p.installing = false
+			p.Refresh()
+			if ctx != p.ctx {
+				return
+			}
+			p.installPreview = nil
+			if installed > 0 {
+				msg := locales.NativePluginsInstallSuccess(previews[0].DisplayName)
+				if collection {
+					msg = locales.NativePluginsCollectionDone(strconv.Itoa(installed))
+				}
+				p.env.Toast(c, env.Success(msg))
+			}
+			if len(failed) > 0 {
+				p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(strings.Join(failed, "\n"))))
+			}
+		}
 	})
 }
 

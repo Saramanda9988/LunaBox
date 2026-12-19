@@ -52,6 +52,7 @@ var ErrMarketCurrent = errors.New("no newer market release")
 // MarketRelease 保留用户确认的版本和摘要，下载时继续使用同一份记录。
 type MarketRelease struct {
 	selected  umbra.ResolvedVersion
+	archive   []byte // 合集内经市场发布记录校验的成员 ZIP，仅由后端持有。
 	Warning   string
 	Changelog string
 }
@@ -221,14 +222,19 @@ func (m *Manager) GetMarketPlugin(ctx context.Context, id string) (*MarketDetail
 	out.selected = rev.SelectVersion(id, detail.Versions, m.marketHost())
 	if selected := out.selected; selected != nil {
 		out.Compatible = selected.Version.Version
-		if selected.Warning != nil {
-			out.Warning = selected.Warning.Reason
-			if out.Warning == "" {
-				out.Warning = selected.Warning.Action
-			}
-		}
+		out.Warning = marketWarningText(selected)
 	}
 	return out, nil
+}
+
+func marketWarningText(selected *umbra.ResolvedVersion) string {
+	if selected.Warning == nil {
+		return ""
+	}
+	if selected.Warning.Reason == "" {
+		return selected.Warning.Action
+	}
+	return selected.Warning.Reason
 }
 
 func (m *Manager) PreviewMarket(ctx context.Context, id string) (ZipInstallPreview, error) {
@@ -242,8 +248,16 @@ func (m *Manager) PreviewMarket(ctx context.Context, id string) (ZipInstallPrevi
 	if detail.selected == nil {
 		return ZipInstallPreview{}, ErrNoMarketVersion
 	}
-	v := detail.selected.Version
-	release := &MarketRelease{selected: *detail.selected, Changelog: v.Changelog, Warning: detail.Warning}
+	preview := m.previewMarketRelease(&detail.PublicPluginDetail, detail.selected)
+	if preview.Market == nil {
+		return ZipInstallPreview{}, ErrMarketCurrent
+	}
+	return preview, nil
+}
+
+func (m *Manager) previewMarketRelease(detail *umbra.PublicPluginDetail, selected *umbra.ResolvedVersion) ZipInstallPreview {
+	id, v := selected.ID, selected.Version
+	release := &MarketRelease{selected: *selected, Changelog: v.Changelog, Warning: marketWarningText(selected)}
 	manifest := Manifest{ID: id, Version: v.Version, Name: detail.Name, Description: detail.Description,
 		Author: detail.Author, License: detail.License, APIVersion: v.APIVersion}
 	lang := m.currentLanguage()
@@ -253,11 +267,13 @@ func (m *Manager) PreviewMarket(ctx context.Context, id string) (ZipInstallPrevi
 	defer m.mu.RUnlock()
 	if mp := m.plugins[id]; mp != nil {
 		if !mp.fromMarket || mp.isDev || semver.Compare(ensureV(v.Version), ensureV(mp.manifest.Version)) <= 0 {
-			return ZipInstallPreview{}, ErrMarketCurrent
+			preview.Market = nil
+		} else {
+			preview.IsUpgrade = true
 		}
-		preview.IsUpgrade, preview.ExistingVersion = true, mp.manifest.Version
+		preview.ExistingVersion = mp.manifest.Version
 	}
-	return preview, nil
+	return preview
 }
 
 func (m *Manager) InstallMarket(release MarketRelease) (PluginInfo, error) {
@@ -265,9 +281,22 @@ func (m *Manager) InstallMarket(release MarketRelease) (PluginInfo, error) {
 	if err != nil {
 		return PluginInfo{}, err
 	}
-	data, err := client.DownloadVerified(m.ctx, release.selected)
-	if err != nil {
-		return PluginInfo{}, err
+	data := release.archive
+	if data == nil {
+		data, err = client.DownloadVerified(m.ctx, release.selected)
+		if err != nil {
+			return PluginInfo{}, err
+		}
+	} else {
+		// 合集下载发生在确认前，安装时与 SDK 的单插件下载一样重新核对吊销记录。
+		rev, err := client.FetchRevocations(m.ctx)
+		if err != nil {
+			return PluginInfo{}, err
+		}
+		v := release.selected
+		if rule := rev.Match(v.ID, v.Version.Version); rule != nil && (rule.Action == "disable" || v.Warning == nil || rule.Reason != v.Warning.Reason) {
+			return PluginInfo{}, fmt.Errorf("revocation changed for %s", v.ID)
+		}
 	}
 	dir, err := os.MkdirTemp("", "lunabox-market-*")
 	if err != nil {

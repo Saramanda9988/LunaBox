@@ -25921,6 +25921,82 @@ func (msgs Messages) NativePluginsMarketRepository() string {
 	return Catalog.Format(msgs.locale, "native_plugins_marketRepository", nil)
 }
 
+// NativePluginsMarketDownloadCollection says "下载合集包"
+// in the language the app shows.
+//
+// 插件合集详情页的整包下载按钮
+func NativePluginsMarketDownloadCollection() string {
+	return In(i18n.Locale()).NativePluginsMarketDownloadCollection()
+}
+
+// NativePluginsMarketDownloadCollection says "下载合集包"
+// in the language of msgs.
+//
+// 插件合集详情页的整包下载按钮
+func (msgs Messages) NativePluginsMarketDownloadCollection() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketDownloadCollection", nil)
+}
+
+// NativePluginsCollectionInstall says "新安装"
+// in the language the app shows.
+//
+// 合集确认框中的新增安装状态
+func NativePluginsCollectionInstall() string {
+	return In(i18n.Locale()).NativePluginsCollectionInstall()
+}
+
+// NativePluginsCollectionInstall says "新安装"
+// in the language of msgs.
+//
+// 合集确认框中的新增安装状态
+func (msgs Messages) NativePluginsCollectionInstall() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionInstall", nil)
+}
+
+// NativePluginsCollectionKeep says "保留本机版本"
+// in the language the app shows.
+//
+// 合集安装时跳过本地插件或相同及更高版本
+func NativePluginsCollectionKeep() string { return In(i18n.Locale()).NativePluginsCollectionKeep() }
+
+// NativePluginsCollectionKeep says "保留本机版本"
+// in the language of msgs.
+//
+// 合集安装时跳过本地插件或相同及更高版本
+func (msgs Messages) NativePluginsCollectionKeep() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionKeep", nil)
+}
+
+// NativePluginsCollectionSkip says "跳过，合集内暂无可用的兼容版本"
+// in the language the app shows.
+//
+// 合集成员缺少可用的兼容版本
+func NativePluginsCollectionSkip() string { return In(i18n.Locale()).NativePluginsCollectionSkip() }
+
+// NativePluginsCollectionSkip says "跳过，合集内暂无可用的兼容版本"
+// in the language of msgs.
+//
+// 合集成员缺少可用的兼容版本
+func (msgs Messages) NativePluginsCollectionSkip() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionSkip", nil)
+}
+
+// NativePluginsCollectionDone says "成功安装 {count} 个插件"
+// in the language the app shows.
+//
+// 完成批量安装后显示成功的插件数量
+func NativePluginsCollectionDone(count string) string {
+	return In(i18n.Locale()).NativePluginsCollectionDone(count)
+}
+
+// NativePluginsCollectionDone says "成功安装 {count} 个插件"
+// in the language of msgs.
+//
+// 完成批量安装后显示成功的插件数量
+func (msgs Messages) NativePluginsCollectionDone(count string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionDone", map[string]any{"count": count})
+}
+
 // NativePluginsMarketMembers says "包含的插件"
 // in the language the app shows.
 //

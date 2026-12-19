@@ -17,9 +17,10 @@ import (
 
 type marketStub struct {
 	stubPluginService
-	query    plugin.MarketQuery
-	offline  bool
-	installs int
+	query     plugin.MarketQuery
+	offline   bool
+	installs  int
+	downloads int
 }
 
 func (s *marketStub) ListMarket(_ context.Context, q plugin.MarketQuery) (*plugin.MarketPage, error) {
@@ -57,6 +58,18 @@ func (s *marketStub) GetMarketCollection(_ context.Context, id string) (*plugin.
 
 func (s *marketStub) MarketCategories(context.Context) ([]plugin.MarketCategory, error) {
 	return []plugin.MarketCategory{{Key: "theme", Label: "Themes", Enabled: true}}, nil
+}
+
+func (s *marketStub) PreviewMarketCollection(_ context.Context, pack plugin.MarketCollection) ([]plugin.ZipInstallPreview, error) {
+	s.downloads++
+	if pack.ID != "pack" || s.offline {
+		return nil, errors.New("collection download failed")
+	}
+	return []plugin.ZipInstallPreview{
+		{DisplayName: "Demo", Manifest: plugin.Manifest{ID: "demo", Version: "1.0.0", Author: "LunaBox"}, Market: &plugin.MarketRelease{Warning: "Check release notes"}},
+		{DisplayName: "Theme", Manifest: plugin.Manifest{ID: "theme", Version: "1.0.1", Author: "LunaBox"}, Market: &plugin.MarketRelease{}, IsUpgrade: true, ExistingVersion: "1.0.0"},
+		{DisplayName: "Hidden", Manifest: plugin.Manifest{ID: "hidden"}},
+	}, nil
 }
 
 func (s *marketStub) PreviewMarket(_ context.Context, id string) (plugin.ZipInstallPreview, error) {
@@ -233,6 +246,45 @@ func TestOfflineMarketAndSettings(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Demo") {
 		t.Fatalf("retry: %v", tt.Texts())
+	}
+}
+
+func TestMarketCollectionConfirmation(t *testing.T) {
+	stub := &marketStub{}
+	page, tt := newMarketPage(t, stub)
+	page.OpenMarketDetail("pack", true)
+	tt.Frame()
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatalf("%s: %v, texts=%v", label, err, tt.Texts())
+		}
+		tt.Frame()
+	}
+	download := locales.NativePluginsMarketDownloadCollection()
+	if stub.downloads != 0 || !tt.HasText(download) {
+		t.Fatal("opening a collection should offer the download without starting it")
+	}
+	stub.offline = true
+	click(download)
+	if page.installPreview != nil || page.market.resolving != "" {
+		t.Fatal("failed download should allow retry without showing confirmation")
+	}
+	stub.offline = false
+	click(download)
+	for _, label := range []string{"Demo  v1.0.0", "Theme  v1.0.1", "Check release notes", locales.NativePluginsCollectionSkip(), locales.NativePluginsUpgradeFrom("1.0.0", "1.0.1"), locales.NativePluginsTrustWarning(), locales.NativePluginsMarketPrivacy()} {
+		if !tt.HasText(label) {
+			t.Fatalf("missing %q: %v", label, tt.Texts())
+		}
+	}
+	click(locales.CommonCancel())
+	if stub.installs != 0 || page.installPreview != nil {
+		t.Fatal("cancel should discard all members")
+	}
+	click(download)
+	click(locales.NativePluginsConfirmInstall())
+	if stub.installs != 2 || stub.downloads != 3 || page.installPreview != nil || page.installing {
+		t.Fatalf("installs=%d downloads=%d", stub.installs, stub.downloads)
 	}
 }
 

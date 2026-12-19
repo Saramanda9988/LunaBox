@@ -154,6 +154,9 @@ func (b *PluginBridge) ListMarket(ctx context.Context, query plugin.MarketQuery)
 func (b *PluginBridge) MarketCategories(ctx context.Context) ([]plugin.MarketCategory, error) {
 	return b.mgr.MarketCategories(ctx)
 }
+func (b *PluginBridge) PreviewMarketCollection(ctx context.Context, pack plugin.MarketCollection) ([]plugin.ZipInstallPreview, error) {
+	return b.mgr.PreviewMarketCollection(ctx, pack)
+}
 func (b *PluginBridge) PreviewMarket(ctx context.Context, id string) (plugin.ZipInstallPreview, error) {
 	return b.mgr.PreviewMarket(ctx, id)
 }

@@ -147,9 +147,7 @@ func marketDetailSkeleton(c *ui.Context, t *theme.Theme, width float32, collecti
 					skeletonBlock(c, t).WidthPercent(90).MaxWidth(240).Height(18)
 				})
 			})
-			if !collection {
-				block(136, 40).Radius(999)
-			}
+			block(136, 40).Radius(999)
 		})
 		if collection {
 			block(min(480, width), 24)
@@ -367,7 +365,14 @@ func (p *Page) marketHero(c *ui.Context, t *theme.Theme, width float32, icon, au
 				})
 			})
 		})
-		if item := d.item; item != nil {
+		if d.pack != nil {
+			better.Button(c, t, "download-collection", better.ButtonProps{
+				Label: locales.NativePluginsMarketDownloadCollection(), Icon: "download", Variant: better.ButtonPrimary,
+				Size: better.ButtonMD, Loading: p.market.resolving == d.id,
+				Disabled: p.busy || p.installing || len(d.members) == 0,
+				OnClick:  func() { p.previewCollection(c, d) },
+			}).Radius(999).Padding(0, 24).Margin(4, 0, 0, 0)
+		} else if item := d.item; item != nil {
 			alignment := ui.End
 			if width < 640 {
 				alignment = ui.Start

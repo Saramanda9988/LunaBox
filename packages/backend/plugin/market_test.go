@@ -278,3 +278,103 @@ func TestMarketBrowseCollectionsAndDetails(t *testing.T) {
 		t.Fatal("development directory should not offer updates")
 	}
 }
+
+func TestMarketCollectionDownloadAndInstall(t *testing.T) {
+	archives := map[string][]byte{
+		"detail": marketArchive(t, "detail", "1.0.1"),
+		"theme":  marketArchive(t, "theme", "1.0.1"),
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	var members []map[string]any
+	for _, id := range []string{"theme", "detail"} {
+		data := archives[id]
+		filename := "plugins/" + id + "-1.0.1.zip"
+		entry, err := zw.Create(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = entry.Write(data); err != nil {
+			t.Fatal(err)
+		}
+		members = append(members, map[string]any{"id": id, "version": "1.0.1", "file": filename, "size": len(data), "sha256": fmt.Sprintf("%x", sha256.Sum256(data))})
+	}
+	entry, err := zw.Create("collection.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.NewEncoder(entry).Encode(map[string]any{"schema": 1, "market": "lunabox", "id": "bundle", "plugins": members}); err != nil {
+		t.Fatal(err)
+	}
+	if err = zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var downloads, reports atomic.Int32
+	var mismatched, revoked atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/market/lunabox/collections/bundle":
+			fmt.Fprint(w, `{"code":0,"data":{"id":"bundle","market":"lunabox","plugins":[{"plugin_key":"detail","available":true},{"plugin_key":"theme","available":true},{"plugin_key":"hidden","available":false}]}}`)
+		case "/api/v1/market/lunabox/collections/bundle/download":
+			downloads.Add(1)
+			_, _ = w.Write(buf.Bytes())
+		case "/api/v1/market/lunabox/plugins/detail", "/api/v1/market/lunabox/plugins/theme":
+			id := filepath.Base(r.URL.Path)
+			data := archives[id]
+			digest := fmt.Sprintf("%x", sha256.Sum256(data))
+			if mismatched.Load() && id == "theme" {
+				digest = strings.Repeat("0", 64)
+			}
+			fmt.Fprintf(w, `{"code":0,"data":{"market":"lunabox","id":%q,"versions":[{"version":"1.0.1","api_version":1,"size":%d,"sha256":%q,"url":"http://%s/%s.zip"}]}}`, id, len(data), digest, r.Host, id)
+		case "/market/lunabox/v1/revocations.json":
+			action := "warn"
+			if revoked.Load() {
+				action = "disable"
+			}
+			fmt.Fprintf(w, `{"schema":1,"tenant":"lunabox","revision":1,"items":[{"id":"theme","versions":["1.0.1"],"action":%q,"reason":"Review first"}]}`, action)
+		case "/api/v1/market/lunabox/plugins/detail/installs", "/api/v1/market/lunabox/plugins/theme/installs":
+			reports.Add(1)
+			fmt.Fprint(w, `{"code":0,"data":{"recorded":true}}`)
+		default:
+			t.Errorf("unexpected request: %s", r.URL)
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	m := marketTestManager(t, server.URL)
+	pack, err := m.GetMarketCollection(t.Context(), "bundle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mismatched.Store(true)
+	if _, err := m.PreviewMarketCollection(t.Context(), *pack); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+		t.Fatalf("market checksum mismatch: %v", err)
+	}
+	mismatched.Store(false)
+	previews, err := m.PreviewMarketCollection(t.Context(), *pack)
+	if err != nil || len(previews) != 3 || previews[0].Manifest.ID != "detail" || previews[1].Market == nil || previews[1].Market.Warning != "Review first" || previews[2].Market != nil {
+		t.Fatalf("preview: %+v %v", previews, err)
+	}
+	if len(m.List()) != 0 || reports.Load() != 0 || downloads.Load() != 2 {
+		t.Fatal("preview must download only the collection and leave plugins untouched")
+	}
+	revoked.Store(true)
+	if _, err := m.InstallMarket(*previews[1].Market); err == nil || !strings.Contains(err.Error(), "revocation changed") {
+		t.Fatalf("revoked after preview: %v", err)
+	}
+	revoked.Store(false)
+	for _, member := range previews[:2] {
+		info, err := m.InstallMarket(*member.Market)
+		if err != nil || !info.FromMarket || info.ID != member.Manifest.ID || info.Status != StatusActive {
+			t.Fatalf("install: %+v %v", info, err)
+		}
+	}
+	if len(m.List()) != 2 || reports.Load() != 2 || downloads.Load() != 2 {
+		t.Fatal("unexpected collection installation or duplicate download")
+	}
+	again, err := m.PreviewMarketCollection(t.Context(), *pack)
+	if err != nil || again[0].Market != nil || again[1].Market != nil || again[0].ExistingVersion != "1.0.1" {
+		t.Fatalf("duplicate members: %+v %v", again, err)
+	}
+}

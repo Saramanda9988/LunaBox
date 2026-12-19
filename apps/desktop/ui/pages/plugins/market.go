@@ -101,6 +101,30 @@ func (p *Page) checkUpdates(c *ui.Context) {
 	})
 }
 
+func (p *Page) previewCollection(c *ui.Context, d *marketDetailState) {
+	if p.market.resolving != "" || p.installing || d.pack == nil {
+		return
+	}
+	p.market.resolving = d.id
+	ctx, cancel := context.WithTimeout(p.ctx, 2*time.Minute)
+	svc, pack := p.env.Svc.Plugin, *d.pack
+	p.env.Async(func() func() {
+		members, err := svc.PreviewMarketCollection(ctx, pack)
+		return func() {
+			defer cancel()
+			if p.marketDetail != d || ctx.Err() == context.Canceled {
+				return
+			}
+			p.market.resolving = ""
+			if err != nil {
+				p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
+				return
+			}
+			p.installPreview = members
+		}
+	})
+}
+
 func (p *Page) previewMarket(c *ui.Context, id string) {
 	if p.market.resolving != "" || p.installing {
 		return
@@ -124,7 +148,7 @@ func (p *Page) previewMarket(c *ui.Context, id string) {
 			case err != nil:
 				p.env.Toast(c, env.Error(locales.NativePluginsActionFailed(err.Error())))
 			default:
-				p.installPreview = &preview
+				p.installPreview = []plugin.ZipInstallPreview{preview}
 			}
 		}
 	})

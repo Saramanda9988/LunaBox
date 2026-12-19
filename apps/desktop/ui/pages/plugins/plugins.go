@@ -40,7 +40,7 @@ type Page struct {
 	busy         bool
 
 	// zip 安装确认弹窗
-	installPreview *plugin.ZipInstallPreview
+	installPreview []plugin.ZipInstallPreview
 	installing     bool
 
 	// 卸载确认弹窗

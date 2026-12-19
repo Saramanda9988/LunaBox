@@ -24,6 +24,7 @@ type PluginService interface {
 	GetMarketCollection(context.Context, string) (*plugin.MarketCollection, error)
 	ListMarket(context.Context, plugin.MarketQuery) (*plugin.MarketPage, error)
 	MarketCategories(context.Context) ([]plugin.MarketCategory, error)
+	PreviewMarketCollection(context.Context, plugin.MarketCollection) ([]plugin.ZipInstallPreview, error)
 	PreviewMarket(context.Context, string) (plugin.ZipInstallPreview, error)
 	InstallMarket(plugin.MarketRelease) (plugin.PluginInfo, error)
 	CheckMarketUpdates(context.Context) error
