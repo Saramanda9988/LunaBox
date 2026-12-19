@@ -1697,6 +1697,8 @@
   "native_tags_selectNone": "取消全選",
   "native_tags_deleteSelected": "刪除所選（{count}）",
   "native_tags_sources": "來源：{sources}",
+  "native_tags_expandAll": "展開全部",
+  "native_tags_collapse": "收合",
   "native_tags_sourceUser": "手動新增",
   "native_settings_metadata_showTagOriginalName": "譯名後顯示原文",
   "native_settings_metadata_showTagOriginalNameHint": "開啟後，翻譯過的標籤顯示為「譯名(原文)」，可以區分譯名相同的不同標籤。",

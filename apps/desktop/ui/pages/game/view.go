@@ -389,17 +389,7 @@ func (p *Page) header(c *ui.Context, t *theme.Theme, contentW float32) {
 			})
 			p.infoGrid(c, t)
 			p.summary(c, t)
-			components.GameTags(c, t, components.GameTagsProps{
-				Groups:    p.tags,
-				Translate: tagname.ModeOf(p.env.Config()),
-				Editor:    &p.tagEditor,
-				OnClick:   func(g components.TagGroup) { p.links.FilterByTag(g.Name) },
-				OnDelete:  func(g components.TagGroup) { p.deleteTags(c, []components.TagGroup{g}) },
-				OnAdd:     func(name string) { p.addTag(c, name) },
-				Tooltip: func(anchor ui.Element, g components.TagGroup) {
-					better.Tooltip(c, t, anchor, tagSourcesText(g))
-				},
-			})
+			p.gameTags(c, t)
 			if p.plugins != nil && p.env.Svc != nil && p.env.Svc.Plugin != nil {
 				for _, slot := range p.env.Svc.Plugin.Slots(plugin.SlotGameDetailHeader) {
 					p.plugins.RenderSlot(c, t, plugin.SlotGameDetailHeader, slot.PluginID, slot.ID, g.ID, map[string]any{
@@ -484,6 +474,7 @@ func (p *Page) deleteTags(c *ui.Context, groups []components.TagGroup) {
 
 func (p *Page) gameTags(c *ui.Context, t *theme.Theme) {
 	components.GameTags(c, t, components.GameTagsProps{
+		GameID:    p.game.ID,
 		Groups:    p.tags,
 		Translate: tagname.ModeOf(p.env.Config()),
 		Editor:    &p.tagEditor,

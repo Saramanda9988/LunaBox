@@ -1880,6 +1880,8 @@
   "native_tags_selectNone": "選択を解除",
   "native_tags_deleteSelected": "選択を削除（{count}）",
   "native_tags_sources": "ソース：{sources}",
+  "native_tags_expandAll": "すべて表示",
+  "native_tags_collapse": "折りたたむ",
   "native_tags_sourceUser": "手動で追加",
   "native_settings_metadata_showTagOriginalName": "訳語の後に原文を表示",
   "native_settings_metadata_showTagOriginalNameHint": "有効にすると、翻訳したタグを「訳語(原文)」と表示し、訳語が同じ別のタグを見分けられます。",

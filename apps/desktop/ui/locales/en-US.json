@@ -1697,6 +1697,8 @@
   "native_tags_selectNone": "Select none",
   "native_tags_deleteSelected": "Delete selected ({count})",
   "native_tags_sources": "Sources: {sources}",
+  "native_tags_expandAll": "Show all",
+  "native_tags_collapse": "Show less",
   "native_tags_sourceUser": "Added manually",
   "native_settings_metadata_showTagOriginalName": "Show original names after translations",
   "native_settings_metadata_showTagOriginalNameHint": "When enabled, translated tags are shown as \"Translation(Original)\" so different tags with the same translation stay distinguishable.",

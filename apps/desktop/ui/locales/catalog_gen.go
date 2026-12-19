@@ -25341,6 +25341,34 @@ func (msgs Messages) NativeTagsSources(sources string) string {
 	return Catalog.Format(msgs.locale, "native_tags_sources", map[string]any{"sources": sources})
 }
 
+// NativeTagsExpandAll says "展开全部"
+// in the language the app shows.
+//
+// 游戏详情页展开全部标签的按钮
+func NativeTagsExpandAll() string { return In(i18n.Locale()).NativeTagsExpandAll() }
+
+// NativeTagsExpandAll says "展开全部"
+// in the language of msgs.
+//
+// 游戏详情页展开全部标签的按钮
+func (msgs Messages) NativeTagsExpandAll() string {
+	return Catalog.Format(msgs.locale, "native_tags_expandAll", nil)
+}
+
+// NativeTagsCollapse says "收起"
+// in the language the app shows.
+//
+// 游戏详情页将标签收起至四行的按钮
+func NativeTagsCollapse() string { return In(i18n.Locale()).NativeTagsCollapse() }
+
+// NativeTagsCollapse says "收起"
+// in the language of msgs.
+//
+// 游戏详情页将标签收起至四行的按钮
+func (msgs Messages) NativeTagsCollapse() string {
+	return Catalog.Format(msgs.locale, "native_tags_collapse", nil)
+}
+
 // NativeTagsSourceUser says "手动添加"
 // in the language the app shows.
 //
