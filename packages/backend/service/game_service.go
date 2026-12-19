@@ -1007,11 +1007,15 @@ func (s *GameService) gameGuideDirectory(gameID string) (string, error) {
 }
 
 func (s *GameService) UpdateGame(game models.Game) error {
+	return s.saveGame(game, false)
+}
+
+func (s *GameService) saveGame(game models.Game, rematch bool) error {
 	var previousGame models.Game
 	err := dbutils.WithDuckDBWriteLock(s.db, func() error {
 		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
 			var updateErr error
-			previousGame, updateErr = s.updateGameRecord(game)
+			previousGame, updateErr = s.updateGameRecord(game, rematch)
 			return updateErr
 		})
 	})
@@ -1026,7 +1030,7 @@ func (s *GameService) UpdateGame(game models.Game) error {
 	return nil
 }
 
-func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
+func (s *GameService) updateGameRecord(game models.Game, rematch bool) (models.Game, error) {
 	previousGame, err := s.getGameStatusSyncSnapshot(game.ID)
 	if err != nil {
 		return models.Game{}, err
@@ -1075,7 +1079,21 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 		metadata_locked = ?
 	WHERE id = ?`
 
-	result, err := s.db.ExecContext(s.ctx, query,
+	// Rebinding and updating the displayed metadata must commit together.
+	var exec cloudsync.ExecContexter = s.db
+	var tx *sql.Tx
+	if rematch {
+		tx, err = s.db.BeginTx(s.ctx, nil)
+		if err != nil {
+			return models.Game{}, err
+		}
+		defer tx.Rollback()
+		if err = s.upsertGameMetadataSourceTx(tx, game.ID, game.SourceType, game.SourceID); err != nil {
+			return models.Game{}, err
+		}
+		exec = tx
+	}
+	result, err := exec.ExecContext(s.ctx, query,
 		game.Name,
 		aliasesJSON,
 		game.CoverURL,
@@ -1124,10 +1142,15 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 		return models.Game{}, fmt.Errorf("game not found with id: %s", game.ID)
 	}
 
-	if err := cloudsync.DeleteTombstone(s.ctx, s.db, cloudsync.EntityGame, game.ID); err != nil {
+	if err := cloudsync.DeleteTombstone(s.ctx, exec, cloudsync.EntityGame, game.ID); err != nil {
 		applog.LogWarningf(s.ctx, "UpdateGame: failed to clear game tombstone for %s: %v", game.ID, err)
 	}
 
+	if tx != nil {
+		if err := tx.Commit(); err != nil {
+			return models.Game{}, err
+		}
+	}
 	return previousGame, nil
 }
 
@@ -1595,38 +1618,63 @@ func (s *GameService) FetchMetadataByName(name string) ([]vo.GameMetadataFromWeb
 }
 
 // FetchMetadataByNameContext 同 FetchMetadataByName，ctx 取消时中断各来源的请求并返回 ctx 的错误。
-func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string) ([]vo.GameMetadataFromWebVO, error) {
-	var games []vo.GameMetadataFromWebVO
+func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
+	if len(executable) > 0 && executable[0] != "" {
+		h := s.searchClues(ctx, executable[0])
+		sources := s.getConfiguredMetadataSearchSources(ctx)
+		r, err := smartLookup(ctx, name, h, "", func(q string) (vo.BatchImportMetadataMatchResult, error) {
+			active := sources
+			if q != strings.TrimSpace(name) {
+				active = backupSources(sources)
+			}
+			return s.searchTitles(ctx, q, active)
+		})
+		return searchResults(r, err)
+	}
+	r, err := s.searchTitles(ctx, name, s.getConfiguredMetadataSearchSources(ctx))
+	return searchResults(r, err)
+}
+
+// Keep partial results usable, but never report a failed search as an empty library.
+func searchResults(r vo.BatchImportMetadataMatchResult, err error) ([]vo.GameMetadataFromWebVO, error) {
+	if err == nil && len(r.Candidates) == 0 && len(r.SourceErrors) > 0 {
+		failure := r.SourceErrors[0]
+		err = fmt.Errorf("%s: %s", failure.Source, failure.Error)
+	}
+	return r.Candidates, err
+}
+
+func (s *GameService) searchTitles(ctx context.Context, name string, searchSources []metadataSearchSource) (vo.BatchImportMetadataMatchResult, error) {
+	var r vo.BatchImportMetadataMatchResult
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-
-	searchSources := s.getConfiguredMetadataSearchSources(ctx)
-	// 这里暂不处理任何错误，直接尝试从多个来源并发获取数据，空就是网络问题或未找到，不管它
 	wg.Add(len(searchSources))
-	for _, searchSource := range searchSources {
-		src := searchSource
+	for _, src := range searchSources {
 		go func() {
 			defer wg.Done()
-			queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
-			results, _ := src.fetchCandidates(queryName)
-			for _, result := range results {
-				result = s.runMetadataAfterFetchHook(ctx, src.source, result)
-				if gamehelper.IsEmptyGame(result.Game) {
+			q := s.runMetadataBeforeSearchHook(ctx, name, src.source)
+			results, err := src.fetchCandidates(q)
+			if err != nil && !isMetadataNoResultError(err) {
+				mu.Lock()
+				r.SourceErrors = append(r.SourceErrors, vo.BatchImportMetadataSourceError{Source: src.source, RateLimited: metadata.IsRateLimitError(err), Error: err.Error()})
+				mu.Unlock()
+			}
+			for _, hit := range results {
+				hit = s.runMetadataAfterFetchHook(ctx, src.source, hit)
+				if gamehelper.IsEmptyGame(hit.Game) {
 					continue
 				}
 				mu.Lock()
-				games = append(games, vo.GameMetadataFromWebVO{Source: src.source, Game: result.Game, Tags: result.Tags})
+				r.Candidates = append(r.Candidates, vo.GameMetadataFromWebVO{Source: src.source, Game: hit.Game, Tags: hit.Tags})
 				mu.Unlock()
 			}
 		}()
 	}
-
 	wg.Wait()
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	if ctx.Err() != nil {
+		return vo.BatchImportMetadataMatchResult{}, ctx.Err()
 	}
-
-	return games, nil
+	return r, nil
 }
 
 func (s *GameService) FetchMetadata(req vo.MetadataRequest) (models.Game, error) {
@@ -1948,6 +1996,32 @@ func (s *GameService) applyRemoteMetadataResult(existingGame models.Game, metaRe
 // applyComposedMetadataResult 同 applyRemoteMetadataResult；tagSource 不为空时标签记为这个来源
 // （组合策略的标签可能来自基底以外的来源），否则记为结果的来源。
 func (s *GameService) applyComposedMetadataResult(existingGame models.Game, metaResult metadata.MetadataResult, tagSource enums2.SourceType, downloadCoverImmediately bool, fieldSet gamehelper.MetadataUpdateFieldSet) (string, error) {
+	return s.applyMetadata(existingGame, metaResult, tagSource, downloadCoverImmediately, fieldSet, false)
+}
+
+// RematchGame applies only the explicitly selected candidate, without fetching it again.
+func (s *GameService) RematchGame(id string, item vo.GameMetadataFromWebVO) error {
+	source, key, err := gamehelper.NormalizeMetadataSource(item.Source, item.Game.SourceID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(item.Game.Name) == "" {
+		return fmt.Errorf("元数据缺少游戏名称")
+	}
+	game, err := s.GetGameByID(id)
+	if err != nil {
+		return err
+	}
+	if game.MetadataLocked {
+		return fmt.Errorf("游戏元数据已锁定，请先解锁后再更新")
+	}
+	game.SourceType, game.SourceID = source, key
+	item.Game.SourceType = source
+	_, err = s.applyMetadata(game, metadata.MetadataResult{Game: item.Game, Tags: item.Tags}, source, true, gamehelper.NormalizeMetadataUpdateFields(nil), true)
+	return err
+}
+
+func (s *GameService) applyMetadata(existingGame models.Game, metaResult metadata.MetadataResult, tagSource enums2.SourceType, downloadCoverImmediately bool, fieldSet gamehelper.MetadataUpdateFieldSet, rematch bool) (string, error) {
 	remoteGame := metaResult.Game
 	remoteCoverURL := strings.TrimSpace(remoteGame.CoverURL)
 
@@ -1985,7 +2059,7 @@ func (s *GameService) applyComposedMetadataResult(existingGame models.Game, meta
 		}
 	}
 
-	if err := s.UpdateGame(existingGame); err != nil {
+	if err := s.saveGame(existingGame, rematch); err != nil {
 		return "", fmt.Errorf("failed to update game: %w", err)
 	}
 

@@ -727,7 +727,25 @@ func (s *ImportService) FetchMetadataForCandidateWithPreference(searchName strin
 
 // FetchMetadataForCandidateWithPreferenceContext 同 FetchMetadataForCandidateWithPreference，ctx 取消时中断各来源的请求，
 // 返回 ctx 的错误（这时的结果不完整，不应当作匹配结果）。
-func (s *ImportService) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, searchName string, preferredSource enums.SourceType) (vo.BatchImportMetadataMatchResult, error) {
+func (s *ImportService) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, searchName string, preferredSource enums.SourceType, executable ...string) (vo.BatchImportMetadataMatchResult, error) {
+	if len(executable) > 0 && executable[0] != "" {
+		h := s.gameService.searchClues(ctx, executable[0])
+		h.verified = "" // Only override early stop for interactive searches.
+		return smartLookup(ctx, searchName, h, preferredSource, func(q string) (vo.BatchImportMetadataMatchResult, error) {
+			if preferredSource == "" && q != strings.TrimSpace(searchName) {
+				var r vo.BatchImportMetadataMatchResult
+				for _, src := range backupSources(s.getConfiguredMetadataSearchSources(ctx)) {
+					hits, fail := fetchImportMetadataSource(src, q)
+					r.Candidates = hits
+					if fail != nil {
+						r.SourceErrors = append(r.SourceErrors, *fail)
+					}
+				}
+				return r, ctx.Err()
+			}
+			return s.fetchMetadataForCandidateWithPreference(ctx, q, preferredSource)
+		})
+	}
 	result, err := s.fetchMetadataForCandidateWithPreference(ctx, searchName, preferredSource)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return result, ctxErr
@@ -758,6 +776,7 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 		fetched := fetchImportMetadataSources(sources, searchName)
 		selected := make([]vo.GameMetadataFromWebVO, 0, len(fetched))
 		for _, sourceResult := range fetched {
+			result.Candidates = append(result.Candidates, sourceResult.matches...)
 			if sourceResult.sourceErr != nil {
 				result.SourceErrors = append(result.SourceErrors, *sourceResult.sourceErr)
 				applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: source %s failed for %s: %s", sourceResult.source, searchName, sourceResult.sourceErr.Error)
@@ -779,6 +798,7 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 	}
 
 	preferredMatches, preferredErr := fetchImportMetadataSource(preferredGetter, searchName)
+	result.Candidates = append(result.Candidates, preferredMatches...)
 	if preferredErr != nil {
 		result.PreferredError = preferredErr.Error
 		result.PreferredRateLimited = preferredErr.RateLimited
@@ -815,6 +835,7 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 	}
 
 	for _, sourceResult := range fetchImportMetadataSources(remainingSources, searchName) {
+		result.Candidates = append(result.Candidates, sourceResult.matches...)
 		source := gamehelper.NormalizeMetadataSourceType(sourceResult.source)
 		mappedID := mappedIDs[source]
 		if sourceResult.sourceErr != nil {

@@ -684,6 +684,8 @@
   "gameEdit_or": "または",
   "gameEdit_searchMetadataByCurrentName": "現在のゲーム名でもう一度検索（ソース関連のみ更新）",
   "gameEdit_searchMetadataAndUpdateByCurrentName": "現在のゲーム名でもう一度検索（メタデータを更新）",
+  "library_rematchHint": "作品名、VNDB ID または URL で検索し、候補を選択して確定します。",
+  "library_rematch": "メタデータを再検索",
   "gameEdit_metadataSearchTitle": "メタデータソースを再選択",
   "gameEdit_metadataSearchEmpty": "一致するメタデータが見つかりませんでした",
   "gameEdit_metadataSearchApplySuccess": "メタデータソースとゲーム情報を更新しました",

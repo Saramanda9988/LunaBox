@@ -33,6 +33,7 @@ type Page struct {
 
 	// 添加与导入游戏的弹窗（AddGameModal、BatchImportModal、GameImportModal）
 	addGame     *importer.AddGame
+	rematch     importer.Rematch
 	batchImport *importer.BatchImport
 	gameImport  *importer.GameImport
 }
