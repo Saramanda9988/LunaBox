@@ -360,11 +360,11 @@ func (m *matcher) next(i int) {
 		return
 	}
 	m.count++
-	name := f.Candidates[i].SearchName
+	name, exe := f.Candidates[i].SearchName, f.Candidates[i].SelectedExe
 	f.Progress.Current, f.Progress.Name = m.count, name
 	svc, ctx := f.env.Svc.Import, f.match.Start()
 	f.env.Async(func() func() {
-		result, err := svc.FetchMetadataForCandidateWithPreferenceContext(ctx, name, m.s.preferred)
+		result, err := svc.FetchMetadataForCandidateWithPreferenceContext(ctx, name, m.s.preferred, exe)
 		return func() {
 			// 被 Stop 取消（或被新的一轮匹配取代）时丢弃，候选项保持待匹配。
 			if !f.match.Finish(ctx) || !m.live() || i >= len(f.Candidates) {
@@ -402,6 +402,14 @@ func (m *matcher) next(i int) {
 	})
 }
 
+// Keep the alternatives separate from automatic source selection.
+func manualCandidates(r vo.BatchImportMetadataMatchResult) []vo.GameMetadataFromWebVO {
+	if len(r.Candidates) > 0 {
+		return r.Candidates
+	}
+	return r.Matches
+}
+
 // apply 记下第 i 个候选项的匹配结果，返回暂停的原因（为空时继续）。
 func (m *matcher) apply(i int, r vo.BatchImportMetadataMatchResult, err error) string {
 	cand := &m.f.Candidates[i]
@@ -417,6 +425,11 @@ func (m *matcher) apply(i int, r vo.BatchImportMetadataMatchResult, err error) s
 		}
 		return ""
 	}
+	cand.AllMatches = manualCandidates(r)
+	if m.s.preferred == "" && len(cand.AllMatches) == 0 && r.Composed == nil && len(r.SourceErrors) > 0 {
+		cand.clearMatch(MatchError, r.SourceErrors[0].Error)
+		return ""
+	}
 	if m.s.preferred != "" && !r.PreferredMatched {
 		reason := r.PreferredError
 		if reason == "" {
@@ -427,7 +440,7 @@ func (m *matcher) apply(i int, r vo.BatchImportMetadataMatchResult, err error) s
 			status = MatchNotFound
 		}
 		cand.clearMatch(status, reason)
-		cand.AllMatches = r.Matches
+
 		if r.PreferredNoResult {
 			m.failures = 0
 			return ""
@@ -442,7 +455,7 @@ func (m *matcher) apply(i int, r vo.BatchImportMetadataMatchResult, err error) s
 		return ""
 	}
 	m.failures = 0
-	cand.AllMatches = r.Matches
+
 	best := r.Composed // 高级组合策略生效时用组合好的结果
 	if best == nil {
 		best = pickBestMatch(r.Matches, m.s.preferred, m.s.all)
@@ -645,6 +658,7 @@ func (f *Flow) applyImportResult(submitted []int, r service.ImportResult) {
 			continue
 		}
 		if remaining > 0 {
+			remember(f.env, cand.SelectedExe, cand.SearchName, cand.AllMatches)
 			remaining--
 			continue
 		}
@@ -670,6 +684,7 @@ func (f *Flow) toggleAll(checked bool, indexes []int) {
 func (f *Flow) setSearchName(i int, name string) {
 	c := &f.Candidates[i]
 	c.SearchName = name
+	c.AllMatches = nil
 	c.clearMatch(MatchPending, "")
 	f.Pause = ""
 }
@@ -689,9 +704,10 @@ func (f *Flow) openManual(i int, s matchSettings, enabled []enums.SourceType) {
 		return
 	}
 	m.searching = true
+	exe := f.Candidates[i].SelectedExe
 	name, svc, gen, ctx := f.Candidates[i].SearchName, f.env.Svc.Import, f.gen, f.manualFetch.Start()
 	f.env.Async(func() func() {
-		r, err := svc.FetchMetadataForCandidateWithPreferenceContext(ctx, name, s.preferred)
+		r, err := svc.FetchMetadataForCandidateWithPreferenceContext(ctx, name, s.preferred, exe)
 		return func() {
 			if !f.manualFetch.Finish(ctx) || gen != f.gen || !m.open || m.index != i {
 				return
@@ -701,7 +717,8 @@ func (f *Flow) openManual(i int, s matchSettings, enabled []enums.SourceType) {
 				log.Printf("import: manual search %s: %v", name, err)
 				return
 			}
-			m.matches = r.Matches
+			m.matches = manualCandidates(r)
+			f.Candidates[i].AllMatches = m.matches
 		}
 	})
 }

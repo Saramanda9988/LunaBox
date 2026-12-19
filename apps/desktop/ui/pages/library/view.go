@@ -63,6 +63,7 @@ func (l *Page) View(c *ui.Context) {
 	l.addGame.View(c, t, l.Reload)
 	l.gameImport.View(c, t, l.Reload)
 	l.batchImport.View(c, t, l.Reload)
+	l.rematch.View(c, t, l.env, l.Reload)
 }
 
 func (l *Page) content(c *ui.Context, t *theme.Theme, winH float32) {
@@ -129,6 +130,9 @@ func (l *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 				OnPlay:         func() { launcher.StartFromCard(c, *g) },
 				OnDetail:       func() { l.env.Router.Push(env.GamePath(g.ID)) },
 			}
+			if !l.filters.Batch {
+				props.ContextMenuItems = []better.MenuItem{{Key: "rematch", Label: locales.LibraryRematch(), Icon: "database-search-outline", Disabled: g.MetadataLocked, OnClick: func() { l.rematch.Open(l.env, *g) }}}
+			}
 			if l.env != nil && l.env.Svc != nil && l.env.Svc.Plugin != nil {
 				svc := l.env.Svc.Plugin
 				slots := svc.Slots(plugin.SlotGameActions)
@@ -147,7 +151,7 @@ func (l *Page) gameGrid(c *ui.Context, t *theme.Theme, winH float32) {
 							},
 						})
 					}
-					props.ContextMenuItems = menuItems
+					props.ContextMenuItems = append(props.ContextMenuItems, menuItems...)
 				}
 			}
 			l.drag.Target(c.Key(g.ID), g.ID, func(c *ui.Context) { card.GameCard(c, t, props) })

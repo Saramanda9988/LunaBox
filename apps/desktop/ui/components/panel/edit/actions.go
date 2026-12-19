@@ -384,7 +384,7 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 		var results []vo.GameMetadataFromWebVO
 		var err error
 		if saveErr == nil {
-			results, err = svc.Game.FetchMetadataByNameContext(ctx, name)
+			results, err = svc.Game.FetchMetadataByNameContext(ctx, name, e.g.Path)
 		}
 		return func() {
 			if s.gameID != id {
@@ -441,7 +441,11 @@ func (e *editor) selectSearchResult(c *ui.Context, result vo.GameMetadataFromWeb
 	}
 	var links []link
 	seen := map[enums.SourceType]bool{}
-	for _, item := range s.results {
+	items := s.results
+	if result.Alternative {
+		items = []vo.GameMetadataFromWebVO{result}
+	}
+	for _, item := range items {
 		itemID := strings.TrimSpace(item.Game.SourceID)
 		if itemID == "" {
 			continue

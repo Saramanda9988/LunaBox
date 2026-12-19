@@ -30,25 +30,25 @@ type Backend interface {
 
 // 路由路径，与原版 frontend/src/routes 一致。
 const (
-	PathHome       = "/"
-	PathLibrary    = "/library"
-	PathStats      = "/stats"
-	PathCategories   = "/categories"
-	PathCategory     = "/categories/{id}" // 收藏详情，Route.Param("id") 是收藏夹 ID
-	PathPlugins      = "/plugins"
-	PathMarketPlugin = "/plugins/market/{id}"
+	PathHome             = "/"
+	PathLibrary          = "/library"
+	PathStats            = "/stats"
+	PathCategories       = "/categories"
+	PathCategory         = "/categories/{id}" // 收藏详情，Route.Param("id") 是收藏夹 ID
+	PathPlugins          = "/plugins"
+	PathMarketPlugin     = "/plugins/market/{id}"
 	PathMarketCollection = "/plugins/collections/{id}"
-	PathPluginDetail = "/plugins/{id}" // 插件详情，Route.Param("id") 是插件 ID
-	PathDownloads    = "/downloads"
-	PathSettings     = "/settings"
-	PathGame         = "/game/{id}" // 游戏详情，Route.Param("id") 是游戏 ID
-	PathPluginPage   = "/plugin/{pluginId}/{id}"
+	PathPluginDetail     = "/plugins/{id}" // 插件详情，Route.Param("id") 是插件 ID
+	PathDownloads        = "/downloads"
+	PathSettings         = "/settings"
+	PathGame             = "/game/{id}" // 游戏详情，Route.Param("id") 是游戏 ID
+	PathPluginPage       = "/plugin/{pluginId}/{id}"
 )
 
 // PluginDetailPath 返回插件详情页的路由路径。
 func PluginDetailPath(id string) string { return "/plugins/" + url.PathEscape(id) }
 
-func MarketPluginPath(id string) string { return "/plugins/market/" + url.PathEscape(id) }
+func MarketPluginPath(id string) string     { return "/plugins/market/" + url.PathEscape(id) }
 func MarketCollectionPath(id string) string { return "/plugins/collections/" + url.PathEscape(id) }
 
 // PluginPagePath 返回插件侧边栏页面的路由路径。
@@ -76,7 +76,14 @@ func CategoryPath(id string) string { return "/categories/" + url.PathEscape(id)
 const TopbarHeight = 28
 
 // Env 由 ui.App 创建，各页面持有同一个指针。
+type CandidateSet struct {
+	Path, Query string
+	Results     []vo.GameMetadataFromWebVO
+}
+
 type Env struct {
+	RecentCandidates []CandidateSet // UI thread only; never written to the library
+
 	Backend Backend
 	Svc     *api.Services // 后端服务（运行时是 apps/desktop 的真实服务）
 	Win     *mygo.Window  // 测试时为 nil
