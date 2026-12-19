@@ -17,18 +17,18 @@ import (
 
 const (
 	pagePadding = 32   // p-8
-	listMaxW    = 1200 // 与设置、下载管理、游戏详情页统一内容区最大宽度
+	pageMaxW    = 1200 // 与设置、下载管理、游戏详情页统一内容区最大宽度
 )
+
+func (p *Page) pageWidth() float32 {
+	return min(pageMaxW, max(320, p.env.MainWidth-2*pagePadding))
+}
 
 // View 构建插件列表页：页头标题与操作栏、插件条目（图标 + 名称/简介 + 开关，点击进入详情页）与确认弹窗。
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
 	_, winH := c.Size()
-	contentW := p.env.MainWidth - 2*pagePadding
-	if contentW < 320 {
-		contentW = 320
-	}
-	pageW := min(listMaxW, contentW)
+	pageW := p.pageWidth()
 	minPageH := max(0, winH-t.TopOffset(env.TopbarHeight)-2*pagePadding)
 
 	components.PageScroll(c, t, "plugins-scroll", &p.scroll).
@@ -413,7 +413,7 @@ func (p *Page) installConfirmModal(c *ui.Context, t *theme.Theme) {
 							components.Text(c, prev.Description, theme.TextSM, theme.WeightNormal, t.TextMuted)
 						}
 						if prev.IsUpgrade {
-							components.Text(c, locales.NativePluginsUpgradeFrom(prev.ExistingVersion, prev.Manifest.Version), theme.TextXS, theme.WeightMedium, t.Accent)
+							components.Text(c, locales.NativePluginsUpgradeFrom(prev.ExistingVersion, prev.Manifest.Version), theme.TextXS, theme.WeightMedium, t.AccentText)
 						}
 						if release := prev.Market; release != nil {
 							if release.Changelog != "" {

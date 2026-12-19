@@ -117,15 +117,14 @@ func guideRow(c *ui.Context, t *theme.Theme, doc vo.GameGuideDocument, opening, 
 	} else if row.Hovered() {
 		row.Background(t.Pick(theme.Brand100, theme.Brand800))
 	}
-	primary := t.Pick(ui.Hex("#6d5dd3"), ui.Hex("#a78bfa"))
 	row.Transition(theme.ColorsTransition(150 * time.Millisecond)).OnClick(onOpen).Children(func() {
-		components.Icon(c, "file-document-outline", 20, primary)
+		components.Icon(c, "file-document-outline", 20, t.AccentText)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			components.Text(c, doc.Name, theme.TextSM, theme.WeightMedium, t.Pick(theme.Brand800, theme.Brand100)).SingleLine()
 			components.TextMargin(c, doc.RelativePath, theme.TextXS, theme.WeightNormal, t.TextMuted, 2, 0, 0, 0).SingleLine()
 		})
 		if opening {
-			components.Spinner(c, 18, primary).Label(locales.GameEditOpeningGuideDocument())
+			components.Spinner(c, 18, t.AccentText).Label(locales.GameEditOpeningGuideDocument())
 		} else {
 			components.Icon(c, "open-in-new", 18, theme.Brand400)
 		}

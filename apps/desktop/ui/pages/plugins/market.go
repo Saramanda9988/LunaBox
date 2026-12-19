@@ -257,7 +257,7 @@ func (p *Page) marketGrid(c *ui.Context, t *theme.Theme, width float32, cards []
 				components.Disable(card, 0.6)
 			} else {
 				if card.Hovered() || card.Focused() {
-					bg, border, fg = t.Accent.Alpha(0.1), t.Accent.Alpha(0.5), t.Accent
+					bg, border, fg = bg.Mix(t.Accent, 0.1), t.Accent, t.AccentSoftText
 				}
 				card.OnClick(func() { p.env.Router.Push(path) })
 			}

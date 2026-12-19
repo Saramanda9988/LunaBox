@@ -16,17 +16,11 @@ import (
 	"lunabox/desktop/ui/theme"
 )
 
-const detailMaxW = 1200
-
 // ViewDetail 构建插件详情页（路由 /plugins/{id}）：
 // 返回按钮、插件图标与基础信息、启用开关与操作、插件设置以及来源信息。
 func (p *Page) ViewDetail(c *ui.Context, id string) {
 	t := p.env.Theme
-	contentW := p.env.MainWidth - 2*pagePadding
-	if contentW < 320 {
-		contentW = 320
-	}
-	pageW := min(detailMaxW, contentW)
+	pageW := p.pageWidth()
 
 	all, idx, info, found := p.findPlugin(id)
 
@@ -250,7 +244,7 @@ func (p *Page) infoRow(c *ui.Context, t *theme.Theme, label, value string, onCli
 			btn := ui.ButtonBase(c.Key("info-link-" + label)).FocusRing(false).Label(value).OnClick(onClick)
 			fg := t.TextStrong
 			if btn.Hovered() {
-				fg = t.Accent
+				fg = t.AccentText
 			}
 			btn.Children(func() {
 				components.Text(c, value, theme.TextSM, theme.WeightNormal, fg).SingleLine()

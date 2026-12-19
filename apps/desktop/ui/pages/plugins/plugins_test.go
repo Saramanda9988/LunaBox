@@ -282,10 +282,10 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 		}
 	}
 
-	// On wide viewports where page is centered (listMaxW < contentW), title and toolbar both align with the centered 1200px container.
+	// On wide viewports where page is centered (pageMaxW < contentW), title and toolbar both align with the centered 1200px container.
 	contentW := float32(mainW - 2*pagePadding)
-	bodyLeft := pagePadding + (contentW-listMaxW)/2
-	bodyRight := bodyLeft + listMaxW
+	bodyLeft := pagePadding + (contentW-pageMaxW)/2
+	bodyRight := bodyLeft + pageMaxW
 	if diff := titleRect.X - bodyLeft; diff < -1 || diff > 1 {
 		t.Fatalf("title (x=%.1f) should align with centered container left (%.1f)", titleRect.X, bodyLeft)
 	}

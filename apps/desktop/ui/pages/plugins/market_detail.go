@@ -97,10 +97,10 @@ func (p *Page) MarketTitle() string {
 func (p *Page) ViewMarketDetail(c *ui.Context) {
 	t := p.env.Theme
 	d := p.marketDetail
-	width := min(detailMaxW, max(320, p.env.MainWidth-2*pagePadding))
+	width := p.pageWidth()
 	gap := float32(24)
 	if !d.collection {
-		width, gap = min(width, 1024), 32
+		gap = 32
 	}
 	components.PageScroll(c, t, "market-detail", &p.detailScroll).Padding(pagePadding).Children(func() {
 		ui.Column(c.Key("market-content")).Width(width).Margin(0, ui.Auto).Gap(gap).Children(func() {
@@ -387,7 +387,7 @@ func (p *Page) marketTags(c *ui.Context, t *theme.Theme, key, label string, valu
 						break
 					}
 				}
-				fg, border, font = t.Accent.Mix(t.TextStrong, 0.25), t.Accent.Alpha(0.3), theme.TextSM
+				fg, border, font = t.AccentSoftText, t.Accent.Alpha(0.3), theme.TextSM
 				btn.Padding(4, 10).Radius(12).Background(t.Accent.Alpha(0.1))
 			}
 			if btn.Hovered() {
@@ -415,7 +415,7 @@ func (p *Page) marketCopy(c *ui.Context, t *theme.Theme, key, visible, value, la
 	btn := ui.ButtonBase(c.Key("copy-" + key)).Gap(6).Justify(ui.Start).AlignItems(ui.Center).Shrink(1).MinWidth(0).Label(label)
 	fg := t.TextMuted
 	if btn.Hovered() {
-		fg = t.Accent
+		fg = t.AccentText
 	}
 	btn.OnClick(func() {
 		services.WriteClipboard(value)
@@ -455,9 +455,9 @@ func (p *Page) marketMetadata(c *ui.Context, t *theme.Theme, width float32, item
 						}
 						svc := p.env.Svc.Plugin
 						btn := ui.ButtonBase(c.Key("link")).Gap(4).AlignSelf(ui.Start).AlignItems(ui.Center).Label(label)
-						fg := t.Accent.Mix(t.TextStrong, 0.25)
+						fg := t.AccentSoftText
 						if btn.Hovered() {
-							fg = t.Accent
+							fg = t.AccentText
 						}
 						btn.OnClick(func() { p.runAction(c, func() error { return svc.OpenMarketLink(field.value) }) }).Children(func() {
 							components.Text(c, label, theme.TextSM, theme.WeightNormal, fg)

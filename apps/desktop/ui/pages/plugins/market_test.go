@@ -224,6 +224,25 @@ func TestMarketCollectionAndGrid(t *testing.T) {
 	}
 }
 
+func TestMarketDetailMatchesListWidth(t *testing.T) {
+	for _, width := range []int{960, 1400} {
+		page, tt := newMarketPage(t, &marketStub{})
+		page.env.MainWidth = float32(width)
+		tt.SetSize(width, 900)
+		tt.Frame()
+		title, ok := tt.Find(locales.NativeSideBarPlugins())
+		if !ok {
+			t.Fatal("missing plugin list title")
+		}
+		page.OpenMarketDetail("demo", false)
+		tt.Frame()
+		overview, ok := tt.Find(locales.NativePluginsMarketOverview())
+		if !ok || overview.X != title.X {
+			t.Fatalf("width %d: overview x=%v, want list title x=%v", width, overview.X, title.X)
+		}
+	}
+}
+
 func TestMarketDetailRetryAndBack(t *testing.T) {
 	stub := &marketStub{}
 	page, tt := newMarketPage(t, stub)
