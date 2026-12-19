@@ -1372,6 +1372,8 @@
   "@gameEdit_searchMetadataByCurrentName": {"description": "gameEdit.searchMetadataByCurrentName"},
   "gameEdit_searchMetadataAndUpdateByCurrentName": "根据当前游戏名称重新搜索（更新元数据）",
   "@gameEdit_searchMetadataAndUpdateByCurrentName": {"description": "gameEdit.searchMetadataAndUpdateByCurrentName"},
+  "library_rematchHint": "输入作品名、VNDB ID 或链接，选中后确认更新。",
+  "library_rematch": "重新匹配元数据",
   "gameEdit_metadataSearchTitle": "重新选择元数据来源",
   "@gameEdit_metadataSearchTitle": {"description": "gameEdit.metadataSearchTitle"},
   "gameEdit_metadataSearchEmpty": "没有找到匹配的元数据",

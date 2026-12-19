@@ -79,6 +79,8 @@ type HomeService interface {
 
 // GameService 对应 service.GameService。
 type GameService interface {
+	LocalSearchTitles(path string) []string
+	RematchGame(id string, item vo.GameMetadataFromWebVO) error
 	GetGameByID(id string) (models.Game, error)
 	UpdateGame(game models.Game) error
 	DeleteGame(id string) error
@@ -103,7 +105,7 @@ type GameService interface {
 	OpenGameGuideDocument(gameID string, relativePath string) error
 
 	// 按名称或 ID 获取元数据、从远程更新游戏都会请求网络，界面用 ctx 取消（*Context 版本）。
-	FetchMetadataByNameContext(ctx context.Context, name string) ([]vo.GameMetadataFromWebVO, error)
+	FetchMetadataByNameContext(ctx context.Context, name string, executable ...string) ([]vo.GameMetadataFromWebVO, error)
 	FetchMetadataFromWebContext(ctx context.Context, req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error)
 	AddGameFromWebMetadata(meta vo.GameMetadataFromWebVO) error
 	SelectCoverImageWithTempID() (string, error)
@@ -333,7 +335,7 @@ type ImportService interface {
 	SelectLibraryDirectory(initialDirectory string) (service.LibraryDirectorySelection, error)
 	ScanLibraryDirectoryWithOptions(libraryPath string, options vo.BatchImportScanOptions) (vo.BatchImportScanResult, error)
 	ProcessDroppedPathsWithOptions(paths []string, options vo.BatchImportScanOptions) (vo.BatchImportScanResult, error)
-	FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, searchName string, preferredSource enums.SourceType) (vo.BatchImportMetadataMatchResult, error)
+	FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, searchName string, preferredSource enums.SourceType, executable ...string) (vo.BatchImportMetadataMatchResult, error)
 	CheckImportMetadataDuplicates(requests []vo.ImportMetadataDuplicateRequest) ([]vo.ImportMetadataDuplicateResult, error)
 	BatchImportGames(candidates []vo.BatchImportCandidate) (service.ImportResult, error)
 }

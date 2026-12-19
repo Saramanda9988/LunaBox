@@ -10053,6 +10053,26 @@ func (msgs Messages) GameEditSearchMetadataAndUpdateByCurrentName() string {
 	return Catalog.Format(msgs.locale, "gameEdit_searchMetadataAndUpdateByCurrentName", nil)
 }
 
+// LibraryRematchHint says "输入作品名、VNDB ID 或链接，选中后确认更新。"
+// in the language the app shows.
+func LibraryRematchHint() string { return In(i18n.Locale()).LibraryRematchHint() }
+
+// LibraryRematchHint says "输入作品名、VNDB ID 或链接，选中后确认更新。"
+// in the language of msgs.
+func (msgs Messages) LibraryRematchHint() string {
+	return Catalog.Format(msgs.locale, "library_rematchHint", nil)
+}
+
+// LibraryRematch says "重新匹配元数据"
+// in the language the app shows.
+func LibraryRematch() string { return In(i18n.Locale()).LibraryRematch() }
+
+// LibraryRematch says "重新匹配元数据"
+// in the language of msgs.
+func (msgs Messages) LibraryRematch() string {
+	return Catalog.Format(msgs.locale, "library_rematch", nil)
+}
+
 // GameEditMetadataSearchTitle says "重新选择元数据来源"
 // in the language the app shows.
 //

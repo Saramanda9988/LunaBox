@@ -52,10 +52,15 @@ type LeadResult struct {
 // View 对应 MetadataSearchResultsStep（space-y-6）：提示与选择说明，横向滚动的候选卡片（两侧翻页按钮），
 // 没有结果时的 Empty，最后是 Footer。
 func (s *SearchResults) View(c *ui.Context, t *theme.Theme, p SearchResultsProps) {
+	if len(p.Results) > 0 && p.Results[0].Alternative {
+		p.OnRemove = nil
+	}
 	ui.Column(c.Key("results-step")).Gap(24).Children(func() {
 		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 			components.Text(c, locales.AddGameModalWhichResult(), theme.TextBase, theme.WeightNormal, t.Pick(theme.Brand600, theme.Brand300)).NoWrap()
-			s.selectionHelp(c, t)
+			if p.OnRemove != nil {
+				s.selectionHelp(c, t)
+			}
 		})
 		switch {
 		case len(p.Results) > 0:
@@ -175,6 +180,11 @@ func resultCard(c *ui.Context, t *theme.Theme, p SearchResultsProps, item vo.Gam
 			components.TextMargin(c, item.Game.Name, theme.TextSM, theme.WeightBold, t.TextStrong, 8, 0, 0, 0).SingleLine()
 			components.Text(c, locales.AddGameModalFromSource(source), theme.TextXS, theme.WeightNormal, t.Pick(theme.Brand500, theme.Brand400)).SingleLine()
 		})
+		if p.OnRemove == nil {
+			components.Text(c, string(item.Game.SourceID)+"  "+item.Game.ReleaseDate, theme.TextXS, theme.WeightNormal, t.TextMuted).SingleLine()
+			components.Text(c, item.Game.Company, theme.TextXS, theme.WeightNormal, t.TextMuted).SingleLine()
+			return
+		}
 		// group absolute -right-3 -top-3 z-10 flex h-11 w-11：里面 h-8 w-8 rounded-full border-2 border-white bg-brand-300/85
 		// text-white shadow-md backdrop-blur-sm group-hover:bg-error-600 dark:border-brand-700 dark:bg-brand-900/90。
 		rm := ui.ButtonBase(c.Key("remove")).Absolute().Top(-12).Right(-12).Size(44, 44).Center().FocusRing(false).

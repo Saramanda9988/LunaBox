@@ -686,6 +686,8 @@
   "gameEdit_or": "或",
   "gameEdit_searchMetadataByCurrentName": "依目前遊戲名稱重新搜尋（僅更新來源關聯）",
   "gameEdit_searchMetadataAndUpdateByCurrentName": "依目前遊戲名稱重新搜尋（更新中繼資料）",
+  "library_rematchHint": "輸入作品名、VNDB ID 或連結，選取後確認更新。",
+  "library_rematch": "重新配對中繼資料",
   "gameEdit_metadataSearchTitle": "重新選擇中繼資料來源",
   "gameEdit_metadataSearchEmpty": "找不到相符的中繼資料",
   "gameEdit_metadataSearchApplySuccess": "中繼資料來源和遊戲資訊更新成功",
