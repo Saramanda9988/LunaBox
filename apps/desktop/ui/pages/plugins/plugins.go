@@ -34,6 +34,7 @@ type Page struct {
 	byID         map[string]plugin.PluginInfo
 	sections     map[string][]plugin.SlotRegistration
 	listSeq      uint64
+	listLoading  bool
 	market       marketState
 	marketDetail *marketDetailState
 	busy         bool
@@ -64,6 +65,7 @@ func (p *Page) Leave() {
 		p.cancel()
 	}
 	p.ctx, p.cancel = nil, nil
+	p.listLoading = false
 	p.installPreview, p.uninstallTarget = nil, nil
 	p.market.request++
 	p.market.resolving = ""
@@ -82,6 +84,7 @@ func (p *Page) Refresh() {
 		return
 	}
 	p.listSeq++
+	p.listLoading = true
 	ctx, seq, svc := p.ctx, p.listSeq, p.env.Svc.Plugin
 	p.env.Async(func() func() {
 		list := svc.List()
@@ -95,6 +98,7 @@ func (p *Page) Refresh() {
 		}
 		return func() {
 			if ctx.Err() == nil && seq == p.listSeq {
+				p.listLoading = false
 				p.list, p.byID, p.sections = list, index, sections
 			}
 		}

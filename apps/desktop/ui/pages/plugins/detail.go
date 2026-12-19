@@ -31,6 +31,18 @@ func (p *Page) ViewDetail(c *ui.Context, id string) {
 				p.detailBackButton(c, t, false)
 
 				ui.Column(c.Key("detail-body-" + id)).FillWidth().Gap(24).Children(func() {
+					if !found && p.listLoading {
+						skeleton(c).Gap(16).Children(func() {
+							ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+								skeletonBlock(c, t).Size(56, 56).Radius(14)
+								skeletonBlock(c, t).Size(160, 32)
+							})
+							skeletonBlock(c, t).Size(200, 32)
+							skeletonBlock(c, t).WidthPercent(65).Height(16)
+							skeletonBlock(c, t).FillWidth().Height(160).Radius(t.PanelRadius(12))
+						})
+						return
+					}
 					if !found {
 						p.detailNotFound(c, t)
 						return

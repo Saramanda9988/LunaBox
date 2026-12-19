@@ -87,6 +87,61 @@ func newMarketPage(t *testing.T, stub *marketStub) (*Page, *ui.Tester) {
 	return page, tt
 }
 
+func TestMarketSkeletons(t *testing.T) {
+	page, tt := newMarketPage(t, &marketStub{})
+	check := func(loading bool, visible string) {
+		t.Helper()
+		tt.Frame()
+		status, ok := tt.AccessByRole(ui.RoleStatus, locales.CommonLoading())
+		if ok != loading || !tt.HasText(visible) {
+			t.Fatalf("loading=%v, expected %v with %q, texts=%v", ok, loading, visible, tt.Texts())
+		}
+		if loading && (status.Bounds.W != page.pageWidth() || status.Bounds.H < marketCardHeight) {
+			t.Fatalf("unexpected skeleton bounds: %+v", status.Bounds)
+		}
+	}
+	for _, width := range []int{496, 960, 1400} {
+		page.env.MainWidth = float32(width)
+		tt.SetSize(width, 960)
+		page.market.loading = true
+		check(true, locales.CommonSearch())
+		if tt.HasText("Demo") {
+			t.Fatal("previous results visible during search")
+		}
+		page.loadMarket(1)
+		check(false, "Demo")
+		for _, collection := range []bool{false, true} {
+			page.marketDetail = &marketDetailState{collection: collection}
+			check(true, locales.CommonBack())
+			if collection {
+				page.OpenMarketDetail("pack", true)
+				check(false, "Bundle")
+			} else {
+				page.marketDetail.err = errors.New("offline")
+				check(false, locales.HomeRetry())
+				page.OpenMarketDetail("demo", false)
+				check(false, "Full description")
+			}
+			page.Open()
+		}
+	}
+}
+
+func TestLocalDetailWaitsForList(t *testing.T) {
+	page, _ := newMarketPage(t, &marketStub{})
+	tt := ui.NewTester(func(c *ui.Context) { page.ViewDetail(c, "missing") }, 960, 720)
+	page.listLoading = true
+	tt.Frame()
+	if _, ok := tt.AccessByRole(ui.RoleStatus, locales.CommonLoading()); !ok || tt.HasText(locales.NativePluginsDetailNotFound()) {
+		t.Fatal("expected a skeleton while reading the plugin list")
+	}
+	page.Refresh()
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsDetailNotFound()) {
+		t.Fatal("expected missing plugin after loading")
+	}
+}
+
 func TestMarketSearchAndConfirmation(t *testing.T) {
 	stub := &marketStub{}
 	page, tt := newMarketPage(t, stub)

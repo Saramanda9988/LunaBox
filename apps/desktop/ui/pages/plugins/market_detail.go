@@ -128,14 +128,70 @@ func (p *Page) ViewMarketDetail(c *ui.Context) {
 			case d.item != nil:
 				p.marketPluginView(c, t, width, d.item, d.summary)
 			default:
-				ui.Row(c).FillWidth().MinHeight(160).Gap(8).Center().Children(func() {
-					components.Spinner(c, 18, t.TextMuted)
-					components.Text(c, locales.CommonLoading(), theme.TextSM, theme.WeightNormal, t.TextMuted)
-				})
+				marketDetailSkeleton(c, t, width, d.collection)
 			}
 		})
 	})
 	p.installConfirmModal(c, t)
+}
+
+func marketDetailSkeleton(c *ui.Context, t *theme.Theme, width float32, collection bool) {
+	block := func(w, h float32) ui.Element { return skeletonBlock(c, t).Size(w, h) }
+	skeleton(c).Gap(24).Children(func() {
+		size, font := marketHeroSize(width)
+		ui.Row(c).FillWidth().Wrap().Gap(20).AlignItems(ui.Start).Children(func() {
+			ui.Row(c).Basis(min(340, width)).Grow(1).Gap(16).Children(func() {
+				block(size, size).Radius(24)
+				ui.Column(c).Grow(1).Basis(0).Gap(12).Children(func() {
+					skeletonBlock(c, t).WidthPercent(72).MaxWidth(320).Height(font.Size)
+					skeletonBlock(c, t).WidthPercent(90).MaxWidth(240).Height(18)
+				})
+			})
+			if !collection {
+				block(136, 40).Radius(999)
+			}
+		})
+		if collection {
+			block(min(480, width), 24)
+			block(120, 28)
+			marketGridSkeleton(c, t, width, 1)
+			return
+		}
+		statWidth := float32(124)
+		if width < 640 {
+			statWidth = width / 2
+		}
+		ui.Row(c).FillWidth().Wrap().GapY(12).Children(func() {
+			for range 4 {
+				ui.Column(c).Width(statWidth).Gap(10).Children(func() {
+					block(76, 22)
+					block(56, 16)
+				})
+			}
+		})
+		block(112, 30).Radius(12)
+		ui.Row(c).Gap(8).Children(func() {
+			for range 3 {
+				block(72, 22).Radius(999)
+			}
+		})
+		ui.Box(c).FillWidth().Height(t.HL).Background(t.Divider)
+		ui.Column(c).Gap(14).Children(func() {
+			block(72, 28)
+			block(min(width, 540), 20)
+		})
+		ui.Box(c).FillWidth().Height(t.HL).Background(t.Divider)
+		block(72, 28)
+		cols := marketMetadataColumns(width)
+		ui.Grid(c).FillWidth().Columns(cols).GapX(32).GapY(24).Children(func() {
+			for range cols * 3 {
+				ui.Column(c).Gap(10).Children(func() {
+					block(60, 16)
+					block(100, 16)
+				})
+			}
+		})
+	})
 }
 
 // 详情展示市场最新发布的数据。安装按钮使用 SDK 选出的最高兼容版本。
@@ -286,12 +342,16 @@ func (p *Page) marketPluginView(c *ui.Context, t *theme.Theme, width float32, it
 	p.marketMetadata(c, t, width, item, fields)
 }
 
+func marketHeroSize(width float32) (float32, theme.FontStep) {
+	if width < 640 {
+		return 64, theme.Text3XL
+	}
+	return 80, theme.Text4XL
+}
+
 func (p *Page) marketHero(c *ui.Context, t *theme.Theme, width float32, icon, author, avatar string) {
 	d := p.marketDetail
-	size, font := float32(80), theme.Text4XL
-	if width < 640 {
-		size, font = 64, theme.Text3XL
-	}
+	size, font := marketHeroSize(width)
 	ui.Row(c.Key("hero")).FillWidth().Wrap().Gap(20).AlignItems(ui.Start).Children(func() {
 		ui.Row(c.Key("identity")).Basis(min(340, width)).Grow(1).MinWidth(0).Gap(16).AlignItems(ui.Start).Children(func() {
 			p.marketImage(c, t, icon, "puzzle-outline", size, 24)
@@ -427,13 +487,18 @@ func (p *Page) marketCopy(c *ui.Context, t *theme.Theme, key, visible, value, la
 	better.Tooltip(c, t, btn, label)
 }
 
-func (p *Page) marketMetadata(c *ui.Context, t *theme.Theme, width float32, item *plugin.MarketDetail, fields []marketField) {
-	cols := 2
+func marketMetadataColumns(width float32) int {
 	if width >= 920 {
-		cols = 4
-	} else if width >= 640 {
-		cols = 3
+		return 4
 	}
+	if width >= 640 {
+		return 3
+	}
+	return 2
+}
+
+func (p *Page) marketMetadata(c *ui.Context, t *theme.Theme, width float32, item *plugin.MarketDetail, fields []marketField) {
+	cols := marketMetadataColumns(width)
 	const gap = 32
 	// 三列平分后产生的小数可能让最后一列超出容器，提前换行。
 	w := float32(math.Floor(float64(width-float32(cols-1)*gap) / float64(cols)))

@@ -156,10 +156,7 @@ func (p *Page) marketView(c *ui.Context, t *theme.Theme, width float32) {
 	})
 	switch {
 	case m.loading:
-		ui.Row(c.Key("loading")).FillWidth().MinHeight(180).Center().Gap(10).Children(func() {
-			components.Spinner(c, 18, t.TextMuted)
-			components.Text(c, locales.CommonLoading(), theme.TextSM, theme.WeightNormal, t.TextMuted)
-		})
+		skeleton(c).Children(func() { marketGridSkeleton(c, t, width, 3) })
 	case m.err != nil:
 		ui.Column(c.Key("error")).FillWidth().MinHeight(180).Center().Gap(12).Children(func() {
 			components.Text(c, locales.NativePluginsMarketFailed(), theme.TextBase, theme.WeightSemibold, t.TextStrong)
@@ -232,14 +229,41 @@ func marketWarning(c *ui.Context, t *theme.Theme, info plugin.PluginInfo) {
 	components.Text(c, label+" · "+info.MarketWarning, theme.TextSM, theme.WeightMedium, t.Pick(theme.Warning800, theme.Warning300))
 }
 
-// marketGrid 在常规桌面宽度显示三列，缩窄时依次切换为两列和单列。
+const (
+	marketGridGap    = 16
+	marketCardHeight = 134
+)
+
+// 市场卡片和骨架屏共用列数与卡片宽度。
+func marketGridLayout(width float32) (int, float32) {
+	cols := min(3, max(1, int((width+marketGridGap)/(300+marketGridGap))))
+	return cols, (width - marketGridGap*float32(cols-1)) / float32(cols)
+}
+
+func marketGridSkeleton(c *ui.Context, t *theme.Theme, width float32, rows int) {
+	cols, w := marketGridLayout(width)
+	bg, border := t.GlassCard(t.CardBg, t.CardBorder)
+	ui.Row(c).FillWidth().Wrap().Gap(marketGridGap).Children(func() {
+		for range cols * rows {
+			ui.Row(c).Width(w).Height(marketCardHeight).Padding(16).Gap(16).AlignItems(ui.Start).Radius(t.PanelRadius(24)).
+				Background(bg).Border(t.HL, border).Children(func() {
+				skeletonBlock(c, t).Size(56, 56).Radius(24)
+				ui.Column(c).Grow(1).Basis(0).Gap(12).Children(func() {
+					skeletonBlock(c, t).WidthPercent(65).Height(20)
+					skeletonBlock(c, t).WidthPercent(42).Height(14)
+					skeletonBlock(c, t).FillWidth().Height(14)
+					skeletonBlock(c, t).WidthPercent(80).Height(14)
+				})
+			})
+		}
+	})
+}
+
 func (p *Page) marketGrid(c *ui.Context, t *theme.Theme, width float32, cards []marketCard) {
-	const gap = 16
-	cols := min(3, max(1, int((width+gap)/(300+gap))))
-	w := (width - gap*float32(cols-1)) / float32(cols)
+	_, w := marketGridLayout(width)
 	lang := i18n.Locale()
 	numbers := message.NewPrinter(language.Make(timefmt.FormatLocale()))
-	ui.Row(c.Key("market-grid")).FillWidth().Wrap().Gap(gap).Children(func() {
+	ui.Row(c.Key("market-grid")).FillWidth().Wrap().Gap(marketGridGap).Children(func() {
 		for _, item := range cards {
 			path := env.MarketPluginPath(item.id)
 			if item.collection {
@@ -249,7 +273,7 @@ func (p *Page) marketGrid(c *ui.Context, t *theme.Theme, width float32, cards []
 			if item.collection {
 				name, desc = item.packName, item.packDescription
 			}
-			card := ui.ButtonBase(c.Key(path)).Width(w).Height(134).Padding(16).Gap(16).Radius(t.PanelRadius(24)).
+			card := ui.ButtonBase(c.Key(path)).Width(w).Height(marketCardHeight).Padding(16).Gap(16).Radius(t.PanelRadius(24)).
 				AlignItems(ui.Start).Justify(ui.Start).Label(name)
 			bg, border := t.GlassCard(t.CardBg, t.CardBorder)
 			fg := t.TextStrong

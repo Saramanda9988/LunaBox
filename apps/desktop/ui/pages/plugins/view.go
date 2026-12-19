@@ -24,6 +24,16 @@ func (p *Page) pageWidth() float32 {
 	return min(pageMaxW, max(320, p.env.MainWidth-2*pagePadding))
 }
 
+func skeleton(c *ui.Context) ui.Element {
+	wrap := ui.Column(c.Key("skeleton")).FillWidth().PassThrough().Role(ui.RoleStatus).Label(locales.CommonLoading())
+	return wrap.Opacity(components.Pulse(wrap))
+}
+
+func skeletonBlock(c *ui.Context, t *theme.Theme) ui.Element {
+	bg := t.IfGlass(t.Divider, theme.Black.Alpha(0.08), theme.White.Alpha(0.14))
+	return ui.Box(c).Radius(t.ControlRadius(6)).Background(bg)
+}
+
 // View 构建插件列表页：页头标题与操作栏、插件条目（图标 + 名称/简介 + 开关，点击进入详情页）与确认弹窗。
 func (p *Page) View(c *ui.Context) {
 	t := p.env.Theme
