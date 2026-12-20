@@ -301,6 +301,7 @@ jobs:
           name: lunabox-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}-portable
           path: apps/desktop/signed/LunaBox-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}-portable.zip
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload unsigned installer payload
         id: upload-unsigned-installer-payload
@@ -392,6 +393,7 @@ jobs:
           name: lunabox-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}-installer
           path: apps/desktop/signed-installer/LunaBox-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
+          retention-days: 1
 
   build-macos:
     name: macOS ${{ matrix.arch }} / DMG
@@ -464,6 +466,7 @@ jobs:
           name: lunabox-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}
           path: apps/desktop/build/release/LunaBox-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
+          retention-days: 1
 
   build-linux:
     name: Linux ${{ matrix.arch }} / Packages
@@ -598,6 +601,7 @@ jobs:
             apps/desktop/build/release/LunaBox-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.rpm
             apps/desktop/build/release/LunaBox-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.AppImage
           if-no-files-found: error
+          retention-days: 1
 
   create-prerelease:
     name: Create pre-release
@@ -706,3 +710,43 @@ jobs:
           generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cleanup-artifacts:
+    name: Delete temporary workflow artifacts
+    needs: [version, build-windows, build-macos, build-linux, create-prerelease]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete artifacts uploaded by this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          KEEP_DELIVERABLES: ${{ needs.create-prerelease.result != 'success' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["REPO"]
+          run_id = os.environ["RUN_ID"]
+          keep_deliverables = os.environ["KEEP_DELIVERABLES"].lower() == "true"
+          resp = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"],
+              text=True,
+          )
+          for art in json.loads(resp).get("artifacts", []):
+              name = art["name"]
+              art_id = art["id"]
+              if keep_deliverables and name.startswith("lunabox-"):
+                  print(f"Keeping deliverable artifact: {name} ({art_id})")
+                  continue
+              print(f"Deleting temporary artifact: {name} ({art_id})")
+              subprocess.run(
+                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/artifacts/{art_id}"],
+                  check=False,
+              )
+          PY
