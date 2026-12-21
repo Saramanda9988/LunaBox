@@ -22,7 +22,7 @@ type dialogStub struct {
 	results []any
 }
 
-func (s *dialogStub) LaunchRunners(string) []launcher.RunnerMeta             { return nil }
+func (s *dialogStub) LaunchRunners(string) []launcher.RunnerMeta           { return nil }
 func (s *dialogStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *dialogStub) List() []plugin.PluginInfo {

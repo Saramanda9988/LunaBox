@@ -650,9 +650,6 @@ func TestPluginScrollAreaAutoScrollBottomAllowsUserScroll(t *testing.T) {
 	}
 }
 
-
-
-
 func TestPluginFocusedShortcuts(t *testing.T) {
 	stub := &formStub{}
 	m := New(&env.Env{Svc: &api.Services{Plugin: stub}}, HostCallbacks{})

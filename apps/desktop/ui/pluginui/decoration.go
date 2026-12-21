@@ -31,7 +31,7 @@ func (m *Manager) RenderDecorations(c *ui.Context, t *theme.Theme, layer string,
 			continue
 		}
 
-		box := ui.Box(c.Key("plugin-dec-"+dec.PluginID+"-"+dec.ID)).Absolute()
+		box := ui.Box(c.Key("plugin-dec-" + dec.PluginID + "-" + dec.ID)).Absolute()
 		applyDecorationAnchor(box, dec)
 		if dec.Width > 0 {
 			box.Width(dec.Width)

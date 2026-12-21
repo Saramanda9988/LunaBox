@@ -16,13 +16,13 @@ import (
 )
 
 type aiStreamRequest struct {
-	System   string           `json:"system,omitempty"`
-	Messages []aiChatMessage  `json:"messages"`
+	System   string            `json:"system,omitempty"`
+	Messages []aiChatMessage   `json:"messages"`
 	Tools    []json.RawMessage `json:"tools,omitempty"`
-	Model    string           `json:"model,omitempty"`
-	BaseURL  string           `json:"baseUrl,omitempty"`
-	APIKey   string           `json:"apiKey,omitempty"`
-	MaxTurns int              `json:"maxTurns,omitempty"`
+	Model    string            `json:"model,omitempty"`
+	BaseURL  string            `json:"baseUrl,omitempty"`
+	APIKey   string            `json:"apiKey,omitempty"`
+	MaxTurns int               `json:"maxTurns,omitempty"`
 }
 
 type aiChatMessage struct {
@@ -283,13 +283,13 @@ func (p *Plugin) runAIStream(
 
 		// 30ms 节流合并高频 token 流
 		var (
-			bufMu      sync.Mutex
-			deltaBuf   strings.Builder
-			fullText   strings.Builder
-			toolMap    = make(map[int]*aiToolCallEntry)
-			toolOrder  []int
-			flushTick  = time.NewTicker(30 * time.Millisecond)
-			flushDone  = make(chan struct{})
+			bufMu     sync.Mutex
+			deltaBuf  strings.Builder
+			fullText  strings.Builder
+			toolMap   = make(map[int]*aiToolCallEntry)
+			toolOrder []int
+			flushTick = time.NewTicker(30 * time.Millisecond)
+			flushDone = make(chan struct{})
 		)
 		flushDelta := func() {
 			bufMu.Lock()

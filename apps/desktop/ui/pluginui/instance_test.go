@@ -17,7 +17,7 @@ type slotCallsStub struct {
 	mounts, updates, unmounts int
 }
 
-func (s *slotCallsStub) LaunchRunners(string) []launcher.RunnerMeta             { return nil }
+func (s *slotCallsStub) LaunchRunners(string) []launcher.RunnerMeta           { return nil }
 func (s *slotCallsStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *slotCallsStub) MountSlot(string, string, string, string, any)  { s.mounts++ }
