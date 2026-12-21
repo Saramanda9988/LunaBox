@@ -65,6 +65,11 @@ for (const symbol of exports) {
   if (ts.isVariableDeclaration(decl) && decl.type && ts.isTypeReferenceNode(decl.type)
       && decl.type.typeName.getText() === 'ComponentFactory') {
     add(name, 'components', { propsType: print(decl.type.typeArguments[0]) });
+  } else if (ts.isFunctionDeclaration(decl) && /^[A-Z]/.test(name) && decl.type && print(decl.type) === 'VNode'
+      && decl.parameters.length > 0 && decl.parameters[0].type) {
+    const firstParam = print(decl.parameters[0].type);
+    const propsMatch = firstParam.match(/^([A-Z]\w*Props)\b/);
+    add(name, 'components', { propsType: propsMatch ? propsMatch[1] : firstParam });
   } else if (ts.isFunctionDeclaration(decl) || ts.isVariableDeclaration(decl)) {
     const signature = ts.isVariableDeclaration(decl) ? `const ${print(decl)}` : print(decl).replace(/^export declare /, '');
     add(name, /^use[A-Z]/.test(name) ? 'hooks' : 'helpers', { signatures: [signature] });

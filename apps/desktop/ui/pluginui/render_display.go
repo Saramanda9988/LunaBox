@@ -482,13 +482,42 @@ func (m *Manager) renderImageWithHover(
 		fit = ui.Contain
 	}
 
-	primarySrc := m.LoadImageSource(src)
-	imgSrc := primarySrc
-	if imgSrc == nil && fallbackSrc != "" && fallbackSrc != src {
-		imgSrc = m.LoadImageSource(fallbackSrc)
+	isAbsolute := propStr(p, "position") == "absolute"
+	box := ui.Box(c.Key(key))
+
+	// 在 ScrollArea 内时自动懒加载：完全位于视口（含上下缓冲）之外的图片不触发磁盘/网络解码，
+	// 仅读取已命中内存缓存的位图，滚近视口后再按需加载。
+	deferLoad := false
+	if m.viewport.active && !hideWhenEmpty && !propBool(p, "eager") {
+		bb := box.Bounds()
+		if m.viewport.measuring || bb.H <= 0 {
+			deferLoad = true
+			asked := ui.Local(box, "lazy-measured", func() bool { return false })
+			if !*asked {
+				*asked = true
+				c.Invalidate()
+			}
+		} else if bb.Y+bb.H < m.viewport.top || bb.Y > m.viewport.bottom {
+			deferLoad = true
+		}
 	}
 
-	if src != "" {
+	var primarySrc, imgSrc ui.ImageSource
+	if deferLoad {
+		primarySrc = m.peekLoadedImage(src)
+		imgSrc = primarySrc
+		if imgSrc == nil && fallbackSrc != "" && fallbackSrc != src {
+			imgSrc = m.peekLoadedImage(fallbackSrc)
+		}
+	} else {
+		primarySrc = m.LoadImageSource(src)
+		imgSrc = primarySrc
+		if imgSrc == nil && fallbackSrc != "" && fallbackSrc != src {
+			imgSrc = m.LoadImageSource(fallbackSrc)
+		}
+	}
+
+	if src != "" && !deferLoad {
 		if primarySrc != nil && loadID != "" {
 			token := "ok:" + src
 			if inst.ImageNotified[key] != token {
@@ -511,9 +540,6 @@ func (m *Manager) renderImageWithHover(
 	if hideWhenEmpty && imgSrc == nil {
 		return ui.Element{}
 	}
-
-	isAbsolute := propStr(p, "position") == "absolute"
-	box := ui.Box(c.Key(key))
 
 	// 未显式指定 width/height 但给了 maxWidth/maxHeight 时，按自然宽高比等比缩放（不放大超过原图）
 	naturalFit := w <= 0 && h <= 0 && (maxW > 0 || maxH > 0) && !isAbsolute &&

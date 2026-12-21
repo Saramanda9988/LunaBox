@@ -70,6 +70,15 @@ func (m *Manager) pressNode(inst *Instance, n *plugin.UINode, pressID string) {
 	m.dispatch(inst, pressID, nil)
 }
 
+type scrollViewportState struct {
+	emitted      bool
+	askedFrame   bool
+	scrollBucket int
+	lastY        float32
+	lastW        int
+	lastH        int
+}
+
 func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
 	p := n.Props
 	sb := m.getScrollBar(inst, key)
@@ -104,13 +113,73 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 		sc.Fill()
 	}
 	applyPaddingProps(sc, p)
+
+	bounds := sc.Bounds()
+	prevViewport := m.viewport
+	if bounds.H > 0 {
+		overscan := max(float32(240), bounds.H*0.5)
+		nextTop := bounds.Y - overscan
+		nextBottom := bounds.Y + bounds.H + overscan
+		if prevViewport.active && !prevViewport.measuring {
+			nextTop = max(nextTop, prevViewport.top)
+			nextBottom = min(nextBottom, prevViewport.bottom)
+		}
+		m.viewport = activeViewport{active: true, top: nextTop, bottom: nextBottom}
+	} else {
+		m.viewport = activeViewport{active: true, measuring: true}
+	}
 	sc.Children(func() {
+		defer func() { m.viewport = prevViewport }()
 		ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
 			for i, child := range n.Children {
 				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
 			}
 		})
 	})
+
+	if vpHandler := eventID(n, "viewportChange", "ViewportChange"); vpHandler != "" {
+		vpState := ui.Local(sc, "vp-state", func() scrollViewportState { return scrollViewportState{} })
+		if bounds.W <= 0 || bounds.H <= 0 {
+			if !vpState.emitted && !vpState.askedFrame {
+				vpState.askedFrame = true
+				c.Invalidate()
+			}
+		} else {
+			step := propFloat(p, "viewportStep")
+			if step <= 0 {
+				step = 48
+			}
+			if step < 1 {
+				step = 1
+			}
+			curY := sb.State.Y
+			if curY < 0 {
+				curY = 0
+			}
+			if sb.State.MaxY >= 0 && curY > sb.State.MaxY {
+				curY = sb.State.MaxY
+			}
+			bucket := int(math.Floor(float64(curY / step)))
+			w := int(math.Round(float64(bounds.W)))
+			vh := int(math.Round(float64(bounds.H)))
+			atTopEdge := curY <= 0.5 && vpState.lastY > 0.5
+			atBottomEdge := sb.State.MaxY > 0 && curY >= sb.State.MaxY-1 && vpState.lastY < sb.State.MaxY-1
+			if !vpState.emitted || bucket != vpState.scrollBucket || w != vpState.lastW || vh != vpState.lastH || atTopEdge || atBottomEdge {
+				vpState.emitted = true
+				vpState.scrollBucket = bucket
+				vpState.lastY = curY
+				vpState.lastW = w
+				vpState.lastH = vh
+				m.dispatch(inst, vpHandler, map[string]any{
+					"scrollTop":      curY,
+					"viewportHeight": bounds.H,
+					"viewportWidth":  bounds.W,
+					"maxScroll":      sb.State.MaxY,
+				})
+			}
+		}
+	}
+
 	if reachHandler := eventID(n, "reachBottom", "ReachBottom"); reachHandler != "" {
 		if sb.State.MaxY > 0 && sb.State.Y >= sb.State.MaxY-24 {
 			lastMax := ui.Local(sc, "reach-max", func() float32 { return -1 })

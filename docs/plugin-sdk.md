@@ -406,8 +406,10 @@ type ShadowSpec =
 | `Row` | `RowProps` (`LayoutProps`) | 横向 Flex 容器（支持 `wrap: true` 自动换行） |
 | `Box` | `BoxProps` (`LayoutProps` + 扩展) | 通用盒容器；支持原生帧率弹簧按压动画：`springPress`、`squishX`（默认 1.05）、`squishY`（默认 0.88）、`flipX`、`onPressIn`、`onPressOut` |
 | `Stack` | `StackProps` (`LayoutProps`) | 层叠容器，子节点可通过 `position: 'absolute'` + `inset`/`top`/`right`/`bottom`/`left` + `zIndex` 自由叠放 |
-| `ScrollArea` | `ScrollAreaProps` | `padding`、`gap`、`height`、`grow`、`autoScrollBottom`、`onReachBottom` |
+| `ScrollArea` | `ScrollAreaProps` | `padding`、`gap`、`height`、`grow`、`autoScrollBottom`、`viewportStep`、`onViewportChange({ scrollTop, viewportHeight, viewportWidth, maxScroll })`、`onReachBottom`（容器内的 `Image` 默认按视口自动懒加载，未滚近前不触发解码） |
 | `Grid` | `GridProps` | `cols`、`minColWidth`、`gap`（自适应网格） |
+| `VirtualList` | `VirtualListProps<T>` | SDK 内置虚拟列表：`items`、`itemHeight`、`gap`、`height`/`grow`、`padding`、`overscan`、`keyExtractor`、`renderItem`、`header`/`headerHeight`、`empty`、`onRangeChange`、`onReachBottom`。仅序列化可见区间，视口外节点与图片彻底卸载，可轻松承载数千项并规避 2000 节点上限 |
+| `VirtualGrid` | `VirtualGridProps<T>` | SDK 内置虚拟网格：`items`、`itemHeight`（支持数字或 `(colWidth) => number`）、`cols`/`minColWidth`、`gap`、`overscan`、`renderItem(item, index, { colWidth, cols })`。按视口宽度自适应列数并仅渲染可见行 |
 | `Divider` | `DividerProps` | `subtle`、`marginY` |
 | `Spacer` | `SpacerProps` | 弹性空白占位 |
 

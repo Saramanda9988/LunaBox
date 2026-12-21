@@ -1,6 +1,9 @@
 package pluginui
 
 import (
+	"image/color"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -764,5 +767,91 @@ func TestNativeHoverStyleGroupHoverAndOnHoverChange(t *testing.T) {
 	tt.Frame()
 	if len(stub.events) != 2 || stub.events[1].HandlerID != "h-hover" || stub.events[1].Payload != false {
 		t.Fatalf("expected single hoverChange(false), got %+v", stub.events)
+	}
+}
+
+func TestScrollAreaViewportChangeAndLazyImageLoading(t *testing.T) {
+	dir := t.TempDir()
+	topImg := filepath.Join(dir, "top.png")
+	bottomImg := filepath.Join(dir, "bottom.png")
+	if err := os.WriteFile(topImg, makeTestPNG(t, 24, 24, color.RGBA{R: 255, G: 0, B: 0, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bottomImg, makeTestPNG(t, 24, 24, color.RGBA{R: 0, G: 255, B: 0, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stub := &formStub{}
+	mgr := New(&env.Env{MainWidth: 300, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("scroll-vp", "demo", plugin.SlotSidebarPage, "vp", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "ScrollArea",
+		Key:  "sc-vp",
+		Props: map[string]any{
+			"height":       100.0,
+			"viewportStep": 60.0,
+		},
+		Events: map[string]string{
+			"viewportChange": "h-vp",
+		},
+		Children: []*plugin.UINode{
+			{Type: "Image", Key: "img-top", Props: map[string]any{"src": topImg, "width": 40.0, "height": 40.0}},
+			{Type: "Box", Key: "gap-box", Props: map[string]any{"width": "full", "height": 900.0}},
+			{Type: "Image", Key: "img-bottom", Props: map[string]any{"src": bottomImg, "width": 40.0, "height": 40.0}},
+		},
+	}
+
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(200, 100).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 200, 100)
+	tt.Frame()
+	tt.Frame()
+
+	// 1. 应派发初始视口事件
+	if len(stub.events) != 1 || stub.events[0].HandlerID != "h-vp" {
+		t.Fatalf("expected 1 initial viewportChange event, got %+v", stub.events)
+	}
+	// 2. 顶部图片在视口内应加载，底部图片在 940px 之外不应触发加载
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if mgr.getCachedBitmap(topImg) != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if mgr.getCachedBitmap(topImg) == nil {
+		t.Fatalf("expected visible top image to be loaded")
+	}
+	if mgr.getCachedBitmap(bottomImg) != nil {
+		t.Fatalf("expected far-offscreen bottom image not to load before scrolling near it")
+	}
+
+	// 3. 小幅滚动（< viewportStep=60）不重复派发事件
+	tt.Scroll(100, 50, 0, 20)
+	tt.Frame()
+	if len(stub.events) != 1 {
+		t.Fatalf("expected scroll delta < viewportStep to be throttled, got %d events", len(stub.events))
+	}
+
+	// 4. 滚到底部：应派发 viewportChange 且底部图片按需加载
+	tt.Scroll(100, 50, 0, 1000)
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) < 2 {
+		t.Fatalf("expected viewportChange after scrolling to bottom, got %+v", stub.events)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if mgr.getCachedBitmap(bottomImg) != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if mgr.getCachedBitmap(bottomImg) == nil {
+		t.Fatalf("expected bottom image to load once scrolled into viewport")
 	}
 }

@@ -43,6 +43,14 @@
         "function jsx(type: unknown, props?: Record<string, unknown> | null, key?: string): VNode"
       ]
     },
+    "VirtualList": {
+      "category": "components",
+      "propsType": "VirtualListProps"
+    },
+    "VirtualGrid": {
+      "category": "components",
+      "propsType": "VirtualGridProps"
+    },
     "defineThemePreset": {
       "category": "helpers",
       "signatures": [
@@ -2259,6 +2267,31 @@
         }
       ]
     },
+    "ScrollViewportEvent": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "scrollTop",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "viewportHeight",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "viewportWidth",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "maxScroll",
+          "optional": false,
+          "type": "number"
+        }
+      ]
+    },
     "ScrollAreaProps": {
       "category": "types",
       "fields": [
@@ -2288,9 +2321,194 @@
           "type": "boolean"
         },
         {
+          "name": "viewportStep",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "onViewportChange",
+          "optional": true,
+          "type": "(ev: ScrollViewportEvent) => void"
+        },
+        {
           "name": "onReachBottom",
           "optional": true,
           "type": "() => void"
+        }
+      ]
+    },
+    "VirtualListProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "items",
+          "optional": false,
+          "type": "readonly T[]"
+        },
+        {
+          "name": "itemHeight",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "overscan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "initialViewportHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "keyExtractor",
+          "optional": true,
+          "type": "(item: T, index: number) => string"
+        },
+        {
+          "name": "renderItem",
+          "optional": false,
+          "type": "(item: T, index: number) => VNode"
+        },
+        {
+          "name": "empty",
+          "optional": true,
+          "type": "VNode"
+        },
+        {
+          "name": "header",
+          "optional": true,
+          "type": "VNode"
+        },
+        {
+          "name": "headerHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "onReachBottom",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onRangeChange",
+          "optional": true,
+          "type": "(range: { start: number; end: number; }) => void"
+        }
+      ]
+    },
+    "VirtualGridProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "items",
+          "optional": false,
+          "type": "readonly T[]"
+        },
+        {
+          "name": "itemHeight",
+          "optional": false,
+          "type": "number | ((colWidth: number) => number)"
+        },
+        {
+          "name": "cols",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minColWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "overscan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "initialViewportWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "initialViewportHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "keyExtractor",
+          "optional": true,
+          "type": "(item: T, index: number) => string"
+        },
+        {
+          "name": "renderItem",
+          "optional": false,
+          "type": "(item: T, index: number, meta: { colWidth: number; cols: number; }) => VNode"
+        },
+        {
+          "name": "empty",
+          "optional": true,
+          "type": "VNode"
+        },
+        {
+          "name": "header",
+          "optional": true,
+          "type": "VNode"
+        },
+        {
+          "name": "headerHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "onReachBottom",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onRangeChange",
+          "optional": true,
+          "type": "(range: { start: number; end: number; }) => void"
         }
       ]
     },
@@ -3142,6 +3360,11 @@
         },
         {
           "name": "hideWhenEmpty",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "eager",
           "optional": true,
           "type": "boolean"
         },

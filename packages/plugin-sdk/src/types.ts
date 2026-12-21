@@ -310,13 +310,79 @@ export interface BoxProps extends LayoutProps {
   onPressOut?: () => void;
 }
 
+export interface ScrollViewportEvent {
+  /** 当前纵向滚动偏移（DIP） */
+  scrollTop: number;
+  /** 可见视口高度（DIP） */
+  viewportHeight: number;
+  /** 可见视口宽度（DIP） */
+  viewportWidth: number;
+  /** 最大可滚动距离（DIP） */
+  maxScroll: number;
+}
+
 export interface ScrollAreaProps {
   padding?: SpacingToken;
   gap?: SpacingToken;
   height?: number;
   grow?: number;
   autoScrollBottom?: boolean;
+  /** onViewportChange 的纵向滚动步长节流阈值（DIP，默认 48；视口尺寸变化或到达顶/底时始终立即触发） */
+  viewportStep?: number;
+  onViewportChange?: (ev: ScrollViewportEvent) => void;
   onReachBottom?: () => void;
+}
+
+export interface VirtualListProps<T = any> {
+  /** 完整数据数组（仅视口附近项目会被渲染并序列化进描述树，视口外自动卸载） */
+  items: readonly T[];
+  /** 每项固定高度（DIP，不含 gap） */
+  itemHeight: number;
+  /** 项间距（DIP，默认 0） */
+  gap?: number;
+  height?: number;
+  grow?: number;
+  padding?: SpacingToken;
+  /** 视口上下额外预渲染项数（默认 3） */
+  overscan?: number;
+  /** 首帧尚未测量到真实高度时的预估视口高度（默认 600） */
+  initialViewportHeight?: number;
+  keyExtractor?: (item: T, index: number) => string;
+  renderItem: (item: T, index: number) => VNode;
+  empty?: VNode;
+  header?: VNode;
+  /** header 的预估高度（DIP），用于准确计算滚动偏移 */
+  headerHeight?: number;
+  onReachBottom?: () => void;
+  onRangeChange?: (range: { start: number; end: number }) => void;
+}
+
+export interface VirtualGridProps<T = any> {
+  /** 完整数据数组（仅视口附近行会被渲染并序列化进描述树，视口外自动卸载） */
+  items: readonly T[];
+  /** 每张卡片高度（DIP，不含 gap）；支持传入 `(colWidth) => number` 按列宽动态计算 */
+  itemHeight: number | ((colWidth: number) => number);
+  /** 固定列数；省略或 <= 0 时按视口宽度与 minColWidth 自动计算列数 */
+  cols?: number;
+  /** 自动列数模式下每列最小宽度（DIP，默认 220） */
+  minColWidth?: number;
+  /** 行列间距（DIP，默认 12） */
+  gap?: number;
+  height?: number;
+  grow?: number;
+  padding?: SpacingToken;
+  /** 视口上下额外预渲染行数（默认 2） */
+  overscan?: number;
+  initialViewportWidth?: number;
+  initialViewportHeight?: number;
+  keyExtractor?: (item: T, index: number) => string;
+  renderItem: (item: T, index: number, meta: { colWidth: number; cols: number }) => VNode;
+  empty?: VNode;
+  header?: VNode;
+  /** header 的预估高度（DIP），用于准确计算滚动偏移 */
+  headerHeight?: number;
+  onReachBottom?: () => void;
+  onRangeChange?: (range: { start: number; end: number }) => void;
 }
 
 export interface GridProps {
@@ -549,6 +615,8 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   hoverBorder?: boolean;
   /** 图片尚未加载或加载失败时不占布局空间 */
   hideWhenEmpty?: boolean;
+  /** 在 ScrollArea 内时禁用视口懒加载，立即触发加载 */
+  eager?: boolean;
   onPress?: (src: string) => void;
   onLoad?: (info: { src: string; width: number; height: number }) => void;
   onError?: (info: { src: string }) => void;

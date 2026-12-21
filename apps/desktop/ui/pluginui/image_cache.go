@@ -195,6 +195,31 @@ func (m *Manager) isImageFailed(src string) bool {
 	return failed
 }
 
+// peekLoadedImage 仅查询已解码的内存缓存（含宿主封面缓存），绝不触发磁盘读取、网络请求或后台解码。
+// 用于视口外的懒加载图片，避免离屏图片抢占解码队列和内存预算。
+func (m *Manager) peekLoadedImage(src string) ui.ImageSource {
+	src = strings.TrimSpace(src)
+	if src == "" {
+		return nil
+	}
+	if isSVGSource(src) {
+		m.imgMu.Lock()
+		svg := m.svgCache[src]
+		m.imgMu.Unlock()
+		if svg != nil {
+			return svg
+		}
+		return nil
+	}
+	if bmp := m.getCachedBitmap(src); bmp != nil {
+		return bmp
+	}
+	if peek := m.peekCover(src); peek != nil {
+		return peek
+	}
+	return nil
+}
+
 // LoadImageSource 异步加载本地或远程图标/图片（支持 SVG、PNG、JPEG、GIF、WebP、AVIF）并缓存为 ui.ImageSource，绝不阻塞界面线程。
 func (m *Manager) LoadImageSource(src string) ui.ImageSource {
 	src = strings.TrimSpace(src)
