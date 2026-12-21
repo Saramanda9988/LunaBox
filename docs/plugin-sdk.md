@@ -384,10 +384,11 @@ type ShadowSpec =
 | 弹性 | `grow`、`shrink`、`basis`、`wrap` | `number` / `boolean` | Flex 伸缩与换行 |
 | 对齐 | `align`、`alignSelf`、`justify` | `AlignToken` / `JustifyToken` | 轴对齐 |
 | 定位 | `position`、`inset`、`top`、`right`、`bottom`、`left`、`zIndex` | `'absolute'` / `number` | 配合 `Stack` 实现层叠与绝对定位 |
-| 指针 | `pointerEvents` | `'none' \| 'auto'` | `'none'` 使装饰/遮罩层不拦截点击 |
+| 指针 | `pointerEvents`、`cursor` | `'none' \| 'auto'` / `CursorToken` | `'none'` 使装饰/遮罩层不拦截点击；`cursor` 指定鼠标指针形状 |
 | 背景 | `surface`、`background`、`hoverBackground`、`gradient` | 见上 | 语义表面、纯色、悬停底色、线性渐变 |
-| 边框 | `border`、`borderColor`、`borderBottom`、`borderLeft` | `boolean \| number` / `ColorValue` | 描边与单边分隔线 |
-| 装饰 | `radius`、`clip`、`shadow`、`opacity` | 见上 | 圆角、裁切、阴影、不透明度 |
+| 边框 | `border`、`borderColor`、`hoverBorderColor`、`borderBottom`、`borderLeft` | `boolean \| number` / `ColorValue` | 描边与单边分隔线 |
+| 悬停 | `hover`、`groupHover`、`showOnHover`、`hideOnHover`、`onHoverChange` | `HoverStyle` / 布尔 / 函数 | 映射到 MyGo 原生 `el.Hovered()`、`Transition` 与 `AnimateWith`（支持 `background`/`gradient`/`border`/`borderColor`/`shadow`/`opacity`/`scale`/`translateX`/`translateY`/`rotate`/`cursor`/`duration`） |
+| 装饰 | `radius`、`clip`、`shadow`、`opacity`、`rotate` | 见上 | 圆角、裁切、阴影、不透明度、旋转 |
 | 交互 | `onPress`、`onContextMenu`、`disabled`、`dragWindow`、`label` | 函数 / 布尔 / 字符串 | 点击、右键、禁用、窗口拖动区、无障碍名 |
 | 键盘 | `autoFocus`、`onEnter`、`onEscape` | 布尔、函数 | 容器首次显示时可获取焦点。回车和 Esc 仅在焦点位于容器内时生效。 |
 
@@ -418,7 +419,7 @@ type ShadowSpec =
 
 | 组件 | Props 接口 | 关键属性与事件 |
 | --- | --- | --- |
-| `Text` | `TextProps` | `text`、`size`、`lineHeight`、`weight`、`tone`、`color`、`wrap`、`maxLines`、`selectable`、`label`、`margin*`、`centerX` |
+| `Text` | `TextProps` | `text`、`size`、`lineHeight`、`weight`、`tone`、`color`、`hoverTone`/`hoverColor`、`groupHoverTone`/`groupHoverColor`、`cursor`、`onHoverChange`、`wrap`、`maxLines`、`selectable`、`label`、`margin*`、`centerX` |
 | `Markdown` | `MarkdownProps` | `content`、`streaming`、`onLinkPress(href)`。由 MyGo `ui/markdown` 渲染：CommonMark + GitHub 扩展（表格、任务列表、删除线、自动链接）、代码高亮与复制；`streaming: true` 时按 AI 流式回复显示（增量解析、未写完的语法先按最终样子显示、逐词淡入）。不传 `onLinkPress` 时宿主直接打开 http/https/mailto 链接 |
 | `CodeBlock` | `CodeBlockProps` | `code`、`language`、`copyable` |
 
@@ -440,11 +441,11 @@ type ShadowSpec =
 
 | 组件 | Props 接口 | 关键属性与事件 |
 | --- | --- | --- |
-| `Image` | `ImageProps`（继承 `Omit<LayoutProps, 'onPress'>`） | `src`（本地路径或 http(s) URL，支持远程 `.svg` 与自动下采样）、`fallbackSrc`、`aspectRatio`、`fit`（`cover`/`contain`）、`blur`（`boolean \| number`）、`previewable`（点击打开原生图片查看器）、`transparent`、`hoverBorder`、`hideWhenEmpty`、`onPress(src)`、`onLoad({ src, width, height })`、`onError({ src })`。<br/>当未设 `width`/`height` 但设置了 `maxWidth`/`maxHeight` 时，自动按自然宽高比等比缩放且不放大超过原图。 |
+| `Image` | `ImageProps`（继承 `Omit<LayoutProps, 'onPress'>`） | `src`（本地路径或 http(s) URL，支持远程 `.svg`、自动下采样以及本地路径末尾 `?v=...` 缓存刷新）、`fallbackSrc`、`aspectRatio`、`fit`（`cover`/`contain`）、`blur`（`boolean \| number`）、`previewable`（点击打开原生图片查看器）、`transparent`、`hoverBorder`、`hideWhenEmpty`、`onPress(src)`、`onLoad({ src, width, height })`、`onError({ src })`。<br/>当未设 `width`/`height` 但设置了 `maxWidth`/`maxHeight` 时，自动按自然宽高比等比缩放且不放大超过原图。 |
 | `Avatar` | `AvatarProps` | `src`、`fallback`、`size` |
-| `Icon` | `IconProps` | `name`（内置 MDI 图标名）、`fallback`（空字符串可跳过渲染）、`size`、`tone`、`color` |
-| `Badge` | `BadgeProps` | `label`、`tone`（`default`/`brand`/`success`/`warning`/`danger`）、`icon`、`closable`、`onPress`、`onClose` |
-| `Card` | `CardProps` | `title`、`cover`、`padding`、`width`、`height`（`number \| 'full'`）、`hoverable`、`dragWindow`、`onPress` |
+| `Icon` | `IconProps` | `name`（内置 MDI 图标名）、`fallback`（空字符串可跳过渲染）、`size`、`tone`、`color`、`hoverTone`/`hoverColor`、`groupHoverTone`/`groupHoverColor` |
+| `Badge` | `BadgeProps` | `label`、`tone`（`default`/`brand`/`success`/`warning`/`danger`）、`icon`、`closable`、`cursor`、`hover`/`groupHover`、`onPress`、`onClose`、`onHoverChange` |
+| `Card` | `CardProps` | `title`、`cover`、`padding`、`width`、`height`（`number \| 'full'`）、`hoverable`、`hover`/`groupHover`、`cursor`、`dragWindow`、`onPress`、`onHoverChange` |
 | `Collapsible` | `CollapsibleProps` | `title`、`icon`、`defaultOpen`、`status`（`running`/`done`/`error`） |
 | `Progress` | `ProgressProps` | `value`（`0..1` 或 `0..100`）、`label`、`indeterminate`、`tone` |
 | `Empty` | `EmptyProps` | `icon`、`title`、`description` |
@@ -564,6 +565,7 @@ ctx.ui.slot('page.game', {
 
 | 游戏启动相关 API | 方法 | 用途 |
 | --- | --- | --- |
+| `ctx.games` | `getLaunchPlan(id, options?)` | 解析游戏的完整启动计划（含 Steam / Magpie / LE 与检测策略），不启动进程 |
 | `ctx.games` | `start(id, options?)` | 启动指定游戏 |
 | `ctx.launchers` | `register(def): Disposer` | 注册兼容层运行器，见 §7.12 |
 | `ctx.ui` | `slot('game.launch.compat', def): Disposer` | 在兼容层面板中显示插件内容 |
@@ -649,7 +651,7 @@ ctx.config.onChange<T = Record<string, unknown>>(fn: (next: T) => void): Dispose
   - 标签：`setTags(id, tags)`（只替换用户标签）、`tags.list/add/remove/search/gameIds`
   - 元数据：`sources.list/upsert/setDefault/remove`、`refreshMetadata(id, { source?, fields? })`、`setCoverFromURL(id, url)`
   - 游玩记录：`sessions.list/add/update/remove`；进度：`progress.get/list/save/clear`；评价：`review.get/save`
-  - 其他：`start(id, options?)`、`onChanged(fn)`
+  - 其他：`getLaunchPlan(id, options?)`、`start(id, options?)`、`onChanged(fn)`
 - `ctx.categories`：`list()`、`get(id)`、`listByGame(gameId)`、`games(categoryId)`、`create({ name, emoji? })`、`update(id, patch)`、`delete(id)`、`addGames(categoryId, gameIds)`、`removeGames(categoryId, gameIds)`
 
 可写字段与规则见 [plugin-system.md §7.5.1](plugin-system.md)：只读字段静默忽略，未知字段报错。写操作后游戏库页与首页自动刷新。
@@ -726,8 +728,9 @@ interface MetadataSourceDef {
 
 - `ctx.window.open(id, opts: WindowOpenOptions): PluginWindowHandle`
   - `WindowOpenOptions`：`title?`、`width`、`height`、`x?`、`y?`、`frameless?`、`transparent?`、`alwaysOnTop?`、`skipTaskbar?`、`resizable?`、`render`
-  - `PluginWindowHandle`：`id`、`setSize(w, h)`、`setPosition(x, y)`、`setAlwaysOnTop(v)`、`show()`、`hide()`、`close()`、`onMove(fn)`、`onFocus(fn)`、`onClose(fn)`
-- `ctx.window.main`：`show()`、`focus()`、`minimize()`、`isVisible()`
+  - `PluginWindowHandle`：`id`、`getSize()`、`setSize(w, h)`、`setPosition(x, y)`、`setAlwaysOnTop(v)`、`show()`、`hide()`、`close()`、`onMove(fn)`、`onResize(fn)`、`onFocus(fn)`、`onClose(fn)`
+- `ctx.window.main`：`show()`、`focus()`、`minimize()`、`isVisible()`、`getSize(): MainWindowSize`、`onResize(fn): Disposer`
+  - `WindowSize`：`{ width, height, contentWidth, contentHeight }`（DIP）；`MainWindowSize` 额外包含 `mainWidth`（内容区减去侧边栏与抽屉后的宽度）
 
 ### 7.9 AI 与网络：`ctx.ai` / `ctx.http` / `fetch`
 
@@ -765,7 +768,7 @@ ctx.on<K extends keyof EventMap>(event: K, listener: EventMap[K], opts?: { prepe
 | `game/updated` | 通知 | `Game` | — |
 | `game/deleted` | 通知 | `{ id: string }` | — |
 | `launch/prepare` | 拦截器 | `{ game, options: LaunchOptions }` | 返回 `{ options }` 改启动选项，`{ cancel: true, reason? }` 取消启动 |
-| `launch/plan` | 拦截器 | `{ game, plan: LaunchPlan }` | 返回 `{ plan }` 改 `file` / `args` / `dir` / `env` / `run_as_admin`，`{ cancel: true, reason? }` 取消启动 |
+| `launch/plan` | 拦截器 | `{ game, plan: LaunchPlan }` | 读取完整启动计划（含 `strategy`、`runner`、`display_name`、`detection_dir`、`detection_mode`、`active_track`、`exit_watch`、`use_magpie`、`magpie`、`steam`、`locale_emulator`）；返回 `{ plan }` 改 `file` / `args` / `dir` / `env` / `run_as_admin` / `display_name` / `use_magpie` / `magpie`，`{ cancel: true, reason? }` 取消启动 |
 | `game/before-launch` | 通知 | `{ game, plan }` | —（拦截器都已执行，进程即将启动） |
 | `game/launched` | 通知 | `{ game: Game; sessionId: string }` | — |
 | `game/running` | 通知 | `{ game, sessionId, pid, processName, reason }` | —（识别到实际游戏进程） |

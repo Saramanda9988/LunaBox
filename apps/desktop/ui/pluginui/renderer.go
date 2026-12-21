@@ -189,6 +189,17 @@ func (m *Manager) hasOpenDescendantMenu(inst *Instance, n *plugin.UINode, fallba
 	return false
 }
 
+func childNeedsParentHover(n *plugin.UINode) bool {
+	if n == nil || n.Props == nil {
+		return false
+	}
+	return propBool(n.Props, "showOnHover") ||
+		propBool(n.Props, "hideOnHover") ||
+		n.Props["groupHover"] != nil ||
+		n.Props["groupHoverColor"] != nil ||
+		n.Props["groupHoverTone"] != nil
+}
+
 func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *Instance, el ui.Element, n *plugin.UINode, key string, natives NativeSlots) {
 	// 快捷键只在当前容器具有焦点时处理，按住按键时忽略系统重复事件。
 	if !propBool(n.Props, "disabled") {
@@ -202,19 +213,29 @@ func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *I
 			m.dispatch(inst, id, nil)
 		}
 	}
-	hasHoverChild := false
+	hasHoverVisibility := false
+	needsParentHover := false
 	for _, child := range n.Children {
-		if child != nil && (propBool(child.Props, "showOnHover") || propBool(child.Props, "hideOnHover")) {
-			hasHoverChild = true
-			break
+		if child == nil {
+			continue
+		}
+		if propBool(child.Props, "showOnHover") || propBool(child.Props, "hideOnHover") {
+			hasHoverVisibility = true
+			needsParentHover = true
+		} else if childNeedsParentHover(child) {
+			needsParentHover = true
 		}
 	}
+	parentHovered := false
 	hoverReveal := false
-	if hasHoverChild {
-		hoverReveal = el.Hovered() || m.hasOpenDescendantMenu(inst, n, key)
+	if needsParentHover && !propBool(n.Props, "disabled") {
+		parentHovered = el.Hovered()
+		if hasHoverVisibility {
+			hoverReveal = parentHovered || m.hasOpenDescendantMenu(inst, n, key)
+		}
 	}
 	for i, child := range n.Children {
-		if child != nil && hasHoverChild {
+		if child != nil && hasHoverVisibility {
 			if propBool(child.Props, "showOnHover") && !hoverReveal {
 				continue
 			}
@@ -222,11 +243,15 @@ func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *I
 				continue
 			}
 		}
-		m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+		m.renderNodeWithHover(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives, parentHovered)
 	}
 }
 
-func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, fallbackKey string, natives NativeSlots) (result ui.Element) {
+func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, fallbackKey string, natives NativeSlots) ui.Element {
+	return m.renderNodeWithHover(c, t, inst, n, fallbackKey, natives, false)
+}
+
+func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, fallbackKey string, natives NativeSlots, parentHovered bool) (result ui.Element) {
 	if n == nil {
 		return ui.Element{}
 	}
@@ -242,7 +267,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 	switch n.Type {
 	case "Column":
 		el := ui.Column(c.Key(key))
-		m.applyLayoutProps(el, t, p, n.Events, inst)
+		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() {
 			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
@@ -250,7 +275,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 
 	case "Row":
 		el := ui.Row(c.Key(key))
-		m.applyLayoutProps(el, t, p, n.Events, inst)
+		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() {
 			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
@@ -262,10 +287,10 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 			return ui.Element{}
 		}
 		if propBool(p, "springPress") {
-			return m.renderSpringPressBox(c, t, inst, key, p, n.Events, n.Children, natives)
+			return m.renderSpringPressBox(c, t, inst, key, p, n.Events, n.Children, natives, parentHovered)
 		}
 		el := ui.Box(c.Key(key))
-		m.applyLayoutProps(el, t, p, n.Events, inst)
+		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() {
 			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
@@ -273,7 +298,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 
 	case "Stack":
 		el := ui.Box(c.Key(key))
-		m.applyLayoutProps(el, t, p, n.Events, inst)
+		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() {
 			m.renderContainerChildren(c, t, inst, el, n, key, natives)
 		})
@@ -374,7 +399,38 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		if customCol, ok := resolveColor(t, p["color"]); ok {
 			col = customCol
 		}
-		el := components.Text(c, txt, step, weight, col)
+		if parentHovered {
+			if gt := propStr(p, "groupHoverTone"); gt != "" {
+				col = mapToneColor(t, gt)
+			}
+			if gc, ok := resolveColor(t, p["groupHoverColor"]); ok {
+				col = gc
+			}
+		}
+		hoverChangeID := eventID(n, "hoverChange")
+		hasSelfHover := p["hoverColor"] != nil || p["hoverTone"] != nil || hoverChangeID != ""
+		ctx := c
+		if hasSelfHover {
+			ctx = c.Key(key)
+		}
+		el := components.Text(ctx, txt, step, weight, col)
+		if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+			el.Cursor(cur)
+		}
+		if hasSelfHover {
+			hovered := el.Hovered()
+			if hovered {
+				if ht := propStr(p, "hoverTone"); ht != "" {
+					el.TextColor(mapToneColor(t, ht))
+				}
+				if hc, ok := resolveColor(t, p["hoverColor"]); ok {
+					el.TextColor(hc)
+				}
+			}
+			if hoverChangeID != "" {
+				m.notifyHoverChange(el, inst, hoverChangeID, hovered)
+			}
+		}
 		if wrapVal, hasWrap := p["wrap"]; hasWrap {
 			if b, ok := wrapVal.(bool); ok && !b {
 				el.NoWrap()
@@ -676,6 +732,15 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		tone := propStr(p, "tone")
 		bg, fg := mapBadgeColors(t, tone)
 		el := ui.Row(c.Key(key)).Padding(2, 8).Radius(999).Gap(4).AlignItems(ui.Center).Background(bg)
+		if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+			el.Cursor(cur)
+		} else if pressID != "" {
+			el.Cursor(ui.CursorPointer)
+		}
+		m.applyHoverEffects(el, t, p, n.Events, inst, false, parentHovered, hoverBaseState{
+			borderWidth: 0,
+			opacity:     1,
+		})
 		if pressID != "" {
 			el.OnClick(func() { m.dispatch(inst, pressID, nil) })
 		}
@@ -715,9 +780,30 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		if propBool(p, "dragWindow") {
 			card.DragWindow()
 		}
-		if propBool(p, "hoverable") && card.Hovered() {
+		if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+			card.Cursor(cur)
+		} else if pressID != "" {
+			card.Cursor(ui.CursorPointer)
+		}
+		cardHovered := false
+		hoverable := propBool(p, "hoverable")
+		childWantsHover := false
+		for _, child := range n.Children {
+			if childNeedsParentHover(child) {
+				childWantsHover = true
+				break
+			}
+		}
+		if hoverable || childWantsHover || hasSelfHoverSpec(p, n.Events) {
+			cardHovered = card.Hovered()
+		}
+		if hoverable && cardHovered {
 			card.Border(t.HL, t.CardBorderHover)
 		}
+		m.applyHoverEffects(card, t, p, n.Events, inst, false, parentHovered, hoverBaseState{
+			borderWidth: t.HL,
+			opacity:     1,
+		})
 		if pressID != "" {
 			card.OnClick(func() { m.dispatch(inst, pressID, nil) })
 		}
@@ -734,7 +820,15 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 					components.Text(c, title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
 				}
 				for i, child := range n.Children {
-					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+					if child != nil && childWantsHover {
+						if propBool(child.Props, "showOnHover") && !cardHovered {
+							continue
+						}
+						if propBool(child.Props, "hideOnHover") && cardHovered {
+							continue
+						}
+					}
+					m.renderNodeWithHover(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives, cardHovered)
 				}
 			})
 		})
@@ -799,7 +893,7 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		})
 
 	case "Image":
-		return m.renderImage(c, t, inst, key, n)
+		return m.renderImageWithHover(c, t, inst, key, n, parentHovered)
 
 	case "Avatar":
 		sz := propFloat(p, "size")
@@ -889,7 +983,29 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 		if customCol, ok := resolveColor(t, p["color"]); ok {
 			col = customCol
 		}
-		return components.Icon(c, name, sz, col)
+		if parentHovered {
+			if gt := propStr(p, "groupHoverTone"); gt != "" {
+				col = mapToneColor(t, gt)
+			}
+			if gc, ok := resolveColor(t, p["groupHoverColor"]); ok {
+				col = gc
+			}
+		}
+		hasSelfHover := p["hoverColor"] != nil || p["hoverTone"] != nil
+		ctx := c
+		if hasSelfHover {
+			ctx = c.Key(key)
+		}
+		el := components.Icon(ctx, name, sz, col)
+		if hasSelfHover && el.Hovered() {
+			if ht := propStr(p, "hoverTone"); ht != "" {
+				el.TextColor(mapToneColor(t, ht))
+			}
+			if hc, ok := resolveColor(t, p["hoverColor"]); ok {
+				el.TextColor(hc)
+			}
+		}
+		return el
 
 	case "NativeSlot":
 		name := propStr(p, "name")
@@ -912,7 +1028,334 @@ func (m *Manager) renderNode(c *ui.Context, t *theme.Theme, inst *Instance, n *p
 	}
 }
 
+type hoverBaseState struct {
+	borderWidth float32
+	opacity     float32
+	hasOpacity  bool
+	rotate      float32
+}
+
+func hoverStyleMap(p map[string]any, key string) map[string]any {
+	if p == nil {
+		return nil
+	}
+	mp, _ := p[key].(map[string]any)
+	return mp
+}
+
+func hasSelfHoverSpec(p map[string]any, events map[string]string) bool {
+	if events != nil && events["hoverChange"] != "" {
+		return true
+	}
+	if p == nil {
+		return false
+	}
+	return p["hover"] != nil || p["hoverBackground"] != nil || p["hoverBorderColor"] != nil
+}
+
+func mapCursor(name string) (ui.Cursor, bool) {
+	switch strings.TrimSpace(name) {
+	case "default":
+		return ui.CursorDefault, true
+	case "pointer":
+		return ui.CursorPointer, true
+	case "text":
+		return ui.CursorText, true
+	case "move":
+		return ui.CursorMove, true
+	case "grab":
+		return ui.CursorGrab, true
+	case "grabbing":
+		return ui.CursorGrabbing, true
+	case "not-allowed":
+		return ui.CursorNotAllowed, true
+	case "crosshair":
+		return ui.CursorCrosshair, true
+	case "ew-resize":
+		return ui.CursorResizeEW, true
+	case "ns-resize":
+		return ui.CursorResizeNS, true
+	case "nwse-resize":
+		return ui.CursorResizeNWSE, true
+	case "nesw-resize":
+		return ui.CursorResizeNESW, true
+	default:
+		return 0, false
+	}
+}
+
+func parseScaleProp(raw any) (sx, sy float32, ok bool) {
+	switch v := raw.(type) {
+	case float64:
+		if v > 0 {
+			return float32(v), float32(v), true
+		}
+	case float32:
+		if v > 0 {
+			return v, v, true
+		}
+	case int:
+		if v > 0 {
+			return float32(v), float32(v), true
+		}
+	case map[string]any:
+		sx, sy = 1, 1
+		if x := propFloat(v, "x"); x > 0 {
+			sx = x
+			ok = true
+		}
+		if y := propFloat(v, "y"); y > 0 {
+			sy = y
+			ok = true
+		}
+		return sx, sy, ok
+	}
+	return 1, 1, false
+}
+
+func hoverSpecDuration(specs ...map[string]any) time.Duration {
+	const defaultDur = 150 * time.Millisecond
+	for i := len(specs) - 1; i >= 0; i-- {
+		s := specs[i]
+		if s == nil {
+			continue
+		}
+		if raw, ok := s["duration"]; ok {
+			switch v := raw.(type) {
+			case float64:
+				if v <= 0 {
+					return 0
+				}
+				return time.Duration(v * float64(time.Millisecond))
+			case int:
+				if v <= 0 {
+					return 0
+				}
+				return time.Duration(v) * time.Millisecond
+			}
+		}
+	}
+	return defaultDur
+}
+
+func (m *Manager) notifyHoverChange(el ui.Element, inst *Instance, handlerID string, hovered bool) {
+	if handlerID == "" {
+		return
+	}
+	wasHovered := ui.Local(el, "hover-was", func() bool { return false })
+	if hovered != *wasHovered {
+		*wasHovered = hovered
+		m.dispatch(inst, handlerID, hovered)
+	}
+}
+
+// applyHoverEffects 将插件声明的 hover / groupHover / hoverBackground / hoverBorderColor / onHoverChange
+// 直接映射到 MyGo 原生 el.Hovered()、Transition 与 AnimateWith，避免逐帧往返 JS。
+func (m *Manager) applyHoverEffects(
+	el ui.Element,
+	t *theme.Theme,
+	p map[string]any,
+	events map[string]string,
+	inst *Instance,
+	disabled bool,
+	parentHovered bool,
+	base hoverBaseState,
+) {
+	hoverMap := hoverStyleMap(p, "hover")
+	groupHoverMap := hoverStyleMap(p, "groupHover")
+	hoverBg, hasHoverBg := resolveColor(t, p["hoverBackground"])
+	hoverBorderCol, hasHoverBorderCol := resolveColor(t, p["hoverBorderColor"])
+	hoverChangeID := ""
+	if events != nil {
+		hoverChangeID = events["hoverChange"]
+	}
+
+	needsSelf := hoverMap != nil || hasHoverBg || hasHoverBorderCol || hoverChangeID != ""
+	selfHovered := false
+	if !disabled && needsSelf {
+		selfHovered = el.Hovered()
+	}
+	if hoverChangeID != "" {
+		m.notifyHoverChange(el, inst, hoverChangeID, selfHovered)
+	}
+
+	if hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol {
+		if base.hasOpacity && base.opacity < 1 {
+			el.Opacity(base.opacity)
+		}
+		if base.rotate != 0 {
+			el.Rotate(base.rotate)
+		}
+		return
+	}
+
+	specHas := func(k string) bool {
+		return (hoverMap != nil && hoverMap[k] != nil) || (groupHoverMap != nil && groupHoverMap[k] != nil)
+	}
+
+	hasColorHover := hasHoverBg || hasHoverBorderCol || specHas("background") || specHas("borderColor") || specHas("border")
+	hasShadowHover := specHas("shadow")
+	hasOpacityHover := specHas("opacity")
+	hasScaleHover := specHas("scale")
+	hasTranslateHover := specHas("translateX") || specHas("translateY")
+	hasRotateHover := specHas("rotate")
+
+	dur := hoverSpecDuration(groupHoverMap, hoverMap)
+	if dur > 0 && (hasColorHover || hasShadowHover) {
+		el.Transition(ui.ElementTransition{
+			Duration: dur,
+			Colors:   hasColorHover,
+			Shadows:  hasShadowHover,
+		})
+	}
+
+	groupActive := !disabled && parentHovered && groupHoverMap != nil
+	selfActive := !disabled && selfHovered
+
+	// 汇总当前激活的悬停覆盖层：先应用 groupHover，再由自身 hover 覆盖。
+	activeSpecs := make([]map[string]any, 0, 2)
+	if groupActive {
+		activeSpecs = append(activeSpecs, groupHoverMap)
+	}
+	if selfActive && hoverMap != nil {
+		activeSpecs = append(activeSpecs, hoverMap)
+	}
+
+	if selfActive && hasHoverBg {
+		el.Background(hoverBg)
+	}
+	for _, s := range activeSpecs {
+		if bg, ok := resolveColor(t, s["background"]); ok {
+			el.Background(bg)
+		}
+		if grad, ok := resolveGradient(t, s["gradient"]); ok {
+			el.LinearGradient(grad)
+		}
+	}
+
+	// 悬停边框：未设基础边框但设了悬停边框色时，悬停前铺一层透明发丝线以便平滑过渡颜色。
+	hoverBW := base.borderWidth
+	var activeBorderCol ui.Color
+	hasActiveBorder := false
+	if selfActive && hasHoverBorderCol {
+		activeBorderCol = hoverBorderCol
+		hasActiveBorder = true
+	}
+	for _, s := range activeSpecs {
+		if bw := propBorderWidth(s, t.HL); bw > 0 {
+			hoverBW = bw
+		}
+		if bc, ok := resolveColor(t, s["borderColor"]); ok {
+			activeBorderCol = bc
+			hasActiveBorder = true
+		}
+	}
+	if hasActiveBorder {
+		if hoverBW <= 0 {
+			hoverBW = t.HL
+		}
+		el.Border(hoverBW, activeBorderCol)
+	} else if base.borderWidth == 0 && (hasHoverBorderCol || specHas("borderColor")) {
+		el.Border(t.HL, ui.Transparent)
+	}
+
+	for _, s := range activeSpecs {
+		if x, y, blur, spread, col, ok := resolveShadow(t, s["shadow"]); ok {
+			el.Shadow(x, y, blur, spread, col)
+		}
+		if cur, ok := mapCursor(propStr(s, "cursor")); ok {
+			el.Cursor(cur)
+		}
+	}
+
+	if hasOpacityHover {
+		targetOp := base.opacity
+		for _, s := range activeSpecs {
+			if _, ok := s["opacity"]; ok {
+				op := propFloat(s, "opacity")
+				if op < 0 {
+					op = 0
+				} else if op > 1 {
+					op = 1
+				}
+				targetOp = op
+			}
+		}
+		op := targetOp
+		if dur > 0 {
+			op = el.AnimateWith("hover-opacity", targetOp, dur, ui.EaseOut)
+		}
+		if op < 1 || base.hasOpacity {
+			el.Opacity(op)
+		}
+	} else if base.hasOpacity && base.opacity < 1 {
+		el.Opacity(base.opacity)
+	}
+
+	if hasScaleHover {
+		targetSX, targetSY := float32(1), float32(1)
+		for _, s := range activeSpecs {
+			if sx, sy, ok := parseScaleProp(s["scale"]); ok {
+				targetSX, targetSY = sx, sy
+			}
+		}
+		sx, sy := targetSX, targetSY
+		if dur > 0 {
+			sx = el.AnimateWith("hover-sx", targetSX, dur, ui.EaseOut)
+			sy = el.AnimateWith("hover-sy", targetSY, dur, ui.EaseOut)
+		}
+		if sx != 1 || sy != 1 {
+			el.Scale(sx, sy)
+		}
+	}
+
+	if hasTranslateHover {
+		targetTX, targetTY := float32(0), float32(0)
+		for _, s := range activeSpecs {
+			if _, ok := s["translateX"]; ok {
+				targetTX = propFloat(s, "translateX")
+			}
+			if _, ok := s["translateY"]; ok {
+				targetTY = propFloat(s, "translateY")
+			}
+		}
+		tx, ty := targetTX, targetTY
+		if dur > 0 {
+			tx = el.AnimateWith("hover-tx", targetTX, dur, ui.EaseOut)
+			ty = el.AnimateWith("hover-ty", targetTY, dur, ui.EaseOut)
+		}
+		if tx != 0 || ty != 0 {
+			el.Translate(tx, ty)
+		}
+	}
+
+	if hasRotateHover {
+		targetRot := base.rotate
+		for _, s := range activeSpecs {
+			if _, ok := s["rotate"]; ok {
+				r := propFloat(s, "rotate")
+				if r >= -360 && r <= 360 {
+					targetRot = r
+				}
+			}
+		}
+		rot := targetRot
+		if dur > 0 {
+			rot = el.AnimateWith("hover-rot", targetRot, dur, ui.EaseOut)
+		}
+		if rot != 0 {
+			el.Rotate(rot)
+		}
+	} else if base.rotate != 0 {
+		el.Rotate(base.rotate)
+	}
+}
+
 func (m *Manager) applyLayoutProps(el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance) {
+	m.applyLayoutPropsWithHover(el, t, p, events, inst, false)
+}
+
+func (m *Manager) applyLayoutPropsWithHover(el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance, parentHovered bool) {
 	if gap := propSpacing(p, "gap"); gap > 0 {
 		el.Gap(gap)
 	}
@@ -957,12 +1400,6 @@ func (m *Manager) applyLayoutProps(el ui.Element, t *theme.Theme, p map[string]a
 	if bg, ok := resolveColor(t, p["background"]); ok {
 		el.Background(bg)
 	}
-	if hoverBg, ok := resolveColor(t, p["hoverBackground"]); ok {
-		el.Transition(theme.ColorsTransition(120 * time.Millisecond))
-		if !disabled && el.Hovered() {
-			el.Background(hoverBg)
-		}
-	}
 	if grad, ok := resolveGradient(t, p["gradient"]); ok {
 		el.LinearGradient(grad)
 	}
@@ -995,8 +1432,20 @@ func (m *Manager) applyLayoutProps(el ui.Element, t *theme.Theme, p map[string]a
 	if x, y, blur, spread, col, ok := resolveShadow(t, p["shadow"]); ok {
 		el.Shadow(x, y, blur, spread, col)
 	}
-	if op := propFloat(p, "opacity"); op > 0 && op < 1 {
-		el.Opacity(op)
+
+	baseOp := float32(1)
+	_, hasOp := p["opacity"]
+	if hasOp {
+		baseOp = propFloat(p, "opacity")
+		if baseOp < 0 {
+			baseOp = 0
+		} else if baseOp > 1 {
+			baseOp = 1
+		}
+	}
+	baseRot := float32(0)
+	if deg := propFloat(p, "rotate"); deg != 0 && deg >= -360 && deg <= 360 {
+		baseRot = deg
 	}
 
 	if rad := propRadius(p, "radius"); rad > 0 {
@@ -1105,10 +1554,21 @@ func (m *Manager) applyLayoutProps(el ui.Element, t *theme.Theme, p map[string]a
 	if lbl := propStr(p, "label"); lbl != "" {
 		el.Label(lbl)
 	}
+	if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+		el.Cursor(cur)
+	}
 	if pressID := events["press"]; pressID != "" && !disabled {
-		el.Cursor(ui.CursorPointer)
+		if _, hasCur := mapCursor(propStr(p, "cursor")); !hasCur {
+			el.Cursor(ui.CursorPointer)
+		}
 		el.OnClick(func() { m.dispatch(inst, pressID, nil) })
 	}
+	m.applyHoverEffects(el, t, p, events, inst, disabled, parentHovered, hoverBaseState{
+		borderWidth: borderWidth,
+		opacity:     baseOp,
+		hasOpacity:  hasOp,
+		rotate:      baseRot,
+	})
 	if ctxID := events["contextMenu"]; ctxID != "" && !disabled && el.RightClicked() {
 		m.dispatch(inst, ctxID, nil)
 	}
@@ -1285,9 +1745,10 @@ func (m *Manager) renderSpringPressBox(
 	events map[string]string,
 	children []*plugin.UINode,
 	natives NativeSlots,
+	parentHovered bool,
 ) ui.Element {
 	btn := ui.ButtonBase(c.Key(key)).FocusRing(false).Cursor(ui.CursorPointer)
-	m.applyLayoutProps(btn, t, p, events, inst)
+	m.applyLayoutPropsWithHover(btn, t, p, events, inst, parentHovered)
 	if events["press"] == "" {
 		btn.OnClick(func() {})
 	}
@@ -1356,6 +1817,17 @@ func (m *Manager) renderImage(
 	inst *Instance,
 	key string,
 	n *plugin.UINode,
+) ui.Element {
+	return m.renderImageWithHover(c, t, inst, key, n, false)
+}
+
+func (m *Manager) renderImageWithHover(
+	c *ui.Context,
+	t *theme.Theme,
+	inst *Instance,
+	key string,
+	n *plugin.UINode,
+	parentHovered bool,
 ) ui.Element {
 	p := n.Props
 	src := propStr(p, "src")
@@ -1439,16 +1911,25 @@ func (m *Manager) renderImage(
 		}
 	}
 
-	m.applyLayoutProps(box, t, p, nil, inst)
-
-	if degrees := propFloat(p, "rotate"); degrees != 0 && degrees >= -360 && degrees <= 360 {
-		box.Rotate(degrees)
-	}
 	if !transparent {
 		box.Clip().Background(t.CoverBg)
 	} else if rad > 0 {
 		box.Clip()
 	}
+
+	var imgLayoutEvents map[string]string
+	if len(n.Events) > 0 {
+		for k, v := range n.Events {
+			if k == "press" || k == "load" || k == "error" {
+				continue
+			}
+			if imgLayoutEvents == nil {
+				imgLayoutEvents = make(map[string]string, len(n.Events))
+			}
+			imgLayoutEvents[k] = v
+		}
+	}
+	m.applyLayoutPropsWithHover(box, t, p, imgLayoutEvents, inst, parentHovered)
 
 	if !isAbsolute {
 		if w > 0 {

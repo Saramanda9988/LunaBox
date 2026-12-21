@@ -141,6 +141,23 @@ type DecorationRegistration struct {
 
 func (d DecorationRegistration) Ready() bool { return d.active == nil || d.active.Load() }
 
+// WindowSize 描述窗口当前尺寸（DIP）。
+type WindowSize struct {
+	Width         int `json:"width"`
+	Height        int `json:"height"`
+	ContentWidth  int `json:"contentWidth"`
+	ContentHeight int `json:"contentHeight"`
+}
+
+// MainWindowSize 描述主窗口当前尺寸（DIP），包含减去侧边栏与抽屉后的主内容区宽度。
+type MainWindowSize struct {
+	Width         int `json:"width"`
+	Height        int `json:"height"`
+	ContentWidth  int `json:"contentWidth"`
+	ContentHeight int `json:"contentHeight"`
+	MainWidth     int `json:"mainWidth"`
+}
+
 // PluginWindowSpec 描述插件通过 ctx.window.open 打开的独立子窗口配置。
 type PluginWindowSpec struct {
 	PluginID    string `json:"plugin_id"`

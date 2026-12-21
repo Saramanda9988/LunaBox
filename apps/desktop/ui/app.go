@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"runtime"
 	"strings"
@@ -99,9 +100,12 @@ type App struct {
 	stats      *stats.Page
 	dragDrop   *importer.DragDrop // 根布局的拖放导入（DragDropImportModal）
 	route      routeState         // 当前路由、页面接管状态与首次渲染进度
-	pageMount  uint64             // 每次挂载使用独立实例，隔离上一次访问的异步结果
-	scale      float64            // 窗口所在显示器的缩放比例
-	maximised  bool
+	pageMount         uint64 // 每次挂载使用独立实例，隔离上一次访问的异步结果
+	scale             float64
+	maximised         bool
+	mainOuterW        int
+	mainOuterH        int
+	lastPluginWinSize plugin.MainWindowSize
 
 	showHUD bool
 	hudOn   atomic.Bool
@@ -246,8 +250,10 @@ func (a *App) Attach(win *mygo.Window) {
 	}
 	a.env.Covers.Start(win, a.env.Backend.DataDir())
 	a.syncScale()
-	a.trackMaximisation(win, func() { a.syncScale(); win.Invalidate() })
+	a.syncOuterWindowSize()
+	a.trackMaximisation(win, func() { a.syncScale(); a.syncOuterWindowSize(); win.Invalidate() })
 	win.OnMove(func() { a.syncScale(); win.Invalidate() })
+	win.OnResize(func() { a.syncOuterWindowSize() })
 	go a.perf.SampleMemory(a.hudOn.Load, win.Invalidate)
 	a.library.Reload()
 	if a.opts.Bench {
@@ -277,6 +283,41 @@ func (a *App) syncScale() {
 	d := mygo.Screen.DisplayMatching(a.env.Win.Bounds())
 	if d.ScaleFactor > 0 {
 		a.scale = d.ScaleFactor
+	}
+}
+
+func (a *App) syncOuterWindowSize() {
+	if a.env.Win == nil {
+		return
+	}
+	b := a.env.Win.Bounds()
+	cb := a.env.Win.ContentBounds()
+	a.mainOuterW, a.mainOuterH = b.Width, b.Height
+	// 若首帧尚未跑过 View，先上报初始尺寸让插件尽早读到有效值。
+	if a.lastPluginWinSize.ContentWidth == 0 && cb.Width > 0 && cb.Height > 0 {
+		a.reportMainWindowSize(plugin.MainWindowSize{
+			Width:         b.Width,
+			Height:        b.Height,
+			ContentWidth:  cb.Width,
+			ContentHeight: cb.Height,
+			MainWidth:     cb.Width,
+		})
+	}
+}
+
+func (a *App) reportMainWindowSize(sz plugin.MainWindowSize) {
+	if sz.Width <= 0 {
+		sz.Width = sz.ContentWidth
+	}
+	if sz.Height <= 0 {
+		sz.Height = sz.ContentHeight
+	}
+	if sz == a.lastPluginWinSize {
+		return
+	}
+	a.lastPluginWinSize = sz
+	if a.env.Svc != nil && a.env.Svc.Plugin != nil {
+		a.env.Svc.Plugin.UpdateMainWindowSize(sz)
 	}
 }
 
@@ -357,6 +398,13 @@ func (a *App) View(c *ui.Context) {
 			bar.SideBar(c, t, bar.SideBarProps{State: &a.sidebar, Router: a.router, Config: cfg, Env: a.env})
 			drawerW := a.activeDrawerWidth()
 			a.env.MainWidth = winW - a.sidebar.Width() - drawerW
+			a.reportMainWindowSize(plugin.MainWindowSize{
+				Width:         a.mainOuterW,
+				Height:        a.mainOuterH,
+				ContentWidth:  int(math.Round(float64(winW))),
+				ContentHeight: int(math.Round(float64(winH))),
+				MainWidth:     int(math.Round(float64(a.env.MainWidth))),
+			})
 			// <main>：flex-1 overflow-hidden，玻璃模式下 rgba(var(--main-bg-rgb), background_opacity)
 			a.routes(c).Basis(0).Clip().Background(t.MainBg())
 			if a.drawerOpen {

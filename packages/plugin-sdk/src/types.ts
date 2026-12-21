@@ -166,6 +166,44 @@ export type ShadowSpec =
       color?: ColorValue;
     };
 
+export type CursorToken =
+  | 'default'
+  | 'pointer'
+  | 'text'
+  | 'move'
+  | 'grab'
+  | 'grabbing'
+  | 'not-allowed'
+  | 'crosshair'
+  | 'ew-resize'
+  | 'ns-resize'
+  | 'nwse-resize'
+  | 'nesw-resize';
+
+/**
+ * 原生悬停样式：由 MyGo 界面线程直接按 el.Hovered() 渲染并自动过渡，不经过 JS 往返。
+ */
+export interface HoverStyle {
+  background?: ColorValue;
+  gradient?: LinearGradientSpec;
+  border?: boolean | number;
+  borderColor?: ColorValue;
+  shadow?: ShadowSpec;
+  opacity?: number;
+  /** 悬停缩放比例（数字表示等比缩放，如 1.03；或 { x, y } 分别指定） */
+  scale?: number | { x?: number; y?: number };
+  /** 悬停水平位移（DIP） */
+  translateX?: number;
+  /** 悬停垂直位移（DIP，例如 -2 实现轻盈上浮效果） */
+  translateY?: number;
+  /** 悬停旋转角度（度，-360..360） */
+  rotate?: number;
+  /** 悬停时的鼠标指针形状 */
+  cursor?: CursorToken;
+  /** 过渡时长（毫秒，默认 150；传 0 关闭过渡） */
+  duration?: number;
+}
+
 /** 容器类组件（Column / Row / Box / Stack）通用的布局、定位、背景、边框与交互属性 */
 export interface LayoutProps {
   gap?: SpacingToken;
@@ -188,6 +226,11 @@ export interface LayoutProps {
   surface?: SurfaceToken;
   background?: ColorValue;
   hoverBackground?: ColorValue;
+  hoverBorderColor?: ColorValue;
+  /** 原生悬停样式（由 MyGo 原生层直接响应 el.Hovered() 与平滑过渡） */
+  hover?: HoverStyle;
+  /** 父容器悬停时触发的原生样式（类似 CSS group-hover） */
+  groupHover?: HoverStyle;
   gradient?: LinearGradientSpec;
   border?: boolean | number;
   borderColor?: ColorValue;
@@ -195,6 +238,8 @@ export interface LayoutProps {
   borderLeft?: boolean;
   shadow?: ShadowSpec;
   opacity?: number;
+  /** 绕元素中心顺时针旋转角度（度，-360..360） */
+  rotate?: number;
   radius?: RadiusToken;
   clip?: boolean;
   position?: 'absolute';
@@ -205,6 +250,8 @@ export interface LayoutProps {
   left?: number;
   zIndex?: number;
   pointerEvents?: 'none' | 'auto';
+  /** 鼠标指针形状 */
+  cursor?: CursorToken;
   align?: AlignToken;
   alignSelf?: AlignToken;
   justify?: JustifyToken;
@@ -234,6 +281,8 @@ export interface LayoutProps {
   onEscape?: () => void;
   onPress?: () => void;
   onContextMenu?: () => void;
+  /** 悬停状态变化回调（仅在进入/离开时触发一次，不逐帧派发） */
+  onHoverChange?: (hovered: boolean) => void;
   /** 滚轮与触控板捏合缩放事件（消费后阻止外层滚动容器跟随滚动） */
   onWheel?: (ev: { dx: number; dy: number; precise?: boolean; scale?: number }) => void;
   /** 左键按住拖拽平移增量（DIP） */
@@ -283,6 +332,12 @@ export interface TextProps {
   weight?: FontWeightToken;
   tone?: ToneToken;
   color?: ColorValue;
+  hoverTone?: ToneToken;
+  hoverColor?: ColorValue;
+  groupHoverTone?: ToneToken;
+  groupHoverColor?: ColorValue;
+  cursor?: CursorToken;
+  onHoverChange?: (hovered: boolean) => void;
   wrap?: boolean;
   maxLines?: number;
   selectable?: boolean;
@@ -436,8 +491,12 @@ export interface BadgeProps {
   tone?: 'default' | 'brand' | 'success' | 'warning' | 'danger';
   icon?: string;
   closable?: boolean;
+  cursor?: CursorToken;
+  hover?: HoverStyle;
+  groupHover?: HoverStyle;
   onPress?: () => void;
   onClose?: () => void;
+  onHoverChange?: (hovered: boolean) => void;
 }
 
 export interface CardProps {
@@ -447,8 +506,12 @@ export interface CardProps {
   width?: number;
   height?: number | 'full';
   hoverable?: boolean;
+  hover?: HoverStyle;
+  groupHover?: HoverStyle;
+  cursor?: CursorToken;
   dragWindow?: boolean;
   onPress?: () => void;
+  onHoverChange?: (hovered: boolean) => void;
 }
 
 export interface CollapsibleProps {
@@ -467,6 +530,10 @@ export interface ProgressProps {
 }
 
 export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
+  /**
+   * 图片来源（本地路径、/local/... 或 http(s) URL）。
+   * 同一 src 会命中内存缓存；原地覆盖本地文件后可追加 `?v=${version}` 触发刷新，无需改名。
+   */
   src?: string;
   /** 主图加载中或加载失败时的回退图（避免切换闪烁） */
   fallbackSrc?: string;
@@ -533,6 +600,10 @@ export interface IconProps {
   size?: number;
   tone?: ToneToken;
   color?: ColorValue;
+  hoverTone?: ToneToken;
+  hoverColor?: ColorValue;
+  groupHoverTone?: ToneToken;
+  groupHoverColor?: ColorValue;
 }
 
 export interface NativeSlotProps {
@@ -739,9 +810,67 @@ export interface LaunchOptions {
   use_compatibility?: boolean | null;
 }
 
-/** launch/plan 拦截器可以修改的启动计划 */
+export type LaunchStrategy = 'native' | 'locale_emulator' | 'steam' | 'wine' | 'crossover' | 'proton' | 'plugin';
+export type LaunchDetectionMode = 'staged' | 'launcher_only' | 'steam_directory';
+export type LaunchExitWatchMode = 'disabled' | 'game_process_presence';
+
+/** 活跃时长追踪策略（只读） */
+export interface LaunchActiveTrack {
+  kind: '' | 'bundle-path' | 'process-tree' | 'wine-root-pid' | 'launcher-pid' | (string & {});
+  bundle_path?: string;
+  executable_path?: string;
+  wine_prefix?: string;
+  bottle?: string;
+}
+
+/** 进程退出监控策略（只读） */
+export interface LaunchExitWatch {
+  mode: LaunchExitWatchMode | (string & {});
+  detection_dir?: string;
+  ignore_root_process?: boolean;
+}
+
+/** Magpie 伴随启动计划 */
+export interface LaunchMagpiePlan {
+  enabled: boolean;
+  file?: string;
+  args?: string[];
+  dir?: string;
+}
+
+/** Steam 启动计划详情（只读；实际进程命令位于顶层 file / args / dir） */
+export interface LaunchSteamPlan {
+  enabled: boolean;
+  file?: string;
+  args?: string[];
+  dir?: string;
+  launch_id?: string;
+  launch_kind?: string;
+  user_id?: string;
+  launch_options?: string;
+  url?: string;
+}
+
+/** Locale Emulator 启动计划详情（只读；启用时顶层 file / args / dir 指向 LEProc） */
+export interface LaunchLocaleEmulatorPlan {
+  enabled: boolean;
+  file?: string;
+  args?: string[];
+  dir?: string;
+  target?: string;
+}
+
+/**
+ * 完整启动计划（用于 launch/plan、game/before-launch 与 ctx.games.getLaunchPlan）。
+ * launch/plan 拦截器可修改 file / args / dir / env / run_as_admin / display_name / use_magpie / magpie；
+ * 进程检测与追踪相关字段仅供只读检查。
+ */
 export interface LaunchPlan {
-  /** 要启动的程序（Steam 游戏是 steam.exe） */
+  /** 命中的启动策略 */
+  strategy?: LaunchStrategy | (string & {});
+  /** 兼容层运行器 ID（Wine / CrossOver / Proton / plugin:...） */
+  runner?: string;
+  /** 要启动的程序（Steam 游戏是 steam.exe，LE 是 LEProc.exe） */
   file: string;
   args: string[];
   /** 工作目录 */
@@ -749,6 +878,26 @@ export interface LaunchPlan {
   /** 追加的环境变量；Windows 经 ShellExecuteEx 启动，不生效 */
   env: Record<string, string>;
   run_as_admin: boolean;
+  /** 进程监控与灵动岛显示名 */
+  display_name?: string;
+  /** 进程检测根目录（只读） */
+  detection_dir?: string;
+  /** 进程检测模式（只读） */
+  detection_mode?: LaunchDetectionMode | (string & {});
+  /** 活跃时长追踪策略（只读） */
+  active_track?: LaunchActiveTrack;
+  /** 进程退出监控策略（只读） */
+  exit_watch?: LaunchExitWatch;
+  /** 是否启用进程交接检测（只读） */
+  enable_process_handoff?: boolean;
+  /** 是否在游戏启动后拉起 Magpie */
+  use_magpie?: boolean;
+  /** Magpie 启动计划（可在 launch/plan 中修改 enabled / file / args / dir） */
+  magpie?: LaunchMagpiePlan;
+  /** Steam 启动计划详情 */
+  steam?: LaunchSteamPlan;
+  /** Locale Emulator 启动计划详情 */
+  locale_emulator?: LaunchLocaleEmulatorPlan;
 }
 
 /** 拦截器返回值：undefined 表示不改；cancel 为 true 时取消启动并停止后续拦截器 */
@@ -1032,8 +1181,25 @@ export interface WindowOpenOptions {
   render: (props: Record<string, unknown>) => VNode;
 }
 
+export interface WindowSize {
+  /** 窗口外框宽度（DIP） */
+  width: number;
+  /** 窗口外框高度（DIP） */
+  height: number;
+  /** 窗口内容区宽度（已折算缩放系数，DIP） */
+  contentWidth: number;
+  /** 窗口内容区高度（已折算缩放系数，DIP） */
+  contentHeight: number;
+}
+
+export interface MainWindowSize extends WindowSize {
+  /** 主内容区宽度（内容区减去侧边栏与工作区抽屉，DIP） */
+  mainWidth: number;
+}
+
 export interface PluginWindowHandle {
   id: string;
+  getSize(): WindowSize;
   setSize(w: number, h: number): void;
   setPosition(x: number, y: number): void;
   setAlwaysOnTop(v: boolean): void;
@@ -1041,6 +1207,7 @@ export interface PluginWindowHandle {
   hide(): void;
   close(): void;
   onMove(fn: (pos: { x: number; y: number }) => void): void;
+  onResize(fn: (size: WindowSize) => void): Disposer;
   onFocus(fn: () => void): void;
   onClose(fn: () => void): void;
 }
@@ -1424,6 +1591,8 @@ export interface Context {
     refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[] }): Promise<Game>;
     /** 下载远程封面并设为本地封面，返回本地路径 */
     setCoverFromURL(id: string, url: string): Promise<string>;
+    /** 解析游戏的完整启动计划（含 Steam / Magpie / Locale Emulator 与检测配置），不实际启动进程 */
+    getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>;
     /** 启动游戏；传入 options 时覆盖游戏自身的启动配置 */
     start(id: string, options?: LaunchOptions): Promise<boolean>;
     onChanged(fn: (payload: unknown) => void): Disposer;
@@ -1510,6 +1679,8 @@ export interface Context {
       focus(): void;
       minimize(): void;
       isVisible(): boolean;
+      getSize(): MainWindowSize;
+      onResize(fn: (size: MainWindowSize) => void): Disposer;
     };
   };
   ai: {

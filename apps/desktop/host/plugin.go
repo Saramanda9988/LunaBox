@@ -207,6 +207,9 @@ func (b *PluginBridge) CheckActionWhen(pid, slot, reg string, payload any) bool 
 func (b *PluginBridge) NotifyWindowEvent(pid, wid, ev string, payload map[string]any) {
 	b.mgr.NotifyWindowEvent(pid, wid, ev, payload)
 }
+func (b *PluginBridge) UpdateMainWindowSize(size plugin.MainWindowSize) {
+	b.mgr.UpdateMainWindowSize(size)
+}
 func (b *PluginBridge) ResolveDialog(pid, did string, result any) {
 	var raw json.RawMessage
 	if result != nil {

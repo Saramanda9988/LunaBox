@@ -242,7 +242,44 @@ func (m *Manager) dataDir() string {
 	return ""
 }
 
+// stripLocalCacheQuery 去掉本地路径末尾用于缓存刷新的 ?query 或 #fragment；
+// 若原路径本身存在（例如目录或文件名包含 #），则保留原路径不截断。
+func stripLocalCacheQuery(src string) string {
+	if strings.IndexAny(src, "?#") < 0 {
+		return src
+	}
+	if _, err := os.Stat(src); err == nil {
+		return src
+	}
+	lastSep := strings.LastIndexAny(src, `/\`)
+	if q := strings.LastIndexByte(src, '?'); q > lastSep {
+		return src[:q]
+	}
+	if h := strings.LastIndexByte(src, '#'); h > lastSep {
+		return src[:h]
+	}
+	return src
+}
+
+// isSVGSource 判断图片来源是否为 SVG（仅做字符串判断，不触发磁盘 I/O）。
+func isSVGSource(src string) bool {
+	s := strings.ToLower(src)
+	if strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") {
+		if j := strings.IndexAny(s, "?#"); j >= 0 {
+			s = s[:j]
+		}
+		return strings.HasSuffix(s, ".svg")
+	}
+	lastSep := strings.LastIndexAny(s, `/\`)
+	base := s[lastSep+1:]
+	if j := strings.IndexAny(base, "?#"); j >= 0 {
+		base = base[:j]
+	}
+	return strings.HasSuffix(base, ".svg")
+}
+
 // resolveLocalPath 解析图片路径：/local/... 映射到应用数据目录，http(s) 返回 isLocal=false，其余作为本地路径。
+// 本地路径支持在末尾追加 ?v=... 或 #... 用于缓存刷新（若原路径本身存在则优先按原路径打开，避免误伤含 # 的目录名）。
 func (m *Manager) resolveLocalPath(src string) (path string, isLocal bool) {
 	if i := strings.Index(src, "/local/"); i >= 0 {
 		rel := strings.TrimPrefix(src[i:], "/local/")
@@ -261,7 +298,7 @@ func (m *Manager) resolveLocalPath(src string) (path string, isLocal bool) {
 	if strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") {
 		return "", false
 	}
-	return src, true
+	return stripLocalCacheQuery(src), true
 }
 
 func (m *Manager) peekCover(src string) *ui.Bitmap {
@@ -344,8 +381,7 @@ func (m *Manager) LoadImageSource(src string) ui.ImageSource {
 	if src == "" {
 		return nil
 	}
-	lowerNoQuery := strings.ToLower(strings.SplitN(src, "?", 2)[0])
-	if strings.HasSuffix(lowerNoQuery, ".svg") {
+	if isSVGSource(src) {
 		m.imgMu.Lock()
 		if svg, ok := m.svgCache[src]; ok {
 			m.imgMu.Unlock()

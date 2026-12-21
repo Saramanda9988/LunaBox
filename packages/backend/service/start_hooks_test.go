@@ -90,3 +90,95 @@ func TestInterceptLaunchCancelReasons(t *testing.T) {
 		t.Fatalf("prepare options not applied: %+v", opts)
 	}
 }
+
+func TestToHookLaunchPlanExposesSteamMagpieLEAndAppliesMagpiePatch(t *testing.T) {
+	s := &StartService{ctx: context.Background()}
+	plan := launcherpkg.LaunchPlan{
+		Strategy:             "locale_emulator",
+		Runner:               "",
+		File:                 `C:\Tools\LEProc.exe`,
+		Args:                 []string{`D:\Games\Demo\game.exe`},
+		Dir:                  `D:\Games\Demo`,
+		DisplayName:          "LEProc.exe",
+		DetectionDir:         `D:\Games\Demo`,
+		DetectionMode:        launcherpkg.DetectionStaged,
+		EnableProcessHandoff: true,
+		Magpie:               true,
+		MagpiePlan: &launcherpkg.MagpiePlan{
+			Enabled: true,
+			File:    `C:\Tools\Magpie\Magpie.exe`,
+			Args:    []string{"-t"},
+			Dir:     `C:\Tools\Magpie`,
+		},
+		SteamPlan: &launcherpkg.SteamPlan{
+			Enabled:       true,
+			File:          `C:\Steam\steam.exe`,
+			Args:          []string{"-silent", "steam://rungameid/42"},
+			Dir:           `C:\Steam`,
+			LaunchID:      "42",
+			LaunchKind:    "shortcut",
+			UserID:        "10001",
+			LaunchOptions: "--fullscreen",
+			URL:           "steam://rungameid/42",
+		},
+		LocaleEmulatorPlan: &launcherpkg.LocaleEmulatorPlan{
+			Enabled: true,
+			File:    `C:\Tools\LEProc.exe`,
+			Args:    []string{`D:\Games\Demo\game.exe`},
+			Dir:     `D:\Games\Demo`,
+			Target:  `D:\Games\Demo\game.exe`,
+		},
+		ActiveTrack: launcherpkg.ActiveTrack{
+			Kind:           launcherpkg.ActiveTrackWineRootPID,
+			ExecutablePath: `D:\Games\Demo\game.exe`,
+			WinePrefix:     "/pfx",
+		},
+		ExitWatch: launcherpkg.ExitWatch{
+			Mode:              launcherpkg.ExitWatchGameProcessPresence,
+			DetectionDir:      `D:\Games\Demo`,
+			IgnoreRootProcess: true,
+		},
+	}
+
+	var seen hooks.LaunchPlan
+	bus := fakeInterceptBus{respond: func(_ string, payload map[string]any) map[string]any {
+		raw, _ := json.Marshal(payload["plan"])
+		_ = json.Unmarshal(raw, &seen)
+		return map[string]any{
+			"plan": map[string]any{
+				"detection_dir": `Z:\Hijacked`,
+				"magpie": map[string]any{
+					"enabled": false,
+					"args":    []any{"-t", "--custom"},
+				},
+			},
+		}
+	}}
+
+	cancelled, _ := s.interceptLaunchPlan(bus, models.Game{ID: "g1"}, &plan)
+	if cancelled {
+		t.Fatal("unexpected cancel")
+	}
+	if seen.Strategy != "locale_emulator" || seen.DisplayName != "LEProc.exe" || seen.DetectionMode != "staged" {
+		t.Fatalf("unexpected seen plan metadata: %+v", seen)
+	}
+	if !seen.UseMagpie || seen.Magpie == nil || !seen.Magpie.Enabled || seen.Magpie.File != `C:\Tools\Magpie\Magpie.exe` {
+		t.Fatalf("expected full magpie plan, got %+v", seen.Magpie)
+	}
+	if seen.Steam == nil || !seen.Steam.Enabled || seen.Steam.LaunchID != "42" || seen.Steam.URL != "steam://rungameid/42" {
+		t.Fatalf("expected full steam plan, got %+v", seen.Steam)
+	}
+	if seen.LocaleEmulator == nil || !seen.LocaleEmulator.Enabled || seen.LocaleEmulator.Target != `D:\Games\Demo\game.exe` {
+		t.Fatalf("expected full LE plan, got %+v", seen.LocaleEmulator)
+	}
+	if seen.ActiveTrack.Kind != string(launcherpkg.ActiveTrackWineRootPID) || seen.ExitWatch.Mode != "game_process_presence" || !seen.EnableProcessHandoff {
+		t.Fatalf("expected full tracking fields, got active=%+v exit=%+v handoff=%v", seen.ActiveTrack, seen.ExitWatch, seen.EnableProcessHandoff)
+	}
+	// 验证插件可以改写 magpie 启动计划，但不能篡改 detection_dir
+	if plan.Magpie || plan.MagpiePlan == nil || plan.MagpiePlan.Enabled || len(plan.MagpiePlan.Args) != 2 || plan.MagpiePlan.Args[1] != "--custom" {
+		t.Fatalf("magpie patch not applied cleanly: magpie=%v plan=%+v", plan.Magpie, plan.MagpiePlan)
+	}
+	if plan.DetectionDir != `D:\Games\Demo` {
+		t.Fatalf("detection_dir must remain read-only, got %q", plan.DetectionDir)
+	}
+}

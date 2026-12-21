@@ -689,3 +689,83 @@ func TestPluginFocusedShortcuts(t *testing.T) {
 		t.Fatalf("expected exactly one Enter and one Escape: %+v", stub.events)
 	}
 }
+
+func TestNativeHoverStyleGroupHoverAndOnHoverChange(t *testing.T) {
+	stub := &formStub{}
+	m := New(&env.Env{MainWidth: 600, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("hover-inst", "demo", plugin.SlotSidebarPage, "hover", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "Box",
+		Key:  "hover-card",
+		Props: map[string]any{
+			"width":      160.0,
+			"height":     80.0,
+			"background": "#101010",
+			"cursor":     "pointer",
+			"hover": map[string]any{
+				"background":  "#204080",
+				"borderColor": "#ffffff",
+				"shadow":      "md",
+				"opacity":     0.9,
+				"scale":       1.04,
+				"translateY":  -2.0,
+				"duration":    0.0,
+			},
+		},
+		Events: map[string]string{
+			"hoverChange": "h-hover",
+		},
+		Children: []*plugin.UINode{
+			{
+				Type: "Text",
+				Key:  "hover-title",
+				Props: map[string]any{
+					"text":            "Hover Me",
+					"color":           "#aaaaaa",
+					"groupHoverColor": "#ffffff",
+				},
+			},
+			{
+				Type: "Box",
+				Key:  "hover-child",
+				Props: map[string]any{
+					"width":  40.0,
+					"height": 20.0,
+					"groupHover": map[string]any{
+						"background": "#ff0000",
+						"scale":      map[string]any{"x": 1.1, "y": 1.1},
+						"duration":   0.0,
+					},
+				},
+			},
+		},
+	}
+
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(300, 200).Children(func() {
+			m.RenderInstance(c, th, inst)
+		})
+	}, 300, 200)
+	tt.Frame()
+	if len(stub.events) != 0 {
+		t.Fatalf("expected no hover events before pointer enters, got %+v", stub.events)
+	}
+
+	// 移入元素：onHoverChange(true) 只触发一次，连续重绘不重复派发
+	tt.Move(60, 40)
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) != 1 || stub.events[0].HandlerID != "h-hover" || stub.events[0].Payload != true {
+		t.Fatalf("expected single hoverChange(true), got %+v", stub.events)
+	}
+
+	// 移出元素：onHoverChange(false) 只触发一次
+	tt.Move(260, 180)
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) != 2 || stub.events[1].HandlerID != "h-hover" || stub.events[1].Payload != false {
+		t.Fatalf("expected single hoverChange(false), got %+v", stub.events)
+	}
+}

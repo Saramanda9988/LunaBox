@@ -447,6 +447,75 @@
       "category": "types",
       "signature": "export type ShadowSpec = 'sm' | 'md' | 'lg' | { x?: number; y?: number; blur: number; spread?: number; color?: ColorValue; }"
     },
+    "CursorToken": {
+      "category": "tokens",
+      "signature": "export type CursorToken = 'default' | 'pointer' | 'text' | 'move' | 'grab' | 'grabbing' | 'not-allowed' | 'crosshair' | 'ew-resize' | 'ns-resize' | 'nwse-resize' | 'nesw-resize'"
+    },
+    "HoverStyle": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "translateX",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
+          "name": "duration",
+          "optional": true,
+          "type": "number"
+        }
+      ]
+    },
     "LayoutProps": {
       "category": "types",
       "fields": [
@@ -546,6 +615,21 @@
           "type": "ColorValue"
         },
         {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -577,6 +661,11 @@
         },
         {
           "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
           "optional": true,
           "type": "number"
         },
@@ -629,6 +718,11 @@
           "name": "pointerEvents",
           "optional": true,
           "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
         },
         {
           "name": "align",
@@ -744,6 +838,11 @@
           "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         },
         {
           "name": "onWheel",
@@ -857,6 +956,21 @@
           "type": "ColorValue"
         },
         {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -888,6 +1002,11 @@
         },
         {
           "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
           "optional": true,
           "type": "number"
         },
@@ -940,6 +1059,11 @@
           "name": "pointerEvents",
           "optional": true,
           "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
         },
         {
           "name": "align",
@@ -1055,6 +1179,11 @@
           "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         },
         {
           "name": "onWheel",
@@ -1168,6 +1297,21 @@
           "type": "ColorValue"
         },
         {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -1199,6 +1343,11 @@
         },
         {
           "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
           "optional": true,
           "type": "number"
         },
@@ -1251,6 +1400,11 @@
           "name": "pointerEvents",
           "optional": true,
           "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
         },
         {
           "name": "align",
@@ -1366,6 +1520,11 @@
           "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         },
         {
           "name": "onWheel",
@@ -1479,6 +1638,21 @@
           "type": "ColorValue"
         },
         {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -1510,6 +1684,11 @@
         },
         {
           "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
           "optional": true,
           "type": "number"
         },
@@ -1562,6 +1741,11 @@
           "name": "pointerEvents",
           "optional": true,
           "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
         },
         {
           "name": "align",
@@ -1677,6 +1861,11 @@
           "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         },
         {
           "name": "onWheel",
@@ -1829,6 +2018,21 @@
           "type": "ColorValue"
         },
         {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -1860,6 +2064,11 @@
         },
         {
           "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
           "optional": true,
           "type": "number"
         },
@@ -1912,6 +2121,11 @@
           "name": "pointerEvents",
           "optional": true,
           "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
         },
         {
           "name": "align",
@@ -2029,6 +2243,11 @@
           "type": "() => void"
         },
         {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
+        },
+        {
           "name": "onWheel",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
@@ -2127,6 +2346,36 @@
           "name": "color",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "hoverTone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "hoverColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "groupHoverTone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "groupHoverColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         },
         {
           "name": "wrap",
@@ -2697,6 +2946,21 @@
           "type": "boolean"
         },
         {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "onPress",
           "optional": true,
           "type": "() => void"
@@ -2705,6 +2969,11 @@
           "name": "onClose",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         }
       ]
     },
@@ -2742,6 +3011,21 @@
           "type": "boolean"
         },
         {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
           "name": "dragWindow",
           "optional": true,
           "type": "boolean"
@@ -2750,6 +3034,11 @@
           "name": "onPress",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         }
       ]
     },
@@ -2967,6 +3256,21 @@
           "type": "ColorValue"
         },
         {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -3050,6 +3354,11 @@
           "name": "pointerEvents",
           "optional": true,
           "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
         },
         {
           "name": "align",
@@ -3160,6 +3469,11 @@
           "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
         },
         {
           "name": "onWheel",
@@ -3317,6 +3631,26 @@
         },
         {
           "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverTone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "hoverColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "groupHoverTone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "groupHoverColor",
           "optional": true,
           "type": "ColorValue"
         }
@@ -4049,9 +4383,186 @@
         }
       ]
     },
+    "LaunchStrategy": {
+      "category": "types",
+      "signature": "export type LaunchStrategy = 'native' | 'locale_emulator' | 'steam' | 'wine' | 'crossover' | 'proton' | 'plugin'"
+    },
+    "LaunchDetectionMode": {
+      "category": "types",
+      "signature": "export type LaunchDetectionMode = 'staged' | 'launcher_only' | 'steam_directory'"
+    },
+    "LaunchExitWatchMode": {
+      "category": "types",
+      "signature": "export type LaunchExitWatchMode = 'disabled' | 'game_process_presence'"
+    },
+    "LaunchActiveTrack": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "kind",
+          "optional": false,
+          "type": "'' | 'bundle-path' | 'process-tree' | 'wine-root-pid' | 'launcher-pid' | (string & {})"
+        },
+        {
+          "name": "bundle_path",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "executable_path",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "wine_prefix",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "bottle",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchExitWatch": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "mode",
+          "optional": false,
+          "type": "LaunchExitWatchMode | (string & {})"
+        },
+        {
+          "name": "detection_dir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "ignore_root_process",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "LaunchMagpiePlan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "enabled",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "file",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "dir",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchSteamPlan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "enabled",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "file",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "dir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "launch_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "launch_kind",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "user_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "launch_options",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "url",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchLocaleEmulatorPlan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "enabled",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "file",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "dir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
     "LaunchPlan": {
       "category": "types",
       "fields": [
+        {
+          "name": "strategy",
+          "optional": true,
+          "type": "LaunchStrategy | (string & {})"
+        },
+        {
+          "name": "runner",
+          "optional": true,
+          "type": "string"
+        },
         {
           "name": "file",
           "optional": false,
@@ -4076,6 +4587,56 @@
           "name": "run_as_admin",
           "optional": false,
           "type": "boolean"
+        },
+        {
+          "name": "display_name",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "detection_dir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "detection_mode",
+          "optional": true,
+          "type": "LaunchDetectionMode | (string & {})"
+        },
+        {
+          "name": "active_track",
+          "optional": true,
+          "type": "LaunchActiveTrack"
+        },
+        {
+          "name": "exit_watch",
+          "optional": true,
+          "type": "LaunchExitWatch"
+        },
+        {
+          "name": "enable_process_handoff",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "use_magpie",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "magpie",
+          "optional": true,
+          "type": "LaunchMagpiePlan"
+        },
+        {
+          "name": "steam",
+          "optional": true,
+          "type": "LaunchSteamPlan"
+        },
+        {
+          "name": "locale_emulator",
+          "optional": true,
+          "type": "LaunchLocaleEmulatorPlan"
         }
       ]
     },
@@ -4921,6 +5482,61 @@
         }
       ]
     },
+    "WindowSize": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "width",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "contentWidth",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "contentHeight",
+          "optional": false,
+          "type": "number"
+        }
+      ]
+    },
+    "MainWindowSize": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "mainWidth",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "width",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "contentWidth",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "contentHeight",
+          "optional": false,
+          "type": "number"
+        }
+      ]
+    },
     "PluginWindowHandle": {
       "category": "types",
       "fields": [
@@ -4928,6 +5544,11 @@
           "name": "id",
           "optional": false,
           "type": "string"
+        },
+        {
+          "name": "getSize",
+          "optional": false,
+          "type": "() => WindowSize"
         },
         {
           "name": "setSize",
@@ -4963,6 +5584,11 @@
           "name": "onMove",
           "optional": false,
           "type": "(fn: (pos: { x: number; y: number; }) => void) => void"
+        },
+        {
+          "name": "onResize",
+          "optional": false,
+          "type": "(fn: (size: WindowSize) => void) => Disposer"
         },
         {
           "name": "onFocus",
@@ -6193,7 +6819,7 @@
         {
           "name": "games",
           "optional": false,
-          "type": "{ list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number; }>; get(id: string): Promise<Game>; findBySource(source: string, sourceId: string): Promise<Game | null>; create(input: GameCreateInput): Promise<Game>; update(id: string, patch: GamePatch): Promise<Game>; batchUpdate(patches: Array<{ id: string; patch: GamePatch; }>): Promise<{ updated: number; failed?: Array<{ id: string; error: string; }>; }>; delete(id: string): Promise<void>; batchDelete(ids: string[]): Promise<{ deleted: number; }>; setTags(id: string, tags: string[]): Promise<GameTag[]>; refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[]; }): Promise<Game>; setCoverFromURL(id: string, url: string): Promise<string>; start(id: string, options?: LaunchOptions): Promise<boolean>; onChanged(fn: (payload: unknown) => void): Disposer; tags: { list(gameId: string): Promise<GameTag[]>; add(gameId: string, name: string): Promise<GameTag[]>; remove(tagId: string): Promise<void>; search(query: string): Promise<string[]>; gameIds(tagName: string): Promise<string[]>; }; sources: { list(gameId: string): Promise<GameMetadataSource[]>; upsert(gameId: string, source: string, sourceId: string): Promise<GameMetadataSource[]>; setDefault(gameId: string, source: string): Promise<void>; remove(gameId: string, source: string): Promise<void>; }; sessions: { list(gameId: string): Promise<PlaySession[]>; add(gameId: string, input: { start_time: string; duration: number; }): Promise<PlaySession>; update(session: PlaySession): Promise<void>; remove(sessionId: string): Promise<void>; }; progress: { get(gameId: string): Promise<GameProgress | null>; list(gameId: string): Promise<GameProgress[]>; save(progress: GameProgress): Promise<GameProgress>; clear(gameId: string): Promise<void>; }; review: { get(gameId: string): Promise<GameReview | null>; save(review: GameReview): Promise<GameReview>; }; }"
+          "type": "{ list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number; }>; get(id: string): Promise<Game>; findBySource(source: string, sourceId: string): Promise<Game | null>; create(input: GameCreateInput): Promise<Game>; update(id: string, patch: GamePatch): Promise<Game>; batchUpdate(patches: Array<{ id: string; patch: GamePatch; }>): Promise<{ updated: number; failed?: Array<{ id: string; error: string; }>; }>; delete(id: string): Promise<void>; batchDelete(ids: string[]): Promise<{ deleted: number; }>; setTags(id: string, tags: string[]): Promise<GameTag[]>; refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[]; }): Promise<Game>; setCoverFromURL(id: string, url: string): Promise<string>; getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>; start(id: string, options?: LaunchOptions): Promise<boolean>; onChanged(fn: (payload: unknown) => void): Disposer; tags: { list(gameId: string): Promise<GameTag[]>; add(gameId: string, name: string): Promise<GameTag[]>; remove(tagId: string): Promise<void>; search(query: string): Promise<string[]>; gameIds(tagName: string): Promise<string[]>; }; sources: { list(gameId: string): Promise<GameMetadataSource[]>; upsert(gameId: string, source: string, sourceId: string): Promise<GameMetadataSource[]>; setDefault(gameId: string, source: string): Promise<void>; remove(gameId: string, source: string): Promise<void>; }; sessions: { list(gameId: string): Promise<PlaySession[]>; add(gameId: string, input: { start_time: string; duration: number; }): Promise<PlaySession>; update(session: PlaySession): Promise<void>; remove(sessionId: string): Promise<void>; }; progress: { get(gameId: string): Promise<GameProgress | null>; list(gameId: string): Promise<GameProgress[]>; save(progress: GameProgress): Promise<GameProgress>; clear(gameId: string): Promise<void>; }; review: { get(gameId: string): Promise<GameReview | null>; save(review: GameReview): Promise<GameReview>; }; }"
         },
         {
           "name": "launchers",
@@ -6233,7 +6859,7 @@
         {
           "name": "window",
           "optional": false,
-          "type": "{ open(id: string, opts: WindowOpenOptions): PluginWindowHandle; main: { show(): void; focus(): void; minimize(): void; isVisible(): boolean; }; }"
+          "type": "{ open(id: string, opts: WindowOpenOptions): PluginWindowHandle; main: { show(): void; focus(): void; minimize(): void; isVisible(): boolean; getSize(): MainWindowSize; onResize(fn: (size: MainWindowSize) => void): Disposer; }; }"
         },
         {
           "name": "ai",
@@ -6519,6 +7145,12 @@
         "ctx.games.setCoverFromURL(id: string, url: string): Promise<string>"
       ]
     },
+    "ctx.games.getLaunchPlan": {
+      "category": "api",
+      "signatures": [
+        "ctx.games.getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>"
+      ]
+    },
     "ctx.games.start": {
       "category": "api",
       "signatures": [
@@ -6703,6 +7335,7 @@
         "ctx.games.setTags",
         "ctx.games.refreshMetadata",
         "ctx.games.setCoverFromURL",
+        "ctx.games.getLaunchPlan",
         "ctx.games.start",
         "ctx.games.onChanged",
         "ctx.games.tags",
@@ -6975,13 +7608,27 @@
         "ctx.window.main.isVisible(): boolean"
       ]
     },
+    "ctx.window.main.getSize": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.main.getSize(): MainWindowSize"
+      ]
+    },
+    "ctx.window.main.onResize": {
+      "category": "api",
+      "signatures": [
+        "ctx.window.main.onResize(fn: (size: MainWindowSize) => void): Disposer"
+      ]
+    },
     "ctx.window.main": {
       "category": "api",
       "members": [
         "ctx.window.main.show",
         "ctx.window.main.focus",
         "ctx.window.main.minimize",
-        "ctx.window.main.isVisible"
+        "ctx.window.main.isVisible",
+        "ctx.window.main.getSize",
+        "ctx.window.main.onResize"
       ]
     },
     "ctx.window": {

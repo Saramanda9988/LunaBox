@@ -152,3 +152,61 @@ func TestResolveLocalPathAndLoadLocalCover(t *testing.T) {
 		t.Fatalf("unexpected local cover size %dx%d, want 32x32", w, h)
 	}
 }
+
+func TestLocalImageQueryAndHashCacheBusting(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Vol #1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	imgPath := filepath.Join(dir, "preview.png")
+	if err := os.WriteFile(imgPath, makeTestPNG(t, 20, 16, color.RGBA{R: 255, G: 0, B: 0, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svgPath := filepath.Join(dir, "badge.svg")
+	if err := os.WriteFile(svgPath, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="#00ff00"/></svg>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	mgr := New(&env.Env{MainWidth: 1200}, HostCallbacks{})
+
+	// 1. 目录名含 # 时，直接路径与 ?v=1 都能正确解析
+	if got, isLocal := mgr.resolveLocalPath(imgPath); !isLocal || got != imgPath {
+		t.Fatalf("literal path with # failed: (%q, %v)", got, isLocal)
+	}
+	if got, isLocal := mgr.resolveLocalPath(imgPath + "?v=1"); !isLocal || got != imgPath {
+		t.Fatalf("query path in # dir failed: (%q, %v)", got, isLocal)
+	}
+	if got, isLocal := mgr.resolveLocalPath(imgPath + "#1"); !isLocal || got != imgPath {
+		t.Fatalf("hash cache-bust path failed: (%q, %v)", got, isLocal)
+	}
+
+	// 2. 加载 ?v=1 后原地覆盖文件，加载 ?v=2 必须读取新图像尺寸
+	bmp1, ok := waitForImageSource(t, mgr, imgPath+"?v=1").(*ui.Bitmap)
+	if !ok || bmp1 == nil {
+		t.Fatalf("expected bitmap for ?v=1")
+	}
+	if w, h := bmp1.Size(); w != 20 || h != 16 {
+		t.Fatalf("unexpected v1 size %dx%d, want 20x16", w, h)
+	}
+
+	if err := os.WriteFile(imgPath, makeTestPNG(t, 44, 30, color.RGBA{R: 0, G: 0, B: 255, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bmp2, ok := waitForImageSource(t, mgr, imgPath+"?v=2").(*ui.Bitmap)
+	if !ok || bmp2 == nil {
+		t.Fatalf("expected bitmap for ?v=2")
+	}
+	if w, h := bmp2.Size(); w != 44 || h != 30 {
+		t.Fatalf("expected refreshed v2 size 44x30, got %dx%d", w, h)
+	}
+
+	// 3. 本地 SVG 也支持 ?v=1 和 #2 识别与加载
+	svg1, ok := waitForImageSource(t, mgr, svgPath+"?v=1").(*ui.SVG)
+	if !ok || svg1 == nil {
+		t.Fatalf("expected *ui.SVG for svg?v=1")
+	}
+	svg2, ok := waitForImageSource(t, mgr, svgPath+"#2").(*ui.SVG)
+	if !ok || svg2 == nil {
+		t.Fatalf("expected *ui.SVG for svg#2")
+	}
+}

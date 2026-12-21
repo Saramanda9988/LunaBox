@@ -273,6 +273,7 @@ func (a *app) attach(preloaded *covers.PreloadedBackground) {
 	win := a.newMainWindow()
 	a.backend.Events.SetDispatcher(win.Update)
 	rt.Win = win
+	core.Services.Plugin.SetMainWindowVisibleProvider(win.IsVisible)
 	core.Attach(host.Window{Window: win}, rt, mygo.App.Quit)
 	a.ui.Attach(win)
 	win.OnClose(func(e *mygo.CloseEvent) {

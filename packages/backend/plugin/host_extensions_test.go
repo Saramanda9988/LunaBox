@@ -301,6 +301,102 @@ func TestApplyGamePatchFields(t *testing.T) {
 	}
 }
 
+func TestWindowSizeMainAndPluginWindowAPIs(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"win-size": `import { Text } from 'lunabox';
+export function apply(ctx) {
+  ctx.storage.set('initialMain', ctx.window.main.getSize());
+  const mainEvents = [];
+  const offMain = ctx.window.main.onResize((sz) => {
+    mainEvents.push(sz);
+    ctx.storage.set('mainEvents', mainEvents);
+    ctx.storage.set('latestMain', ctx.window.main.getSize());
+    if (mainEvents.length === 1) offMain();
+  });
+
+  const win = ctx.window.open('float', {
+    title: 'Float',
+    width: 360,
+    height: 240,
+    render: () => Text({ text: 'hi' }),
+  });
+  ctx.storage.set('initialSub', win.getSize());
+  const subEvents = [];
+  const offSub = win.onResize((sz) => {
+    subEvents.push(sz);
+    ctx.storage.set('subEvents', subEvents);
+    ctx.storage.set('latestSub', win.getSize());
+    if (subEvents.length === 1) offSub();
+  });
+}`,
+	}, []string{"win-size"})
+
+	mgr.UpdateMainWindowSize(MainWindowSize{
+		Width: 1280, Height: 800, ContentWidth: 1280, ContentHeight: 772, MainWidth: 1024,
+	})
+	enableTestPlugin(t, mgr, "win-size")
+
+	var initialMain MainWindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "initialMain"), &initialMain); err != nil {
+		t.Fatal(err)
+	}
+	if initialMain.Width != 1280 || initialMain.ContentHeight != 772 || initialMain.MainWidth != 1024 {
+		t.Fatalf("unexpected initial main size: %+v", initialMain)
+	}
+
+	// 第一次变化应触发回调，并随后取消订阅
+	mgr.UpdateMainWindowSize(MainWindowSize{
+		Width: 1440, Height: 900, ContentWidth: 1440, ContentHeight: 872, MainWidth: 1184,
+	})
+	var mainEvents []MainWindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "mainEvents"), &mainEvents); err != nil {
+		t.Fatal(err)
+	}
+	if len(mainEvents) != 1 || mainEvents[0].Width != 1440 || mainEvents[0].MainWidth != 1184 {
+		t.Fatalf("unexpected main resize events: %+v", mainEvents)
+	}
+	// 第二次变化不应再投递到已取消订阅的监听函数
+	mgr.UpdateMainWindowSize(MainWindowSize{
+		Width: 1600, Height: 900, ContentWidth: 1600, ContentHeight: 872, MainWidth: 1344,
+	})
+	time.Sleep(50 * time.Millisecond)
+	if p := mgr.activePlugin("win-size"); p != nil {
+		if raw, ok := p.storage.Get("mainEvents"); ok {
+			var after []MainWindowSize
+			_ = json.Unmarshal(raw, &after)
+			if len(after) != 1 {
+				t.Fatalf("disposed main onResize still fired: %+v", after)
+			}
+		}
+	}
+
+	var initialSub WindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "initialSub"), &initialSub); err != nil {
+		t.Fatal(err)
+	}
+	if initialSub.Width != 360 || initialSub.Height != 240 {
+		t.Fatalf("unexpected initial sub window size: %+v", initialSub)
+	}
+
+	mgr.NotifyWindowEvent("win-size", "float", "resize", map[string]any{
+		"width": 500, "height": 320, "contentWidth": 500, "contentHeight": 292,
+	})
+	var subEvents []WindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "subEvents"), &subEvents); err != nil {
+		t.Fatal(err)
+	}
+	if len(subEvents) != 1 || subEvents[0].Width != 500 || subEvents[0].ContentHeight != 292 {
+		t.Fatalf("unexpected sub resize events: %+v", subEvents)
+	}
+	var latestSub WindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "latestSub"), &latestSub); err != nil {
+		t.Fatal(err)
+	}
+	if latestSub.Width != 500 || latestSub.Height != 320 || latestSub.ContentHeight != 292 {
+		t.Fatalf("sub getSize did not update: %+v", latestSub)
+	}
+}
+
 func TestMergeJSONObject(t *testing.T) {
 	dst := map[string]any{"plan": map[string]any{"file": "a", "args": []any{"x"}}, "keep": 1.0}
 	mergeJSONObject(dst, map[string]any{"plan": map[string]any{"args": []any{"y"}}, "cancel": true})

@@ -113,9 +113,12 @@ type Plugin struct {
 }
 
 type windowCallbacks struct {
-	onMove  []moejs.Value
-	onFocus []moejs.Value
-	onClose []moejs.Value
+	size     WindowSize
+	nextID   uint64
+	onMove   []moejs.Value
+	onResize map[uint64]moejs.Value
+	onFocus  []moejs.Value
+	onClose  []moejs.Value
 }
 
 // defaultUARoundTripper 为插件 fetch 请求设置默认 User-Agent（AGENTS.md MUST），

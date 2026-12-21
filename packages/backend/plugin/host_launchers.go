@@ -284,6 +284,8 @@ func (s pluginRunnerStrategy) Plan(ctx context.Context, game *models.Game, opts 
 
 	dir := cmp.Or(result.Dir, filepath.Dir(game.Path))
 	plan := launcher.LaunchPlan{
+		Strategy:      "plugin",
+		Runner:        r.id,
 		File:          result.File,
 		Args:          result.Args,
 		Dir:           dir,

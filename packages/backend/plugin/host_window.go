@@ -56,7 +56,15 @@ func (p *Plugin) buildWindowAPI() map[string]any {
 
 			instID := windowInstanceID(p.ID, windowID)
 			key := slotCallbackKey("window", windowID)
-			cbs := &windowCallbacks{}
+			cbs := &windowCallbacks{
+				size: WindowSize{
+					Width:         opts.Width,
+					Height:        opts.Height,
+					ContentWidth:  opts.Width,
+					ContentHeight: opts.Height,
+				},
+				onResize: make(map[uint64]moejs.Value),
+			}
 			p.mu.Lock()
 			p.renderFns[key] = renderFn
 			p.winHandlers[windowID] = cbs
@@ -93,13 +101,38 @@ func (p *Plugin) buildWindowAPI() map[string]any {
 
 			handle := map[string]any{
 				"id": windowID,
+				"getSize": p.safeNative("window.getSize", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+					p.mu.RLock()
+					sz := cbs.size
+					p.mu.RUnlock()
+					return p.rt.FromGo(map[string]any{
+						"width":         sz.Width,
+						"height":        sz.Height,
+						"contentWidth":  sz.ContentWidth,
+						"contentHeight": sz.ContentHeight,
+					})
+				}),
 				"setSize": p.safeNative("window.setSize", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+					w := int(argFloat(args, 0))
+					h := int(argFloat(args, 1))
+					if w > 0 && h > 0 {
+						p.mu.Lock()
+						cbs.size.Width = w
+						cbs.size.Height = h
+						if cbs.size.ContentWidth <= 0 {
+							cbs.size.ContentWidth = w
+						}
+						if cbs.size.ContentHeight <= 0 {
+							cbs.size.ContentHeight = h
+						}
+						p.mu.Unlock()
+					}
 					p.manager.ui.EmitWindowCommand(WindowCommand{
 						Action:   "setSize",
 						PluginID: p.ID,
 						WindowID: windowID,
-						Width:    int(argFloat(args, 0)),
-						Height:   int(argFloat(args, 1)),
+						Width:    w,
+						Height:   h,
 					})
 					return moejs.Undefined(), nil
 				}),
@@ -143,6 +176,25 @@ func (p *Plugin) buildWindowAPI() map[string]any {
 					}
 					return moejs.Undefined(), nil
 				}),
+				"onResize": p.safeNative("window.onResize", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+					fn := moejs.Arg(args, 0)
+					if !fn.IsObject() {
+						return p.rt.Function("dispose", 0, func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+							return moejs.Undefined(), nil
+						}), nil
+					}
+					p.mu.Lock()
+					cbs.nextID++
+					id := cbs.nextID
+					cbs.onResize[id] = fn
+					p.mu.Unlock()
+					return p.rt.Function("dispose", 0, func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+						p.mu.Lock()
+						delete(cbs.onResize, id)
+						p.mu.Unlock()
+						return moejs.Undefined(), nil
+					}), nil
+				}),
 				"onFocus": p.safeNative("window.onFocus", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 					fn := moejs.Arg(args, 0)
 					if fn.IsObject() {
@@ -183,38 +235,105 @@ func (p *Plugin) buildWindowAPI() map[string]any {
 				}
 				return p.rt.FromGo(true)
 			}),
+			"getSize": p.safeNative("window.main.getSize", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+				sz := p.manager.MainWindowSize()
+				return p.rt.FromGo(map[string]any{
+					"width":         sz.Width,
+					"height":        sz.Height,
+					"contentWidth":  sz.ContentWidth,
+					"contentHeight": sz.ContentHeight,
+					"mainWidth":     sz.MainWidth,
+				})
+			}),
+			"onResize": p.safeNative("window.main.onResize", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+				fn := moejs.Arg(args, 0)
+				if !fn.IsObject() {
+					return moejs.Undefined(), throwJSError(r, "window.main.onResize 需要函数参数")
+				}
+				unsub := p.scope.Effect(p.manager.SubscribeMainWindowResize(func(sz MainWindowSize) {
+					p.Post(func(rt *moejs.Runtime) {
+						arg, err := rt.FromGo(map[string]any{
+							"width":         sz.Width,
+							"height":        sz.Height,
+							"contentWidth":  sz.ContentWidth,
+							"contentHeight": sz.ContentHeight,
+							"mainWidth":     sz.MainWidth,
+						})
+						if err != nil {
+							return
+						}
+						if _, err := rt.CallFunction(fn, moejs.Undefined(), arg); err != nil {
+							p.recordError(err)
+						}
+					})
+				}))
+				return p.rt.Function("dispose", 0, func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+					unsub()
+					return moejs.Undefined(), nil
+				}), nil
+			}),
 		},
 	}
 }
 
-// NotifyWindowEvent 由桌面端独立子窗口把 move/focus/close 事件传回插件线程。
+func payloadInt(payload map[string]any, key string) int {
+	if payload == nil {
+		return 0
+	}
+	switch v := payload[key].(type) {
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case float64:
+		return int(v)
+	case float32:
+		return int(v)
+	default:
+		return 0
+	}
+}
+
+// NotifyWindowEvent 由桌面端独立子窗口把 move/resize/focus/close 事件传回插件线程。
 func (p *Plugin) NotifyWindowEvent(windowID, event string, payload map[string]any) {
 	if event == "close" {
 		p.unmountInternal(windowInstanceID(p.ID, windowID))
 	}
-	p.mu.RLock()
+	p.mu.Lock()
 	cbs := p.winHandlers[windowID]
 	if cbs == nil {
-		p.mu.RUnlock()
+		p.mu.Unlock()
 		return
 	}
 	var fns []moejs.Value
 	switch event {
 	case "move":
 		fns = append([]moejs.Value(nil), cbs.onMove...)
+	case "resize":
+		if w := payloadInt(payload, "width"); w > 0 {
+			cbs.size.Width = w
+		}
+		if h := payloadInt(payload, "height"); h > 0 {
+			cbs.size.Height = h
+		}
+		if cw := payloadInt(payload, "contentWidth"); cw > 0 {
+			cbs.size.ContentWidth = cw
+		}
+		if ch := payloadInt(payload, "contentHeight"); ch > 0 {
+			cbs.size.ContentHeight = ch
+		}
+		for _, fn := range cbs.onResize {
+			fns = append(fns, fn)
+		}
 	case "focus":
 		fns = append([]moejs.Value(nil), cbs.onFocus...)
 	case "close":
 		fns = append([]moejs.Value(nil), cbs.onClose...)
-	}
-	p.mu.RUnlock()
-	if event == "close" {
 		key := slotCallbackKey("window", windowID)
-		p.mu.Lock()
 		delete(p.renderFns, key)
 		delete(p.winHandlers, windowID)
-		p.mu.Unlock()
 	}
+	p.mu.Unlock()
 	if len(fns) == 0 {
 		return
 	}

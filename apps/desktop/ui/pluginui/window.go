@@ -1,6 +1,8 @@
 package pluginui
 
 import (
+	"math"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
@@ -9,9 +11,10 @@ import (
 )
 
 type pluginWindow struct {
-	mgr  *Manager
-	spec plugin.PluginWindowSpec
-	win  *mygo.Window
+	mgr      *Manager
+	spec     plugin.PluginWindowSpec
+	win      *mygo.Window
+	lastSize plugin.WindowSize
 }
 
 func (w *pluginWindow) close() {
@@ -91,8 +94,45 @@ func (m *Manager) openPluginWindow(key string, spec plugin.PluginWindowSpec) {
 		m.instances[spec.InstanceID] = inst
 	}
 
-	pw := &pluginWindow{mgr: m, spec: spec}
+	pw := &pluginWindow{
+		mgr:  m,
+		spec: spec,
+		lastSize: plugin.WindowSize{
+			Width:         spec.Width,
+			Height:        spec.Height,
+			ContentWidth:  spec.Width,
+			ContentHeight: spec.Height,
+		},
+	}
 	var win *mygo.Window
+	svc := m.env.Svc.Plugin
+	notifySize := func(w, h, cw, ch int) {
+		if w <= 0 {
+			w = cw
+		}
+		if h <= 0 {
+			h = ch
+		}
+		if cw <= 0 {
+			cw = w
+		}
+		if ch <= 0 {
+			ch = h
+		}
+		next := plugin.WindowSize{Width: w, Height: h, ContentWidth: cw, ContentHeight: ch}
+		if next == pw.lastSize {
+			return
+		}
+		pw.lastSize = next
+		if svc != nil {
+			svc.NotifyWindowEvent(spec.PluginID, spec.WindowID, "resize", map[string]any{
+				"width":         next.Width,
+				"height":        next.Height,
+				"contentWidth":  next.ContentWidth,
+				"contentHeight": next.ContentHeight,
+			})
+		}
+	}
 	opts := mygo.WindowOptions{
 		Title:         spec.Title,
 		Width:         spec.Width,
@@ -106,6 +146,8 @@ func (m *Manager) openPluginWindow(key string, spec plugin.PluginWindowSpec) {
 		DisableResize: !spec.Resizable,
 		Content: ui.View(func(c *ui.Context) {
 			m.BeginDevelopmentFrame(win, c.Zoom())
+			cw, ch := c.Size()
+			notifySize(pw.lastSize.Width, pw.lastSize.Height, int(math.Round(float64(cw))), int(math.Round(float64(ch))))
 			scale := 1.0
 			if win != nil {
 				if d := mygo.Screen.DisplayMatching(win.Bounds()); d.ScaleFactor > 0 {
@@ -139,12 +181,16 @@ func (m *Manager) openPluginWindow(key string, spec plugin.PluginWindowSpec) {
 	pw.win = win
 	m.windows[key] = pw
 
-	svc := m.env.Svc.Plugin
 	win.OnMove(func() {
 		b := win.Bounds()
 		if svc != nil {
 			svc.NotifyWindowEvent(spec.PluginID, spec.WindowID, "move", map[string]any{"x": b.X, "y": b.Y})
 		}
+	})
+	win.OnResize(func() {
+		b := win.Bounds()
+		cb := win.ContentBounds()
+		notifySize(b.Width, b.Height, cb.Width, cb.Height)
 	})
 	win.OnFocus(func() {
 		if svc != nil {

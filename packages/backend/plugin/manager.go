@@ -82,23 +82,27 @@ type Manager struct {
 	order    []string
 
 	mainWindowVisible func() bool
+	mainWindowMu      sync.RWMutex
+	mainWindowSize    MainWindowSize
 	audioPlayer       AudioPlayer
 
 	started atomic.Bool // StartAsync 已加载完启动时启用的插件
 
-	subMu      sync.RWMutex
-	nextSubID  uint64
-	stateSubs  map[uint64]func()
-	devDirSubs map[uint64]func([]string)
+	subMu          sync.RWMutex
+	nextSubID      uint64
+	stateSubs      map[uint64]func()
+	devDirSubs     map[uint64]func([]string)
+	mainResizeSubs map[uint64]func(MainWindowSize)
 }
 
 // NewManager 构造插件管理器，必须在 bootstrap 中调用 Init 注入服务。
 func NewManager() *Manager {
 	m := &Manager{
-		ctx:        context.Background(),
-		plugins:    make(map[string]*managedPlugin),
-		stateSubs:  make(map[uint64]func()),
-		devDirSubs: make(map[uint64]func([]string)),
+		ctx:            context.Background(),
+		plugins:        make(map[string]*managedPlugin),
+		stateSubs:      make(map[uint64]func()),
+		devDirSubs:     make(map[uint64]func([]string)),
+		mainResizeSubs: make(map[uint64]func(MainWindowSize)),
 	}
 	m.hooks = newHookBus(m)
 	m.ui = newUIRegistry()
@@ -138,6 +142,60 @@ func (m *Manager) SetRuntime(rt appruntime.Runtime) {
 // SetMainWindowVisibleProvider 注入主窗口可见性查询（供 ctx.window.main.isVisible 使用）。
 func (m *Manager) SetMainWindowVisibleProvider(fn func() bool) {
 	m.mainWindowVisible = fn
+}
+
+// MainWindowSize 返回最近一次上报的主窗口尺寸快照（DIP）。
+func (m *Manager) MainWindowSize() MainWindowSize {
+	m.mainWindowMu.RLock()
+	defer m.mainWindowMu.RUnlock()
+	return m.mainWindowSize
+}
+
+// UpdateMainWindowSize 更新主窗口尺寸快照，并在尺寸变化时异步通知订阅的插件。
+func (m *Manager) UpdateMainWindowSize(size MainWindowSize) {
+	m.mainWindowMu.Lock()
+	if m.mainWindowSize == size {
+		m.mainWindowMu.Unlock()
+		return
+	}
+	m.mainWindowSize = size
+	m.mainWindowMu.Unlock()
+
+	m.subMu.RLock()
+	if len(m.mainResizeSubs) == 0 {
+		m.subMu.RUnlock()
+		return
+	}
+	subs := make([]func(MainWindowSize), 0, len(m.mainResizeSubs))
+	for _, fn := range m.mainResizeSubs {
+		subs = append(subs, fn)
+	}
+	m.subMu.RUnlock()
+
+	for _, fn := range subs {
+		fn(size)
+	}
+}
+
+// SubscribeMainWindowResize 订阅主窗口尺寸变化事件，返回取消订阅函数。
+func (m *Manager) SubscribeMainWindowResize(fn func(MainWindowSize)) func() {
+	if fn == nil {
+		return func() {}
+	}
+	m.subMu.Lock()
+	m.nextSubID++
+	id := m.nextSubID
+	m.mainResizeSubs[id] = fn
+	m.subMu.Unlock()
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			m.subMu.Lock()
+			delete(m.mainResizeSubs, id)
+			m.subMu.Unlock()
+		})
+	}
 }
 
 // SetAudioPlayer 注入桌面宿主音频播放器实现（由 apps/desktop/host 基于 mygo/audio 提供）。

@@ -254,6 +254,68 @@ func (s *StartService) HandleProtocolLaunch(req vo.ProtocolLaunchRequest) error 
 	return nil
 }
 
+// ResolveLaunchPlan 解析游戏的完整启动计划（含 Steam、Magpie、Locale Emulator 与检测配置），
+// 不弹出文件选择对话框，也不实际启动进程，供插件查询。
+func (s *StartService) ResolveLaunchPlan(gameID string, options launcherpkg.LaunchOptions) (hooks.LaunchPlan, error) {
+	if s.gameService == nil {
+		return hooks.LaunchPlan{}, fmt.Errorf("game service is not initialized")
+	}
+	game, err := s.gameService.GetGameByID(gameID)
+	if err != nil {
+		return hooks.LaunchPlan{}, fmt.Errorf("failed to get game: %w", err)
+	}
+	useSteamLaunch := launcherpkg.SupportsSteamLaunch(&game, options)
+	if useSteamLaunch {
+		if s.integrationService == nil {
+			return hooks.LaunchPlan{}, fmt.Errorf("Steam integration service is not initialized")
+		}
+		steamStatus, statusErr := s.integrationService.GetGameSteamStatus(gameID)
+		if statusErr != nil {
+			return hooks.LaunchPlan{}, fmt.Errorf("resolve Steam launch identity: %w", statusErr)
+		}
+		if !steamStatus.Ready {
+			return hooks.LaunchPlan{}, fmt.Errorf("此游戏尚未加入 Steam")
+		}
+		game.SteamLaunchID = steamStatus.LaunchID
+		game.SteamLaunchKind = steamStatus.LaunchKind
+		game.SteamUserID = steamStatus.UserID
+	}
+	strategy, err := launcherpkg.SelectLauncherStrategyWithRunners(&game, options, s.config, s.runnerRegistry)
+	if err != nil {
+		return hooks.LaunchPlan{}, err
+	}
+	plan, err := strategy.Plan(s.ctx, &game, options)
+	if err != nil {
+		return hooks.LaunchPlan{}, err
+	}
+	s.normalizeLaunchPlan(&game, options, &plan)
+	return toHookLaunchPlan(plan), nil
+}
+
+// normalizeLaunchPlan 补全启动计划的默认字段与 Magpie/LE/Steam 伴随信息，确保插件在 launch/plan、
+// game/before-launch 与 ResolveLaunchPlan 中都能拿到完整计划。
+func (s *StartService) normalizeLaunchPlan(game *models.Game, options launcherpkg.LaunchOptions, plan *launcherpkg.LaunchPlan) {
+	if strings.TrimSpace(plan.DisplayName) == "" && strings.TrimSpace(plan.File) != "" {
+		plan.DisplayName = filepath.Base(plan.File)
+	}
+	if strings.TrimSpace(plan.DetectionDir) == "" {
+		launchDir := ""
+		if strings.TrimSpace(game.Path) != "" {
+			launchDir = filepath.Dir(game.Path)
+		}
+		plan.DetectionDir = launcherpkg.EffectiveProcessDetectionDir(game.GameDirectory, launchDir)
+	}
+	if strings.TrimSpace(plan.ExitWatch.DetectionDir) == "" {
+		plan.ExitWatch.DetectionDir = plan.DetectionDir
+	}
+	if plan.MagpiePlan == nil {
+		useMagpie := plan.Magpie || launcherpkg.EffectiveBool(options.UseMagpie, game.UseMagpie)
+		if useMagpie || (s.config != nil && strings.TrimSpace(s.config.MagpiePath) != "") {
+			plan.MagpiePlan = launcherpkg.BuildMagpiePlan(plan.Magpie, s.config)
+		}
+	}
+}
+
 // startGame 内部启动方法，支持通过 options 覆盖配置
 func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOptions) (bool, error) {
 	if s.gameService == nil {
@@ -334,21 +396,14 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 		applog.LogErrorf(s.ctx, "failed to build launch plan: %v", err)
 		return false, err
 	}
+	s.normalizeLaunchPlan(&game, options, &plan)
 	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventLaunchPlan) {
 		cancelled, reason := s.interceptLaunchPlan(bus, game, &plan)
 		if cancelled {
 			return false, errors.New(reason)
 		}
 	}
-	if strings.TrimSpace(plan.DisplayName) == "" {
-		plan.DisplayName = filepath.Base(plan.File)
-	}
-	if strings.TrimSpace(plan.DetectionDir) == "" {
-		plan.DetectionDir = launcherpkg.EffectiveProcessDetectionDir(game.GameDirectory, filepath.Dir(path))
-	}
-	if strings.TrimSpace(plan.ExitWatch.DetectionDir) == "" {
-		plan.ExitWatch.DetectionDir = plan.DetectionDir
-	}
+	s.normalizeLaunchPlan(&game, options, &plan)
 	launcherExeName := filepath.Base(plan.File)
 
 	if bus := hooks.SafeBus(s.hookBus); bus.HasListeners(hooks.EventGameBeforeLaunch) {
@@ -373,8 +428,14 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 	}
 
 	// 如果启用了 Magpie，在游戏启动后启动 Magpie
-	if plan.Magpie && s.config.MagpiePath != "" {
-		go s.startMagpie()
+	if plan.Magpie {
+		magpiePlan := plan.MagpiePlan
+		if magpiePlan == nil && s.config != nil && strings.TrimSpace(s.config.MagpiePath) != "" {
+			magpiePlan = launcherpkg.BuildMagpiePlan(true, s.config)
+		}
+		if magpiePlan != nil && strings.TrimSpace(magpiePlan.File) != "" {
+			go s.startMagpie(*magpiePlan)
+		}
 	}
 
 	if (plan.ActiveTrack.Kind == launcherpkg.ActiveTrackWineRootPID || plan.ActiveTrack.Kind == launcherpkg.ActiveTrackProcessTree) && plan.ActiveTrack.RootPID == 0 {
@@ -1390,13 +1451,18 @@ func (s *StartService) getGameLaunchConfig(gameID string) (useLE bool, useMagpie
 	return game.UseLocaleEmulator, game.UseMagpie, nil
 }
 
-// startMagpie 启动 Magpie 程序
-func (s *StartService) startMagpie() {
+// startMagpie 按启动计划中的 Magpie 配置启动 Magpie 程序
+func (s *StartService) startMagpie(magpiePlan launcherpkg.MagpiePlan) {
 	// 延迟一小段时间，确保游戏窗口已经创建
 	time.Sleep(1 * time.Second)
 
+	magpieFile := strings.TrimSpace(magpiePlan.File)
+	if magpieFile == "" {
+		return
+	}
+
 	// 检查 Magpie 是否已经在运行
-	isRunning, err := processutils.CheckIfProcessRunning("Magpie.exe")
+	isRunning, err := processutils.CheckIfProcessRunning(filepath.Base(magpieFile))
 	if err != nil {
 		applog.LogErrorf(s.ctx, "Failed to check Magpie process: %v", err)
 		return
@@ -1407,10 +1473,19 @@ func (s *StartService) startMagpie() {
 		return
 	}
 
-	// 启动 Magpie (tray 模式)
-	applog.LogInfof(s.ctx, "Starting Magpie in tray mode: %s", s.config.MagpiePath)
-	cmd := exec.Command(s.config.MagpiePath, "-t")
-	cmd.Dir = filepath.Dir(s.config.MagpiePath)
+	args := magpiePlan.Args
+	if args == nil {
+		args = []string{"-t"}
+	}
+	dir := strings.TrimSpace(magpiePlan.Dir)
+	if dir == "" {
+		dir = filepath.Dir(magpieFile)
+	}
+
+	// 启动 Magpie
+	applog.LogInfof(s.ctx, "Starting Magpie: %s %v", magpieFile, args)
+	cmd := exec.Command(magpieFile, args...)
+	cmd.Dir = dir
 
 	if err := cmd.Start(); err != nil {
 		applog.LogErrorf(s.ctx, "Failed to start Magpie: %v", err)

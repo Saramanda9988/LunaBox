@@ -46,13 +46,73 @@ type LaunchOptions struct {
 	UseCompatibility  *bool   `json:"use_compatibility"`
 }
 
-// LaunchPlan 是 launch/plan 拦截器可以修改的启动计划字段（进程检测相关字段不开放）。
+// LaunchActiveTrack 描述游戏活跃时长追踪策略（只读）。
+type LaunchActiveTrack struct {
+	Kind           string `json:"kind"`
+	BundlePath     string `json:"bundle_path,omitempty"`
+	ExecutablePath string `json:"executable_path,omitempty"`
+	WinePrefix     string `json:"wine_prefix,omitempty"`
+	Bottle         string `json:"bottle,omitempty"`
+}
+
+// LaunchExitWatch 描述进程退出监控策略（只读）。
+type LaunchExitWatch struct {
+	Mode              string `json:"mode"`
+	DetectionDir      string `json:"detection_dir,omitempty"`
+	IgnoreRootProcess bool   `json:"ignore_root_process,omitempty"`
+}
+
+// LaunchMagpiePlan 描述 Magpie 伴随启动计划。
+type LaunchMagpiePlan struct {
+	Enabled bool     `json:"enabled"`
+	File    string   `json:"file,omitempty"`
+	Args    []string `json:"args,omitempty"`
+	Dir     string   `json:"dir,omitempty"`
+}
+
+// LaunchSteamPlan 描述 Steam 启动计划的完整元数据（只读，实际进程命令在顶层 file/args/dir）。
+type LaunchSteamPlan struct {
+	Enabled       bool     `json:"enabled"`
+	File          string   `json:"file,omitempty"`
+	Args          []string `json:"args,omitempty"`
+	Dir           string   `json:"dir,omitempty"`
+	LaunchID      string   `json:"launch_id,omitempty"`
+	LaunchKind    string   `json:"launch_kind,omitempty"`
+	UserID        string   `json:"user_id,omitempty"`
+	LaunchOptions string   `json:"launch_options,omitempty"`
+	URL           string   `json:"url,omitempty"`
+}
+
+// LaunchLocaleEmulatorPlan 描述 Locale Emulator 启动计划（只读，启用时顶层 file/args/dir 指向 LEProc）。
+type LaunchLocaleEmulatorPlan struct {
+	Enabled bool     `json:"enabled"`
+	File    string   `json:"file,omitempty"`
+	Args    []string `json:"args,omitempty"`
+	Dir     string   `json:"dir,omitempty"`
+	Target  string   `json:"target,omitempty"`
+}
+
+// LaunchPlan 是暴露给插件（launch/plan、game/before-launch、ctx.games.getLaunchPlan）的完整启动计划。
+// 其中 file / args / dir / env / run_as_admin / display_name / use_magpie / magpie 可在 launch/plan 拦截器中修改，
+// 进程检测与追踪相关字段仅供插件读取。
 type LaunchPlan struct {
-	File       string            `json:"file"`
-	Args       []string          `json:"args"`
-	Dir        string            `json:"dir"`
-	Env        map[string]string `json:"env"` // 追加的环境变量；Windows 经 ShellExecuteEx 启动，不生效
-	RunAsAdmin bool              `json:"run_as_admin"`
+	Strategy             string                    `json:"strategy,omitempty"`
+	Runner               string                    `json:"runner,omitempty"`
+	File                 string                    `json:"file"`
+	Args                 []string                  `json:"args"`
+	Dir                  string                    `json:"dir"`
+	Env                  map[string]string         `json:"env"` // 追加的环境变量；Windows 经 ShellExecuteEx 启动，不生效
+	RunAsAdmin           bool                      `json:"run_as_admin"`
+	DisplayName          string                    `json:"display_name,omitempty"`
+	DetectionDir         string                    `json:"detection_dir,omitempty"`
+	DetectionMode        string                    `json:"detection_mode,omitempty"`
+	ActiveTrack          LaunchActiveTrack         `json:"active_track"`
+	ExitWatch            LaunchExitWatch           `json:"exit_watch"`
+	EnableProcessHandoff bool                      `json:"enable_process_handoff,omitempty"`
+	UseMagpie            bool                      `json:"use_magpie"`
+	Magpie               *LaunchMagpiePlan         `json:"magpie,omitempty"`
+	Steam                *LaunchSteamPlan          `json:"steam,omitempty"`
+	LocaleEmulator       *LaunchLocaleEmulatorPlan `json:"locale_emulator,omitempty"`
 }
 
 // InterceptOutcome 是拦截器合并结果里的取消标记。

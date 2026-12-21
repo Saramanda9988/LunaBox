@@ -451,6 +451,30 @@ func (p *Plugin) buildGamesAPI() map[string]any {
 			p.notifyLibraryChanged()
 			return localPath, nil
 		}),
+		"getLaunchPlan": p.asyncNative("games.getLaunchPlan", func(_ context.Context, args []json.RawMessage) (any, error) {
+			if p.manager.deps.Start == nil {
+				return nil, fmt.Errorf("StartService 未初始化")
+			}
+			gameID, _ := jsonArg[string](args, 0)
+			var launchOpts launcherpkg.LaunchOptions
+			if len(args) > 1 && len(args[1]) > 0 && string(args[1]) != "null" {
+				opts, err := jsonArg[hooks.LaunchOptions](args, 1)
+				if err != nil {
+					return nil, err
+				}
+				launchOpts = launcherpkg.LaunchOptions{
+					UseLocaleEmulator: opts.UseLocaleEmulator,
+					UseMagpie:         opts.UseMagpie,
+					RunAsAdmin:        opts.RunAsAdmin,
+					WineRunner:        opts.WineRunner,
+					WineArgs:          opts.WineArgs,
+					WinePrefix:        opts.WinePrefix,
+					UseSteam:          opts.UseSteam,
+					UseCompatibility:  opts.UseCompatibility,
+				}
+			}
+			return p.manager.deps.Start.ResolveLaunchPlan(gameID, launchOpts)
+		}),
 		"start": p.asyncNative("games.start", func(_ context.Context, args []json.RawMessage) (any, error) {
 			if p.manager.deps.Start == nil {
 				return nil, fmt.Errorf("StartService 未初始化")

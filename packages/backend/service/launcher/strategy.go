@@ -20,12 +20,32 @@ const (
 	DetectionSteamDirectory
 )
 
+func (m DetectionMode) String() string {
+	switch m {
+	case DetectionLauncherOnly:
+		return "launcher_only"
+	case DetectionSteamDirectory:
+		return "steam_directory"
+	default:
+		return "staged"
+	}
+}
+
 type ExitWatchMode int
 
 const (
 	ExitWatchDisabled ExitWatchMode = iota
 	ExitWatchGameProcessPresence
 )
+
+func (m ExitWatchMode) String() string {
+	switch m {
+	case ExitWatchGameProcessPresence:
+		return "game_process_presence"
+	default:
+		return "disabled"
+	}
+}
 
 type ActiveTrack = timerutils.ActiveTrack
 
@@ -43,7 +63,36 @@ type ExitWatch struct {
 	IgnoreRootProcess bool
 }
 
+type MagpiePlan struct {
+	Enabled bool
+	File    string
+	Args    []string
+	Dir     string
+}
+
+type SteamPlan struct {
+	Enabled       bool
+	File          string
+	Args          []string
+	Dir           string
+	LaunchID      string
+	LaunchKind    string
+	UserID        string
+	LaunchOptions string
+	URL           string
+}
+
+type LocaleEmulatorPlan struct {
+	Enabled bool
+	File    string
+	Args    []string
+	Dir     string
+	Target  string
+}
+
 type LaunchPlan struct {
+	Strategy             string
+	Runner               string
 	File                 string
 	Args                 []string
 	Dir                  string
@@ -55,6 +104,9 @@ type LaunchPlan struct {
 	ExitWatch            ExitWatch
 	EnableProcessHandoff bool
 	Magpie               bool
+	MagpiePlan           *MagpiePlan
+	SteamPlan            *SteamPlan
+	LocaleEmulatorPlan   *LocaleEmulatorPlan
 	RunAsAdmin           bool
 }
 
@@ -224,11 +276,50 @@ func EffectiveProcessDetectionDir(gameDirectory string, launchDirectory string) 
 	return configuredAbs
 }
 
+func BuildMagpiePlan(enabled bool, cfg *appconf.AppConfig) *MagpiePlan {
+	magpiePath := ""
+	if cfg != nil {
+		magpiePath = strings.TrimSpace(cfg.MagpiePath)
+	}
+	if magpiePath == "" {
+		return &MagpiePlan{Enabled: enabled}
+	}
+	return &MagpiePlan{
+		Enabled: enabled,
+		File:    magpiePath,
+		Args:    []string{"-t"},
+		Dir:     filepath.Dir(magpiePath),
+	}
+}
+
+func BuildLocaleEmulatorPlan(enabled bool, cfg *appconf.AppConfig, targetPath string, launchDir string) *LocaleEmulatorPlan {
+	lePath := ""
+	if cfg != nil {
+		lePath = strings.TrimSpace(cfg.LocaleEmulatorPath)
+	}
+	target := strings.TrimSpace(targetPath)
+	if lePath == "" {
+		return &LocaleEmulatorPlan{Enabled: enabled, Target: target, Dir: launchDir}
+	}
+	var args []string
+	if target != "" {
+		args = []string{target}
+	}
+	return &LocaleEmulatorPlan{
+		Enabled: enabled,
+		File:    lePath,
+		Args:    args,
+		Dir:     launchDir,
+		Target:  target,
+	}
+}
+
 func buildStagedWindowsPlan(file string, args []string, dir string, displayName string, useMagpie bool, runAsAdmin bool) LaunchPlan {
 	if strings.TrimSpace(displayName) == "" {
 		displayName = filepath.Base(file)
 	}
 	return LaunchPlan{
+		Strategy:      "native",
 		File:          file,
 		Args:          args,
 		Dir:           dir,
