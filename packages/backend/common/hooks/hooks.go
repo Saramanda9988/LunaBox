@@ -36,6 +36,7 @@ type GameDeletedPayload struct {
 
 // LaunchOptions 是 launch/prepare 拦截器看到的启动选项；nil 表示沿用游戏自身的配置。
 type LaunchOptions struct {
+	LaunchMode        *string `json:"launch_mode"`
 	UseLocaleEmulator *bool   `json:"use_locale_emulator"`
 	UseMagpie         *bool   `json:"use_magpie"`
 	RunAsAdmin        *bool   `json:"run_as_admin"`

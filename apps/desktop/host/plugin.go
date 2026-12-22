@@ -193,6 +193,12 @@ func (b *PluginBridge) UnmountSlot(inst, pid string)                        { b.
 func (b *PluginBridge) LaunchRunners(goos string) []launcher.RunnerMeta {
 	return b.mgr.LaunchRunners(goos)
 }
+func (b *PluginBridge) LaunchModes(goos string) []launcher.LaunchModeMeta {
+	return b.mgr.LaunchModes(goos)
+}
+func (b *PluginBridge) CheckLaunchModeWhen(modeID string, game any) bool {
+	return b.mgr.CheckLaunchModeWhen(modeID, game)
+}
 func (b *PluginBridge) CloudProviders() []cloudprovider.ExternalProviderMeta {
 	return b.mgr.CloudProviders()
 }

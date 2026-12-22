@@ -552,6 +552,7 @@ ctx.ui.slot('page.game', {
 | `library.toolbar` | 游戏库工具栏动作 | `mode`（`normal`/`batch`/`both`）、`title`、`icon`、`onPress(payload)` |
 | `game.detail.hero` | 游戏详情页全宽顶栏接管 | `render({ game, gameId, contentWidth })`；支持 `hideTabs` 与全部 `NativeSlot`；无注册时回退原生顶栏；插件必须在 `plugin.json` 声明 `"exclusive": ["game"]` |
 | `game.detail.header` | 游戏详情页原有页头扩展区 | `render({ game, gameId })` |
+| `game.detail.toolbar` | 游戏详情页工具栏按钮区（兼容原生页头与 `NativeSlot name="toolbar"`） | 轻量动作按钮（`title`、`icon`、`when?(game)`、`onPress(game)`/`run(game)`，宿主统一圆形图标按钮样式）或自定义 `render({ game, gameId, blurNsfw })` |
 | `game.detail.tab` | 游戏详情页新增标签页 | `title`、`icon`、`order`、`hideTabs`、`render({ game, gameId })` |
 | `game.detail.aside` | 游戏详情页常驻右侧信息栏 | 宽屏（`contentW >= 920`）右侧分栏、窄屏自动堆叠到底部；`render({ game, gameId })` |
 | `game.launch.compat` | 游戏启动配置中的兼容层面板 | `render({ gameId, game, runner, goos })`，省略 `when(props)` 或返回 `true` 时显示 |
@@ -570,6 +571,7 @@ ctx.ui.slot('page.game', {
 | `ctx.games` | `getLaunchPlan(id, options?)` | 解析游戏的完整启动计划（含 Steam / Magpie / LE 与检测策略），不启动进程 |
 | `ctx.games` | `start(id, options?)` | 启动指定游戏 |
 | `ctx.launchers` | `register(def): Disposer` | 注册兼容层运行器，见 §7.12 |
+| `ctx.launchers` | `registerMode(def): Disposer` | 注册顶层启动方式（临时启动方式与默认启动方式），见 §7.12 |
 | `ctx.ui` | `slot('game.launch.compat', def): Disposer` | 在兼容层面板中显示插件内容 |
 
 ### 7.1 日志、多语言与生命周期
@@ -809,7 +811,32 @@ ctx.on('launch/plan', async ({ game, plan }) => {
   - `opts`：`cwd`、`env`、`timeout`、`input`、`shell`（整行命令交给 `cmd.exe` / `/bin/sh`）、`encoding`（默认 `auto`，非 UTF-8 输出按系统代码页解码）
   - 让 AI 调用命令时，MUST 先用 `ctx.ui.confirm` 展示完整命令让用户确认
 
-### 7.12 兼容层运行器
+### 7.12 启动方式与兼容层运行器
+
+#### 自定义启动方式：`ctx.launchers.registerMode(def)`
+
+`ctx.launchers.registerMode(def)` 注册与「启动游戏 / 兼容层启动 / Steam 启动 / 管理员启动」平级的顶层启动方式，同时接入详情页工具栏的「临时启动方式」下拉菜单和「启动配置 → 默认启动方式」。选中并保存后，宿主将全局 ID `plugin:<pluginId>/<id>` 持久化到 `game.launch_mode`，首页「继续游戏」与快捷方式启动也会自动生效。卸载插件时自动撤销注册。
+
+- `platforms` 默认为 `['windows', 'darwin', 'linux']`（全平台）。
+- `icon` 接收 MDI 图标名（默认 `'play'`），`description` 显示在下拉菜单副标题与默认启动方式提示中。
+- `requiresPath` 默认为 `true`；设为 `false` 时跳过首次启动前的本地可执行文件选择弹窗（适合云游戏、外部客户端或自定义脚本启动）。
+- `when?(game)` 可按游戏属性动态控制显示；`plan({ game, options })` 支持同步/异步返回 `LaunchModePlan`（在 `LaunchRunnerPlan` 基础上额外支持 `runAsAdmin` / `useMagpie`）或 `{ cancel: true, reason }`。
+
+```ts
+ctx.launchers.registerMode({
+  id: 'sandbox',
+  name: { 'zh-CN': '通过沙盒启动', 'en-US': 'Launch in Sandbox' },
+  description: { 'zh-CN': '使用隔离沙盒环境运行该游戏', 'en-US': 'Run inside sandbox' },
+  icon: 'shield-outline',
+  platforms: ['windows'],
+  when: (game) => Boolean(game.path),
+  plan({ game }) {
+    return { file: 'C:/Program Files/Sandboxie-Plus/Start.exe', args: [game.path] };
+  },
+});
+```
+
+#### 兼容层运行器：`ctx.launchers.register(def)`
 
 `ctx.launchers.register(def)` 在 macOS 和 Linux 的启动配置中提供与内置 Wine、CrossOver、Proton 并列的运行器。Windows 原生执行 `.exe`。`platforms` 默认为 `['darwin', 'linux']`，`extensions` 默认为 `['.exe', '.bat']`。宿主将所选运行器的全局 ID `plugin:<pluginId>/<id>` 保存在 `game.wine_runner`。卸载插件时，宿主自动撤销注册。
 

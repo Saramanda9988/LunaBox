@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"lunabox/backend/appconf"
-	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
 	"os"
 	"path/filepath"
@@ -63,12 +62,7 @@ func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *
 
 	path := strings.TrimSpace(game.Path)
 	ext := strings.ToLower(filepath.Ext(path))
-	useCompatibility := enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeCompatibility
-	if opts.UseCompatibility != nil {
-		useCompatibility = *opts.UseCompatibility
-	} else if opts.WineRunner != nil {
-		useCompatibility = strings.TrimSpace(*opts.WineRunner) != ""
-	}
+	useCompatibility := ShouldUseCompatibility(game, opts)
 
 	if useCompatibility {
 		runnerID := EffectiveString(opts.WineRunner, game.WineRunner)

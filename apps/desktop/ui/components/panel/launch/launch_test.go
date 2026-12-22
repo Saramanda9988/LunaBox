@@ -772,16 +772,31 @@ func TestActiveRuntimeSelection(t *testing.T) {
 
 type launchPluginStub struct {
 	api.PluginService
-	runners  []launcher.RunnerMeta
-	platform string
-	slots    []plugin.SlotRegistration
-	checked  []string
-	mounts   map[string]any
+	runners      []launcher.RunnerMeta
+	modes        []launcher.LaunchModeMeta
+	modeWhen     func(modeID string, game any) bool
+	platform     string
+	modePlatform string
+	slots        []plugin.SlotRegistration
+	checked      []string
+	mounts       map[string]any
 }
 
 func (s *launchPluginStub) LaunchRunners(goos string) []launcher.RunnerMeta {
 	s.platform = goos
 	return s.runners
+}
+
+func (s *launchPluginStub) LaunchModes(goos string) []launcher.LaunchModeMeta {
+	s.modePlatform = goos
+	return s.modes
+}
+
+func (s *launchPluginStub) CheckLaunchModeWhen(modeID string, game any) bool {
+	if s.modeWhen != nil {
+		return s.modeWhen(modeID, game)
+	}
+	return true
 }
 
 func (s *launchPluginStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
@@ -922,4 +937,50 @@ func TestCompatSlotRendering(t *testing.T) {
 	}
 	f.frames(2)
 	f.expect(t, "conditional", "untitled")
+}
+
+func TestPluginLaunchModeSelectorAndStart(t *testing.T) {
+	mode := launcher.LaunchModeMeta{
+		ID:          "plugin:demo/cloud",
+		PluginID:    "demo",
+		Name:        "云游戏启动",
+		Description: "通过云端串流运行该游戏",
+		Icon:        "cloud-outline",
+		HasWhen:     true,
+	}
+	hidden := launcher.LaunchModeMeta{
+		ID:       "plugin:demo/hidden",
+		PluginID: "demo",
+		Name:     "隐藏方式",
+		HasWhen:  true,
+	}
+	f := newFixture(t, 1024, 1600)
+	stub := &launchPluginStub{
+		modes: []launcher.LaunchModeMeta{mode, hidden},
+		modeWhen: func(modeID string, _ any) bool {
+			return modeID == mode.ID
+		},
+	}
+	f.env.Svc.Plugin = stub
+	f.useGOOS("windows")
+	f.frames(2)
+
+	f.click(t, locales.GameLaunchLaunchModeNormal())
+	f.expect(t, mode.Name)
+	f.expectNot(t, hidden.Name)
+	f.click(t, mode.Name)
+	if f.game.LaunchMode != enums.LaunchMode(mode.ID) {
+		t.Fatalf("launch mode = %q, want %q", f.game.LaunchMode, mode.ID)
+	}
+	f.expect(t, mode.Description)
+	f.expectNot(t, "Locale Emulator")
+
+	opts := f.launcher.launchOptions(enums.LaunchMode(mode.ID))
+	if opts.LaunchMode == nil || *opts.LaunchMode != mode.ID {
+		t.Fatalf("launchOptions = %+v", opts)
+	}
+
+	stub.modes = nil
+	f.frames(2)
+	f.expect(t, locales.GameLaunchLaunchModePluginUnavailable(mode.ID), locales.GameLaunchLaunchModePluginUnavailableHint())
 }

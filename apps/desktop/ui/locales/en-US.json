@@ -506,6 +506,8 @@
   "gameLaunch_wineRunnerProtonHint": "Launch Windows games directly with local Proton / GE-Proton / DW-Proton. If no specific tool is selected, LunaBox chooses a discovered compatibility tool automatically.",
   "gameLaunch_wineRunnerPluginUnavailable": "{runner} (unavailable)",
   "gameLaunch_wineRunnerPluginUnavailableHint": "Enable or reinstall the plugin that provides this runner, or select another runner.",
+  "gameLaunch_launchModePluginUnavailable": "{mode} (unavailable)",
+  "gameLaunch_launchModePluginUnavailableHint": "Enable or reinstall the plugin that provides this launch mode, or select another launch mode.",
   "native_pluginRunnerArgs": "Launch arguments",
   "native_pluginRunnerArgsHint": "Arguments passed to this runner when launching the game.",
   "gameLaunch_wineArgs": "Wine arguments",

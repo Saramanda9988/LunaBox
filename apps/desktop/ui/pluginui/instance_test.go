@@ -18,6 +18,8 @@ type slotCallsStub struct {
 }
 
 func (s *slotCallsStub) LaunchRunners(string) []launcher.RunnerMeta           { return nil }
+func (s *slotCallsStub) LaunchModes(string) []launcher.LaunchModeMeta         { return nil }
+func (s *slotCallsStub) CheckLaunchModeWhen(string, any) bool                 { return true }
 func (s *slotCallsStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *slotCallsStub) MountSlot(string, string, string, string, any)  { s.mounts++ }

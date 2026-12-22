@@ -4053,7 +4053,7 @@
     },
     "LaunchMode": {
       "category": "types",
-      "signature": "export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility'"
+      "signature": "export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility' | (string & {})"
     },
     "GameMetadataSource": {
       "category": "types",
@@ -4565,6 +4565,11 @@
       "category": "types",
       "fields": [
         {
+          "name": "launch_mode",
+          "optional": true,
+          "type": "LaunchMode | null"
+        },
+        {
           "name": "use_locale_emulator",
           "optional": true,
           "type": "boolean | null"
@@ -4890,6 +4895,10 @@
       "category": "types",
       "signature": "export type RunnerPlatform = 'darwin' | 'linux'"
     },
+    "LaunchModePlatform": {
+      "category": "types",
+      "signature": "export type LaunchModePlatform = 'windows' | 'darwin' | 'linux'"
+    },
     "RunnerTracking": {
       "category": "types",
       "signature": "export type RunnerTracking = 'launcher' | 'process-tree' | 'wine'"
@@ -4995,6 +5004,120 @@
           "name": "plan",
           "optional": false,
           "type": "(payload: { game: Game; options: LaunchOptions; }) => LaunchRunnerPlanResult | Promise<LaunchRunnerPlanResult>"
+        }
+      ]
+    },
+    "LaunchModePlan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "runAsAdmin",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "run_as_admin",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "useMagpie",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "use_magpie",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "file",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "dir",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "env",
+          "optional": true,
+          "type": "Record<string, string>"
+        },
+        {
+          "name": "displayName",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "display_name",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "LaunchModePlanResult": {
+      "category": "types",
+      "signature": "export type LaunchModePlanResult = LaunchModePlan | InterceptCancel"
+    },
+    "LaunchModeDefinition": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "optional": false,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "description",
+          "optional": true,
+          "type": "LocalizedString"
+        },
+        {
+          "name": "icon",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "platforms",
+          "optional": true,
+          "type": "LaunchModePlatform[]"
+        },
+        {
+          "name": "requiresPath",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "tracking",
+          "optional": true,
+          "type": "RunnerTracking"
+        },
+        {
+          "name": "timeout",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "when",
+          "optional": true,
+          "type": "(game: Game) => boolean"
+        },
+        {
+          "name": "plan",
+          "optional": false,
+          "type": "(payload: { game: Game; options: LaunchOptions; }) => LaunchModePlanResult | Promise<LaunchModePlanResult>"
         }
       ]
     },
@@ -6148,7 +6271,7 @@
     },
     "SlotName": {
       "category": "types",
-      "signature": "export type SlotName = PageSlotName | 'sidebar.page' | 'workspace.drawer' | 'topbar.item' | 'library.add_menu' | 'library.toolbar' | 'game.detail.tab' | 'game.detail.hero' | 'game.detail.header' | 'game.detail.aside' | 'game.launch.compat' | 'game.actions' | 'downloads.header' | 'app.decoration' | 'settings.section' | 'settings.cloud.provider'"
+      "signature": "export type SlotName = PageSlotName | 'sidebar.page' | 'workspace.drawer' | 'topbar.item' | 'library.add_menu' | 'library.toolbar' | 'game.detail.tab' | 'game.detail.hero' | 'game.detail.header' | 'game.detail.toolbar' | 'game.detail.aside' | 'game.launch.compat' | 'game.actions' | 'downloads.header' | 'app.decoration' | 'settings.section' | 'settings.cloud.provider'"
     },
     "page.home": {
       "category": "slots",
@@ -6264,6 +6387,11 @@
       "category": "slots",
       "definition": "SlotDef",
       "note": "Render below the native header with game, gameId and blurNsfw."
+    },
+    "game.detail.toolbar": {
+      "category": "slots",
+      "definition": "SlotDef",
+      "note": "Add a toolbar button (title, icon, onPress or run, optional when) or custom VNode via render({ gameId, game, blurNsfw }) in the game detail action bar."
     },
     "game.detail.aside": {
       "category": "slots",
@@ -7047,7 +7175,7 @@
         {
           "name": "launchers",
           "optional": false,
-          "type": "{ register(def: LaunchRunnerDefinition): Disposer; }"
+          "type": "{ register(def: LaunchRunnerDefinition): Disposer; registerMode(def: LaunchModeDefinition): Disposer; }"
         },
         {
           "name": "cloud",
@@ -7577,10 +7705,18 @@
         "ctx.launchers.register(def: LaunchRunnerDefinition): Disposer"
       ]
     },
+    "ctx.launchers.registerMode": {
+      "category": "api",
+      "signatures": [
+        "ctx.launchers.registerMode(def: LaunchModeDefinition): Disposer"
+      ],
+      "note": "Register a top-level launch mode shown in the detail split button and launch settings. Persisted as plugin:<pluginId>/<id> in game.launch_mode."
+    },
     "ctx.launchers": {
       "category": "api",
       "members": [
-        "ctx.launchers.register"
+        "ctx.launchers.register",
+        "ctx.launchers.registerMode"
       ]
     },
     "ctx.cloud.registerProvider": {

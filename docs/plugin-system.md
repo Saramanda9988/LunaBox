@@ -457,7 +457,9 @@ const floatWin = ctx.window.open('float-ball', {
 - 插件卸载时，未作答的对话框自动关闭并按取消处理。
 - 流程：插件 `UIAction{type: "dialog"}` → 界面显示 → 用户作答后 `PluginService.ResolveDialog(pluginID, dialogID, result)` → settle 插件里的 Promise。
 
-### 7.8 兼容层运行器
+### 7.8 启动方式与兼容层运行器
+
+`ctx.launchers.registerMode(def)` 注册全平台顶层启动方式（`plugin:<pluginId>/<id>`），同时出现在详情页「临时启动方式」下拉菜单和「启动配置 → 默认启动方式」中，持久化到 `game.launch_mode`，支持自定义图标、副标题、`requiresPath`（是否跳过本地路径选择弹窗）与 `when?(game)` 条件筛选。
 
 `ctx.launchers.register(def)` 让插件运行器与内置 Wine、CrossOver、Proton 在启动配置中并列供用户选择。宿主按平台和文件扩展名筛选运行器，将用户选中的插件运行器以 `plugin:<pluginId>/<id>` 保存到 `game.wine_runner`。兼容层运行器仅供 macOS 和 Linux 使用，Windows 原生执行 `.exe`。
 
@@ -656,6 +658,7 @@ MyGo 的界面每帧重建，没法从帧上判断“组件卸载了”，所以
 | `library.toolbar` | 游戏库筛选栏右侧扩展按钮 / 批量模式动作栏按钮 | `id`、`title`、`icon`、`mode?: "normal" \| "batch" \| "both"`、`onPress` | `{ selectedGameIds }` | 注册期间 | `ui/components/bar/filterbar.go`、`ui/pages/library/batch.go` |
 | `game.detail.tab` | 游戏详情页标签页，排在内置标签页之后 | `id`、`title`、`badge?`、`render` | `{ gameId, game }` | 详情页 `Open`/`Leave` | `ui/pages/game/game.go` 的 `tabs` |
 | `game.detail.header` | 游戏详情页页头扩展区（外部站点徽章、资源下载快捷按钮） | `id`、`render` | `{ gameId, game }` | 详情页 `Open`/`Leave` | `ui/pages/game/view.go` 页头信息栏 |
+| `game.detail.toolbar` | 游戏详情页工具栏操作按钮区（原生页头与 `NativeSlot name="toolbar"` 共用） | `id`、`title?`、`icon?`、`when?(game)`、`onPress`/`run` 或 `render` | `{ gameId, game, blurNsfw }`（`render` 模式） | 详情页 `Open`/`Leave` | `ui/pages/game/view.go` 工具栏 |
 | `game.detail.aside` | 游戏详情页“统计”标签页右侧信息列附加卡片 | `id`、`title`、`render` | `{ gameId, game }` | 详情页 `Open`/`Leave` | `ui/pages/game/stats.go` |
 | `game.launch.compat` | 游戏启动配置中的兼容层面板 | `id`、`title?`、`when?(props)`、`render(props)` | `{ gameId, game, runner, goos }` | 面板显示期间，省略 `when` 或返回 `true` 时显示 | 游戏启动配置卡片 |
 | `game.actions` | 游戏卡片右键菜单、详情页“更多”菜单 | `id`、`title`、`icon`、`when?(game)`、`run(game)` | — | 注册期间 | `ui/components/card/gamecard.go`、`ui/pages/game/view.go` |

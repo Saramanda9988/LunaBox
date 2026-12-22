@@ -23,6 +23,8 @@ type dialogStub struct {
 }
 
 func (s *dialogStub) LaunchRunners(string) []launcher.RunnerMeta           { return nil }
+func (s *dialogStub) LaunchModes(string) []launcher.LaunchModeMeta         { return nil }
+func (s *dialogStub) CheckLaunchModeWhen(string, any) bool                 { return true }
 func (s *dialogStub) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
 
 func (s *dialogStub) List() []plugin.PluginInfo {

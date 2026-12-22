@@ -9,6 +9,7 @@ import (
 	"lunabox/backend/utils/timerutils"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -112,6 +113,7 @@ type LaunchPlan struct {
 
 // LaunchOptions defines optional game launch overrides.
 type LaunchOptions struct {
+	LaunchMode        *string
 	UseLocaleEmulator *bool
 	UseMagpie         *bool
 	RunAsAdmin        *bool
@@ -160,7 +162,41 @@ func SelectLauncherStrategyWithRunners(game *models.Game, opts LaunchOptions, cf
 	if game == nil {
 		return nil, fmt.Errorf("game is nil")
 	}
+	if modeID := RequestedPluginLaunchMode(game, opts); modeID != "" {
+		if mr, ok := runners.(LaunchModeRegistry); ok {
+			if mode, found := mr.ResolveMode(runtime.GOOS, modeID); found {
+				return mode.Strategy(modeID, cfg), nil
+			}
+		}
+		return nil, newStrategyError("invalid-config", "launch_mode", "未知或不可用的插件启动方式", fmt.Sprintf("launch_mode=%s", modeID))
+	}
 	return selectPlatformLauncherStrategy(game, opts, cfg, runners)
+}
+
+func RequestedPluginLaunchMode(game *models.Game, opts LaunchOptions) string {
+	if opts.LaunchMode != nil {
+		mode := enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode))
+		if enums.IsPluginLaunchMode(mode) {
+			return string(mode)
+		}
+		return ""
+	}
+	if opts.UseSteam != nil && *opts.UseSteam {
+		return ""
+	}
+	if opts.UseCompatibility != nil && *opts.UseCompatibility {
+		return ""
+	}
+	if opts.RunAsAdmin != nil && *opts.RunAsAdmin {
+		return ""
+	}
+	if game != nil {
+		mode := enums.NormalizeLaunchMode(game.LaunchMode)
+		if enums.IsPluginLaunchMode(mode) {
+			return string(mode)
+		}
+	}
+	return ""
 }
 
 func ShouldUseSteamLaunch(game *models.Game, opts LaunchOptions) bool {
@@ -170,7 +206,33 @@ func ShouldUseSteamLaunch(game *models.Game, opts LaunchOptions) bool {
 	if opts.UseSteam != nil {
 		return *opts.UseSteam
 	}
+	if opts.LaunchMode != nil {
+		return enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode)) == enums.LaunchModeSteam
+	}
 	return enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeSteam
+}
+
+func ShouldRunAsAdmin(game *models.Game, opts LaunchOptions) bool {
+	if opts.RunAsAdmin != nil {
+		return *opts.RunAsAdmin
+	}
+	if opts.LaunchMode != nil {
+		return enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode)) == enums.LaunchModeAdmin
+	}
+	return game != nil && enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeAdmin
+}
+
+func ShouldUseCompatibility(game *models.Game, opts LaunchOptions) bool {
+	if opts.UseCompatibility != nil {
+		return *opts.UseCompatibility
+	}
+	if opts.LaunchMode != nil {
+		return enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode)) == enums.LaunchModeCompatibility
+	}
+	if opts.WineRunner != nil {
+		return strings.TrimSpace(*opts.WineRunner) != ""
+	}
+	return game != nil && enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeCompatibility
 }
 
 func SupportsSteamLaunch(game *models.Game, opts LaunchOptions) bool {

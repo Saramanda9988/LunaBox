@@ -26,6 +26,7 @@ const (
 	SlotGameDetailTab         = "game.detail.tab"
 	SlotGameDetailHero        = "game.detail.hero"
 	SlotGameDetailHeader      = "game.detail.header"
+	SlotGameDetailToolbar     = "game.detail.toolbar"
 	SlotGameDetailAside       = "game.detail.aside"
 	SlotGameActions           = "game.actions"
 	SlotGameLaunchCompat      = "game.launch.compat"

@@ -23,7 +23,9 @@ type stubPluginService struct {
 }
 
 func (s *stubPluginService) LaunchRunners(string) []launcher.RunnerMeta             { return nil }
-func (s *stubPluginService) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
+func (s *stubPluginService) LaunchModes(string) []launcher.LaunchModeMeta           { return nil }
+func (s *stubPluginService) CheckLaunchModeWhen(string, any) bool                   { return true }
+func (s *stubPluginService) CloudProviders() []cloudprovider.ExternalProviderMeta   { return nil }
 
 func (s *stubPluginService) List() []plugin.PluginInfo                  { return s.list }
 func (s *stubPluginService) DevPaths() []string                         { return s.devPaths }

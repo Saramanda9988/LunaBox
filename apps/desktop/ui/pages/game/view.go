@@ -522,12 +522,19 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, width float32) {
 	options := launchOptions(p.launcher, g)
 	mode := p.launcher.EffectiveMode(p.launchMode, g) // selectedLaunchMode
 	option := launchOption(options, mode)
+	toolbarSlots := p.visibleToolbarSlots(g)
 
 	launchW := 2*t.HL + 10 + 16 + 4 + textWidth(c, option.Label) + 10 + 2*t.HL + 6 + 16 + 6
 	statusW := float32(len(components.GameStatuses)-1)*(40+6) + 12 + 16 + 6 + textWidth(c, components.GameStatusLabel(status)) + 12
 	actionsW := float32(1 + toolbarGap + 3*32 + 3*6 + 32)
 	if len(links) > 1 {
 		actionsW += 48 - 32
+	}
+	if len(toolbarSlots) > 0 {
+		actionsW += float32(len(toolbarSlots)) * (32 + 6)
+	}
+	if len(p.pluginSlots(plugin.SlotGameActions)) > 0 {
+		actionsW += 32 + 6
 	}
 	compact := launchW+statusW+actionsW+2*toolbarGap+4 > width
 
@@ -573,6 +580,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, width float32) {
 				}
 				actionButton(c, t, "guide", guideIcon, locales.GameEditOpenGuide(), dir == "" || p.guide.loading, func() { p.openGuides(c) })
 				actionButton(c, t, "category", "folder-plus-outline", locales.AddToCategoryTitle(), false, func() { p.openCategories(c) })
+				p.pluginToolbarSlots(c, t, g, toolbarSlots)
 				p.pluginMoreActions(c, t, g)
 			})
 		})
@@ -1000,6 +1008,98 @@ func tabArrow(c *ui.Context, t *theme.Theme, key string, prev bool, onClick func
 			components.Icon(c, icon, 18, btn.AnimateColor("fg", fg, theme.Tween(150*time.Millisecond)))
 		})
 	})
+}
+
+func (p *Page) visibleToolbarSlots(g *models.Game) []plugin.SlotRegistration {
+	if g == nil {
+		return nil
+	}
+	slots := p.pluginSlots(plugin.SlotGameDetailToolbar)
+	if len(slots) == 0 {
+		p.toolbarWhenKey, p.toolbarWhen = "", nil
+		return nil
+	}
+	p.syncToolbarSlotWhen(slots, g)
+	out := make([]plugin.SlotRegistration, 0, len(slots))
+	for _, s := range slots {
+		if !s.HasRender && !s.HasOnPress && !s.HasRun {
+			continue
+		}
+		if s.HasWhen && !p.toolbarWhen[s.PluginID+"::"+s.ID] {
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (p *Page) syncToolbarSlotWhen(slots []plugin.SlotRegistration, g *models.Game) {
+	var whenSlots []plugin.SlotRegistration
+	var parts []string
+	for _, s := range slots {
+		if (s.HasRender || s.HasOnPress || s.HasRun) && s.HasWhen {
+			whenSlots = append(whenSlots, s)
+			parts = append(parts, fmt.Sprintf("%s::%s:%d", s.PluginID, s.ID, s.Generation))
+		}
+	}
+	if len(whenSlots) == 0 || g == nil || p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		p.toolbarWhenKey, p.toolbarWhen = "", nil
+		return
+	}
+	key := strings.Join(append([]string{
+		g.ID, g.Path, g.GameDirectory, string(g.SourceType), g.SourceID,
+		string(g.Status), string(g.LaunchMode), g.UpdatedAt.UTC().Format(time.RFC3339Nano),
+	}, parts...), "\x00")
+	if key == p.toolbarWhenKey {
+		return
+	}
+	p.toolbarWhenKey = key
+	p.toolbarWhenSeq++
+	seq, gen := p.toolbarWhenSeq, p.gen
+	svc := p.env.Svc.Plugin
+	gameCopy := *g
+	p.env.Async(func() func() {
+		res := make(map[string]bool, len(whenSlots))
+		for _, s := range whenSlots {
+			res[s.PluginID+"::"+s.ID] = svc.CheckActionWhen(s.PluginID, plugin.SlotGameDetailToolbar, s.ID, gameCopy)
+		}
+		return func() {
+			if gen != p.gen || p.toolbarWhenSeq != seq {
+				return
+			}
+			p.toolbarWhen = res
+		}
+	})
+}
+
+func (p *Page) pluginToolbarSlots(c *ui.Context, t *theme.Theme, g *models.Game, slots []plugin.SlotRegistration) {
+	if len(slots) == 0 || g == nil || p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return
+	}
+	svc := p.env.Svc.Plugin
+	props := map[string]any{
+		"gameId":   g.ID,
+		"game":     g,
+		"blurNsfw": blurNSFW(p.env),
+	}
+	for _, slot := range slots {
+		s := slot
+		if s.HasRender {
+			if p.plugins != nil {
+				p.plugins.RenderSlot(c, t, plugin.SlotGameDetailToolbar, s.PluginID, s.ID, g.ID, props)
+			}
+			continue
+		}
+		icon := assets.SafeIcon(s.Icon, "puzzle")
+		label := s.Title
+		if label == "" {
+			label = s.ID
+		}
+		gameCopy := *g
+		actionButton(c, t, "plugin-tb-"+s.PluginID+"-"+s.ID, icon, label, false, func() {
+			svc.InvokeAction(s.PluginID, plugin.SlotGameDetailToolbar, s.ID, gameCopy)
+		})
+	}
 }
 
 func (p *Page) pluginMoreActions(c *ui.Context, t *theme.Theme, g *models.Game) {

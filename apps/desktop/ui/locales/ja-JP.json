@@ -478,6 +478,8 @@
   "gameLaunch_wineRunnerProtonHint": "ローカルの Proton / GE-Proton / DW-Proton を直接呼び出して Windows ゲームを起動します。具体的なツールを指定しない場合は検出済みの互換ツールを自動選択します。",
   "gameLaunch_wineRunnerPluginUnavailable": "{runner}（利用できません）",
   "gameLaunch_wineRunnerPluginUnavailableHint": "このランナーを提供するプラグインを有効にするか再インストールしてください。別のランナーも選択できます。",
+  "gameLaunch_launchModePluginUnavailable": "{mode}（利用できません）",
+  "gameLaunch_launchModePluginUnavailableHint": "この起動方法を提供するプラグインを有効にするか再インストールしてください。別の起動方法も選択できます。",
   "native_pluginRunnerArgs": "起動引数",
   "native_pluginRunnerArgsHint": "ゲームの起動時にこのランナーに渡す引数です。",
   "gameLaunch_wineArgs": "Wine 引数",

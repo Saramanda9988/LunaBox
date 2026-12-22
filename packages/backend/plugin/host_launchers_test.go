@@ -222,3 +222,162 @@ func TestUnloadCancelsPendingRunnerPlan(t *testing.T) {
 		t.Fatal("pending plan survived unload")
 	}
 }
+
+func TestLaunchModeRegistrationAndDisposal(t *testing.T) {
+	m := startTestManager(t, map[string]string{
+		"first": `export function apply(ctx) {
+			ctx.launchers.registerMode({ id: 'a', name: 'First Mode', plan() { return { file: '/bin/a' }; } });
+		}`,
+		"second": `export function apply(ctx) {
+			const def = {
+				id: 'cloud',
+				name: {'en-US': 'Cloud Stream', 'zh-CN': '云游戏启动'},
+				description: {'en-US': 'Stream in cloud', 'zh-CN': '通过云端串流启动'},
+				icon: 'cloud-outline',
+				platforms: ['windows', 'darwin'],
+				requiresPath: false,
+				tracking: 'process-tree',
+				when(game) { return game.source_id === '123'; },
+				plan() { return { file: '/bin/cloud' }; },
+			};
+			const old = ctx.launchers.registerMode(def);
+			ctx.launchers.registerMode(def);
+			old();
+			const dispose = ctx.launchers.registerMode({...def, id: 'temp'});
+			dispose(); dispose();
+		}`,
+	}, []string{"first", "second"})
+	var changes atomic.Int32
+	unsubscribe := m.UI().SubscribeChanges(func() { changes.Add(1) })
+	defer unsubscribe()
+	enableTestPlugin(t, m, "second")
+	enableTestPlugin(t, m, "first")
+
+	list := m.LaunchModes("darwin")
+	if len(list) != 2 || list[0].ID != "plugin:first/a" || list[1].ID != "plugin:second/cloud" {
+		t.Fatalf("ordered modes = %+v", list)
+	}
+	a, b := list[0], list[1]
+	if !a.RequiresPath || a.HasWhen || a.Tracking != launcher.RunnerTrackingLauncher ||
+		!slices.Equal(a.Platforms, []string{"windows", "darwin", "linux"}) {
+		t.Fatalf("default mode metadata = %+v", a)
+	}
+	if b.PluginID != "second" || b.Name != "云游戏启动" || b.Description != "通过云端串流启动" ||
+		b.Icon != "cloud-outline" || b.RequiresPath || !b.HasWhen || b.Tracking != launcher.RunnerTrackingProcessTree {
+		t.Fatalf("registered mode metadata = %+v", b)
+	}
+	m.deps.Config.Language = "en-US"
+	b = m.LaunchModes("windows")[1]
+	if b.Name != "Cloud Stream" || b.Description != "Stream in cloud" {
+		t.Fatalf("English mode metadata = %+v", b)
+	}
+	if len(m.LaunchModes("linux")) != 1 {
+		t.Fatalf("platform filter ignored: %+v", m.LaunchModes("linux"))
+	}
+	if !m.CheckLaunchModeWhen(b.ID, models.Game{SourceID: "123"}) {
+		t.Fatal("expected when(game) to return true")
+	}
+	if m.CheckLaunchModeWhen(b.ID, models.Game{SourceID: "999"}) {
+		t.Fatal("expected when(game) to return false")
+	}
+	if !m.CheckLaunchModeWhen(a.ID, models.Game{}) {
+		t.Fatal("expected mode without when to return true")
+	}
+	if err := m.Reorder([]string{"second", "first"}); err != nil {
+		t.Fatal(err)
+	}
+	if m.LaunchModes("darwin")[0].ID != b.ID {
+		t.Fatal("launch mode order did not follow plugin order")
+	}
+	before := changes.Load()
+	if err := m.Disable("second"); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.LaunchModes("darwin")) != 1 || changes.Load() <= before {
+		t.Fatal("expected disposal and removal on disable")
+	}
+}
+
+func TestLaunchModeRejectsInvalidDefinitions(t *testing.T) {
+	const script = `export function apply(ctx) {
+		const def = {id: 'test', name: 'Test', plan() {}};
+		const invalid = [
+			['id', ''], ['id', 'a/b'], ['id', ' a'], ['id', 1],
+			['name', {}], ['name', 3], ['description', ['text']], ['icon', 123],
+			['platforms', []], ['platforms', ['freebsd']], ['platforms', 'windows'],
+			['requiresPath', 'no'], ['tracking', 'unknown'], ['when', 'yes'],
+			['plan', {}], ['timeout', '10'], ['timeout', NaN]
+		];
+		for (const [key, value] of invalid) {
+			try { ctx.launchers.registerMode({...def, [key]: value}); }
+			catch (err) {
+				if (!String(err).includes(key === 'platforms' ? 'platform' : key)) throw err;
+				continue;
+			}
+			throw new Error('accepted invalid ' + key + ': ' + JSON.stringify(value));
+		}
+	}`
+	m := startTestManager(t, map[string]string{"invalid": script}, []string{"invalid"})
+	enableTestPlugin(t, m, "invalid")
+	if got := m.LaunchModes("darwin"); len(got) != 0 {
+		t.Fatalf("registered invalid launch modes: %v", got)
+	}
+}
+
+func TestPluginLaunchModeStrategyAndPlan(t *testing.T) {
+	const script = `export function apply(ctx) {
+		ctx.launchers.registerMode({
+			id: 'cloud',
+			name: 'Cloud',
+			requiresPath: false,
+			tracking: 'process-tree',
+			async plan({game, options}) {
+				return {
+					file: '/usr/bin/cloud-client',
+					args: ['--game', game.id, options.launch_mode || 'saved'],
+					env: {TOKEN: 'abc'},
+					displayName: 'Cloud ' + game.name,
+					runAsAdmin: true,
+					useMagpie: true,
+				};
+			}
+		});
+	}`
+	m := startTestManager(t, map[string]string{"modes": script}, []string{"modes"})
+	enableTestPlugin(t, m, "modes")
+
+	game := &models.Game{ID: "g1", Name: "Sky", LaunchMode: "plugin:modes/cloud"}
+	strategy, err := launcher.SelectLauncherStrategyWithRunners(game, launcher.LaunchOptions{}, nil, m.LaunchRunnersRegistry())
+	if err != nil {
+		t.Fatalf("select persisted plugin mode: %v", err)
+	}
+	plan, err := strategy.Plan(t.Context(), game, launcher.LaunchOptions{})
+	if err != nil {
+		t.Fatalf("plan persisted plugin mode: %v", err)
+	}
+	if plan.Strategy != "plugin" || plan.Runner != "plugin:modes/cloud" ||
+		plan.File != "/usr/bin/cloud-client" || !slices.Equal(plan.Args, []string{"--game", "g1", "saved"}) ||
+		!slices.Equal(plan.Env, []string{"TOKEN=abc"}) || plan.DisplayName != "Cloud Sky" ||
+		!plan.RunAsAdmin || !plan.Magpie || plan.ActiveTrack.Kind != launcher.ActiveTrackProcessTree {
+		t.Fatalf("unexpected launch plan: %+v", plan)
+	}
+
+	// Temporary override from normal game to plugin mode
+	overrideMode := "plugin:modes/cloud"
+	normalGame := &models.Game{ID: "g2", Name: "Moon", LaunchMode: "steam"}
+	strategy, err = launcher.SelectLauncherStrategyWithRunners(normalGame, launcher.LaunchOptions{LaunchMode: &overrideMode}, nil, m.LaunchRunnersRegistry())
+	if err != nil {
+		t.Fatalf("select temporary plugin mode: %v", err)
+	}
+	plan, err = strategy.Plan(t.Context(), normalGame, launcher.LaunchOptions{LaunchMode: &overrideMode})
+	if err != nil || !slices.Equal(plan.Args, []string{"--game", "g2", overrideMode}) {
+		t.Fatalf("temporary plugin plan = %+v, err = %v", plan, err)
+	}
+
+	// Missing plugin launch mode returns an explicit StrategyError
+	missing := &models.Game{ID: "g3", LaunchMode: "plugin:missing/cloud"}
+	_, err = launcher.SelectLauncherStrategyWithRunners(missing, launcher.LaunchOptions{}, nil, m.LaunchRunnersRegistry())
+	if err == nil || !strings.Contains(err.Error(), "插件启动方式") {
+		t.Fatalf("expected missing plugin mode error, got %v", err)
+	}
+}

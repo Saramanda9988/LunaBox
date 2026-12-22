@@ -7419,6 +7419,38 @@ func (msgs Messages) GameLaunchWineRunnerPluginUnavailableHint() string {
 	return Catalog.Format(msgs.locale, "gameLaunch_wineRunnerPluginUnavailableHint", nil)
 }
 
+// GameLaunchLaunchModePluginUnavailable says "{mode}（不可用）"
+// in the language the app shows.
+//
+// 保存的插件启动方式不可用时显示的选项
+func GameLaunchLaunchModePluginUnavailable(mode string) string {
+	return In(i18n.Locale()).GameLaunchLaunchModePluginUnavailable(mode)
+}
+
+// GameLaunchLaunchModePluginUnavailable says "{mode}（不可用）"
+// in the language of msgs.
+//
+// 保存的插件启动方式不可用时显示的选项
+func (msgs Messages) GameLaunchLaunchModePluginUnavailable(mode string) string {
+	return Catalog.Format(msgs.locale, "gameLaunch_launchModePluginUnavailable", map[string]any{"mode": mode})
+}
+
+// GameLaunchLaunchModePluginUnavailableHint says "请启用或重新安装提供此启动方式的插件，或选择其他启动方式。"
+// in the language the app shows.
+//
+// 如何恢复不可用的插件启动方式
+func GameLaunchLaunchModePluginUnavailableHint() string {
+	return In(i18n.Locale()).GameLaunchLaunchModePluginUnavailableHint()
+}
+
+// GameLaunchLaunchModePluginUnavailableHint says "请启用或重新安装提供此启动方式的插件，或选择其他启动方式。"
+// in the language of msgs.
+//
+// 如何恢复不可用的插件启动方式
+func (msgs Messages) GameLaunchLaunchModePluginUnavailableHint() string {
+	return Catalog.Format(msgs.locale, "gameLaunch_launchModePluginUnavailableHint", nil)
+}
+
 // NativePluginRunnerArgs says "启动参数"
 // in the language the app shows.
 //

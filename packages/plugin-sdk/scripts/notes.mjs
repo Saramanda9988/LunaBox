@@ -17,6 +17,7 @@ export const notes = {
   'session/ended': 'Duration is measured in seconds.',
   'launch/prepare': 'Change launch options before resolution or return { cancel: true } to stop the launch.',
   'launch/plan': 'Change the resolved launch plan before execution. Arrays replace previous values.',
+  'ctx.launchers.registerMode': 'Register a top-level launch mode shown in the detail split button and launch settings. Persisted as plugin:<pluginId>/<id> in game.launch_mode.',
   ThemeTokens: 'Declare exclusive theme for a complete theme. Small overrides can coexist with a complete theme.',
 };
 
@@ -29,6 +30,7 @@ export const slotNotes = {
   'game.detail.tab': 'Render a tab with game, gameId and blurNsfw. Negative order selects the tab by default.',
   'game.detail.aside': 'Render game, gameId and blurNsfw in the side panel or below content on narrow screens.',
   'game.detail.header': 'Render below the native header with game, gameId and blurNsfw.',
+  'game.detail.toolbar': 'Add a toolbar button (title, icon, onPress or run, optional when) or custom VNode via render({ gameId, game, blurNsfw }) in the game detail action bar.',
   'game.detail.hero': 'Replace the hero with game, gameId, blurNsfw, contentMaxWidth and safeTop. The rest of the page stays native.',
   'game.launch.compat': 'Configure the selected compatibility runner in game launch settings.',
   'game.actions': 'Use when(game) for visibility and run(game) for the action.',

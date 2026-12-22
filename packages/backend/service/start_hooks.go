@@ -88,6 +88,7 @@ func (s *StartService) emitGameRunning(session *activePlaySession, pid uint32, p
 
 func toHookLaunchOptions(o launcherpkg.LaunchOptions) hooks.LaunchOptions {
 	return hooks.LaunchOptions{
+		LaunchMode:        o.LaunchMode,
 		UseLocaleEmulator: o.UseLocaleEmulator,
 		UseMagpie:         o.UseMagpie,
 		RunAsAdmin:        o.RunAsAdmin,
@@ -101,6 +102,7 @@ func toHookLaunchOptions(o launcherpkg.LaunchOptions) hooks.LaunchOptions {
 
 func fromHookLaunchOptions(o hooks.LaunchOptions) launcherpkg.LaunchOptions {
 	return launcherpkg.LaunchOptions{
+		LaunchMode:        o.LaunchMode,
 		UseLocaleEmulator: o.UseLocaleEmulator,
 		UseMagpie:         o.UseMagpie,
 		RunAsAdmin:        o.RunAsAdmin,

@@ -321,6 +321,118 @@ func TestSourceURLs(t *testing.T) {
 	}
 }
 
+func TestPluginLaunchModeAndToolbarSlot(t *testing.T) {
+	tp := newTestPage(t, 1280)
+	mgr := pluginui.New(tp.env, pluginui.HostCallbacks{})
+	mgr.Attach(nil)
+	tp.SetPluginUI(mgr)
+
+	var toastMsg string
+	unsubAct := tp.svc.Plugin.UI().SubscribeActions(func(a plugin.UIAction) {
+		if a.Type == "toast" {
+			toastMsg = a.Message
+		}
+	})
+	t.Cleanup(func() {
+		unsubAct()
+		mgr.Close()
+	})
+
+	// Register a plugin that adds both a custom launch mode and game.detail.toolbar slots
+	devDir := t.TempDir()
+	manifest := `{"id":"toolbar-demo","name":{"zh-CN":"Toolbar Demo"},"version":"1.0.0","apiVersion":1,"main":"main.js"}`
+	script := `import { Text } from 'lunabox';
+	export function apply(ctx) {
+		ctx.launchers.registerMode({
+			id: 'cloud',
+			name: '云游戏启动',
+			description: '通过云端串流运行',
+			icon: 'cloud-outline',
+			when: (game) => game.id === '0',
+			plan: () => ({ file: '/bin/cloud' }),
+		});
+		ctx.launchers.registerMode({
+			id: 'other',
+			name: '不匹配启动',
+			when: (game) => game.id === '999',
+			plan: () => ({ file: '/bin/other' }),
+		});
+		ctx.ui.slot('game.detail.toolbar', {
+			id: 'quick-sync',
+			title: '立即同步',
+			icon: 'cloud-sync-outline',
+			when: (game) => game.id === '0',
+			onPress: (game) => ctx.ui.toast('synced:' + game.id),
+		});
+		ctx.ui.slot('game.detail.toolbar', {
+			id: 'hidden-btn',
+			title: '隐藏按钮',
+			icon: 'eye-off',
+			when: () => false,
+			onPress: () => {},
+		});
+		ctx.ui.slot('game.detail.toolbar', {
+			id: 'custom-badge',
+			render: ({ game }) => Text({ text: '徽章:' + game.id }),
+		});
+	}`
+	if err := os.WriteFile(filepath.Join(devDir, "plugin.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(devDir, "main.js"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := tp.svc.Plugin.AddDevPath(devDir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tp.svc.Plugin.RemoveDevPath(devDir) })
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		tp.frames(2)
+		if tp.tt.HasText("徽章:0") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tp.expectTexts(t, "徽章:0")
+
+	// Click lightweight toolbar action button and verify plugin receives the game payload
+	if err := tp.tt.Click("立即同步"); err != nil {
+		t.Fatalf("click toolbar button: %v", err)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) && toastMsg == "" {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if toastMsg != "synced:0" {
+		t.Fatalf("toolbar action toast = %q, want %q", toastMsg, "synced:0")
+	}
+	if tp.tt.Click("隐藏按钮") == nil {
+		t.Fatal("expected hidden toolbar button not to render")
+	}
+
+	// Open the temporary launch mode split button menu and select the plugin launch mode
+	if err := tp.tt.Click(locales.GameCardLaunchMode()); err != nil {
+		t.Fatalf("open launch mode menu: %v", err)
+	}
+	tp.frames(2)
+	tp.expectTexts(t, "云游戏启动", "通过云端串流运行")
+	if tp.tt.HasText("不匹配启动") {
+		t.Fatal("expected launch mode with when=false to be hidden")
+	}
+	if err := tp.tt.Click("云游戏启动"); err != nil {
+		t.Fatalf("select plugin launch mode: %v", err)
+	}
+	tp.frames(2)
+	if tp.launchMode != enums.LaunchMode("plugin:toolbar-demo/cloud") {
+		t.Fatalf("selected launchMode = %q", tp.launchMode)
+	}
+
+	// Verify Leave() unmounts toolbar custom render slots cleanly
+	tp.Leave()
+}
+
 // DESKTOP_MYGO_PNG=<目录> 时把 Tester 渲染的详情页（图表、游玩记录、窄屏状态菜单）存成图片，用于目测。
 func TestScreenshotDump(t *testing.T) {
 	dir := os.Getenv("DESKTOP_MYGO_PNG")

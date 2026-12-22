@@ -211,6 +211,12 @@ func (m *Manager) LaunchRunnersRegistry() launcher.RunnerRegistry { return m.run
 
 func (m *Manager) LaunchRunners(goos string) []launcher.RunnerMeta { return m.runners.List(goos) }
 
+func (m *Manager) LaunchModes(goos string) []launcher.LaunchModeMeta { return m.runners.ListModes(goos) }
+
+func (m *Manager) CheckLaunchModeWhen(modeID string, game any) bool {
+	return m.runners.CheckModeWhen(modeID, game)
+}
+
 // CloudProviders 返回已加载插件注册的云存储提供商列表（按插件执行顺序排序）。
 func (m *Manager) CloudProviders() []cloudprovider.ExternalProviderMeta { return m.clouds.List() }
 

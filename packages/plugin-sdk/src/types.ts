@@ -722,7 +722,7 @@ export interface HeroBannerProps {
 }
 
 export type GameStatus = 'not_started' | 'want_to_play' | 'playing' | 'completed' | 'on_hold' | 'dropped';
-export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility';
+export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility' | (string & {});
 
 export interface GameMetadataSource {
   game_id: string;
@@ -868,6 +868,7 @@ export type MetadataUpdateField = 'name' | 'aliases' | 'cover' | 'company' | 'su
 
 /** 启动选项：null / 缺省表示沿用游戏自身的配置 */
 export interface LaunchOptions {
+  launch_mode?: LaunchMode | null;
   use_locale_emulator?: boolean | null;
   use_magpie?: boolean | null;
   run_as_admin?: boolean | null;
@@ -979,6 +980,7 @@ export type LaunchPrepareResult = { options?: LaunchOptions } | InterceptCancel 
 export type LaunchPlanResult = { plan?: Partial<LaunchPlan> } | InterceptCancel | undefined;
 
 export type RunnerPlatform = 'darwin' | 'linux';
+export type LaunchModePlatform = 'windows' | 'darwin' | 'linux';
 export type RunnerTracking = 'launcher' | 'process-tree' | 'wine';
 
 export interface LaunchRunnerPlan {
@@ -1023,6 +1025,42 @@ export interface LaunchRunnerDefinition {
   timeout?: number;
   /** 生成最终启动计划；支持异步（例如弹窗或首次检查依赖），可返回 `{ cancel: true, reason }` 取消启动 */
   plan(payload: { game: Game; options: LaunchOptions }): LaunchRunnerPlanResult | Promise<LaunchRunnerPlanResult>;
+}
+
+export interface LaunchModePlan extends LaunchRunnerPlan {
+  /** Windows 下是否以管理员权限启动 */
+  runAsAdmin?: boolean;
+  /** 兼容 snake_case 字段 */
+  run_as_admin?: boolean;
+  /** Windows 下是否在启动后伴随拉起 Magpie */
+  useMagpie?: boolean;
+  /** 兼容 snake_case 字段 */
+  use_magpie?: boolean;
+}
+
+export type LaunchModePlanResult = LaunchModePlan | InterceptCancel;
+
+export interface LaunchModeDefinition {
+  /** 插件内唯一 ID，宿主注册后的全局 ID 为 `plugin:<pluginId>/<id>` */
+  id: string;
+  /** 启动按钮与启动方式菜单中显示的本地化名称 */
+  name: LocalizedString;
+  /** 临时启动方式下拉菜单副标题与默认启动方式提示文案 */
+  description?: LocalizedString;
+  /** MDI 图标名（如 `'play'`、`'cloud-outline'`），默认 `'play'` */
+  icon?: string;
+  /** 支持的桌面平台，省略时默认 `['windows', 'darwin', 'linux']` */
+  platforms?: LaunchModePlatform[];
+  /** 是否要求先配置本地可执行文件路径（默认 true；设为 false 时跳过文件选择弹窗） */
+  requiresPath?: boolean;
+  /** 进程监控与活跃计时策略，默认 `'launcher'` */
+  tracking?: RunnerTracking;
+  /** `plan()` 执行超时（毫秒，默认 10000，最多 600000） */
+  timeout?: number;
+  /** 可选条件函数：返回真值时对该游戏显示此启动方式 */
+  when?(game: Game): boolean;
+  /** 生成最终启动计划；支持异步，可返回 `{ cancel: true, reason }` 取消启动 */
+  plan(payload: { game: Game; options: LaunchOptions }): LaunchModePlanResult | Promise<LaunchModePlanResult>;
 }
 
 export interface TagItem {
@@ -1386,6 +1424,7 @@ export type SlotName =
   | 'game.detail.tab'
   | 'game.detail.hero'
   | 'game.detail.header'
+  | 'game.detail.toolbar'
   | 'game.detail.aside'
   | 'game.launch.compat'
   | 'game.actions'
@@ -1698,6 +1737,8 @@ export interface Context {
   launchers: {
     /** 注册兼容层运行器（macOS / Linux，与内置 Wine / CrossOver / Proton 平级），卸载时自动撤销 */
     register(def: LaunchRunnerDefinition): Disposer;
+    /** 注册顶层启动方式（出现在详情页“临时启动方式”菜单与“启动配置 → 默认启动方式”），卸载时自动撤销 */
+    registerMode(def: LaunchModeDefinition): Disposer;
   };
   cloud: {
     /** 注册云存储 / 云同步提供商（接入设置页“云配置”与宿主自动云同步/云备份），卸载时自动撤销 */

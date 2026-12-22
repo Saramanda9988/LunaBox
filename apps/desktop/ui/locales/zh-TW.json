@@ -505,6 +505,8 @@
   "gameLaunch_wineRunnerProtonHint": "直接呼叫本機 Proton / GE-Proton / DW-Proton 啟動 Windows 遊戲；未指定具體工具時會自動選擇已找到的相容工具。",
   "gameLaunch_wineRunnerPluginUnavailable": "{runner}（無法使用）",
   "gameLaunch_wineRunnerPluginUnavailableHint": "請啟用或重新安裝提供此執行器的外掛程式，或選擇其他執行器。",
+  "gameLaunch_launchModePluginUnavailable": "{mode}（無法使用）",
+  "gameLaunch_launchModePluginUnavailableHint": "請啟用或重新安裝提供此啟動方式的外掛程式，或選擇其他啟動方式。",
   "native_pluginRunnerArgs": "啟動參數",
   "native_pluginRunnerArgsHint": "遊戲啟動時傳給此執行器的參數。",
   "gameLaunch_wineArgs": "Wine 參數",

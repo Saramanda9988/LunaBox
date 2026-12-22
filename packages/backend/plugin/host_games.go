@@ -463,6 +463,7 @@ func (p *Plugin) buildGamesAPI() map[string]any {
 					return nil, err
 				}
 				launchOpts = launcherpkg.LaunchOptions{
+					LaunchMode:        opts.LaunchMode,
 					UseLocaleEmulator: opts.UseLocaleEmulator,
 					UseMagpie:         opts.UseMagpie,
 					RunAsAdmin:        opts.RunAsAdmin,
@@ -486,6 +487,7 @@ func (p *Plugin) buildGamesAPI() map[string]any {
 					return nil, err
 				}
 				return p.manager.deps.Start.StartGameWithOptions(gameID, launcherpkg.LaunchOptions{
+					LaunchMode:        opts.LaunchMode,
 					UseLocaleEmulator: opts.UseLocaleEmulator,
 					UseMagpie:         opts.UseMagpie,
 					RunAsAdmin:        opts.RunAsAdmin,

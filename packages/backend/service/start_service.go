@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -355,7 +356,17 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 	}
 
 	// 如果未配置路径或配置的是文件夹，则在首次启动时要求用户选择可执行文件并写回游戏路径
-	if !useSteamLaunch {
+	requiresPath := !useSteamLaunch
+	if modeID := launcherpkg.RequestedPluginLaunchMode(&game, options); modeID != "" {
+		if mr, ok := s.runnerRegistry.(launcherpkg.LaunchModeRegistry); ok {
+			if mode, found := mr.ResolveMode(runtime.GOOS, modeID); !found || !mode.Meta().RequiresPath {
+				requiresPath = false
+			}
+		} else {
+			requiresPath = false
+		}
+	}
+	if requiresPath {
 		resolvedPath, resolvedProcessName, cancelled, err := s.resolveExecutablePath(gameID, path, processName)
 		if err != nil {
 			applog.LogErrorf(s.ctx, "failed to resolve executable path: %v", err)
