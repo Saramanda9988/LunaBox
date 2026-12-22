@@ -1,5 +1,8 @@
 {
   "@@locale": "zh-TW",
+  "native_steamTimingReimport": "重新匯入計時設定",
+  "native_steamTimingReimportHint": "重建遊戲庫或雲端同步後，可重新匯入以修復失效的關聯。僅替換 LunaBox 計時指令，保留自訂參數，並移除已從遊戲庫刪除的遊戲的計時指令。",
+  "native_steamTimingReimportSummary": "已更新 {updated} 個，已清除 {removed} 個，略過 {skipped} 個，失敗 {failed} 個",
   "native_steamTimingTitle": "Steam 遊戲模式計時",
   "native_steamTimingHint": "啟用計時服務，並為目前 Steam 帳號下已加入 LunaBox 的遊戲設定啟動選項。保留原有啟動參數及 Proton 設定。",
   "native_steamTimingEnable": "為已入庫的 Steam 遊戲啟用計時",

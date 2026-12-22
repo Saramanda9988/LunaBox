@@ -10,15 +10,15 @@ import (
 	"strconv"
 
 	"github.com/natefinch/atomic"
-	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
 	"lunabox/backend/utils/steamutils"
 )
 
 type timingTarget struct {
-	game       models.Game
-	appID      string
-	shortcutID uint32
+	game            models.Game
+	appID           string
+	shortcutID      uint32
+	rebuild, remove bool
 }
 
 func (r *SteamTimingResult) fail(g models.Game, reason string) {
@@ -26,21 +26,85 @@ func (r *SteamTimingResult) fail(g models.Game, reason string) {
 }
 
 func (t timingTarget) options(cli, old string, result *SteamTimingResult) (string, bool) {
-	next, err := steamutils.EnsureWrapOptions(cli, t.game.ID, old)
+	var next string
+	var err error
+	if t.rebuild {
+		next, err = steamutils.ReimportWrapOptions(cli, old, t.remove)
+	} else {
+		next, err = steamutils.EnsureWrapOptions(cli, t.game.ID, old)
+	}
 	if err != nil {
 		result.fail(t.game, err.Error())
 		return old, false
 	}
 	if next == old {
-		result.Skipped++
+		if !t.remove {
+			result.Skipped++
+		}
 		return old, false
+	}
+	if t.remove {
+		result.Removed++
+	} else {
+		result.Enabled++
 	}
 	return next, true
 }
 
+// Prefer the stable Steam identity. Never restore a save into an ambiguous
+// game, or into a record whose Steam binding contradicts the launch.
+func ResolveTimingGame(games []models.Game, legacy, appID, executable string) (string, error) {
+	if appID != "" && steamCompatibilityNativeAppID(appID) != appID {
+		return "", fmt.Errorf("invalid Steam AppID %q", appID)
+	}
+	var user string
+	if root, err := findSteamRoot(); err == nil {
+		user, _ = activeSteamUserID(root)
+	}
+	var match, byPath, byLegacy string
+	var pathAmbiguous bool
+	for _, g := range games {
+		if g.SteamUserID != "" && g.SteamUserID != user {
+			continue
+		}
+		id := steamCompatibilityStoredAppID(g)
+		if appID != "" && id != "" {
+			if id != appID {
+				continue
+			}
+			if match != "" && match != g.ID {
+				return "", fmt.Errorf("multiple games match Steam AppID %s", appID)
+			}
+			match = g.ID
+		}
+		if legacy != "" && g.ID == legacy {
+			byLegacy = g.ID
+		}
+		if filepath.IsAbs(executable) && (filepath.Clean(g.Path) == filepath.Clean(executable) || (filepath.IsAbs(g.GameDirectory) && steamDirectoryContains(g.GameDirectory, executable))) {
+			if byPath != "" && byPath != g.ID {
+				pathAmbiguous = true
+			}
+			byPath = g.ID
+		}
+	}
+	if match != "" {
+		return match, nil
+	}
+	if pathAmbiguous {
+		return "", fmt.Errorf("multiple games match Steam executable")
+	}
+	if byPath != "" {
+		return byPath, nil
+	}
+	if appID != "" {
+		return "", nil
+	}
+	return byLegacy, nil
+}
+
 // Match only installed Steam apps or shortcuts already present in this user's
 // file. Never create a shortcut, change its AppID or redirect a different user.
-func timingTargets(games []models.Game, user string, installed []steamNativeGame, shortcuts *steamutils.ShortcutFile, result *SteamTimingResult) []timingTarget {
+func timingTargets(games []models.Game, user string, installed []steamNativeGame, shortcuts *steamutils.ShortcutFile, result *SteamTimingResult, protected map[string]bool) []timingTarget {
 	known := make(map[string]bool, len(installed))
 	for _, g := range installed {
 		known[g.AppID] = true
@@ -48,6 +112,8 @@ func timingTargets(games []models.Game, user string, installed []steamNativeGame
 	var matches []timingTarget
 	counts := map[string]int{}
 	for _, g := range games {
+		id := steamCompatibilityStoredAppID(g)
+		protected[id] = true
 		if g.SteamUserID != "" && g.SteamUserID != user {
 			continue
 		}
@@ -65,10 +131,10 @@ func timingTargets(games []models.Game, user string, installed []steamNativeGame
 			}
 			t.appID = strconv.FormatUint(uint64(id), 10)
 			t.shortcutID = id
-		case g.SteamLaunchKind == "native" && known[g.SteamLaunchID]:
-			t.appID = g.SteamLaunchID
-		case g.SourceType == enums.Steam && known[g.SourceID]:
-			t.appID = g.SourceID
+		case known[id]:
+			t.appID = id
+		case id != "":
+			continue
 		default:
 			if native, ok := findNativeSteamGameInList(installed, g); ok {
 				t.appID = native.AppID
@@ -84,6 +150,7 @@ func timingTargets(games []models.Game, user string, installed []steamNativeGame
 			continue
 		}
 		counts[t.appID]++
+		protected[t.appID] = true
 		matches = append(matches, t)
 	}
 	targets := matches[:0]
@@ -100,10 +167,9 @@ func timingTargets(games []models.Game, user string, installed []steamNativeGame
 type timingFile struct {
 	path              string
 	original, updated []byte
-	names             []string
 }
 
-func planTimingFiles(root, user, cli string, games []models.Game, result *SteamTimingResult) ([]timingFile, error) {
+func planTimingFiles(root, user, cli string, games []models.Game, result *SteamTimingResult, rebuild bool) ([]timingFile, error) {
 	installed, err := listNativeSteamGames(root)
 	if err != nil {
 		return nil, err
@@ -115,8 +181,19 @@ func planTimingFiles(root, user, cli string, games []models.Game, result *SteamT
 	}
 	var files []timingFile
 	var native []timingTarget
-	var changed []string
-	for _, t := range timingTargets(games, user, installed, shortcuts, result) {
+	var changed bool
+	protected := map[string]bool{}
+	targets := timingTargets(games, user, installed, shortcuts, result, protected)
+	if rebuild {
+		for _, appID := range shortcuts.ShortcutIDs() {
+			id := strconv.FormatUint(uint64(appID), 10)
+			if !protected[id] {
+				targets = append(targets, timingTarget{game: models.Game{Name: id}, shortcutID: appID, remove: true})
+			}
+		}
+	}
+	for _, t := range targets {
+		t.rebuild = rebuild
 		if t.shortcutID == 0 {
 			native = append(native, t)
 			continue
@@ -128,17 +205,17 @@ func planTimingFiles(root, user, cli string, games []models.Game, result *SteamT
 		}
 		if next, change := t.options(cli, old, result); change {
 			shortcuts.SetLaunchOptionsByID(t.shortcutID, next)
-			changed = append(changed, t.game.Name)
+			changed = true
 		}
 	}
-	if len(changed) > 0 {
+	if changed {
 		data, err := shortcuts.MarshalBinary()
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, timingFile{shortPath, original, data, changed})
+		files = append(files, timingFile{shortPath, original, data})
 	}
-	if len(native) > 0 {
+	if len(native) > 0 || rebuild {
 		path := filepath.Join(filepath.Dir(shortPath), "localconfig.vdf")
 		data, err := os.ReadFile(path)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -149,21 +226,24 @@ func planTimingFiles(root, user, cli string, games []models.Game, result *SteamT
 			text = "\"UserLocalConfigStore\"\n{\n}\n"
 			data = nil
 		}
-		updated, names, err := editNativeTiming(text, cli, native, result)
+		if !rebuild {
+			protected = nil
+		}
+		updated, names, err := editNativeTiming(text, cli, native, result, protected)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 		if len(names) > 0 {
-			files = append(files, timingFile{path, data, []byte(updated), names})
+			files = append(files, timingFile{path, data, []byte(updated)})
 		}
 	}
 	return files, nil
 }
 
-func (f timingFile) save() error {
+func (f timingFile) check() error {
 	current, err := os.ReadFile(f.path)
 	if errors.Is(err, os.ErrNotExist) && f.original == nil {
-		return atomic.WriteFile(f.path, bytes.NewReader(f.updated))
+		return nil
 	}
 	if err != nil {
 		return err
@@ -171,19 +251,59 @@ func (f timingFile) save() error {
 	if f.original == nil || !bytes.Equal(current, f.original) {
 		return fmt.Errorf("Steam config changed; retry: %s", f.path)
 	}
-	if err := atomic.WriteFile(f.path+".lunabox.bak", bytes.NewReader(current)); err != nil {
-		return err
+	return nil
+}
+
+func applyTimingFiles(files []timingFile, running func() bool) error {
+	// Back up both originals before replacing either file. If a later write
+	// fails, roll back our earlier writes unless Steam has changed them again.
+	for _, f := range files {
+		if err := f.check(); err != nil {
+			return err
+		}
+		if f.original != nil {
+			if err := atomic.WriteFile(f.path+".lunabox.bak", bytes.NewReader(f.original)); err != nil {
+				return err
+			}
+		}
 	}
-	return atomic.WriteFile(f.path, bytes.NewReader(f.updated))
+	for i, f := range files {
+		err := f.check()
+		if running() {
+			err = fmt.Errorf("Steam restarted before saving %s; retry", f.path)
+		}
+		if err == nil {
+			err = atomic.WriteFile(f.path, bytes.NewReader(f.updated))
+		}
+		if err != nil {
+			for _, prev := range files[:i] {
+				current, e := os.ReadFile(prev.path)
+				if e == nil && !bytes.Equal(current, prev.updated) {
+					e = fmt.Errorf("Steam changed %s; original saved in .lunabox.bak", prev.path)
+				}
+				if e == nil {
+					if prev.original == nil {
+						e = os.Remove(prev.path)
+					} else {
+						e = atomic.WriteFile(prev.path, bytes.NewReader(prev.original))
+					}
+				}
+				err = errors.Join(err, e)
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 type timingSteamClient struct {
+	rebuild     bool
 	running     func() bool
 	stop, start func(context.Context, string) error
 }
 
-func ConfigureSteamTiming(ctx context.Context, games []models.Game, allowRestart bool, enable func() error) (SteamTimingResult, error) {
-	client := timingSteamClient{running: isSteamRunning, stop: stopSteamClient, start: startSteamClient}
+func ConfigureSteamTiming(ctx context.Context, games []models.Game, rebuild, allowRestart bool, enable func() error) (SteamTimingResult, error) {
+	client := timingSteamClient{rebuild: rebuild, running: isSteamRunning, stop: stopSteamClient, start: startSteamClient}
 	return client.configure(ctx, games, allowRestart, enable)
 }
 
@@ -202,42 +322,32 @@ func (client timingSteamClient) configure(ctx context.Context, games []models.Ga
 	if err != nil {
 		return result, err
 	}
-	files, err := planTimingFiles(root, user, cli, games, &result)
+	files, err := planTimingFiles(root, user, cli, games, &result, client.rebuild)
 	if err != nil {
-		return result, err
+		return SteamTimingResult{}, err
 	}
 	if len(files) > 0 && client.running() {
 		if !allowRestart {
-			result.NeedsRestart = true
-			return result, nil
+			return SteamTimingResult{NeedsRestart: true}, nil
 		}
 		if err := client.stop(ctx, root); err != nil {
-			return result, err
+			return SteamTimingResult{}, err
 		}
 		defer func() { err = errors.Join(err, client.start(ctx, root)) }()
 		if current, e := activeSteamUserID(root); e != nil || current != user {
-			return result, fmt.Errorf("active Steam account changed; retry")
+			return SteamTimingResult{}, fmt.Errorf("active Steam account changed; retry")
 		}
 		result = SteamTimingResult{}
-		files, err = planTimingFiles(root, user, cli, games, &result)
+		files, err = planTimingFiles(root, user, cli, games, &result, client.rebuild)
 		if err != nil {
-			return result, err
+			return SteamTimingResult{}, err
 		}
 	}
 	if err := enable(); err != nil {
-		return result, err
+		return SteamTimingResult{}, err
 	}
-	for _, f := range files {
-		if client.running() {
-			return result, fmt.Errorf("Steam restarted before saving %s; retry", f.path)
-		}
-		if e := f.save(); e != nil {
-			for _, name := range f.names {
-				result.Failures = append(result.Failures, name+": "+e.Error())
-			}
-			continue
-		}
-		result.Enabled += len(f.names)
+	if err := applyTimingFiles(files, client.running); err != nil {
+		return SteamTimingResult{}, err
 	}
 	return result, nil
 }

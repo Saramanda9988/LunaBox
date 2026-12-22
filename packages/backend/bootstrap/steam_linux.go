@@ -51,7 +51,23 @@ func (h *steamHost) handle(c net.Conn) {
 		reply(errors.New("expected prepare"))
 		return
 	}
-	game := m.Game
+	s := h.app.Services
+	game, err := s.Integration.ResolveSteamSession(m.Game, m.AppID, m.Executable)
+	if err != nil || game == "" || steamutils.DesktopOwnsLaunch(game) {
+		// Lookup is strictly before acquiring a session and touching any saves.
+		// Missing/ambiguous identities must never stop Steam's original command.
+		r := steamutils.SessionReply{Skip: true}
+		if err != nil {
+			r.Error = err.Error()
+		} else if game == "" {
+			r.Error = "Steam game not uniquely matched; skipping tracking"
+		}
+		if r.Error != "" {
+			h.app.logger.Warning("Steam: " + r.Error)
+		}
+		_ = e.Encode(r)
+		return
+	}
 	unlock, err := steamutils.ReserveWrappedLaunch(game)
 	if err != nil {
 		reply(err)
@@ -62,7 +78,6 @@ func (h *steamHost) handle(c net.Conn) {
 			unlock()
 		}
 	}()
-	s := h.app.Services
 	target, err := s.Start.PrepareSteamSession(game)
 	if err != nil {
 		reply(err)
@@ -183,7 +198,7 @@ func RunSteamHost() error {
 	}
 	defer first.Close()
 	reject := func(err error) error {
-		_ = json.NewEncoder(first).Encode(steamutils.SessionReply{Error: err.Error()})
+		_ = json.NewEncoder(first).Encode(steamutils.SessionReply{Skip: true, Error: err.Error()})
 		return err
 	}
 	if err := a.Open(context.Background()); err != nil {

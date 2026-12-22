@@ -129,26 +129,27 @@ func TestSteamTimingUpdatesOnlyCurrentAccountAndInstalledGames(t *testing.T) {
 func TestSteamTimingRejectsDamagedConfigAndBuildsMissingBlocks(t *testing.T) {
 	targets := []timingTarget{{game: models.Game{ID: "test"}, appID: "10"}}
 	for _, broken := range []string{`"UserLocalConfigStore" {`, `"UserLocalConfigStore" { } "UserLocalConfigStore" { }`, `"UserLocalConfigStore" { "software" "bad" }`} {
-		if _, _, err := editNativeTiming(broken, "/cli", targets, &SteamTimingResult{}); err == nil {
+		if _, _, err := editNativeTiming(broken, "/cli", targets, &SteamTimingResult{}, nil); err == nil {
 			t.Fatalf("accepted %q", broken)
 		}
 	}
-	updated, names, err := editNativeTiming(`"UserLocalConfigStore" { "unrelated" "\\path" }`, "/cli", targets, &SteamTimingResult{})
+	updated, names, err := editNativeTiming(`"UserLocalConfigStore" { "unrelated" "\\path" }`, "/cli", targets, &SteamTimingResult{}, nil)
 	if err != nil || len(names) != 1 {
 		t.Fatal(updated, names, err)
 	}
-	again, names, err := editNativeTiming(updated, "/cli", targets, &SteamTimingResult{})
+	again, names, err := editNativeTiming(updated, "/cli", targets, &SteamTimingResult{}, nil)
 	if err != nil || len(names) != 0 || again != updated {
 		t.Fatalf("missing nodes not stable: %v %v", names, err)
 	}
 	r := SteamTimingResult{}
 	games := []models.Game{{ID: "A", SteamLaunchKind: "native", SteamLaunchID: "10"}, {ID: "B", SteamLaunchKind: "native", SteamLaunchID: "10"}}
-	if got := timingTargets(games, "1", []steamNativeGame{{AppID: "10", InstallDir: "/games/A"}}, steamutils.NewShortcutFile(), &r); len(got) != 0 || len(r.Failures) != 2 {
+	if got := timingTargets(games, "1", []steamNativeGame{{AppID: "10", InstallDir: "/games/A"}}, steamutils.NewShortcutFile(), &r, map[string]bool{}); len(got) != 0 || len(r.Failures) != 2 {
 		t.Fatalf("ambiguous association: %v %+v", got, r)
 	}
 	targets[0].game.ID = "other"
 	r = SteamTimingResult{}
-	_, _, err = editNativeTiming(updated, "/cli", targets, &r)
+	legacy := strings.Replace(updated, "wrap -- %command%", "wrap --game 'test' -- %command%", 1)
+	_, _, err = editNativeTiming(legacy, "/cli", targets, &r, nil)
 	if err != nil || len(r.Failures) != 1 || !strings.Contains(r.Failures[0], "wrapper") {
 		t.Fatalf("mismatched wrapper: %+v, %v", r, err)
 	}
@@ -172,8 +173,139 @@ func TestRepeatTimingRecognizesExistingWrapper(t *testing.T) {
 	}
 	config.WriteString(" } } } } }")
 	var report SteamTimingResult
-	got, changed, err := editNativeTiming(config.String(), cli, targets, &report)
+	got, changed, err := editNativeTiming(config.String(), cli, targets, &report, nil)
 	if err != nil || got != config.String() || len(changed) != 0 || report.Skipped != len(targets) || len(report.Failures) != 0 {
 		t.Fatalf("repeat batch: changed=%d report=%+v error=%v", len(changed), report, err)
+	}
+	// Rebuild after restoring a library with entirely different game UUIDs.
+	protected := map[string]bool{}
+	for i := range targets {
+		targets[i].game.ID = fmt.Sprint("new-", i)
+		targets[i].rebuild = true
+		protected[targets[i].appID] = true
+	}
+	report = SteamTimingResult{}
+	got, changed, err = editNativeTiming(config.String(), cli, targets, &report, protected)
+	if err != nil || report.Enabled != 79 || len(changed) != 79 || len(report.Failures) > 0 || strings.Contains(got, "--game") || strings.Count(got, "wrap -- %command%") != 79 || strings.Count(got, "MANGOHUD=1") != 26 || strings.Count(got, "-fullscreen") != 26 {
+		t.Fatalf("migration: %+v %v", report, err)
+	}
+	report = SteamTimingResult{}
+	repeated, changed, err := editNativeTiming(got, cli, targets, &report, protected)
+	if err != nil || repeated != got || len(changed) > 0 || report.Skipped != 79 {
+		t.Fatalf("second migration: %+v %v", report, err)
+	}
+}
+
+func TestReimportSteamTimingPreservesPlayerOptionsAndCleansOrphans(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("STEAM_DIR", root)
+	cli, err := steamutils.TimingCLIPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(path string, b []byte) {
+		t.Helper()
+		if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+			t.Fatal(e)
+		}
+		if e := os.WriteFile(path, b, 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	write(filepath.Join(root, "steamapps/appmanifest_1030300.acf"), []byte(`"AppState" { "appid" "1030300" "installdir" "Silksong" }`))
+	local := filepath.Join(root, "userdata/1/config/localconfig.vdf")
+	old := "'" + cli + "' wrap --game '288e35b5-33ae-41a6-b01b-e10f114035cd' -- "
+	newPrefix := "'" + cli + "' wrap -- "
+	before := `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" {
+	"1030300" { "LaunchOptions" "A=1 gamemoderun ` + old + old + `%command% --user \"a b\" --path C:\games\data" }
+	"20" { "LaunchOptions" "mangohud ` + old + `%command% --keep" }
+	"21" { "LaunchOptions" "-novid" }
+	} } } } }`
+	write(local, []byte(before))
+	sp := steamShortcutsPath(root, "1")
+	short := steamutils.NewShortcutFile()
+	active, err := short.Add("A", "/games/a.exe", old+"%command% --slot 3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleted, err := short.Add("B", "/games/b.exe", "ENV=1 "+newPrefix+"%command% --foo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := short.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(sp, raw)
+	games := []models.Game{{ID: "new-cloud", SourceType: "steam", SourceID: "1030300"}, {ID: "new-shortcut", SteamUserID: "1", SteamLaunchKind: "shortcut", SteamLaunchID: steamutils.ShortcutLongID(active)}}
+	running := true
+	stops, starts := 0, 0
+	client := timingSteamClient{rebuild: true, running: func() bool { return running }, stop: func(context.Context, string) error { stops++; running = false; return nil }, start: func(context.Context, string) error { starts++; running = true; return nil }}
+	apply := func(approve bool) SteamTimingResult {
+		t.Helper()
+		r, e := client.configure(context.Background(), games, approve, func() error { return nil })
+		if e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	if r := apply(false); !r.NeedsRestart || stops != 0 {
+		t.Fatal(r)
+	}
+	if r := apply(true); r.Enabled != 2 || r.Removed != 2 || len(r.Failures) > 0 || stops != 1 || starts != 1 {
+		t.Fatalf("reimport: %+v", r)
+	}
+	got, err := os.ReadFile(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(strings.Replace(before, old+old, newPrefix, 1), old, "", 1)
+	if string(got) != want {
+		t.Fatalf("localconfig: %s", got)
+	}
+	data, err := os.ReadFile(sp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := steamutils.ParseShortcutFile(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line, _ := s.LaunchOptionsByID(active); line != newPrefix+"%command% --slot 3" {
+		t.Fatal(line)
+	}
+	if line, _ := s.LaunchOptionsByID(deleted); line != "ENV=1 %command% --foo" {
+		t.Fatal(line)
+	}
+	if r := apply(false); r.NeedsRestart || r.Skipped != 2 || r.Enabled+r.Removed != 0 || starts != 1 {
+		t.Fatalf("repeat: %+v", r)
+	}
+	for path, want := range map[string][]byte{local: []byte(before), sp: raw} {
+		if b, e := os.ReadFile(path + ".lunabox.bak"); e != nil || !bytes.Equal(b, want) {
+			t.Fatal("missing or damaged backup", path, e)
+		}
+	}
+}
+
+func TestTimingFilesRollBackIfSteamReturns(t *testing.T) {
+	var files []timingFile
+	for _, name := range []string{"shortcuts.vdf", "localconfig.vdf"} {
+		path := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(path, []byte("user"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, timingFile{path: path, original: []byte("user"), updated: []byte("changed")})
+	}
+	checks := 0
+	err := applyTimingFiles(files, func() bool { checks++; return checks == 2 })
+	if err == nil {
+		t.Fatal("expected interrupted batch")
+	}
+	for _, f := range files {
+		b, e := os.ReadFile(f.path)
+		if e != nil || !bytes.Equal(b, f.original) {
+			t.Fatalf("rollback %s: %s %v", f.path, b, e)
+		}
 	}
 }

@@ -37,6 +37,50 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// NativeSteamTimingReimport says "重新导入计时配置"
+// in the language the app shows.
+//
+// Rebuild Steam timing integration
+func NativeSteamTimingReimport() string { return In(i18n.Locale()).NativeSteamTimingReimport() }
+
+// NativeSteamTimingReimport says "重新导入计时配置"
+// in the language of msgs.
+//
+// Rebuild Steam timing integration
+func (msgs Messages) NativeSteamTimingReimport() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingReimport", nil)
+}
+
+// NativeSteamTimingReimportHint says "重建游戏库或云同步后，可重新导入以修复失效的计时关联。仅替换 LunaBox …"
+// in the language the app shows.
+//
+// What Steam timing reimport changes
+func NativeSteamTimingReimportHint() string { return In(i18n.Locale()).NativeSteamTimingReimportHint() }
+
+// NativeSteamTimingReimportHint says "重建游戏库或云同步后，可重新导入以修复失效的计时关联。仅替换 LunaBox …"
+// in the language of msgs.
+//
+// What Steam timing reimport changes
+func (msgs Messages) NativeSteamTimingReimportHint() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingReimportHint", nil)
+}
+
+// NativeSteamTimingReimportSummary says "已更新 {updated} 个，已清除 {removed} 个，跳过 {skipped} 个，失败 {failed} 个"
+// in the language the app shows.
+//
+// Steam timing reimport results
+func NativeSteamTimingReimportSummary(updated string, removed string, skipped string, failed string) string {
+	return In(i18n.Locale()).NativeSteamTimingReimportSummary(updated, removed, skipped, failed)
+}
+
+// NativeSteamTimingReimportSummary says "已更新 {updated} 个，已清除 {removed} 个，跳过 {skipped} 个，失败 {failed} 个"
+// in the language of msgs.
+//
+// Steam timing reimport results
+func (msgs Messages) NativeSteamTimingReimportSummary(updated string, removed string, skipped string, failed string) string {
+	return Catalog.Format(msgs.locale, "native_steamTimingReimportSummary", map[string]any{"updated": updated, "removed": removed, "skipped": skipped, "failed": failed})
+}
+
 // NativeSteamTimingTitle says "Steam 游戏模式计时"
 // in the language the app shows.
 //

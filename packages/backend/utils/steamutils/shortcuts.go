@@ -55,6 +55,19 @@ func (f *ShortcutFile) Find(executable string, launchID string) (uint32, bool) {
 	return findSteamShortcut(f.entries, executable, launchID)
 }
 
+// ShortcutIDs includes shortcuts whose LunaBox record has since been deleted.
+func (f *ShortcutFile) ShortcutIDs() []uint32 {
+	var ids []uint32
+	if entries := steamShortcutContainer(f.entries); entries != nil {
+		for _, entry := range entries.Children {
+			if id, ok := steamShortcutAppID(entry); ok && id != 0 {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
 // LaunchOptionsByID reads the user's current Steam settings rather than the
 // options LunaBox last imported. A shortcut ID is local to a Steam account.
 func (f *ShortcutFile) LaunchOptionsByID(appID uint32) (string, bool) {

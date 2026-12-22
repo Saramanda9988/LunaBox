@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -26,11 +27,14 @@ func steamCommand(args []string) (int, bool) {
 	var code int
 	switch args[0] {
 	case "wrap":
-		if len(args) < 5 || args[1] != "--game" || args[2] == "" || args[3] != "--" {
-			err = errors.New("usage: lunacli wrap --game ID -- COMMAND [ARG...]")
-			break
+		switch {
+		case len(args) >= 3 && args[1] == "--":
+			code, err = wrapGame("", args[2:])
+		case len(args) >= 5 && args[1] == "--game" && args[2] != "" && args[3] == "--":
+			code, err = wrapGame(args[2], args[4:])
+		default:
+			err = errors.New("usage: lunacli wrap [--game ID] -- COMMAND [ARG...]")
 		}
-		code, err = wrapGame(args[2], args[4:])
 	case "steamos":
 		switch {
 		case len(args) == 2 && args[1] == "enable":
@@ -67,6 +71,7 @@ type steamConn struct {
 	enc     *json.Encoder
 	dec     *json.Decoder
 	process string
+	skip    bool
 }
 
 func dialSteam() (*steamConn, error) {
@@ -98,6 +103,15 @@ func (c *steamConn) request(m steamutils.SessionMessage) error {
 	if err := c.dec.Decode(&reply); err != nil {
 		return err
 	}
+	// Old headless builds report a missing game as a plain error. Only accept
+	// the exact lookup error, never a failed or interrupted save restore.
+	if m.Op == "prepare" && (reply.Skip || reply.Error == "game not found with id: "+m.Game || (m.Game == "" && reply.Error == "invalid game ID")) {
+		c.skip = true
+		if reply.Error != "" {
+			fmt.Fprintln(os.Stderr, "LunaBox: skipping tracking:", reply.Error)
+		}
+		return nil
+	}
 	if reply.Error != "" {
 		return errors.New(reply.Error)
 	}
@@ -116,18 +130,74 @@ func retrySteamOS() error {
 	return c.request(steamutils.SessionMessage{Op: "retry"})
 }
 
+// Steam sets these in the game's environment, not in the systemd user service.
+// Non-Steam GameIDs encode the shortcut AppID in their high 32 bits.
+func steamLaunchRequest(legacy string, args []string) (steamutils.SessionMessage, error) {
+	m := steamutils.SessionMessage{Op: "prepare", Game: legacy}
+	ids := []string{os.Getenv("SteamAppId"), os.Getenv("STEAM_COMPAT_APP_ID"), os.Getenv("SteamGameId")}
+	if dir := filepath.Clean(os.Getenv("STEAM_COMPAT_DATA_PATH")); filepath.Base(filepath.Dir(dir)) == "compatdata" {
+		ids = append(ids, filepath.Base(dir))
+	}
+	// Steam can put the launch context on reaper's command line before it has
+	// exported the game's variables. Only trust its explicit SteamLaunch marker.
+	for i, arg := range args {
+		if i > 0 && filepath.Base(args[i-1]) == "reaper" && arg == "SteamLaunch" && i+1 < len(args) && strings.HasPrefix(args[i+1], "AppId=") {
+			ids = append(ids, strings.TrimPrefix(args[i+1], "AppId="))
+			break
+		}
+	}
+	for _, raw := range ids {
+		if raw == "" || raw == "0" {
+			continue
+		}
+		v, e := strconv.ParseUint(raw, 10, 64)
+		if e != nil || v == 0 {
+			return m, fmt.Errorf("invalid Steam identity %q", raw)
+		}
+		if v > 1<<32-1 {
+			short, ok := steamutils.ShortcutAppIDFromLongID(raw)
+			if !ok || steamutils.ShortcutLongID(short) != raw {
+				return m, fmt.Errorf("unknown Steam GameID %q", raw)
+			}
+			v = uint64(short)
+		}
+		normalized := strconv.FormatUint(v, 10)
+		if m.AppID != "" && normalized != m.AppID {
+			return m, errors.New("conflicting Steam game identifiers")
+		}
+		m.AppID = normalized
+	}
+	if len(args) > 0 && filepath.IsAbs(args[0]) {
+		m.Executable = args[0]
+	}
+	for i, arg := range args {
+		if i > 0 && (args[i-1] == "waitforexitandrun" || args[i-1] == "run") && filepath.IsAbs(arg) && strings.EqualFold(filepath.Ext(arg), ".exe") {
+			m.Executable = arg
+			break
+		}
+	}
+	return m, nil
+}
+
 func wrapGame(id string, args []string) (int, error) {
 	var c *steamConn
 	// Steam launched on behalf of the desktop already has a session owner. A
 	// disabled integration also leaves old shortcut commands playable.
-	if _, err := os.Stat(steamutils.WrapSocket()); err == nil && !steamutils.DesktopOwnsLaunch(id) {
-		c, err = dialSteam()
-		if err != nil {
-			return 1, err
+	if _, err := os.Stat(steamutils.WrapSocket()); err == nil && (id == "" || !steamutils.DesktopOwnsLaunch(id)) {
+		request, err := steamLaunchRequest(id, args)
+		if err == nil {
+			c, err = dialSteam()
 		}
-		defer c.Close()
-		if err := c.request(steamutils.SessionMessage{Op: "prepare", Game: id}); err != nil {
-			return 1, err
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "LunaBox: skipping tracking:", err)
+		} else {
+			defer c.Close()
+			if err := c.request(request); err != nil {
+				return 1, err
+			}
+			if c.skip {
+				c = nil
+			}
 		}
 	}
 	if err := unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0); err != nil {

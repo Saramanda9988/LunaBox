@@ -62,37 +62,88 @@ func WrapOptions(cli, id, options string) string {
 	return line
 }
 
-// EnsureWrapOptions compares the invocation, not its spelling. Never rebuild
-// an existing command line from tokens: its environment and escaping are the user's.
+// Incremental setup keeps a working legacy binding. Newly installed wrappers
+// resolve the Steam identity at launch, never embedding a database ID.
 func EnsureWrapOptions(cli, id, options string) (string, error) {
-	words := launchOptionWords(options)
-	for i, word := range words {
-		if word == "%command%" {
-			break
-		}
-		// A nested shell script is opaque. Do not insert a second wrapper
-		// into its quoted command string or try to evaluate it.
-		if strings.Contains(word, "%command%") && strings.Contains(word, " wrap --game ") {
-			return options, errors.New("cannot verify embedded wrapper in LaunchOptions; leaving it unchanged")
-		}
-		if i == 0 || i+1 >= len(words) || word != "wrap" || words[i+1] != "--game" {
-			continue
-		}
-		if !sameTimingCLI(cli, words[i-1]) {
-			return options, fmt.Errorf("LaunchOptions wrapper uses %q; expected %q", words[i-1], cli)
-		}
-		if i+4 >= len(words) || words[i+3] != "--" || words[i+4] != "%command%" {
-			return options, errors.New("unrecognized lunacli wrapper in LaunchOptions; leaving it unchanged")
-		}
-		if words[i+2] != id {
-			return options, fmt.Errorf("LaunchOptions wrapper is linked to game %q; expected %q", words[i+2], id)
-		}
+	return editWrapOptions(cli, id, options, false, false)
+}
+
+// ReimportWrapOptions replaces only the verified LunaBox prefix immediately
+// preceding %command%. The rest of the string is never split and re-quoted.
+func ReimportWrapOptions(cli, options string, remove bool) (string, error) {
+	return editWrapOptions(cli, "", options, true, remove)
+}
+
+func editWrapOptions(cli, id, options string, rebuild, remove bool) (string, error) {
+	if remove && !strings.Contains(options, "wrap") {
 		return options, nil
 	}
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-	prefix := quote(cli) + " wrap --game " + quote(id) + " -- "
-	if strings.Contains(options, "%command%") {
-		return strings.Replace(options, "%command%", prefix+"%command%", 1), nil
+	words, err := launchOptionWords(options)
+	if err != nil {
+		return options, err
+	}
+	unsafe := errors.New("cannot safely edit LaunchOptions; leaving it unchanged")
+	command := -1
+	for i, w := range words {
+		if strings.Contains(w.text, "%command%") {
+			if options[w.start:w.end] != "%command%" || command >= 0 {
+				return options, unsafe
+			}
+			command = i
+		}
+	}
+	prefix := "'" + strings.ReplaceAll(cli, "'", `'\''`) + "' wrap -- "
+	start := command
+	for start >= 3 && words[start-1].text == "--" {
+		index := start - 3
+		legacy := ""
+		if start >= 5 && words[start-4].text == "wrap" && words[start-3].text == "--game" {
+			index = start - 5
+			legacy = words[start-2].text
+			if legacy == "" {
+				return options, unsafe
+			}
+		}
+		if words[index+1].text != "wrap" {
+			break
+		}
+		if !sameTimingCLI(cli, words[index].text) {
+			return options, errors.New("unknown wrapper in LaunchOptions; leaving it unchanged")
+		}
+		if !rebuild && legacy != "" && legacy != id {
+			return options, fmt.Errorf("LaunchOptions wrapper is linked to game %q; expected %q", legacy, id)
+		}
+		start = index
+	}
+	// An interrupted wrapper, shell script or a different tool using the same
+	// syntax is not a safe target. In particular, never wrap it a second time.
+	for i, w := range words {
+		if start >= 0 && i >= start {
+			break
+		}
+		if w.text == "wrap" && i > 0 && (sameTimingCLI(cli, words[i-1].text) || i+1 < len(words) && words[i+1].text == "--game") {
+			return options, unsafe
+		}
+	}
+	if start != command {
+		if !rebuild {
+			return options, nil
+		}
+		if remove {
+			prefix = ""
+		}
+		line := options[:words[start].start] + prefix + options[words[command].start:]
+		if remove && strings.TrimSpace(line) == "%command%" {
+			return "", nil
+		}
+		return line, nil
+	}
+	if remove {
+		return options, nil
+	}
+	if command >= 0 {
+		pos := words[command].start
+		return options[:pos] + prefix + options[pos:], nil
 	}
 	if options == "" {
 		return prefix + "%command%", nil
@@ -118,26 +169,34 @@ func sameTimingCLI(expected, actual string) bool {
 	return err == nil && os.SameFile(a, b)
 }
 
-// Decode literal shell words for comparison only. Do not evaluate variables,
-// substitutions or commands. Treat unquoted shell operators as word boundaries.
-func launchOptionWords(line string) []string {
-	var words []string
+type launchWord struct {
+	text       string
+	start, end int
+}
+
+// Only decode literal words for comparison. Refuse shell control flow, command
+// substitutions and unbalanced quoting rather than guessing what to remove.
+func launchOptionWords(line string) ([]launchWord, error) {
+	var words []launchWord
+	unsafe := errors.New("complex Shell LaunchOptions; leaving them unchanged")
 	for i := 0; i < len(line); {
-		if strings.ContainsRune(" \t\r\n", rune(line[i])) {
+		if strings.ContainsRune(" \t", rune(line[i])) {
 			i++
 			continue
 		}
-		if strings.ContainsRune(";&|()<>", rune(line[i])) {
-			words = append(words, line[i:i+1])
-			i++
-			continue
+		start := i
+		if line[i] == '#' {
+			return nil, unsafe
 		}
 		var word strings.Builder
 		var quote byte
 		for i < len(line) {
 			ch := line[i]
-			if quote == 0 && strings.ContainsRune(" \t\r\n;&|()<>", rune(ch)) {
+			if quote == 0 && strings.ContainsRune(" \t", rune(ch)) {
 				break
+			}
+			if quote == 0 && strings.ContainsRune(";&|()<>", rune(ch)) || ch == '\r' || ch == '\n' || (quote != '\'' && (ch == '`' || strings.HasPrefix(line[i:], "$("))) {
+				return nil, unsafe
 			}
 			i++
 			switch {
@@ -145,18 +204,21 @@ func launchOptionWords(line string) []string {
 				quote = ch
 			case quote != 0 && ch == quote:
 				quote = 0
-			case ch == '\\' && quote != '\'' && i < len(line) && (quote == 0 || strings.ContainsRune("\\\"$`\n", rune(line[i]))):
-				if line[i] != '\n' {
-					word.WriteByte(line[i])
-				}
+			case ch == '\\' && quote != '\'' && (i == len(line) || line[i] == '\n'):
+				return nil, unsafe
+			case ch == '\\' && quote != '\'' && (quote == 0 || strings.ContainsRune("\\\"$`", rune(line[i]))):
+				word.WriteByte(line[i])
 				i++
 			default:
 				word.WriteByte(ch)
 			}
 		}
-		words = append(words, word.String())
+		if quote != 0 {
+			return nil, unsafe
+		}
+		words = append(words, launchWord{word.String(), start, i})
 	}
-	return words
+	return words, nil
 }
 
 func desktopLaunchMarker(id string) string {

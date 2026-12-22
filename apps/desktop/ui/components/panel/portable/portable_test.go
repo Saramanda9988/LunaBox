@@ -187,6 +187,15 @@ func TestLoadFailed(t *testing.T) {
 type fakeTiming struct {
 	api.IntegrationService
 	approvals []bool
+	reimports []bool
+}
+
+func (f *fakeTiming) ReimportSteamTiming(approved bool) (service.SteamTimingResult, error) {
+	f.reimports = append(f.reimports, approved)
+	if !approved {
+		return service.SteamTimingResult{NeedsRestart: true}, nil
+	}
+	return service.SteamTimingResult{Enabled: 79, Removed: 1}, nil
 }
 
 func (f *fakeTiming) EnableSteamTiming(approved bool) (service.SteamTimingResult, error) {
@@ -214,6 +223,13 @@ func TestAppImageBatchTimingConfirmation(t *testing.T) {
 	if len(f.approvals) != 3 || f.approvals[1] || !f.approvals[2] {
 		t.Fatalf("approvals: %v", f.approvals)
 	}
+	h.click(t, locales.NativeSteamTimingReimport())
+	h.expect(t, locales.GameLaunchSteamApplyConfirmTitle())
+	h.click(t, locales.GameLaunchSteamApplyConfirmAction())
+	h.expect(t, locales.NativeSteamTimingReimportSummary("79", "1", "0", "0"))
+	if len(f.reimports) != 2 || f.reimports[0] || !f.reimports[1] || len(f.approvals) != 3 {
+		t.Fatalf("wrong operation on restart: %+v", f)
+	}
 	setup.status.BuildMode = "portable"
-	newHarness(t, setup).absent(t, locales.NativeSteamTimingEnable())
+	newHarness(t, setup).absent(t, locales.NativeSteamTimingEnable(), locales.NativeSteamTimingReimport())
 }

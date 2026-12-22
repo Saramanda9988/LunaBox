@@ -43,6 +43,7 @@ func TestSteamSessionOfflineRoundTrip(t *testing.T) {
 	a := New(Options{Isolated: true, Logger: logger})
 	defer a.Shutdown()
 	check(a.Open(context.Background()))
+	testSteamIdentityAfterRebuild(t, a)
 	if release, err := lockDataDir(os.Getenv("LUNABOX_PORTABLE_ROOT")); err == nil {
 		release()
 		t.Fatal("two writers acquired the same data directory")
@@ -85,6 +86,7 @@ func TestSteamSessionOfflineRoundTrip(t *testing.T) {
 	play := func(seconds int, contents string, first bool) {
 		server, c := net.Pipe()
 		done := make(chan struct{})
+		server.SetDeadline(time.Now().Add(10 * time.Second))
 		go func() { defer close(done); h.handle(server) }()
 		defer c.Close()
 		check(c.SetDeadline(time.Now().Add(10 * time.Second)))
@@ -113,6 +115,7 @@ func TestSteamSessionOfflineRoundTrip(t *testing.T) {
 		rpc(steamutils.SessionMessage{Op: "started", At: time.Now().Add(-time.Duration(seconds) * time.Second)})
 		check(os.WriteFile(slot, []byte(contents), 0600))
 		rpc(steamutils.SessionMessage{Op: "finished", Seconds: seconds})
+		c.Close()
 		<-done
 	}
 	play(75, "long game", true)
@@ -169,4 +172,72 @@ func TestSteamSessionOfflineRoundTrip(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatal("older offline backup replaced newer remote latest.zip")
 	}
+}
+
+// With a real database, simulate a fresh import followed by a cloud restore
+// with no device-local Steam launch ID. Never use a stale game for save I/O.
+func testSteamIdentityAfterRebuild(t *testing.T, a *App) {
+	t.Helper()
+	exec := func(query string) {
+		t.Helper()
+		if _, err := a.DB.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO games (id,name,source_type,steam_launch_kind,steam_launch_id,cached_at,created_at)
+		VALUES ('fresh','A','local','native','1030300',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`)
+	h := &steamHost{app: a}
+	play := func(legacy, want string) {
+		t.Helper()
+		server, c := net.Pipe()
+		done := make(chan struct{})
+		server.SetDeadline(time.Now().Add(5 * time.Second))
+		go func() { defer close(done); h.handle(server) }()
+		defer c.Close()
+		c.SetDeadline(time.Now().Add(5 * time.Second))
+		e, d := json.NewEncoder(c), json.NewDecoder(c)
+		call := func(m steamutils.SessionMessage) steamutils.SessionReply {
+			t.Helper()
+			if err := e.Encode(m); err != nil {
+				t.Fatal(err)
+			}
+			var r steamutils.SessionReply
+			if err := d.Decode(&r); err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		r := call(steamutils.SessionMessage{Op: "prepare", Game: legacy, AppID: "1030300"})
+		if r.Skip != (want == "") || (!r.Skip && r.Error != "") {
+			t.Fatalf("prepare %q: %+v", want, r)
+		}
+		if want != "" {
+			for _, msg := range []steamutils.SessionMessage{{Op: "started", At: time.Now().Add(-90 * time.Second)}, {Op: "finished", Seconds: 90}} {
+				if r := call(msg); r.Error != "" {
+					t.Fatal(r.Error)
+				}
+			}
+		}
+		// A decoder may finish the object before consuming the final newline
+		// on an unbuffered pipe. Close the client before joining the writer.
+		c.Close()
+		<-done
+		var id string
+		if err := a.DB.QueryRow(`SELECT COALESCE(string_agg(game_id,','),'') FROM play_sessions`).Scan(&id); err != nil || id != want {
+			t.Fatalf("session game=%q want %q (%v)", id, want, err)
+		}
+		exec(`DELETE FROM play_sessions`)
+	}
+	play("old", "fresh")
+	exec(`DELETE FROM games WHERE id='fresh'`)
+	play("old", "")
+	exec(`INSERT INTO games (id,name,source_type,source_id,cached_at,created_at) VALUES ('cloud','A','steam','1030300',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`)
+	play("", "cloud")
+	exec(`INSERT INTO games (id,name,source_type,cached_at,created_at) VALUES ('secondary','A','local',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`)
+	exec(`INSERT INTO game_metadata_sources (game_id,source_type,source_id) VALUES ('secondary','steam','1030300')`)
+	play("old", "")
+	exec(`DELETE FROM games WHERE id='cloud'`)
+	play("", "secondary")
+	exec(`DELETE FROM game_metadata_sources WHERE game_id='secondary'`)
+	exec(`DELETE FROM games WHERE id='secondary'`)
 }

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"lunabox/backend/models"
 )
 
 // Keep byte ranges: serializing localconfig.vdf as a map loses comments,
@@ -109,9 +111,36 @@ type configEdit struct {
 	text       string
 }
 
+// Preserve the original VDF bytes on either side of the replacement. Re-escaping
+// the whole value could change a player's literal backslashes (e.g. Wine paths).
+func editLaunchValue(raw, old, next string) string {
+	if !strings.HasPrefix(raw, `"`) {
+		return `"` + escapeSteamVDFString(next) + `"`
+	}
+	left := 0
+	for left < len(old) && left < len(next) && old[left] == next[left] {
+		left++
+	}
+	right := 0
+	for right < len(old)-left && right < len(next)-left && old[len(old)-1-right] == next[len(next)-1-right] {
+		right++
+	}
+	offset := func(n int) int {
+		pos := 1
+		for range n {
+			if raw[pos] == '\\' && (raw[pos+1] == '"' || raw[pos+1] == '\\') {
+				pos++
+			}
+			pos++
+		}
+		return pos
+	}
+	return raw[:offset(left)] + escapeSteamVDFString(next[left:len(next)-right]) + raw[offset(len(old)-right):]
+}
+
 // editNativeTiming updates only Software/Valve/Steam/apps/<appid>/LaunchOptions.
 // All offsets refer to the initial snapshot, even when adding several new app IDs.
-func editNativeTiming(text, cli string, targets []timingTarget, result *SteamTimingResult) (string, []string, error) {
+func editNativeTiming(text, cli string, targets []timingTarget, result *SteamTimingResult, protected map[string]bool) (string, []string, error) {
 	p := localParser{text: text, pos: len(text) - len(strings.TrimPrefix(text, "\ufeff"))}
 	root, err := p.object(0, 0)
 	if err != nil {
@@ -134,6 +163,19 @@ func editNativeTiming(text, cli string, targets []timingTarget, result *SteamTim
 	var edits []configEdit
 	var names []string
 	var newApps strings.Builder
+	// On reimport, clean orphans too. Ambiguous, uninstalled and other-user
+	// associations are protected even when they weren't eligible for an update.
+	if protected != nil && missing == len(path) {
+		for id, app := range apps.children {
+			if protected[id] || app == nil || id == "" || steamCompatibilityNativeAppID(id) != id {
+				continue
+			}
+			if field := app.children["launchoptions"]; field == nil || field.children != nil {
+				continue
+			}
+			targets = append(targets, timingTarget{appID: id, game: models.Game{Name: id}, rebuild: true, remove: true})
+		}
+	}
 	for _, target := range targets {
 		app, exists := apps.children[target.appID]
 		exists = exists && missing == len(path)
@@ -161,7 +203,7 @@ func editNativeTiming(text, cli string, targets []timingTarget, result *SteamTim
 		quoted := `"` + escapeSteamVDFString(next) + `"`
 		switch {
 		case field != nil:
-			edits = append(edits, configEdit{field.start, field.end, quoted})
+			edits = append(edits, configEdit{field.start, field.end, editLaunchValue(text[field.start:field.end], old, next)})
 		case exists:
 			edits = append(edits, configEdit{app.start + 1, app.start + 1, "\n\t\t\t\t\t\t\"LaunchOptions\"\t\t" + quoted + "\n"})
 		default:

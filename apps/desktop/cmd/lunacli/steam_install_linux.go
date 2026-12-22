@@ -23,6 +23,11 @@ func enableSteamOS() error {
 	}
 	gui := filepath.Join(filepath.Dir(cli), "LunaBox")
 	if apputils.IsAppImageMode() {
+		// AppRun exports the outer path explicitly. A copied wrapper started
+		// from another AppImage can inherit that application's APPIMAGE instead.
+		if strings.TrimSpace(os.Getenv("LUNABOX_APPIMAGE_PATH")) == "" {
+			return errors.New("请从 LunaBox AppImage 的本地集成设置启用计时，或运行 AppImage cli steamos enable")
+		}
 		gui, err = apputils.GetAppImagePath()
 		if err != nil {
 			return err
