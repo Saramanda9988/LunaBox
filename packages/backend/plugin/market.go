@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,6 +24,32 @@ const marketCDN = "https://cdn.umbrae.cc"
 
 type MarketQuery = umbra.MarketQuery
 type MarketCategory = umbra.MarketCategory
+type MarketPlatform = umbra.MarketPlatform
+
+// CurrentMarketPlatform 返回当前宿主对应的市场平台标识（如 darwin-arm64、windows-amd64）。
+func CurrentMarketPlatform() MarketPlatform {
+	return umbra.CurrentMarketPlatform
+}
+
+// SupportsMarketPlatform 检查市场返回的平台列表是否包含目标平台。
+// platforms 为 nil 时表示未限制平台（全平台通用）；非 nil 且不含目标平台（含空数组）视为不适配。
+func SupportsMarketPlatform(platforms []MarketPlatform, target MarketPlatform) bool {
+	return platforms == nil || (target.Valid() && slices.Contains(platforms, target))
+}
+
+// SupportsCurrentPlatform 检查市场返回的平台列表是否适配当前运行平台。
+func SupportsCurrentPlatform(platforms []MarketPlatform) bool {
+	return SupportsMarketPlatform(platforms, umbra.CurrentMarketPlatform)
+}
+
+func anyVersionSupportsPlatform(versions []umbra.MarketVersion, target MarketPlatform) bool {
+	for _, v := range versions {
+		if v.SupportsPlatform(target) {
+			return true
+		}
+	}
+	return false
+}
 
 type MarketPage struct {
 	umbra.PluginPage
@@ -34,10 +61,11 @@ type MarketCollection = umbra.PublicCollectionDetail
 
 type MarketDetail struct {
 	umbra.PublicPluginDetail
-	Compatible string
-	Warning    string
-	CheckError error
-	selected   *umbra.ResolvedVersion
+	Compatible          string
+	Warning             string
+	CheckError          error
+	PlatformUnsupported bool
+	selected            *umbra.ResolvedVersion
 }
 
 // HasUpdate 使用当前详情的兼容版本，避免依赖列表页后台检查的完成时间。
@@ -47,6 +75,7 @@ func (d *MarketDetail) HasUpdate(info PluginInfo) bool {
 }
 
 var ErrNoMarketVersion = errors.New("no compatible market release")
+var ErrMarketPlatformUnsupported = fmt.Errorf("%w: unsupported platform", ErrNoMarketVersion)
 var ErrMarketCurrent = errors.New("no newer market release")
 
 // MarketRelease 保留用户确认的版本和摘要，下载时继续使用同一份记录。
@@ -223,6 +252,10 @@ func (m *Manager) GetMarketPlugin(ctx context.Context, id string) (*MarketDetail
 	if selected := out.selected; selected != nil {
 		out.Compatible = selected.Version.Version
 		out.Warning = marketWarningText(selected)
+	} else if len(detail.Versions) > 0 {
+		out.PlatformUnsupported = !anyVersionSupportsPlatform(detail.Versions, umbra.CurrentMarketPlatform)
+	} else {
+		out.PlatformUnsupported = !SupportsCurrentPlatform(detail.Platforms)
 	}
 	return out, nil
 }
@@ -246,6 +279,9 @@ func (m *Manager) PreviewMarket(ctx context.Context, id string) (ZipInstallPrevi
 		return ZipInstallPreview{}, detail.CheckError
 	}
 	if detail.selected == nil {
+		if detail.PlatformUnsupported {
+			return ZipInstallPreview{}, ErrMarketPlatformUnsupported
+		}
 		return ZipInstallPreview{}, ErrNoMarketVersion
 	}
 	preview := m.previewMarketRelease(&detail.PublicPluginDetail, detail.selected)

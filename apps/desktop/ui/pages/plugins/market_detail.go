@@ -46,6 +46,7 @@ func (p *Page) OpenMarketDetail(id string, collection bool) {
 	}
 	svc := p.env.Svc.Plugin
 	ctx, cancel := context.WithTimeout(p.ctx, marketTimeout)
+	target := p.currentPlatform()
 	var cfg appconf.AppConfig
 	if p.env.Svc.Config != nil {
 		cfg.TimeZone = p.env.Svc.Config.TimeZone
@@ -64,14 +65,19 @@ func (p *Page) OpenMarketDetail(id string, collection bool) {
 					if member.Author == pack.Author {
 						avatar = pack.AuthorAvatarURL
 					}
-					members = append(members, marketCard{id: member.PluginKey, icon: member.IconURL, author: member.Author, avatar: avatar,
-						unavailable: !member.Available, manifest: plugin.Manifest{ID: member.PluginKey, Name: member.Name, Description: member.Description}})
+					members = append(members, marketCard{
+						id: member.PluginKey, icon: member.IconURL, author: member.Author, avatar: avatar,
+						unavailable:         !member.Available,
+						platformUnsupported: member.Available && !plugin.SupportsMarketPlatform(member.Platforms, target),
+						platforms:           formatMarketPlatforms(member.Platforms),
+						manifest:            plugin.Manifest{ID: member.PluginKey, Name: member.Name, Description: member.Description},
+					})
 				}
 			}
 		} else {
 			item, err = svc.GetMarketPlugin(ctx, id)
 		}
-		summary := summarizeRelease(item, timefmt.Location(&cfg))
+		summary := summarizeRelease(item, timefmt.Location(&cfg), target)
 		return func() {
 			if p.marketDetail != d || p.ctx == nil {
 				return
@@ -199,9 +205,10 @@ type releaseSummary struct {
 	size                              uint64
 	updated                           time.Time
 	keywords                          []string
+	platformUnsupported               bool
 }
 
-func summarizeRelease(item *plugin.MarketDetail, loc *time.Location) releaseSummary {
+func summarizeRelease(item *plugin.MarketDetail, loc *time.Location, target plugin.MarketPlatform) releaseSummary {
 	if item == nil {
 		return releaseSummary{}
 	}
@@ -225,11 +232,8 @@ func summarizeRelease(item *plugin.MarketDetail, loc *time.Location) releaseSumm
 	if date, err := time.Parse(time.RFC3339, stamp); err == nil && date.Year() > 1 {
 		s.updated = date.In(loc)
 	}
-	var names []string
-	for _, platform := range platforms {
-		names = append(names, marketPlatformName(string(platform)))
-	}
-	s.platforms = strings.Join(names, ", ")
+	s.platforms = formatMarketPlatforms(platforms)
+	s.platformUnsupported = !plugin.SupportsMarketPlatform(platforms, target)
 	seen := make(map[string]bool)
 	for _, raw := range item.Keywords {
 		word := strings.TrimSpace(raw)
@@ -239,6 +243,14 @@ func summarizeRelease(item *plugin.MarketDetail, loc *time.Location) releaseSumm
 		}
 	}
 	return s
+}
+
+func formatMarketPlatforms(platforms []plugin.MarketPlatform) string {
+	var names []string
+	for _, platform := range platforms {
+		names = append(names, marketPlatformName(string(platform)))
+	}
+	return strings.Join(names, ", ")
 }
 
 func marketPlatformName(key string) string {
@@ -279,7 +291,7 @@ func (p *Page) marketPluginView(c *ui.Context, t *theme.Theme, width float32, it
 	}
 	ui.Column(c.Key("summary")).FillWidth().Gap(24).Children(func() {
 		p.marketHero(c, t, width, item.IconURL, item.Author, item.AuthorAvatarURL)
-		p.marketStatus(c, t, item)
+		p.marketStatus(c, t, item, s)
 		stats := []marketField{
 			{"count", locales.NativePluginsMarketCount(), count},
 			{"latest", locales.UpdateDialogLatestVersion(), version},
@@ -388,6 +400,14 @@ func (p *Page) marketHero(c *ui.Context, t *theme.Theme, width float32, icon, au
 						props := p.marketButtonProps(c, item.ID, label)
 						props.Size, props.Icon = better.ButtonMD, "download"
 						better.Button(c, t, "install-"+item.ID, props).Radius(999).Padding(0, 24)
+					} else if item.CheckError == nil && item.Compatible == "" && !installed && (item.PlatformUnsupported || d.summary.platformUnsupported) {
+						better.Button(c, t, "install-"+item.ID, better.ButtonProps{
+							Label:    locales.NativePluginsMarketPlatformUnsupportedBadge(),
+							Icon:     "download-off",
+							Size:     better.ButtonMD,
+							Variant:  better.ButtonSecondary,
+							Disabled: true,
+						}).Radius(999).Padding(0, 24)
 					}
 					if installed {
 						better.Button(c, t, "manage", better.ButtonProps{Label: locales.NativePluginsMarketManage(), Icon: "cog-outline", OnClick: func() {
@@ -403,13 +423,15 @@ func (p *Page) marketHero(c *ui.Context, t *theme.Theme, width float32, icon, au
 	})
 }
 
-func (p *Page) marketStatus(c *ui.Context, t *theme.Theme, item *plugin.MarketDetail) {
+func (p *Page) marketStatus(c *ui.Context, t *theme.Theme, item *plugin.MarketDetail, s releaseSummary) {
 	switch {
 	case item.CheckError != nil:
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			components.Text(c, locales.NativePluginsMarketCheckFailed(), theme.TextSM, theme.WeightMedium, t.TextMuted)
 			better.Button(c, t, "retry-check", better.ButtonProps{Label: locales.HomeRetry(), Size: better.ButtonSM, OnClick: func() { p.OpenMarketDetail(item.ID, false) }})
 		})
+	case item.Compatible == "" && (item.PlatformUnsupported || s.platformUnsupported):
+		// 已在顶部操作区通过禁用态按钮与支持平台说明提示不适配。
 	case item.Compatible == "":
 		components.Text(c, locales.NativePluginsMarketIncompatible(), theme.TextSM, theme.WeightMedium, t.TextMuted)
 	case item.Warning != "":

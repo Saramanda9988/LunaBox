@@ -378,3 +378,102 @@ func TestMarketCollectionDownloadAndInstall(t *testing.T) {
 		t.Fatalf("duplicate members: %+v %v", again, err)
 	}
 }
+
+func TestMarketPlatformSupport(t *testing.T) {
+	if !SupportsMarketPlatform(nil, "darwin-arm64") {
+		t.Fatal("nil platforms should match all platforms")
+	}
+	if SupportsMarketPlatform([]MarketPlatform{}, "darwin-arm64") {
+		t.Fatal("empty platforms slice should not match")
+	}
+	if !SupportsMarketPlatform([]MarketPlatform{"windows-amd64"}, "windows-amd64") {
+		t.Fatal("matching platform should be supported")
+	}
+	if SupportsMarketPlatform([]MarketPlatform{"windows-amd64"}, "darwin-arm64") {
+		t.Fatal("mismatched platform should not be supported")
+	}
+
+	otherPlatform := MarketPlatform("windows-amd64")
+	if CurrentMarketPlatform() == otherPlatform {
+		otherPlatform = "darwin-arm64"
+	}
+
+	archive := marketArchive(t, "good", "1.0.0")
+	var colBuf bytes.Buffer
+	zw := zip.NewWriter(&colBuf)
+	entry, err := zw.Create("plugins/good-1.0.0.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = entry.Write(archive); err != nil {
+		t.Fatal(err)
+	}
+	entry, err = zw.Create("collection.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.NewEncoder(entry).Encode(map[string]any{
+		"schema": 1, "market": "lunabox", "id": "mixed",
+		"plugins": []map[string]any{{
+			"id": "good", "version": "1.0.0", "file": "plugins/good-1.0.0.zip",
+			"size": len(archive), "sha256": fmt.Sprintf("%x", sha256.Sum256(archive)),
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err = zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/market/lunabox/plugins/other-os":
+			fmt.Fprintf(w, `{"code":0,"data":{"market":"lunabox","id":"other-os","platforms":[%q],"latest_version":"1.0.0","versions":[{"version":"1.0.0","api_version":1,"platforms":[%q]}]}}`, otherPlatform, otherPlatform)
+		case "/api/v1/market/lunabox/plugins/bad-api":
+			fmt.Fprint(w, `{"code":0,"data":{"market":"lunabox","id":"bad-api","latest_version":"2.0.0","versions":[{"version":"2.0.0","api_version":2}]}}`)
+		case "/api/v1/market/lunabox/plugins/good":
+			fmt.Fprintf(w, `{"code":0,"data":{"market":"lunabox","id":"good","latest_version":"1.0.0","versions":[{"version":"1.0.0","api_version":1,"size":%d,"sha256":%q,"url":"http://%s/good.zip"}]}}`, len(archive), fmt.Sprintf("%x", sha256.Sum256(archive)), r.Host)
+		case "/api/v1/market/lunabox/collections/mixed":
+			fmt.Fprintf(w, `{"code":0,"data":{"market":"lunabox","id":"mixed","plugins":[{"plugin_key":"good","available":true},{"plugin_key":"other-os","available":true,"platforms":[%q]}]}}`, otherPlatform)
+		case "/api/v1/market/lunabox/collections/mixed/download":
+			_, _ = w.Write(colBuf.Bytes())
+		case "/market/lunabox/v1/revocations.json":
+			fmt.Fprint(w, `{"schema":1,"tenant":"lunabox","revision":1,"items":[]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	m := marketTestManager(t, server.URL)
+	d, err := m.GetMarketPlugin(t.Context(), "other-os")
+	if err != nil || d.Compatible != "" || !d.PlatformUnsupported {
+		t.Fatalf("other-os detail: %+v %v", d, err)
+	}
+	if _, err := m.PreviewMarket(t.Context(), "other-os"); !errors.Is(err, ErrMarketPlatformUnsupported) || !errors.Is(err, ErrNoMarketVersion) {
+		t.Fatalf("other-os preview err = %v", err)
+	}
+
+	d2, err := m.GetMarketPlugin(t.Context(), "bad-api")
+	if err != nil || d2.Compatible != "" || d2.PlatformUnsupported {
+		t.Fatalf("bad-api detail: %+v %v", d2, err)
+	}
+	if _, err := m.PreviewMarket(t.Context(), "bad-api"); !errors.Is(err, ErrNoMarketVersion) || errors.Is(err, ErrMarketPlatformUnsupported) {
+		t.Fatalf("bad-api preview err = %v", err)
+	}
+
+	pack, err := m.GetMarketCollection(t.Context(), "mixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previews, err := m.PreviewMarketCollection(t.Context(), *pack)
+	if err != nil || len(previews) != 2 {
+		t.Fatalf("collection preview: %+v %v", previews, err)
+	}
+	if previews[0].Market == nil || previews[0].PlatformUnsupported {
+		t.Fatalf("expected compatible member: %+v", previews[0])
+	}
+	if previews[1].Market != nil || !previews[1].PlatformUnsupported {
+		t.Fatalf("expected platform-unsupported member: %+v", previews[1])
+	}
+}

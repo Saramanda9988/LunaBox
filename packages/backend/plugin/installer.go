@@ -18,12 +18,13 @@ import (
 type ZipInstallPreview struct {
 	Market *MarketRelease `json:"-"`
 
-	ZipPath         string   `json:"zip_path"`
-	Manifest        Manifest `json:"manifest"`
-	DisplayName     string   `json:"display_name"`
-	Description     string   `json:"description"`
-	IsUpgrade       bool     `json:"is_upgrade"`
-	ExistingVersion string   `json:"existing_version,omitempty"`
+	ZipPath             string   `json:"zip_path"`
+	Manifest            Manifest `json:"manifest"`
+	DisplayName         string   `json:"display_name"`
+	Description         string   `json:"description"`
+	IsUpgrade           bool     `json:"is_upgrade"`
+	ExistingVersion     string   `json:"existing_version,omitempty"`
+	PlatformUnsupported bool     `json:"platform_unsupported,omitempty"`
 }
 
 // InspectZip 解压 .zip 到临时目录并校验 plugin.json 与宿主兼容性，不修改已安装插件。

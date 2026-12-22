@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -445,5 +447,128 @@ func TestMarketDetailResponsiveLayout(t *testing.T) {
 				t.Fatal("expected two columns")
 			}
 		}
+	}
+}
+
+type platformMarketStub struct {
+	marketStub
+	detailCompatible string
+	detailPlatUnsup  bool
+}
+
+func (s *platformMarketStub) GetMarketPlugin(_ context.Context, id string) (*plugin.MarketDetail, error) {
+	var detail plugin.MarketDetail
+	err := json.Unmarshal([]byte(`{
+		"id":"demo","name":{"en-US":"Demo"},"description":{"en-US":"Full description"},"author":"LunaBox",
+		"latest_version":"1.0.1","platforms":["darwin-arm64"],
+		"versions":[
+			{"version":"1.0.0","api_version":1,"size":2048,"published_at":"2026-12-01T12:00:00Z"},
+			{"version":"1.0.1","api_version":1,"platforms":["darwin-arm64"],"size":177723,"published_at":"2026-12-17T12:00:00Z"}
+		]}`), &detail)
+	detail.Compatible = s.detailCompatible
+	detail.PlatformUnsupported = s.detailPlatUnsup
+	return &detail, err
+}
+
+func (s *platformMarketStub) GetMarketCollection(_ context.Context, _ string) (*plugin.MarketCollection, error) {
+	var pack plugin.MarketCollection
+	err := json.Unmarshal([]byte(`{"id":"pack","name":"Bundle","plugins":[{"plugin_key":"demo","name":{"en-US":"Demo"},"platforms":["darwin-arm64"],"available":true},{"plugin_key":"universal","name":{"en-US":"Universal"},"available":true}]}`), &pack)
+	return &pack, err
+}
+
+func (s *platformMarketStub) PreviewMarketCollection(_ context.Context, _ plugin.MarketCollection) ([]plugin.ZipInstallPreview, error) {
+	return []plugin.ZipInstallPreview{
+		{DisplayName: "Demo", Manifest: plugin.Manifest{ID: "demo", Version: "1.0.1"}, PlatformUnsupported: true},
+		{DisplayName: "Universal", Manifest: plugin.Manifest{ID: "universal", Version: "1.0.0"}, Market: &plugin.MarketRelease{}},
+	}, nil
+}
+
+func TestMarketPlatformCompatibility(t *testing.T) {
+	stub := &platformMarketStub{detailCompatible: "", detailPlatUnsup: true}
+	e := &env.Env{Theme: theme.New(false, 1), MainWidth: 960, Router: ui.NewRouter(marketPath), Svc: &api.Services{Plugin: stub}}
+	page := New(e)
+	current := plugin.MarketPlatform("windows-amd64")
+	page.marketPlatform = func() plugin.MarketPlatform { return current }
+	page.Open()
+	t.Cleanup(page.Leave)
+	tt := ui.NewTester(func(c *ui.Context) {
+		if page.marketDetail != nil {
+			page.ViewMarketDetail(c)
+		} else {
+			page.View(c)
+		}
+	}, 960, 720)
+	tt.Frame()
+
+	// 列表页：windows-amd64 下仅支持 darwin-arm64 的插件展示警告图标与悬浮提示，且仍可点击查看详情。
+	tip := locales.NativePluginsMarketPlatformUnsupportedWithList("macOS · Apple Silicon")
+	iconRect, ok := tt.Find(tip)
+	if !ok || iconRect.W != 20 || iconRect.H != 20 {
+		t.Fatalf("expected 20x20 unsupported platform warning icon, ok=%v rect=%+v texts=%v", ok, iconRect, tt.Texts())
+	}
+	if slices.Contains(tt.Texts(), locales.NativePluginsMarketPlatformUnsupportedBadge()) {
+		t.Fatalf("list card should use icon+tooltip rather than text badge, texts=%v", tt.Texts())
+	}
+	tt.Move(iconRect.X+iconRect.W/2, iconRect.Y+iconRect.H/2)
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if err := tt.Click("Demo"); err != nil || page.env.Router.Path() != env.MarketPluginPath("demo") {
+		t.Fatalf("unsupported card should remain clickable: err=%v path=%s", err, page.env.Router.Path())
+	}
+
+	// 详情页：无兼容版本时在原下载按钮位置展示禁用态的“平台不适配”按钮与支持平台说明，不展示额外横幅。
+	page.OpenMarketDetail("demo", false)
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsMarketPlatformUnsupportedBadge()) || !tt.HasText(locales.NativePluginsMarketPlatforms("macOS · Apple Silicon")) {
+		t.Fatalf("expected disabled platform unsupported button on detail page, texts=%v", tt.Texts())
+	}
+	if tt.HasText(tip) ||
+		tt.HasText(locales.NativePluginsMarketIncompatible()) ||
+		tt.HasText(locales.NativePluginsMarketDownload("1.0.1")) ||
+		tt.HasText(locales.NativePluginsMarketDownload("1.0.0")) {
+		t.Fatalf("unexpected banner or download button: %v", tt.Texts())
+	}
+	if err := tt.Click(locales.NativePluginsMarketPlatformUnsupportedBadge()); err == nil && page.installPreview != nil {
+		t.Fatal("disabled platform unsupported button should not start install preview")
+	}
+
+	// 详情页：最新版不适配但旧版兼容时，展示旧版下载按钮与最新版支持平台说明。
+	stub.detailCompatible = "1.0.0"
+	stub.detailPlatUnsup = false
+	page.OpenMarketDetail("demo", false)
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsMarketDownload("1.0.0")) || !tt.HasText(locales.NativePluginsMarketPlatforms("macOS · Apple Silicon")) ||
+		tt.HasText(locales.NativePluginsMarketPlatformUnsupportedBadge()) {
+		t.Fatalf("expected fallback download without disabled button, texts=%v", tt.Texts())
+	}
+
+	// 合集详情与确认框：不适配成员展示警告图标与跳过原因。
+	page.OpenMarketDetail("pack", true)
+	tt.Frame()
+	if _, ok := tt.Find(tip); !ok {
+		t.Fatalf("expected unsupported platform warning icon on collection member, texts=%v", tt.Texts())
+	}
+	if err := tt.Click(locales.NativePluginsMarketDownloadCollection()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsCollectionSkipPlatform()) {
+		t.Fatalf("expected platform skip reason in collection confirm modal, texts=%v", tt.Texts())
+	}
+
+	// 切换到适配平台（darwin-arm64）：列表和详情均不再提示不适配。
+	current = "darwin-arm64"
+	stub.detailCompatible = "1.0.1"
+	page.installPreview = nil
+	page.marketDetail = nil
+	page.loadMarket(1)
+	tt.Frame()
+	if _, ok := tt.Find(tip); ok {
+		t.Fatalf("unexpected unsupported icon on matching platform, texts=%v", tt.Texts())
+	}
+	page.OpenMarketDetail("demo", false)
+	tt.Frame()
+	if tt.HasText(locales.NativePluginsMarketPlatformUnsupportedBadge()) {
+		t.Fatalf("unexpected unsupported button on matching platform, texts=%v", tt.Texts())
 	}
 }

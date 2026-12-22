@@ -87,7 +87,11 @@ func (m *Manager) PreviewMarketCollection(ctx context.Context, pack MarketCollec
 		member, found := members[id]
 		delete(members, id)
 		manifest := Manifest{ID: id, Name: item.Name, Version: member.Version, Author: item.Author}
-		preview := ZipInstallPreview{Manifest: manifest, DisplayName: manifest.DisplayName(m.currentLanguage())}
+		preview := ZipInstallPreview{
+			Manifest:            manifest,
+			DisplayName:         manifest.DisplayName(m.currentLanguage()),
+			PlatformUnsupported: item.Available && !SupportsCurrentPlatform(item.Platforms),
+		}
 		if found && item.Available {
 			// 合集清单只能用于检查完整性，安装依据来自独立的市场发布记录。
 			data, err := readCollectionFile(files[member.File], int64(member.Size))
@@ -115,6 +119,8 @@ func (m *Manager) PreviewMarketCollection(ctx context.Context, pack MarketCollec
 				if preview.Market != nil {
 					preview.Market.archive = data
 				}
+			} else if len(versions) > 0 && !anyVersionSupportsPlatform(versions, umbra.CurrentMarketPlatform) {
+				preview.PlatformUnsupported = true
 			}
 		}
 		previews = append(previews, preview)

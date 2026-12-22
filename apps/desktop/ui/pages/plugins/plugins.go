@@ -35,9 +35,10 @@ type Page struct {
 	sections     map[string][]plugin.SlotRegistration
 	listSeq      uint64
 	listLoading  bool
-	market       marketState
-	marketDetail *marketDetailState
-	busy         bool
+	market         marketState
+	marketDetail   *marketDetailState
+	marketPlatform func() plugin.MarketPlatform
+	busy           bool
 
 	// zip 安装确认弹窗
 	installPreview []plugin.ZipInstallPreview
@@ -52,6 +53,13 @@ type Page struct {
 // New 创建插件管理页。
 func New(e *env.Env) *Page {
 	return &Page{env: e}
+}
+
+func (p *Page) currentPlatform() plugin.MarketPlatform {
+	if p.marketPlatform != nil {
+		return p.marketPlatform()
+	}
+	return plugin.CurrentMarketPlatform()
 }
 
 // SetPluginUI 注入插件界面渲染器（用于详情页渲染插件设置表单/插槽与图标异步解码）。

@@ -498,6 +498,8 @@ func collectionInstallList(c *ui.Context, t *theme.Theme, members []plugin.ZipIn
 				status = locales.NativePluginsUpgradeFrom(member.ExistingVersion, member.Manifest.Version)
 			case member.Market == nil && member.ExistingVersion != "":
 				status, color = locales.NativePluginsCollectionKeep()+" v"+member.ExistingVersion, t.TextMuted
+			case member.Market == nil && member.PlatformUnsupported:
+				status, color = locales.NativePluginsCollectionSkipPlatform(), t.Pick(theme.Warning800, theme.Warning300)
 			case member.Market == nil:
 				status, color = locales.NativePluginsCollectionSkip(), t.TextMuted
 			}

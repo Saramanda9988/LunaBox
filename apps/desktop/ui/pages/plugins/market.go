@@ -62,9 +62,10 @@ func (p *Page) loadMarket(page int) {
 	p.scroll = components.ScrollBar{}
 	query := plugin.MarketQuery{Query: strings.TrimSpace(m.search), Category: m.category, Sort: "updated", Page: page, PageSize: 12}
 	svc := p.env.Svc.Plugin
+	target := p.currentPlatform()
 	p.env.Async(func() func() {
 		result, err := svc.ListMarket(ctx, query)
-		cards := catalogCards(result)
+		cards := catalogCards(result, target)
 		return func() {
 			defer cancel()
 			if request != m.request || ctx.Err() == context.Canceled {
@@ -141,6 +142,8 @@ func (p *Page) previewMarket(c *ui.Context, id string) {
 			}
 			p.market.resolving = ""
 			switch {
+			case errors.Is(err, plugin.ErrMarketPlatformUnsupported):
+				p.env.Toast(c, env.Error(locales.NativePluginsMarketPlatformUnsupported()))
 			case errors.Is(err, plugin.ErrNoMarketVersion):
 				p.env.Toast(c, env.Error(locales.NativePluginsMarketIncompatible()))
 			case errors.Is(err, plugin.ErrMarketCurrent):
@@ -199,17 +202,23 @@ type marketCard struct {
 	manifest                          plugin.Manifest
 	packName, packDescription         string
 	collection, unavailable           bool
+	platformUnsupported               bool
+	platforms                         string
 	count                             int
 }
 
-func catalogCards(result *plugin.MarketPage) []marketCard {
+func catalogCards(result *plugin.MarketPage, target plugin.MarketPlatform) []marketCard {
 	if result == nil {
 		return nil
 	}
 	cards := make([]marketCard, 0, len(result.Items)+len(result.Collections))
 	for _, item := range result.Items {
-		cards = append(cards, marketCard{id: item.ID, icon: item.IconURL, author: item.Author, avatar: item.AuthorAvatarURL, updated: item.UpdatedAt,
-			manifest: plugin.Manifest{ID: item.ID, Name: item.Name, Description: item.Description}})
+		cards = append(cards, marketCard{
+			id: item.ID, icon: item.IconURL, author: item.Author, avatar: item.AuthorAvatarURL, updated: item.UpdatedAt,
+			platformUnsupported: !plugin.SupportsMarketPlatform(item.Platforms, target),
+			platforms:           formatMarketPlatforms(item.Platforms),
+			manifest:            plugin.Manifest{ID: item.ID, Name: item.Name, Description: item.Description},
+		})
 	}
 	for _, item := range result.Collections {
 		cards = append(cards, marketCard{id: item.ID, icon: item.IconURL, author: item.Author, avatar: item.AuthorAvatarURL, updated: item.UpdatedAt,
@@ -321,7 +330,12 @@ func (p *Page) marketGrid(c *ui.Context, t *theme.Theme, width float32, cards []
 					}
 				})
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
-					components.Text(c, name, theme.TextBase, theme.WeightSemibold, fg).SingleLine()
+					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
+						components.Text(c, name, theme.TextBase, theme.WeightSemibold, fg).SingleLine().Shrink(1).MinWidth(0)
+						if item.platformUnsupported && !item.unavailable {
+							platformUnsupportedBadge(c, t, item.id, item.platforms)
+						}
+					})
 					p.marketAuthor(c, t, item.author, item.avatar)
 					if item.unavailable {
 						desc = locales.NativePluginsMarketUnavailable()
@@ -331,6 +345,20 @@ func (p *Page) marketGrid(c *ui.Context, t *theme.Theme, width float32, cards []
 			})
 		}
 	})
+}
+
+func platformUnsupportedBadge(c *ui.Context, t *theme.Theme, id, platforms string) {
+	tip := locales.NativePluginsMarketPlatformUnsupported()
+	if platforms != "" {
+		tip = locales.NativePluginsMarketPlatformUnsupportedWithList(platforms)
+	}
+	fg := t.Pick(theme.Warning600, theme.Warning400)
+	badge := ui.Box(c.Key("platform-unsupported-"+id)).Size(20, 20).Center().Shrink(0).Label(tip)
+	badge.Children(func() {
+		// alert-outline 在 24×24 画布内偏上（y=2..21），向下微调与 TextBase 文字视觉基线对齐。
+		components.Icon(c, "alert-outline", 17, fg).Translate(0, 1.5)
+	})
+	better.TooltipWrap(c, t, badge, tip)
 }
 
 func (p *Page) marketImage(c *ui.Context, t *theme.Theme, src, fallback string, size, radius float32) {

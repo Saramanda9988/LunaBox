@@ -25893,6 +25893,70 @@ func (msgs Messages) NativePluginsMarketPlatforms(platforms string) string {
 	return Catalog.Format(msgs.locale, "native_plugins_marketPlatforms", map[string]any{"platforms": platforms})
 }
 
+// NativePluginsMarketPlatformUnsupportedBadge says "平台不适配"
+// in the language the app shows.
+//
+// 插件市场卡片上表示当前平台不适配的角标
+func NativePluginsMarketPlatformUnsupportedBadge() string {
+	return In(i18n.Locale()).NativePluginsMarketPlatformUnsupportedBadge()
+}
+
+// NativePluginsMarketPlatformUnsupportedBadge says "平台不适配"
+// in the language of msgs.
+//
+// 插件市场卡片上表示当前平台不适配的角标
+func (msgs Messages) NativePluginsMarketPlatformUnsupportedBadge() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatformUnsupportedBadge", nil)
+}
+
+// NativePluginsMarketPlatformUnsupported says "当前平台不适配此插件"
+// in the language the app shows.
+//
+// 插件不支持当前系统或架构时的提示
+func NativePluginsMarketPlatformUnsupported() string {
+	return In(i18n.Locale()).NativePluginsMarketPlatformUnsupported()
+}
+
+// NativePluginsMarketPlatformUnsupported says "当前平台不适配此插件"
+// in the language of msgs.
+//
+// 插件不支持当前系统或架构时的提示
+func (msgs Messages) NativePluginsMarketPlatformUnsupported() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatformUnsupported", nil)
+}
+
+// NativePluginsMarketPlatformUnsupportedWithList says "当前平台不适配，仅支持 {platforms}"
+// in the language the app shows.
+//
+// 插件不支持当前系统或架构并列出支持平台时的提示
+func NativePluginsMarketPlatformUnsupportedWithList(platforms string) string {
+	return In(i18n.Locale()).NativePluginsMarketPlatformUnsupportedWithList(platforms)
+}
+
+// NativePluginsMarketPlatformUnsupportedWithList says "当前平台不适配，仅支持 {platforms}"
+// in the language of msgs.
+//
+// 插件不支持当前系统或架构并列出支持平台时的提示
+func (msgs Messages) NativePluginsMarketPlatformUnsupportedWithList(platforms string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatformUnsupportedWithList", map[string]any{"platforms": platforms})
+}
+
+// NativePluginsCollectionSkipPlatform says "跳过，当前平台不适配"
+// in the language the app shows.
+//
+// 合集成员不支持当前平台时的跳过提示
+func NativePluginsCollectionSkipPlatform() string {
+	return In(i18n.Locale()).NativePluginsCollectionSkipPlatform()
+}
+
+// NativePluginsCollectionSkipPlatform says "跳过，当前平台不适配"
+// in the language of msgs.
+//
+// 合集成员不支持当前平台时的跳过提示
+func (msgs Messages) NativePluginsCollectionSkipPlatform() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionSkipPlatform", nil)
+}
+
 // NativePluginsMarketDownload says "下载 v{version}"
 // in the language the app shows.
 //
