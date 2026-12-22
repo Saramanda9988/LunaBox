@@ -19,6 +19,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
   bool loading = true;
   bool saving = false;
   bool resetting = false;
+  bool redetecting = false;
 
   late bool showOverlay;
   late String touchMode;
@@ -99,6 +100,37 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
     }
   }
 
+  Future<void> _redetect() async {
+    final t = context.strings;
+    setState(() => redetecting = true);
+    try {
+      final detected = await ref
+          .read(runtimeProvider)
+          .detect(widget.game.gameDirectory);
+      await ref
+          .read(gamesProvider)
+          .saveFacts(
+            widget.game.id,
+            detected.rawJson,
+            detected.primaryExecutable,
+          );
+      if (mounted) {
+        notify(
+          context,
+          t.redetectGameDone(detected.arch, detected.recommendedGraphics),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        notify(context, e);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => redetecting = false);
+      }
+    }
+  }
+
   Future<void> _resetPrefix() async {
     final t = context.strings;
     final confirmed = await showConfirmDialog(
@@ -132,7 +164,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
     final t = context.strings;
     final colors = context.theme.colors;
     final typo = context.theme.typography;
-    final busy = saving || resetting;
+    final busy = saving || resetting || redetecting;
 
     return SheetContainer(
       padding: EdgeInsets.fromLTRB(
@@ -306,6 +338,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
                                     items: {
                                       t.auto: 'auto',
                                       'DXVK (Vulkan)': 'dxvk',
+                                      'OpenGL (Zink / Vulkan)': 'opengl',
                                       'cnc-ddraw': 'cnc_ddraw',
                                       'GDI': 'gdi',
                                     },
@@ -357,6 +390,19 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
                             physics: const NeverScrollableScrollPhysics(),
                             label: Text(t.prefixMaintenance),
                             children: [
+                              FTile(
+                                prefix: const Icon(FLucideIcons.refreshCw),
+                                title: Text(t.redetectGame),
+                                subtitle: Text(t.redetectGameHint),
+                                suffix: redetecting
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: FCircularProgress(),
+                                      )
+                                    : const Icon(FLucideIcons.chevronRight),
+                                onPress: busy ? null : _redetect,
+                              ),
                               FTile(
                                 prefix: Icon(
                                   FLucideIcons.rotateCcw,

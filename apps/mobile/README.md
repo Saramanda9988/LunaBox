@@ -29,7 +29,7 @@ export UMESHU_MAVEN_REPO=/absolute/directory/umeshu-maven-repo
 flutter build apk --target-platform android-arm64
 ```
 
-也可在 Umeshu 的 Android 工程准备好原生组件后，执行 `./gradlew :umeshu:publishToMavenLocal`。LunaBox 的 Gradle 工程会读取本机 Maven 仓库。应用首次启动会自动解压内置运行组件，设置页会展示各内置组件状态，并在高级选项中保留单组件文件/ZIP 覆盖入口（例如替换自定义 Turnip 驱动或 MIDI 音色库）。游戏详情页可配置单游戏的触控模式、快进方式、缩放、帧率上限、图形后端、文本编码与游戏内悬浮控制栏。Android 的所有文件访问权限用于读取游戏目录，面向 GitHub APK 分发。
+也可在 Umeshu 的 `platforms/android` 工程准备好原生组件后，执行 `./gradlew :umeshu:publishToMavenLocal`。LunaBox 的 Gradle 工程会读取本机 Maven 仓库。应用首次启动会自动解压内置运行组件，设置页会展示各内置组件状态，并在高级选项中保留单组件文件/ZIP 覆盖入口（例如替换自定义 Turnip 驱动或 MIDI 音色库）。游戏详情页可配置单游戏的触控模式、快进方式、缩放、帧率上限、图形后端、文本编码与游戏内悬浮控制栏。Android 的所有文件访问权限用于读取游戏目录，面向 GitHub APK 分发。
 
 ## 代码结构
 

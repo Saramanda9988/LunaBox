@@ -13,6 +13,7 @@ const _kinds = [
   'fex-wow64',
   'fex-arm64ec',
   'dxvk-x86',
+  'dxvk-x86-native',
   'dxvk-x64',
   'cnc-ddraw',
   'turnip',

@@ -343,4 +343,16 @@ class StringsEn extends Strings {
 
   @override
   String get fexTsoOff => 'Off (weak ordering)';
+
+  @override
+  String get redetectGame => 'Re-detect game';
+
+  @override
+  String get redetectGameHint =>
+      'Rescan the game folder to refresh architecture and recommended graphics backend';
+
+  @override
+  String redetectGameDone(String arch, String graphics) {
+    return 'Game info refreshed ($arch / $graphics)';
+  }
 }

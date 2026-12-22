@@ -335,4 +335,15 @@ class StringsZh extends Strings {
 
   @override
   String get fexTsoOff => '关闭（弱内存序）';
+
+  @override
+  String get redetectGame => '重新识别游戏';
+
+  @override
+  String get redetectGameHint => '重新扫描游戏目录以刷新架构与推荐图形后端';
+
+  @override
+  String redetectGameDone(String arch, String graphics) {
+    return '已重新识别游戏信息（$arch / $graphics）';
+  }
 }

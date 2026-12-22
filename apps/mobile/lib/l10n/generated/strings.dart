@@ -745,6 +745,24 @@ abstract class Strings {
   /// In zh, this message translates to:
   /// **'关闭（弱内存序）'**
   String get fexTsoOff;
+
+  /// No description provided for @redetectGame.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新识别游戏'**
+  String get redetectGame;
+
+  /// No description provided for @redetectGameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新扫描游戏目录以刷新架构与推荐图形后端'**
+  String get redetectGameHint;
+
+  /// No description provided for @redetectGameDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已重新识别游戏信息（{arch} / {graphics}）'**
+  String redetectGameDone(String arch, String graphics);
 }
 
 class _StringsDelegate extends LocalizationsDelegate<Strings> {

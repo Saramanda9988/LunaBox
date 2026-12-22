@@ -107,5 +107,8 @@
   "saved": "Settings saved",
   "fexTso": "FEX memory ordering (TSO)",
   "fexTsoOn": "On (recommended, prevents lock stalls)",
-  "fexTsoOff": "Off (weak ordering)"
+  "fexTsoOff": "Off (weak ordering)",
+  "redetectGame": "Re-detect game",
+  "redetectGameHint": "Rescan the game folder to refresh architecture and recommended graphics backend",
+  "redetectGameDone": "Game info refreshed ({arch} / {graphics})"
 }

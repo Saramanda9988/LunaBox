@@ -107,5 +107,18 @@
   "saved": "设置已保存",
   "fexTso": "FEX 内存序 (TSO)",
   "fexTsoOn": "开启（推荐，防止多线程卡死）",
-  "fexTsoOff": "关闭（弱内存序）"
+  "fexTsoOff": "关闭（弱内存序）",
+  "redetectGame": "重新识别游戏",
+  "redetectGameHint": "重新扫描游戏目录以刷新架构与推荐图形后端",
+  "redetectGameDone": "已重新识别游戏信息（{arch} / {graphics}）",
+  "@redetectGameDone": {
+    "placeholders": {
+      "arch": {
+        "type": "String"
+      },
+      "graphics": {
+        "type": "String"
+      }
+    }
+  }
 }
