@@ -110,11 +110,9 @@ class _DetailState extends ConsumerState<DetailPage> {
                       prefix: const Icon(FLucideIcons.slidersHorizontal),
                       onPress: running
                           ? null
-                          : () => showFSheet<void>(
+                          : () => showAppSheet<void>(
                               context: context,
-                              side: FLayout.btt,
-                              useRootNavigator: true,
-                              mainAxisMaxRatio: 0.88,
+                              maxHeightRatio: 0.88,
                               builder: (_) => LaunchSettingsSheet(game),
                             ),
                       child: Text(t.launchSettings),
@@ -126,11 +124,9 @@ class _DetailState extends ConsumerState<DetailPage> {
                   child: FButton(
                     variant: .outline,
                     prefix: const Icon(FLucideIcons.sparkles),
-                    onPress: () => showFSheet<void>(
+                    onPress: () => showAppSheet<void>(
                       context: context,
-                      side: FLayout.btt,
-                      useRootNavigator: true,
-                      mainAxisMaxRatio: 0.86,
+                      maxHeightRatio: 0.86,
                       builder: (_) => MetadataSheet(game),
                     ),
                     child: Text(t.metadata),

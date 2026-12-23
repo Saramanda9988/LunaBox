@@ -1,6 +1,173 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
+/// Displays a bottom sheet using a lightweight [PopupRoute] without
+/// `BackdropFilter`, keeping expand, collapse, and interactive drag-to-dismiss
+/// purely on the GPU compositor at 120fps.
+Future<T?> showAppSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  double? maxHeightRatio = 0.85,
+  bool barrierDismissible = true,
+  bool useRootNavigator = true,
+}) {
+  final reducedMotion = MediaQuery.disableAnimationsOf(context);
+  final dark = context.theme.colors.brightness == Brightness.dark;
+  return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
+    _AppSheetRoute<T>(
+      builder: builder,
+      maxHeightRatio: maxHeightRatio,
+      barrierDismissible: barrierDismissible,
+      reducedMotion: reducedMotion,
+      barrierColor: dark ? const Color(0x99000000) : const Color(0x66000000),
+      barrierLabel: FLocalizations.of(context)?.barrierLabel,
+    ),
+  );
+}
+
+class _AppSheetRoute<T> extends PopupRoute<T> {
+  _AppSheetRoute({
+    required this.builder,
+    required this.maxHeightRatio,
+    required this.barrierDismissible,
+    required this.reducedMotion,
+    required this.barrierColor,
+    required this.barrierLabel,
+  });
+
+  final WidgetBuilder builder;
+  final double? maxHeightRatio;
+  final bool reducedMotion;
+
+  @override
+  final bool barrierDismissible;
+
+  @override
+  final Color barrierColor;
+
+  @override
+  final String? barrierLabel;
+
+  @override
+  Duration get transitionDuration =>
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 280);
+
+  @override
+  Duration get reverseTransitionDuration =>
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+
+  @override
+  Curve get barrierCurve => Curves.easeOut;
+
+  static final _slideTween = Tween<Offset>(
+    begin: const Offset(0, 1),
+    end: Offset.zero,
+  );
+
+  bool _dragging = false;
+  double _sheetHeight = 0;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => _AppSheetHost(
+    maxHeightRatio: maxHeightRatio,
+    onHeightMeasured: (h) => _sheetHeight = h,
+    onDragStart: () => _dragging = true,
+    onDragUpdate: (delta) {
+      final ctrl = controller;
+      if (ctrl == null || _sheetHeight <= 0) return;
+      ctrl.value = (ctrl.value - delta / _sheetHeight).clamp(0.0, 1.0);
+    },
+    onDragEnd: (velocity) {
+      _dragging = false;
+      final ctrl = controller;
+      if (ctrl == null) return;
+      if (velocity > 500 || ctrl.value < 0.7) {
+        if (isCurrent) {
+          Navigator.of(context).pop();
+        }
+      } else {
+        ctrl.forward();
+      }
+    },
+    child: builder(context),
+  );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final progress = _dragging
+        ? animation
+        : CurvedAnimation(
+            parent: animation,
+            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+            reverseCurve: Curves.easeInCubic,
+          );
+    return SlideTransition(
+      position: _slideTween.animate(progress),
+      child: child,
+    );
+  }
+}
+
+class _AppSheetHost extends StatelessWidget {
+  const _AppSheetHost({
+    required this.maxHeightRatio,
+    required this.onHeightMeasured,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+    required this.child,
+  });
+
+  final double? maxHeightRatio;
+  final ValueChanged<double> onHeightMeasured;
+  final VoidCallback onDragStart;
+  final ValueChanged<double> onDragUpdate;
+  final ValueChanged<double> onDragEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = maxHeightRatio != null
+        ? MediaQuery.sizeOf(context).height * maxHeightRatio!
+        : double.infinity;
+
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: LayoutBuilder(
+          builder: (context, constraints) => GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onVerticalDragStart: (_) {
+              final box = context.findRenderObject() as RenderBox?;
+              if (box != null && box.hasSize) {
+                onHeightMeasured(box.size.height);
+              }
+              onDragStart();
+            },
+            onVerticalDragUpdate: (details) =>
+                onDragUpdate(details.primaryDelta ?? 0),
+            onVerticalDragEnd: (details) =>
+                onDragEnd(details.primaryVelocity ?? 0),
+            // Cache the sheet surface in a dedicated GPU layer so expand,
+            // collapse, and drag translate without per-frame repaints.
+            child: RepaintBoundary(child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Shared bottom-sheet container styled after Umi UI's TablePanel / CodeBlock:
 /// a subtle recessed outer frame with a fine hairline border and optional header
 /// band, housing crisp inner content or option panels.

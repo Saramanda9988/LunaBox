@@ -6,10 +6,8 @@ import '../../../l10n/l10n.dart';
 import '../services/folder_importer.dart';
 
 Future<ImportMode?> showImportModeSheet(BuildContext context) =>
-    showFSheet<ImportMode>(
+    showAppSheet<ImportMode>(
       context: context,
-      side: FLayout.btt,
-      useRootNavigator: true,
       builder: (sheet) => SheetContainer(
         title: sheet.strings.importFolder,
         child: SheetOptionList(

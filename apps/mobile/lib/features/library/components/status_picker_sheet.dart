@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:forui/forui.dart';
 
 import '../../../components/ui/ui.dart';
 import '../../../db/db.dart';
@@ -13,11 +12,9 @@ Future<void> chooseStatus(
   WidgetRef ref,
   Game game,
 ) async {
-  final status = await showFSheet<String>(
+  final status = await showAppSheet<String>(
     context: context,
-    side: FLayout.btt,
-    useRootNavigator: true,
-    mainAxisMaxRatio: 0.75,
+    maxHeightRatio: 0.75,
     builder: (sheet) => SheetContainer(
       title: sheet.strings.status,
       child: SingleChildScrollView(

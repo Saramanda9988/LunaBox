@@ -9,10 +9,8 @@ enum GameAction { status, remove }
 Future<GameAction?> showGameActionsSheet(
   BuildContext context, {
   String? title,
-}) => showFSheet<GameAction>(
+}) => showAppSheet<GameAction>(
   context: context,
-  side: FLayout.btt,
-  useRootNavigator: true,
   builder: (sheet) => SheetContainer(
     title: title,
     child: SheetOptionList(
