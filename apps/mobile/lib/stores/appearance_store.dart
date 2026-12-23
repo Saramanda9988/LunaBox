@@ -4,9 +4,10 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'theme.dart';
+import '../theme/theme.dart';
 
 typedef Appearance = ({ThemeMode mode, Accent accent, int radius});
+
 const defaultAppearance = (
   mode: ThemeMode.system,
   accent: Accent.iceBlue,
@@ -54,7 +55,9 @@ final saveAppearanceProvider = Provider<Future<void> Function(Appearance)>(
   (ref) =>
       (appearance) async => saveAppearance(await appearanceFile(), appearance),
 );
+
 final initialAppearanceProvider = Provider((ref) => defaultAppearance);
+
 final appearanceProvider = NotifierProvider<AppearanceController, Appearance>(
   AppearanceController.new,
 );

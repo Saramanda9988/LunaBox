@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
-import '../l10n/generated/strings.dart';
+import '../l10n/l10n.dart';
 
 // ignore: deprecated_member_use
 export 'package:flutter/material.dart' show ThemeMode;
