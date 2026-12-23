@@ -176,3 +176,37 @@ func TestQueryGameListFiltersIDs(t *testing.T) {
 		t.Fatalf("total %d, ids %v, want %v", resp.Total, got, want)
 	}
 }
+
+func TestQueryGameListFiltersInstalled(t *testing.T) {
+	db := setupGameListQueryTest(t)
+	if _, err := db.Exec(`
+		UPDATE games SET path = '/games/local/game.exe' WHERE id = 'local';
+		UPDATE games SET path = '   ' WHERE id = 'steam';
+	`); err != nil {
+		t.Fatalf("set game paths: %v", err)
+	}
+
+	query := func(installed bool) []string {
+		t.Helper()
+		resp, err := QueryGameList(context.Background(), db, vo.GameListRequest{
+			Installed: &installed,
+			SortBy:    enums.GameListSortByName,
+			SortOrder: enums.SortOrderAsc,
+		}, GameListScope{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, g := range resp.Games {
+			got = append(got, g.ID)
+		}
+		return got
+	}
+
+	if got, want := query(true), []string{"local"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("installed ids %v, want %v", got, want)
+	}
+	if got, want := query(false), []string{"empty-source", "legacy-bangumi", "mixed", "multi", "steam"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("not installed ids %v, want %v", got, want)
+	}
+}
