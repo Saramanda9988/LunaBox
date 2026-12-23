@@ -6,78 +6,54 @@ import 'package:path_provider/path_provider.dart';
 
 import '../theme/theme.dart';
 
-typedef Appearance = ({ThemeMode mode, Accent accent, int radius});
-
-const defaultAppearance = (
-  mode: ThemeMode.system,
-  accent: Accent.iceBlue,
-  radius: 16,
-);
+const defaultThemeMode = ThemeMode.system;
 
 Future<File> appearanceFile() async =>
     File('${(await getApplicationSupportDirectory()).path}/appearance.json');
 
-Future<Appearance> loadAppearance(File file) async {
+Future<ThemeMode> loadAppearance(File file) async {
   try {
     if (await file.exists()) {
       final json = jsonDecode(await file.readAsString());
-      if (json case {
-        'mode': String mode,
-        'accent': String accent,
-        'radius': int radius,
-      }) {
-        return (
-          mode: ThemeMode.values.asNameMap()[mode] ?? defaultAppearance.mode,
-          accent: Accent.values.asNameMap()[accent] ?? defaultAppearance.accent,
-          radius: radius.clamp(4, 24),
-        );
+      if (json case {'mode': String mode}) {
+        return ThemeMode.values.asNameMap()[mode] ?? defaultThemeMode;
       }
     }
   } on IOException {
-    return defaultAppearance;
+    return defaultThemeMode;
   } on FormatException {
-    return defaultAppearance;
+    return defaultThemeMode;
   }
-  return defaultAppearance;
+  return defaultThemeMode;
 }
 
-Future<void> saveAppearance(File file, Appearance appearance) async {
-  await file.writeAsString(
-    jsonEncode({
-      'mode': appearance.mode.name,
-      'accent': appearance.accent.name,
-      'radius': appearance.radius,
-    }),
-  );
+Future<void> saveAppearance(File file, ThemeMode mode) async {
+  await file.writeAsString(jsonEncode({'mode': mode.name}));
 }
 
-final saveAppearanceProvider = Provider<Future<void> Function(Appearance)>(
+final saveAppearanceProvider = Provider<Future<void> Function(ThemeMode)>(
   (ref) =>
-      (appearance) async => saveAppearance(await appearanceFile(), appearance),
+      (mode) async => saveAppearance(await appearanceFile(), mode),
 );
 
-final initialAppearanceProvider = Provider((ref) => defaultAppearance);
+final initialAppearanceProvider = Provider((ref) => defaultThemeMode);
 
-final appearanceProvider = NotifierProvider<AppearanceController, Appearance>(
+final appearanceProvider = NotifierProvider<AppearanceController, ThemeMode>(
   AppearanceController.new,
 );
 
-class AppearanceController extends Notifier<Appearance> {
+class AppearanceController extends Notifier<ThemeMode> {
   Future<void> _pending = Future.value();
 
   @override
-  Appearance build() => ref.watch(initialAppearanceProvider);
+  ThemeMode build() => ref.watch(initialAppearanceProvider);
 
-  Future<void> update({ThemeMode? mode, Accent? accent, int? radius}) {
-    final next = (
-      mode: mode ?? state.mode,
-      accent: accent ?? state.accent,
-      radius: radius ?? state.radius,
-    );
-    state = next;
+  Future<void> setMode(ThemeMode mode) {
+    if (state == mode) return _pending;
+    state = mode;
     // Serialize writes so an older selection cannot overwrite a newer one.
     final persist = ref.read(saveAppearanceProvider);
-    final save = _pending.then((_) => persist(next));
+    final save = _pending.then((_) => persist(mode));
     _pending = save.catchError((Object _) {});
     return save;
   }
