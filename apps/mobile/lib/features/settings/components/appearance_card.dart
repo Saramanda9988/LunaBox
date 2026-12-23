@@ -1,9 +1,11 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
-import '../../app/appearance.dart';
-import '../../app/controls.dart';
-import '../../app/theme.dart';
-import '../../app/widgets.dart';
+import '../../../components/ui/ui.dart';
+import '../../../l10n/l10n.dart';
+import '../../../stores/stores.dart';
+import '../../../theme/theme.dart';
 
 class AppearanceCard extends ConsumerStatefulWidget {
   const AppearanceCard({super.key});

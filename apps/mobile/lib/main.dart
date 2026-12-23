@@ -2,10 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
-import 'app/appearance.dart';
-import 'app/providers.dart';
-import 'data/db/database.dart';
-import 'data/repositories/sessions.dart';
+import 'db/db.dart';
+import 'features/launcher/launcher.dart';
+import 'stores/stores.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

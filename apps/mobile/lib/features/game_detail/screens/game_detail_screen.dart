@@ -1,17 +1,20 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
-import '../../app/providers.dart';
-import '../../app/widgets.dart';
-import '../../data/db/database.dart';
-import '../../launch/game_launcher.dart';
-import 'launch_settings_sheet.dart';
-import 'metadata_sheet.dart';
+import '../../../components/ui/ui.dart';
+import '../../../db/db.dart';
+import '../../../l10n/l10n.dart';
+import '../../launcher/launcher.dart';
+import '../../library/library.dart';
+import '../components/game_hero_header.dart';
+import '../components/play_history_section.dart';
 
 class DetailPage extends ConsumerStatefulWidget {
   const DetailPage(this.id, {super.key});
   final String id;
+
   @override
   ConsumerState<DetailPage> createState() => _DetailState();
 }
@@ -71,62 +74,9 @@ class _DetailState extends ConsumerState<DetailPage> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 112, height: 168, child: Cover(game)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        game.name,
-                        style: typo.display.lg.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: colors.foreground,
-                        ),
-                      ),
-                      if (game.company.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          game.company,
-                          style: typo.body.sm.copyWith(
-                            color: colors.mutedForeground,
-                          ),
-                        ),
-                      ],
-                      if (game.releaseDate.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          game.releaseDate,
-                          style: typo.body.xs.copyWith(
-                            color: colors.mutedForeground,
-                          ),
-                        ),
-                      ],
-                      if (game.rating != null) ...[
-                        const SizedBox(height: 8),
-                        FBadge(
-                          variant: .secondary,
-                          child: Text(
-                            '${t.rating}  ${game.rating!.toStringAsFixed(1)} / 10',
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      FButton(
-                        variant: .outline,
-                        size: .xs,
-                        mainAxisSize: .min,
-                        prefix: const Icon(FLucideIcons.tag, size: 14),
-                        onPress: () => chooseStatus(context, ref, game),
-                        child: Text(statusName(game.status, t)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            GameHeroHeader(
+              game: game,
+              onChangeStatus: () => chooseStatus(context, ref, game),
             ),
             const SizedBox(height: 20),
             FButton(
@@ -215,40 +165,7 @@ class _DetailState extends ConsumerState<DetailPage> {
               ],
             ),
             const SizedBox(height: 20),
-            AsyncBody(
-              recent,
-              (rows) => rows.isEmpty
-                  ? FTileGroup(
-                      physics: const NeverScrollableScrollPhysics(),
-                      label: Text(t.recent),
-                      children: [
-                        FTile(
-                          prefix: const Icon(FLucideIcons.history),
-                          title: Text(t.noSessions),
-                        ),
-                      ],
-                    )
-                  : FTileGroup(
-                      physics: const NeverScrollableScrollPhysics(),
-                      label: Text(t.recent),
-                      children: [
-                        for (final s in rows)
-                          FTile(
-                            prefix: const Icon(FLucideIcons.history),
-                            title: Text(
-                              DateFormat.yMMMd(
-                                Localizations.localeOf(context).toLanguageTag(),
-                              ).add_Hm().format(s.startTime.toLocal()),
-                            ),
-                            details: Text(
-                              s.duration == null
-                                  ? t.running
-                                  : elapsed(s.duration!, t),
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
+            PlayHistorySection(sessions: recent),
           ],
         );
       }),
