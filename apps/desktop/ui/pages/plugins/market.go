@@ -224,14 +224,14 @@ func catalogCards(result *plugin.MarketPage, target plugin.MarketPlatform) []mar
 		cards = append(cards, marketCard{id: item.ID, icon: item.IconURL, author: item.Author, avatar: item.AuthorAvatarURL, updated: item.UpdatedAt,
 			collection: true, count: item.PluginCount, packName: item.Name, packDescription: item.Description})
 	}
-	slices.SortStableFunc(cards, func(a, b marketCard) int { return strings.Compare(b.updated, a.updated) })
+	slices.SortStableFunc(cards, func(a, b marketCard) int { return plugin.CompareMarketUpdated(a.updated, b.updated) })
 	return cards
 }
 
 func (p *Page) marketList(c *ui.Context, t *theme.Theme, width float32, result *plugin.MarketPage) {
 	p.marketGrid(c, t, width, p.market.cards)
 	numbers := message.NewPrinter(language.Make(timefmt.FormatLocale()))
-	total := max(result.Total, result.CollectionTotal)
+	total := result.Total + result.CollectionTotal
 	if result.PageSize > 0 && total > int64(result.PageSize) {
 		ui.Row(c.Key("pagination")).FillWidth().Gap(12).Center().Children(func() {
 			page := p.market.page

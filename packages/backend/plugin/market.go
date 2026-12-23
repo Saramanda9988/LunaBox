@@ -20,7 +20,20 @@ import (
 	"lunabox/backend/version"
 )
 
-const marketCDN = "https://cdn.umbrae.cc"
+const (
+	marketCDN              = "https://cdn.umbrae.cc"
+	marketMaxFetchPageSize = 100
+)
+
+// CompareMarketUpdated 按更新时间降序比较市场条目时间戳（较新的排在前面）。
+func CompareMarketUpdated(a, b string) int {
+	ta, erra := time.Parse(time.RFC3339Nano, a)
+	tb, errb := time.Parse(time.RFC3339Nano, b)
+	if erra == nil && errb == nil {
+		return tb.Compare(ta)
+	}
+	return strings.Compare(b, a)
+}
 
 type MarketQuery = umbra.MarketQuery
 type MarketCategory = umbra.MarketCategory
@@ -165,44 +178,163 @@ func marketImage(raw string) string {
 	return ""
 }
 
+func sanitizeMarketImages(items []umbra.PublicPlugin, collections []umbra.PublicCollection) {
+	for i := range items {
+		items[i].IconURL = marketImage(items[i].IconURL)
+		items[i].AuthorAvatarURL = marketImage(items[i].AuthorAvatarURL)
+	}
+	for i := range collections {
+		collections[i].IconURL = marketImage(collections[i].IconURL)
+		collections[i].AuthorAvatarURL = marketImage(collections[i].AuthorAvatarURL)
+	}
+}
+
+func fetchMarketPrefix[T any](limit int, fetch func(page, pageSize int) ([]T, int64, int, error)) ([]T, int64, error) {
+	batchSize := min(limit, marketMaxFetchPageSize)
+	var items []T
+	var total int64
+	for page := 1; len(items) < limit; page++ {
+		batch, batchTotal, pageSize, err := fetch(page, batchSize)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = batchTotal
+		if len(batch) == 0 {
+			break
+		}
+		items = append(items, batch...)
+		if int64(len(items)) >= total {
+			break
+		}
+		if pageSize > 0 && pageSize < batchSize {
+			batchSize = pageSize
+		}
+	}
+	if len(items) > limit {
+		items = items[:limit]
+	}
+	return items, total, nil
+}
+
+func mergeMarketPage(plugins []umbra.PublicPlugin, collections []umbra.PublicCollection, start, end int) ([]umbra.PublicPlugin, []umbra.PublicCollection) {
+	type entry struct {
+		collection bool
+		index      int
+		updatedAt  string
+	}
+	merged := make([]entry, 0, len(plugins)+len(collections))
+	for i, item := range plugins {
+		merged = append(merged, entry{index: i, updatedAt: item.UpdatedAt})
+	}
+	for i, item := range collections {
+		merged = append(merged, entry{collection: true, index: i, updatedAt: item.UpdatedAt})
+	}
+	slices.SortStableFunc(merged, func(a, b entry) int {
+		return CompareMarketUpdated(a.updatedAt, b.updatedAt)
+	})
+	if start >= len(merged) {
+		return nil, nil
+	}
+	window := merged[start:min(end, len(merged))]
+	var pagePlugins []umbra.PublicPlugin
+	var pageCollections []umbra.PublicCollection
+	for _, e := range window {
+		if e.collection {
+			pageCollections = append(pageCollections, collections[e.index])
+		} else {
+			pagePlugins = append(pagePlugins, plugins[e.index])
+		}
+	}
+	return pagePlugins, pageCollections
+}
+
 func (m *Manager) ListMarket(ctx context.Context, query MarketQuery) (*MarketPage, error) {
 	client, err := m.marketClient()
 	if err != nil {
 		return nil, err
 	}
 
-	// 合集接口没有分类筛选。合集请求失败时仍显示单个插件。
-	var packs chan *umbra.CollectionPage
-	if query.Category == "" {
-		packs = make(chan *umbra.CollectionPage, 1)
-		packCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		go func() {
-			page, _ := client.ListCollections(packCtx, query)
-			packs <- page
-		}()
+	// 合集接口没有分类筛选；未指定分页大小时直接透传单页请求。
+	if query.Category != "" || query.PageSize <= 0 {
+		var packs chan *umbra.CollectionPage
+		if query.Category == "" {
+			packs = make(chan *umbra.CollectionPage, 1)
+			packCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			go func() {
+				page, _ := client.ListCollections(packCtx, query)
+				packs <- page
+			}()
+		}
+		page, err := client.ListPlugins(ctx, query)
+		if err != nil {
+			return nil, err
+		}
+		out := &MarketPage{PluginPage: *page}
+		if packs != nil {
+			if result := <-packs; result != nil {
+				out.Collections, out.CollectionTotal = result.Items, result.Total
+			}
+		}
+		sanitizeMarketImages(out.Items, out.Collections)
+		return out, nil
 	}
-	page, err := client.ListPlugins(ctx, query)
+
+	// 插件与合集在列表页混合按更新时间排序展示，统一按合并后的窗口切分每页条目。
+	pageNum := max(1, query.Page)
+	pageSize := query.PageSize
+	start := (pageNum - 1) * pageSize
+	end := start + pageSize
+
+	type collectionResult struct {
+		items []umbra.PublicCollection
+		total int64
+	}
+	packs := make(chan collectionResult, 1)
+	packCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	go func() {
+		items, total, err := fetchMarketPrefix(end, func(p, ps int) ([]umbra.PublicCollection, int64, int, error) {
+			q := query
+			q.Page, q.PageSize = p, ps
+			res, err := client.ListCollections(packCtx, q)
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			return res.Items, res.Total, res.PageSize, nil
+		})
+		if err != nil {
+			packs <- collectionResult{}
+			return
+		}
+		packs <- collectionResult{items: items, total: total}
+	}()
+
+	plugins, pluginTotal, err := fetchMarketPrefix(end, func(p, ps int) ([]umbra.PublicPlugin, int64, int, error) {
+		q := query
+		q.Page, q.PageSize = p, ps
+		res, err := client.ListPlugins(ctx, q)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return res.Items, res.Total, res.PageSize, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	for i := range page.Items {
-		item := &page.Items[i]
-		item.IconURL = marketImage(item.IconURL)
-		item.AuthorAvatarURL = marketImage(item.AuthorAvatarURL)
-	}
-	out := &MarketPage{PluginPage: *page}
-	if packs != nil {
-		if result := <-packs; result != nil {
-			out.Collections, out.CollectionTotal = result.Items, result.Total
-			for i := range out.Collections {
-				item := &out.Collections[i]
-				item.IconURL = marketImage(item.IconURL)
-				item.AuthorAvatarURL = marketImage(item.AuthorAvatarURL)
-			}
-		}
-	}
-	return out, nil
+	colRes := <-packs
+	pagePlugins, pageCollections := mergeMarketPage(plugins, colRes.items, start, end)
+	sanitizeMarketImages(pagePlugins, pageCollections)
+	return &MarketPage{
+		PluginPage: umbra.PluginPage{
+			Items:    pagePlugins,
+			Total:    pluginTotal,
+			Page:     pageNum,
+			PageSize: pageSize,
+		},
+		Collections:     pageCollections,
+		CollectionTotal: colRes.total,
+	}, nil
 }
 
 func (m *Manager) GetMarketCollection(ctx context.Context, id string) (*MarketCollection, error) {
