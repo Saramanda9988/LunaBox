@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:umeshu/umeshu.dart';
 
-import '../data/repositories/games.dart';
+import '../repositories/games_repository.dart';
 
 enum ImportMode { single, batch }
 
@@ -10,6 +10,7 @@ class FolderImporter {
   FolderImporter(this.games, this.runtime);
   final GamesRepository games;
   final Umeshu runtime;
+
   Future<int> import(String root, ImportMode mode) async {
     final directory = Directory(await Directory(root).resolveSymbolicLinks());
     final supported = await runtime.isSupported();

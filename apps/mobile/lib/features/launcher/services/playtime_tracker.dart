@@ -25,6 +25,7 @@ class PlaytimeTracker {
       _enqueue(() => _handle(event, time));
     });
   }
+
   final SessionRecorder sessions;
   final DateTime Function() clock;
   late final StreamSubscription<UmeshuSessionEvent> _subscription;
@@ -34,6 +35,7 @@ class PlaytimeTracker {
 
   void register(String sessionId, String gameId) =>
       _active[sessionId] = _Tracked(gameId);
+
   void _enqueue(Future<void> Function() action) {
     _pending = _pending.then((_) => action()).catchError((Object e) {
       _error ??= e;

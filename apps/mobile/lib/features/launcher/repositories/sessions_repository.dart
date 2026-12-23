@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
-import '../../tracking/playtime_tracker.dart';
-import '../db/database.dart';
+import '../../../db/db.dart';
+import '../services/playtime_tracker.dart';
 
 class SessionsRepository implements SessionRecorder {
   SessionsRepository(this.db);
@@ -56,6 +56,7 @@ class SessionsRepository implements SessionRecorder {
       );
     }
   });
+
   Future<void> _close(PlaySession s, DateTime time) async {
     final checkpoint = s.endTime ?? s.startTime;
     final end = (time.isBefore(checkpoint) ? checkpoint : time).toUtc();

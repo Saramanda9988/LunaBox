@@ -4,12 +4,13 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
-import 'clients.dart';
+import '../../../stores/stores.dart';
 
 class CoverCache {
   CoverCache(this.client, {this.directory = getApplicationSupportDirectory});
   final http.Client client;
   final Future<Directory> Function() directory;
+
   Future<String> download(String url) async {
     if (url.isEmpty) {
       return '';

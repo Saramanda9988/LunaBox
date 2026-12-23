@@ -1,15 +1,20 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
-import '../../app/controls.dart';
-import '../../app/providers.dart';
-import '../../app/widgets.dart';
-import '../../data/db/database.dart';
-import '../../metadata/clients.dart';
-import '../../metadata/cover_cache.dart';
+import '../../../components/ui/ui.dart';
+import '../../../db/db.dart';
+import '../../../l10n/l10n.dart';
+import '../../../stores/stores.dart';
+import '../domain/metadata.dart';
+import '../infrastructure/cover_cache.dart';
+import '../infrastructure/metadata_clients.dart';
+import '../providers/library_providers.dart';
 
 class MetadataSheet extends ConsumerStatefulWidget {
   const MetadataSheet(this.game, {super.key});
   final Game game;
+
   @override
   ConsumerState<MetadataSheet> createState() => _MetadataState();
 }

@@ -1,54 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-String mobileUserAgent(String version) =>
-    'Saramanda9988/LunaBox/$version (mobile) (https://github.com/Saramanda9988/LunaBox)';
-
-class MobileHttpClient extends http.BaseClient {
-  MobileHttpClient(this.inner, {required this.version});
-  final http.Client inner;
-  final Future<String> version;
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    request.headers['User-Agent'] = mobileUserAgent(await version);
-    return inner.send(request).timeout(const Duration(seconds: 20));
-  }
-
-  @override
-  void close() => inner.close();
-}
+import '../../../stores/stores.dart';
+import '../domain/metadata.dart';
 
 typedef Json = Map<String, dynamic>;
-
-class Metadata {
-  const Metadata({
-    required this.id,
-    required this.name,
-    required this.source,
-    this.aliases = const [],
-    this.cover = '',
-    this.company = '',
-    this.summary = '',
-    this.released = '',
-    this.rating,
-    this.nsfw = false,
-  });
-  final String id, name, source, cover, company, summary, released;
-  final List<String> aliases;
-  final double? rating;
-  final bool nsfw;
-}
-
-void checkResponse(http.Response response) {
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    throw HttpException(
-      'HTTP ${response.statusCode}',
-      uri: response.request?.url,
-    );
-  }
-}
 
 Json _json(http.Response response) {
   checkResponse(response);
@@ -58,6 +15,7 @@ Json _json(http.Response response) {
 class VndbClient {
   VndbClient(this.client);
   final http.Client client;
+
   Future<List<Metadata>> search(String query) async {
     final response = await client.post(
       Uri.https('api.vndb.org', '/kana/vn'),
@@ -97,6 +55,7 @@ class VndbClient {
 class BangumiClient {
   BangumiClient(this.client);
   final http.Client client;
+
   Future<List<Metadata>> search(String query) async {
     final response = await client.post(
       Uri.https('api.bgm.tv', '/v0/search/subjects'),
@@ -117,6 +76,7 @@ class BangumiClient {
   Future<Metadata> detail(String id) async => parse(
     _json(await client.get(Uri.https('api.bgm.tv', '/v0/subjects/$id'))),
   );
+
   static Metadata parse(Json row) {
     final original = row['name'] as String;
     final localized = row['name_cn'] as String? ?? '';

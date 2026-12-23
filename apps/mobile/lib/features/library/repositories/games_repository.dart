@@ -3,28 +3,24 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
-import '../db/database.dart';
-import '../../metadata/clients.dart';
-
-const statuses = [
-  'not_started',
-  'want_to_play',
-  'playing',
-  'completed',
-  'on_hold',
-  'dropped',
-];
+import '../../../db/db.dart';
+import '../domain/game_status.dart';
+import '../domain/metadata.dart';
 
 class GamesRepository {
   GamesRepository(this.db);
   final AppDatabase db;
+
   Stream<List<Game>> watchAll() =>
       (db.select(db.games)..orderBy([(g) => OrderingTerm.asc(g.name)])).watch();
+
   Stream<Game?> watch(String id) =>
       (db.select(db.games)..where((g) => g.id.equals(id))).watchSingleOrNull();
+
   Future<Game?> byDirectory(String dir) => (db.select(
     db.games,
   )..where((g) => g.gameDirectory.equals(dir))).getSingleOrNull();
+
   Future<GameLaunchProfile> profile(String id) => (db.select(
     db.gameLaunchProfiles,
   )..where((p) => p.gameId.equals(id))).getSingle();
