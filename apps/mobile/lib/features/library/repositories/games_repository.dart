@@ -14,6 +14,24 @@ class GamesRepository {
   Stream<List<Game>> watchAll() =>
       (db.select(db.games)..orderBy([(g) => OrderingTerm.asc(g.name)])).watch();
 
+  Stream<Map<String, DateTime>> watchLastPlayed() {
+    final latest = db.playSessions.startTime.max();
+    final query = db.selectOnly(db.playSessions)
+      ..addColumns([db.playSessions.gameId, latest])
+      ..groupBy([db.playSessions.gameId]);
+    return query.watch().map((rows) {
+      final result = <String, DateTime>{};
+      for (final row in rows) {
+        final gameId = row.read(db.playSessions.gameId);
+        final time = row.read(latest);
+        if (gameId != null && time != null) {
+          result[gameId] = time;
+        }
+      }
+      return result;
+    });
+  }
+
   Stream<Game?> watch(String id) =>
       (db.select(db.games)..where((g) => g.id.equals(id))).watchSingleOrNull();
 

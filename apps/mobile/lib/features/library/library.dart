@@ -2,6 +2,7 @@ export 'components/game_cover.dart';
 export 'components/metadata_sheet.dart';
 export 'components/status_picker_sheet.dart';
 export 'domain/game_status.dart';
+export 'domain/library_sort.dart';
 export 'domain/metadata.dart';
 export 'infrastructure/cover_cache.dart';
 export 'infrastructure/metadata_clients.dart';

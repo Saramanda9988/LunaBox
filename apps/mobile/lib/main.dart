@@ -17,6 +17,9 @@ Future<void> main() async {
         initialAppearanceProvider.overrideWithValue(
           await loadAppearance(await appearanceFile()),
         ),
+        initialLibrarySortProvider.overrideWithValue(
+          await loadLibrarySort(await librarySortFile()),
+        ),
       ],
       child: const LunaBoxApp(),
     ),

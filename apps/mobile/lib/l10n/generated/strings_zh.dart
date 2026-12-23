@@ -33,30 +33,6 @@ class StringsZh extends Strings {
   String get darkMode => '深色';
 
   @override
-  String get accent => '主题色';
-
-  @override
-  String get iceBlue => '冰月青蓝';
-
-  @override
-  String get indigo => '靛蓝';
-
-  @override
-  String get violet => '紫罗兰';
-
-  @override
-  String get pine => '松绿';
-
-  @override
-  String get rose => '玫瑰';
-
-  @override
-  String get cornerRadius => '基础圆角';
-
-  @override
-  String get resetAppearance => '恢复默认外观';
-
-  @override
   String get localGame => '本地游戏';
 
   @override
@@ -66,7 +42,28 @@ class StringsZh extends Strings {
   String get search => '搜索游戏';
 
   @override
-  String get all => '全部';
+  String get sortBy => '排序依据';
+
+  @override
+  String get sortOrder => '排列方向';
+
+  @override
+  String get sortAddedAt => '添加顺序';
+
+  @override
+  String get sortRecentlyPlayed => '最近游玩';
+
+  @override
+  String get sortName => '游戏名称';
+
+  @override
+  String get sortCompany => '开发商';
+
+  @override
+  String get sortAscending => '升序';
+
+  @override
+  String get sortDescending => '降序';
 
   @override
   String get empty => '游戏库为空';

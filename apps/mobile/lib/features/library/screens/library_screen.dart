@@ -12,8 +12,9 @@ import '../components/game_actions_sheet.dart';
 import '../components/game_grid_card.dart';
 import '../components/import_mode_sheet.dart';
 import '../components/library_empty_state.dart';
+import '../components/library_top_bar.dart';
 import '../components/status_picker_sheet.dart';
-import '../domain/game_status.dart';
+import '../domain/library_sort.dart';
 import '../infrastructure/storage_access.dart';
 import '../providers/library_providers.dart';
 import '../services/folder_importer.dart';
@@ -27,13 +28,20 @@ class LibraryPage extends ConsumerStatefulWidget {
 
 class _LibraryState extends ConsumerState<LibraryPage> {
   final query = TextEditingController();
-  String? filter;
+  final scrollController = ScrollController();
   bool importing = false;
 
   @override
   void dispose() {
     query.dispose();
+    scrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (scrollController.hasClients) {
+      scrollController.jumpTo(0);
+    }
   }
 
   Future<void> _import() async {
@@ -89,101 +97,79 @@ class _LibraryState extends ConsumerState<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.strings;
     final library = ref.watch(libraryProvider);
+    final sort = ref.watch(librarySortProvider);
+    final lastPlayed =
+        ref.watch(lastPlayedProvider).asData?.value ??
+        const <String, DateTime>{};
     final search = query.text.trim().toLowerCase();
+
     return FScaffold(
       childPad: false,
-      header: FHeader(
-        title: Text(t.library),
-        suffixes: [
-          FButton.icon(
-            size: .sm,
-            semanticsLabel: t.importFolder,
-            onPress: importing ? null : _import,
-            child: const Icon(FLucideIcons.plus),
-          ),
-        ],
-      ),
-      child: CustomScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-              child: Column(
-                children: [
-                  if (importing)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 10),
-                      child: FProgress(),
-                    ),
-                  FTextField(
-                    hint: t.search,
-                    textInputAction: .search,
-                    prefixBuilder: (context, style, variants) =>
-                        FTextField.prefixIconBuilder(
-                          context,
-                          style,
-                          variants,
-                          const Icon(FLucideIcons.search),
-                        ),
-                    clearable: (value) => value.text.isNotEmpty,
-                    control: .managed(
-                      controller: query,
-                      onChange: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
-              ),
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            LibraryTopBar(
+              query: query,
+              importing: importing,
+              sort: sort,
+              onQueryChanged: (_) => setState(() {}),
+              onImport: _import,
+              onSortFieldChanged: (field) {
+                ref.read(librarySortProvider.notifier).setField(field);
+                _scrollToTop();
+              },
+              onSortDirectionChanged: (direction) {
+                ref.read(librarySortProvider.notifier).setDirection(direction);
+                _scrollToTop();
+              },
             ),
-          ),
-          SliverToBoxAdapter(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 8),
-              child: Row(
-                children: [
-                  for (final status in <String?>[null, ...statuses])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 46),
-                        child: FilterPill(
-                          selected: filter == status,
-                          label: status == null ? t.all : statusName(status, t),
-                          onPress: () => setState(
-                            () => filter = filter == status ? null : status,
-                          ),
-                        ),
-                      ),
+            if (importing)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: FProgress(),
+              ),
+            Expanded(
+              child: CustomScrollView(
+                controller: scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  if (library.asData case final data?)
+                    _results(data.value, search, sort, lastPlayed)
+                  else
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: AsyncBody(library, (_) => const SizedBox.shrink()),
                     ),
                 ],
               ),
             ),
-          ),
-          if (library.asData case final data?)
-            _results(data.value, search)
-          else
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: AsyncBody(library, (_) => const SizedBox.shrink()),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _results(List<Game> items, String search) {
-    final games = items
-        .where(
-          (game) =>
-              (filter == null || game.status == filter) &&
-              (game.name.toLowerCase().contains(search) ||
-                  game.company.toLowerCase().contains(search) ||
-                  game.aliases.toLowerCase().contains(search)),
-        )
-        .toList();
+  Widget _results(
+    List<Game> items,
+    String search,
+    LibrarySort sort,
+    Map<String, DateTime> lastPlayed,
+  ) {
+    final filtered = search.isEmpty
+        ? items
+        : items
+              .where(
+                (game) =>
+                    game.name.toLowerCase().contains(search) ||
+                    game.company.toLowerCase().contains(search) ||
+                    game.aliases.toLowerCase().contains(search),
+              )
+              .toList();
+    final games = sortLibraryGames(filtered, sort, lastPlayed: lastPlayed);
+
     if (games.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
@@ -191,15 +177,12 @@ class _LibraryState extends ConsumerState<LibraryPage> {
           isLibraryEmpty: items.isEmpty,
           importing: importing,
           onImport: _import,
-          onClearFilters: () => setState(() {
-            query.clear();
-            filter = null;
-          }),
+          onClearFilters: () => setState(() => query.clear()),
         ),
       );
     }
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 24),
       sliver: SliverLayoutBuilder(
         builder: (context, constraints) {
           const gap = 12.0;

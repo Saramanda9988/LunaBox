@@ -3,7 +3,6 @@ import 'package:forui/forui.dart';
 
 import '../../../db/db.dart';
 import '../../../l10n/l10n.dart';
-import '../domain/game_status.dart';
 import 'game_cover.dart';
 
 class GameGridCard extends StatelessWidget {
@@ -31,46 +30,7 @@ class GameGridCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: coverHeight,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Cover(game),
-                PositionedDirectional(
-                  bottom: 6,
-                  end: 6,
-                  start: 6,
-                  child: Align(
-                    alignment: AlignmentDirectional.bottomEnd,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: const Color(0xd9ffffff),
-                        borderRadius: context.theme.style.borderRadius.pill,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          statusName(game.status, context.strings),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: typo.body.xs.copyWith(
-                            fontSize: 10,
-                            height: 1.4,
-                            color: const Color(0xff171717),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          SizedBox(height: coverHeight, child: Cover(game)),
           const SizedBox(height: 8),
           Text(
             game.name,

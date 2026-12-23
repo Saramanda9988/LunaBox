@@ -140,54 +140,6 @@ abstract class Strings {
   /// **'深色'**
   String get darkMode;
 
-  /// No description provided for @accent.
-  ///
-  /// In zh, this message translates to:
-  /// **'主题色'**
-  String get accent;
-
-  /// No description provided for @iceBlue.
-  ///
-  /// In zh, this message translates to:
-  /// **'冰月青蓝'**
-  String get iceBlue;
-
-  /// No description provided for @indigo.
-  ///
-  /// In zh, this message translates to:
-  /// **'靛蓝'**
-  String get indigo;
-
-  /// No description provided for @violet.
-  ///
-  /// In zh, this message translates to:
-  /// **'紫罗兰'**
-  String get violet;
-
-  /// No description provided for @pine.
-  ///
-  /// In zh, this message translates to:
-  /// **'松绿'**
-  String get pine;
-
-  /// No description provided for @rose.
-  ///
-  /// In zh, this message translates to:
-  /// **'玫瑰'**
-  String get rose;
-
-  /// No description provided for @cornerRadius.
-  ///
-  /// In zh, this message translates to:
-  /// **'基础圆角'**
-  String get cornerRadius;
-
-  /// No description provided for @resetAppearance.
-  ///
-  /// In zh, this message translates to:
-  /// **'恢复默认外观'**
-  String get resetAppearance;
-
   /// No description provided for @localGame.
   ///
   /// In zh, this message translates to:
@@ -206,11 +158,53 @@ abstract class Strings {
   /// **'搜索游戏'**
   String get search;
 
-  /// No description provided for @all.
+  /// No description provided for @sortBy.
   ///
   /// In zh, this message translates to:
-  /// **'全部'**
-  String get all;
+  /// **'排序依据'**
+  String get sortBy;
+
+  /// No description provided for @sortOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'排列方向'**
+  String get sortOrder;
+
+  /// No description provided for @sortAddedAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加顺序'**
+  String get sortAddedAt;
+
+  /// No description provided for @sortRecentlyPlayed.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近游玩'**
+  String get sortRecentlyPlayed;
+
+  /// No description provided for @sortName.
+  ///
+  /// In zh, this message translates to:
+  /// **'游戏名称'**
+  String get sortName;
+
+  /// No description provided for @sortCompany.
+  ///
+  /// In zh, this message translates to:
+  /// **'开发商'**
+  String get sortCompany;
+
+  /// No description provided for @sortAscending.
+  ///
+  /// In zh, this message translates to:
+  /// **'升序'**
+  String get sortAscending;
+
+  /// No description provided for @sortDescending.
+  ///
+  /// In zh, this message translates to:
+  /// **'降序'**
+  String get sortDescending;
 
   /// No description provided for @empty.
   ///

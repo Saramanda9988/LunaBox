@@ -33,30 +33,6 @@ class StringsEn extends Strings {
   String get darkMode => 'Dark';
 
   @override
-  String get accent => 'Accent';
-
-  @override
-  String get iceBlue => 'Ice blue';
-
-  @override
-  String get indigo => 'Indigo';
-
-  @override
-  String get violet => 'Violet';
-
-  @override
-  String get pine => 'Pine';
-
-  @override
-  String get rose => 'Rose';
-
-  @override
-  String get cornerRadius => 'Corner radius';
-
-  @override
-  String get resetAppearance => 'Reset appearance';
-
-  @override
   String get localGame => 'Local game';
 
   @override
@@ -66,7 +42,28 @@ class StringsEn extends Strings {
   String get search => 'Search games';
 
   @override
-  String get all => 'All';
+  String get sortBy => 'Sort by';
+
+  @override
+  String get sortOrder => 'Order';
+
+  @override
+  String get sortAddedAt => 'Date added';
+
+  @override
+  String get sortRecentlyPlayed => 'Recently played';
+
+  @override
+  String get sortName => 'Title';
+
+  @override
+  String get sortCompany => 'Developer';
+
+  @override
+  String get sortAscending => 'Ascending';
+
+  @override
+  String get sortDescending => 'Descending';
 
   @override
   String get empty => 'Your library is empty';

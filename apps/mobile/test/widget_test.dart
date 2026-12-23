@@ -17,6 +17,7 @@ void main() {
       ProviderScope(
         overrides: [
           libraryProvider.overrideWith((ref) => Stream.value([])),
+          lastPlayedProvider.overrideWith((ref) => Stream.value(const {})),
           totalsProvider.overrideWith(
             (ref) => Stream.value((seconds: 0, games: 0, sessions: 0)),
           ),
