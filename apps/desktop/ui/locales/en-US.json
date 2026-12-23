@@ -1,5 +1,12 @@
 {
   "@@locale": "en-US",
+  "native_steamTimingReimport": "Reimport tracking settings",
+  "native_steamTimingReimportHint": "Repair tracking after rebuilding or syncing your library. Only LunaBox commands are replaced or removed for games no longer in the library. Custom arguments are preserved.",
+  "native_steamTimingReimportSummary": "Updated: {updated} · Removed: {removed} · Skipped: {skipped} · Failed: {failed}",
+  "native_steamTimingTitle": "Steam Game Mode playtime",
+  "native_steamTimingHint": "Enable the playtime service and configure games in your LunaBox library for the current Steam account. Existing launch options and Proton settings are preserved.",
+  "native_steamTimingEnable": "Enable tracking for Steam games in my library",
+  "native_steamTimingSummary": "Enabled: {enabled} · Skipped: {skipped} · Failed: {failed}",
   "common_confirm": "Confirm",
   "common_cancel": "Cancel",
   "common_save": "Save",

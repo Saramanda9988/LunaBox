@@ -4,6 +4,8 @@ package portable
 
 import (
 	"github.com/egoist/mygo/ui"
+	"strconv"
+	"strings"
 
 	"lunabox/backend/service"
 	"lunabox/desktop/ui/components"
@@ -34,14 +36,19 @@ const (
 	actionUnregisterProtocol actionKey = "unregisterProtocol"
 	actionRegisterCLI        actionKey = "registerCli"
 	actionUnregisterCLI      actionKey = "unregisterCli"
+	actionSteamTiming        actionKey = "steamTiming"
+	actionReimportTiming     actionKey = "reimportTiming"
 )
 
 // State 是面板跨帧保留的状态，由设置页持有。
 type State struct {
-	status  *service.PortableSetupStatus
-	busy    actionKey
-	loading bool
-	gen     int // 最近一次读取状态的编号，丢弃过期结果
+	status       *service.PortableSetupStatus
+	busy         actionKey
+	loading      bool
+	gen          int // 最近一次读取状态的编号，丢弃过期结果
+	confirmSteam bool
+	reimport     bool
+	timing       *service.SteamTimingResult
 
 	toasts []env.Notice // 后台结果里待显示的提示（apply 拿不到 Context）
 
@@ -173,6 +180,68 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 			})
 			panel.FieldHint(c, t, pick(locales.SettingsPortableSetupPathReopenHint, locales.SettingsPortableSetupPathReopenHintMac))
 		})
+		if st.Platform == "linux" && st.BuildMode == "appimage" {
+			ui.Column(c.Key("steam-timing")).FillWidth().Gap(8).Children(func() {
+				panel.FieldLabel(c, t, locales.NativeSteamTimingTitle())
+				panel.FieldHint(c, t, locales.NativeSteamTimingHint())
+				buttons(c, func() {
+					better.Button(c, t, "enable-steam-timing", better.ButtonProps{
+						Icon: "steam", Label: locales.NativeSteamTimingEnable(), Variant: better.ButtonPrimary,
+						Loading: s.busy == actionSteamTiming, Disabled: s.busy != "" || !st.CLI.Available,
+					}).OnClick(func() { s.configureSteamTiming(p, false, false) })
+					better.Button(c, t, "reimport-steam-timing", better.ButtonProps{
+						Icon: "refresh", Label: locales.NativeSteamTimingReimport(), Variant: better.ButtonSecondary,
+						Loading: s.busy == actionReimportTiming, Disabled: s.busy != "" || !st.CLI.Available,
+					}).OnClick(func() { s.configureSteamTiming(p, true, false) })
+				})
+				panel.FieldHint(c, t, locales.NativeSteamTimingReimportHint())
+				if r := s.timing; r != nil {
+					if s.reimport {
+						panel.FieldHint(c, t, locales.NativeSteamTimingReimportSummary(strconv.Itoa(r.Enabled), strconv.Itoa(r.Removed), strconv.Itoa(r.Skipped), strconv.Itoa(len(r.Failures))))
+					} else {
+						panel.FieldHint(c, t, locales.NativeSteamTimingSummary(strconv.Itoa(r.Enabled), strconv.Itoa(r.Skipped), strconv.Itoa(len(r.Failures))))
+					}
+					if len(r.Failures) > 0 {
+						panel.FieldHint(c, t, strings.Join(r.Failures, "\n"))
+					}
+				}
+			})
+		}
+	})
+	components.ConfirmModal(c, t, "steam-timing-restart", components.ConfirmProps{
+		Open: &s.confirmSteam, Title: locales.GameLaunchSteamApplyConfirmTitle(),
+		Message: locales.GameLaunchSteamApplyConfirmMessage(), ConfirmText: locales.GameLaunchSteamApplyConfirmAction(),
+		TopOffset: panel.TopOffset, OnConfirm: func() { s.configureSteamTiming(p, s.reimport, true) },
+	})
+}
+
+func (s *State) configureSteamTiming(p panel.Settings, reimport, allowRestart bool) {
+	if s.busy != "" {
+		return
+	}
+	s.busy = actionSteamTiming
+	s.timing = nil
+	s.reimport = reimport
+	apply := p.Env.Svc.Integration.EnableSteamTiming
+	if reimport {
+		s.busy = actionReimportTiming
+		apply = p.Env.Svc.Integration.ReimportSteamTiming
+	}
+	p.Env.Async(func() func() {
+		result, err := apply(allowRestart)
+		return func() {
+			s.busy = ""
+			if result.NeedsRestart && err == nil {
+				s.confirmSteam = true
+				return
+			}
+			if err != nil {
+				s.toasts = append(s.toasts, env.Error(err.Error()))
+			}
+			if err == nil || result.Enabled > 0 || result.Removed > 0 || len(result.Failures) > 0 {
+				s.timing = &result
+			}
+		}
 	})
 }
 

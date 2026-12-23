@@ -47,6 +47,9 @@ var (
 )
 
 func main() {
+	if len(os.Args) == 2 && runSteamMode(os.Args[1]) {
+		return
+	}
 	if runtime.GOOS == "windows" && len(os.Args) == 2 && os.Args[1] == host.PickerArg {
 		if err := host.RunPicker(); err != nil {
 			log.Fatal(err)

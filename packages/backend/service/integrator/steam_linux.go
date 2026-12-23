@@ -161,7 +161,7 @@ func importSteamPlatformShortcut(ctx context.Context, game models.Game, options 
 		if isSteamRunning() {
 			return importSteamPlatformShortcutWithRestart(ctx, game, resolved, options)
 		}
-		shortcuts.SetLaunchOptions(executable, resolved.Status.LaunchID, launchOptions)
+		shortcuts.SetLaunchOptions(executable, resolved.Status.LaunchID, steamutils.ShortcutLaunchOptions(game.ID, launchOptions))
 		backupPath, err := saveSteamShortcutFile(shortcutsPath, shortcuts, original, hasOriginal)
 		if err != nil {
 			return SteamResult{}, err
@@ -174,7 +174,7 @@ func importSteamPlatformShortcut(ctx context.Context, game models.Game, options 
 		return resolved, nil
 	}
 
-	appID, err := shortcuts.Add(strings.TrimSpace(game.Name), executable, launchOptions)
+	appID, err := shortcuts.Add(strings.TrimSpace(game.Name), executable, steamutils.ShortcutLaunchOptions(game.ID, launchOptions))
 	if err != nil {
 		return SteamResult{}, fmt.Errorf("append Steam shortcut: %w", err)
 	}
@@ -309,7 +309,7 @@ func setSteamPlatformLaunchOptions(ctx context.Context, game models.Game, option
 		restartOnFailure()
 		return SteamResult{}, err
 	}
-	appID, updated := shortcuts.SetLaunchOptions(executable, resolved.Status.LaunchID, game.SteamLaunchOptions)
+	appID, updated := shortcuts.SetLaunchOptions(executable, resolved.Status.LaunchID, steamutils.ShortcutLaunchOptions(game.ID, game.SteamLaunchOptions))
 	if !updated {
 		restartOnFailure()
 		return resolved, fmt.Errorf("未找到可更新启动参数的 Steam 快捷方式")
@@ -451,7 +451,7 @@ func importSteamPlatformShortcuts(_ context.Context, games []models.Game) (Steam
 		appID, addErr := shortcuts.Add(
 			strings.TrimSpace(candidate.game.Name),
 			candidate.executable,
-			candidate.game.SteamLaunchOptions,
+			steamutils.ShortcutLaunchOptions(candidate.game.ID, candidate.game.SteamLaunchOptions),
 		)
 		if addErr != nil {
 			item.Err = fmt.Errorf("append Steam shortcut: %w", addErr)
