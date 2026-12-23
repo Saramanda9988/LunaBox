@@ -166,93 +166,81 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
-    final colors = context.theme.colors;
-    final typo = context.theme.typography;
     final busy = saving || resetting || redetecting;
 
     return SheetContainer(
+      title: t.launchSettings,
+      trailing: FButton.icon(
+        variant: .ghost,
+        size: .xs,
+        onPress: busy ? null : () => Navigator.pop(context),
+        child: const Icon(FLucideIcons.x),
+      ),
       padding: EdgeInsets.fromLTRB(
-        16,
         10,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        10,
+        10,
+        12 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.78,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t.launchSettings,
-                    style: typo.display.md.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.foreground,
-                    ),
-                  ),
-                ),
-                FButton.icon(
-                  variant: .ghost,
-                  size: .sm,
-                  onPress: busy ? null : () => Navigator.pop(context),
-                  child: const Icon(FLucideIcons.x),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
             Expanded(
-              child: loading
-                  ? const Center(child: LoadingIndicator())
-                  : SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _InputAndOverlaySection(
-                            busy: busy,
-                            showOverlay: showOverlay,
-                            touchMode: touchMode,
-                            fastForwardMode: fastForwardMode,
-                            onShowOverlayChanged: (v) =>
-                                setState(() => showOverlay = v),
-                            onTouchModeChanged: (v) =>
-                                setState(() => touchMode = v),
-                            onFastForwardModeChanged: (v) =>
-                                setState(() => fastForwardMode = v),
-                          ),
-                          const SizedBox(height: 16),
-                          _DisplayAndCompatSection(
-                            busy: busy,
-                            scaling: scaling,
-                            frameRateCap: frameRateCap,
-                            graphicsOverride: graphicsOverride,
-                            textLocale: textLocale,
-                            fexTso: fexTso,
-                            onScalingChanged: (v) =>
-                                setState(() => scaling = v),
-                            onFrameRateCapChanged: (v) =>
-                                setState(() => frameRateCap = v),
-                            onGraphicsOverrideChanged: (v) =>
-                                setState(() => graphicsOverride = v),
-                            onTextLocaleChanged: (v) =>
-                                setState(() => textLocale = v),
-                            onFexTsoChanged: (v) => setState(() => fexTso = v),
-                          ),
-                          const SizedBox(height: 16),
-                          _PrefixMaintenanceSection(
-                            busy: busy,
-                            redetecting: redetecting,
-                            resetting: resetting,
-                            onRedetect: _redetect,
-                            onResetPrefix: _resetPrefix,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
+              child: SheetPanel(
+                child: loading
+                    ? const Center(child: LoadingIndicator())
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _InputAndOverlaySection(
+                              busy: busy,
+                              showOverlay: showOverlay,
+                              touchMode: touchMode,
+                              fastForwardMode: fastForwardMode,
+                              onShowOverlayChanged: (v) =>
+                                  setState(() => showOverlay = v),
+                              onTouchModeChanged: (v) =>
+                                  setState(() => touchMode = v),
+                              onFastForwardModeChanged: (v) =>
+                                  setState(() => fastForwardMode = v),
+                            ),
+                            const SizedBox(height: 16),
+                            _DisplayAndCompatSection(
+                              busy: busy,
+                              scaling: scaling,
+                              frameRateCap: frameRateCap,
+                              graphicsOverride: graphicsOverride,
+                              textLocale: textLocale,
+                              fexTso: fexTso,
+                              onScalingChanged: (v) =>
+                                  setState(() => scaling = v),
+                              onFrameRateCapChanged: (v) =>
+                                  setState(() => frameRateCap = v),
+                              onGraphicsOverrideChanged: (v) =>
+                                  setState(() => graphicsOverride = v),
+                              onTextLocaleChanged: (v) =>
+                                  setState(() => textLocale = v),
+                              onFexTsoChanged: (v) =>
+                                  setState(() => fexTso = v),
+                            ),
+                            const SizedBox(height: 16),
+                            _PrefixMaintenanceSection(
+                              busy: busy,
+                              redetecting: redetecting,
+                              resetting: resetting,
+                              onRedetect: _redetect,
+                              onResetPrefix: _resetPrefix,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(

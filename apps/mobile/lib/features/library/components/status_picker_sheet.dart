@@ -16,44 +16,23 @@ Future<void> chooseStatus(
   final status = await showFSheet<String>(
     context: context,
     side: FLayout.btt,
+    useRootNavigator: true,
     mainAxisMaxRatio: 0.75,
-    builder: (sheet) {
-      final colors = sheet.theme.colors;
-      final typo = sheet.theme.typography;
-      return SheetContainer(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                child: Text(
-                  sheet.strings.status,
-                  style: typo.display.md.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.foreground,
-                  ),
-                ),
+    builder: (sheet) => SheetContainer(
+      title: sheet.strings.status,
+      child: SingleChildScrollView(
+        child: SheetOptionList(
+          items: [
+            for (final s in statuses)
+              SheetOptionItem(
+                title: statusName(s, sheet.strings),
+                selected: s == game.status,
+                onPress: () => Navigator.pop(sheet, s),
               ),
-              FTileGroup(
-                children: [
-                  for (final s in statuses)
-                    FTile(
-                      title: Text(statusName(s, sheet.strings)),
-                      selected: s == game.status,
-                      suffix: s == game.status
-                          ? Icon(FLucideIcons.check, color: colors.primary)
-                          : null,
-                      onPress: () => Navigator.pop(sheet, s),
-                    ),
-                ],
-              ),
-            ],
-          ),
+          ],
         ),
-      );
-    },
+      ),
+    ),
   );
   if (status != null && context.mounted) {
     await ref.read(gamesProvider).setStatus(game.id, status);

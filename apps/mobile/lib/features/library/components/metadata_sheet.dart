@@ -90,104 +90,109 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
     final typo = context.theme.typography;
 
     return SheetContainer(
+      title: t.metadata,
+      trailing: FButton.icon(
+        variant: .ghost,
+        size: .xs,
+        onPress: () => Navigator.pop(context),
+        child: const Icon(FLucideIcons.x),
+      ),
       padding: EdgeInsets.fromLTRB(
-        16,
         10,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+        10,
+        10,
+        12 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.72,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t.metadata,
-                    style: typo.display.md.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.foreground,
-                    ),
+            SheetPanel(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Segments(
+                    labels: const ['VNDB', 'Bangumi'],
+                    selected: source,
+                    onChange: _selectSource,
                   ),
-                ),
-                FButton.icon(
-                  variant: .ghost,
-                  size: .sm,
-                  onPress: () => Navigator.pop(context),
-                  child: const Icon(FLucideIcons.x),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Segments(
-              labels: const ['VNDB', 'Bangumi'],
-              selected: source,
-              onChange: _selectSource,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: FTextField(
-                    control: .managed(controller: query),
-                    hint: t.searchMeta,
-                    textInputAction: .search,
-                    onSubmit: (_) => setState(() => results = _results()),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FTextField(
+                          control: .managed(controller: query),
+                          hint: t.searchMeta,
+                          textInputAction: .search,
+                          onSubmit: (_) => setState(() => results = _results()),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FButton.icon(
+                        semanticsLabel: t.searchAction,
+                        onPress: () => setState(() => results = _results()),
+                        child: const Icon(FLucideIcons.search),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                FButton.icon(
-                  semanticsLabel: t.searchAction,
-                  onPress: () => setState(() => results = _results()),
-                  child: const Icon(FLucideIcons.search),
-                ),
-              ],
+                  if (binding) ...[
+                    const SizedBox(height: 10),
+                    const FProgress(),
+                  ],
+                ],
+              ),
             ),
-            if (binding) ...[const SizedBox(height: 10), const FProgress()],
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Expanded(
               child: FutureBuilder<List<Metadata>>(
                 future: results,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: LoadingIndicator());
+                    return const SheetPanel(
+                      child: Center(child: LoadingIndicator()),
+                    );
                   }
                   if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        snapshot.error.toString(),
-                        style: typo.body.sm.copyWith(color: colors.destructive),
+                    return SheetPanel(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: Text(
+                          snapshot.error.toString(),
+                          style: typo.body.sm.copyWith(
+                            color: colors.destructive,
+                          ),
+                        ),
                       ),
                     );
                   }
                   final matches = snapshot.data ?? [];
                   if (matches.isEmpty) {
-                    return Center(
-                      child: Text(
-                        t.noResults,
-                        style: typo.body.sm.copyWith(
-                          color: colors.mutedForeground,
+                    return SheetPanel(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: Text(
+                          t.noResults,
+                          style: typo.body.sm.copyWith(
+                            color: colors.mutedForeground,
+                          ),
                         ),
                       ),
                     );
                   }
                   return SingleChildScrollView(
-                    child: FTileGroup(
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
+                    child: SheetOptionList(
+                      items: [
                         for (final match in matches)
-                          FTile(
-                            title: Text(match.name),
-                            subtitle: Text(
-                              [
-                                match.id,
-                                match.released,
-                                match.company,
-                              ].where((s) => s.isNotEmpty).join(' · '),
-                            ),
-                            suffix: const Icon(FLucideIcons.chevronRight),
+                          SheetOptionItem(
+                            title: match.name,
+                            subtitle: [
+                              match.id,
+                              match.released,
+                              match.company,
+                            ].where((s) => s.isNotEmpty).join(' · '),
+                            showChevron: true,
                             onPress: binding ? null : () => _bind(match),
                           ),
                       ],

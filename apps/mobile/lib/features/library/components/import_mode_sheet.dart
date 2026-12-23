@@ -9,18 +9,21 @@ Future<ImportMode?> showImportModeSheet(BuildContext context) =>
     showFSheet<ImportMode>(
       context: context,
       side: FLayout.btt,
+      useRootNavigator: true,
       builder: (sheet) => SheetContainer(
-        child: FTileGroup(
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            FTile(
-              prefix: const Icon(FLucideIcons.folder),
-              title: Text(sheet.strings.single),
+        title: sheet.strings.importFolder,
+        child: SheetOptionList(
+          items: [
+            SheetOptionItem(
+              icon: FLucideIcons.folder,
+              title: sheet.strings.single,
+              showChevron: true,
               onPress: () => Navigator.pop(sheet, ImportMode.single),
             ),
-            FTile(
-              prefix: const Icon(FLucideIcons.folderPlus),
-              title: Text(sheet.strings.batch),
+            SheetOptionItem(
+              icon: FLucideIcons.folderPlus,
+              title: sheet.strings.batch,
+              showChevron: true,
               onPress: () => Navigator.pop(sheet, ImportMode.batch),
             ),
           ],

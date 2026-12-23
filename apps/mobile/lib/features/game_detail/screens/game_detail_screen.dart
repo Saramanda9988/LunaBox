@@ -113,6 +113,7 @@ class _DetailState extends ConsumerState<DetailPage> {
                           : () => showFSheet<void>(
                               context: context,
                               side: FLayout.btt,
+                              useRootNavigator: true,
                               mainAxisMaxRatio: 0.88,
                               builder: (_) => LaunchSettingsSheet(game),
                             ),
@@ -128,6 +129,7 @@ class _DetailState extends ConsumerState<DetailPage> {
                     onPress: () => showFSheet<void>(
                       context: context,
                       side: FLayout.btt,
+                      useRootNavigator: true,
                       mainAxisMaxRatio: 0.86,
                       builder: (_) => MetadataSheet(game),
                     ),

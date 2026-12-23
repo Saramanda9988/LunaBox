@@ -30,6 +30,7 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   final query = TextEditingController();
   final scrollController = ScrollController();
   bool importing = false;
+  bool _picking = false;
 
   @override
   void dispose() {
@@ -45,7 +46,8 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   }
 
   Future<void> _import() async {
-    setState(() => importing = true);
+    if (_picking || importing) return;
+    _picking = true;
     try {
       final mode = await showImportModeSheet(context);
       if (mode == null || !mounted || !await ensureStorageAccess(context)) {
@@ -55,6 +57,7 @@ class _LibraryState extends ConsumerState<LibraryPage> {
       if (folder == null || !mounted) {
         return;
       }
+      setState(() => importing = true);
       final count = await FolderImporter(
         ref.read(gamesProvider),
         ref.read(runtimeProvider),
@@ -67,14 +70,15 @@ class _LibraryState extends ConsumerState<LibraryPage> {
         notify(context, e);
       }
     } finally {
-      if (mounted) {
+      _picking = false;
+      if (mounted && importing) {
         setState(() => importing = false);
       }
     }
   }
 
   Future<void> _actions(Game game) async {
-    final action = await showGameActionsSheet(context);
+    final action = await showGameActionsSheet(context, title: game.name);
     if (!mounted || action == null) {
       return;
     }
@@ -125,11 +129,6 @@ class _LibraryState extends ConsumerState<LibraryPage> {
                 _scrollToTop();
               },
             ),
-            if (importing)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: FProgress(),
-              ),
             Expanded(
               child: CustomScrollView(
                 controller: scrollController,
