@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/controls.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../data/repositories/stats.dart';
 
@@ -49,7 +51,7 @@ class _StatsState extends ConsumerState<StatsPage> {
                       elapsed(totals.seconds, t),
                       style: typo.display.xl2.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: colors.foreground,
+                        color: colors.primary,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -79,31 +81,27 @@ class _StatsState extends ConsumerState<StatsPage> {
             ),
           ),
           const SizedBox(height: 22),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  t.activity,
-                  style: typo.display.md.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colors.foreground,
-                  ),
+              Text(
+                t.activity,
+                style: typo.display.md.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.foreground,
                 ),
               ),
-              FButton(
-                variant: days == 7 ? .primary : .outline,
-                size: .xs,
-                mainAxisSize: .min,
-                onPress: () => setState(() => days = 7),
-                child: Text(t.day7),
-              ),
-              const SizedBox(width: 6),
-              FButton(
-                variant: days == 30 ? .primary : .outline,
-                size: .xs,
-                mainAxisSize: .min,
-                onPress: () => setState(() => days = 30),
-                child: Text(t.day30),
+              SizedBox(
+                width: 184,
+                child: Segments(
+                  labels: [t.day7, t.day30],
+                  selected: days == 7 ? 0 : 1,
+                  onChange: (index) =>
+                      setState(() => days = index == 0 ? 7 : 30),
+                ),
               ),
             ],
           ),
@@ -267,6 +265,8 @@ class _DailyChart extends StatelessWidget {
               ),
           ],
         ),
+        duration: motionDuration(context),
+        curve: Curves.easeOut,
       ),
     );
   }

@@ -39,6 +39,9 @@ void main() {
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
     expect(find.text('Umeshu 运行环境'), findsOneWidget);
+    expect(find.text('外观'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+    await tester.pumpAndSettle();
     expect(find.text('LunaBox 1.2.3'), findsOneWidget);
     await tester.tap(find.text('游戏库'));
     await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/controls.dart';
 import '../../app/providers.dart';
 import '../../app/widgets.dart';
 import '../../data/db/database.dart';
@@ -115,33 +116,10 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: colors.secondary,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FButton(
-                      variant: source == 0 ? .primary : .ghost,
-                      size: .xs,
-                      onPress: () => _selectSource(0),
-                      child: const Text('VNDB'),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: FButton(
-                      variant: source == 1 ? .primary : .ghost,
-                      size: .xs,
-                      onPress: () => _selectSource(1),
-                      child: const Text('Bangumi'),
-                    ),
-                  ),
-                ],
-              ),
+            Segments(
+              labels: const ['VNDB', 'Bangumi'],
+              selected: source,
+              onChange: _selectSource,
             ),
             const SizedBox(height: 12),
             Row(
@@ -169,7 +147,7 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
                 future: results,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: FCircularProgress());
+                    return const Center(child: LoadingIndicator());
                   }
                   if (snapshot.hasError) {
                     return Center(

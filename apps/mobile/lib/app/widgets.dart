@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
@@ -11,6 +12,7 @@ import '../data/repositories/games.dart';
 import '../l10n/generated/strings.dart';
 import '../metadata/clients.dart';
 import 'providers.dart';
+import 'theme.dart';
 
 export 'package:flutter/widgets.dart';
 export 'package:forui/forui.dart';
@@ -61,7 +63,7 @@ class AsyncBody<T> extends StatelessWidget {
     final typo = context.theme.typography;
     return value.when(
       data: builder,
-      loading: () => const Center(child: FCircularProgress()),
+      loading: () => const Center(child: LoadingIndicator()),
       error: (e, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -76,7 +78,43 @@ class AsyncBody<T> extends StatelessWidget {
   }
 }
 
-final _remoteCover = FutureProvider.autoDispose.family<List<int>, String>((
+class LoadingIndicator extends StatefulWidget {
+  const LoadingIndicator({super.key});
+
+  @override
+  State<LoadingIndicator> createState() => _LoadingIndicatorState();
+}
+
+class _LoadingIndicatorState extends State<LoadingIndicator> {
+  bool visible = false;
+  late final Timer timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer(
+      const Duration(milliseconds: 300),
+      () => setState(() => visible = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: visible ? 1 : 0,
+    duration: motionDuration(context, feedbackDuration),
+    child: visible
+        ? const FCircularProgress()
+        : const SizedBox.square(dimension: 20),
+  );
+}
+
+final _remoteCover = FutureProvider.autoDispose.family<Uint8List, String>((
   ref,
   url,
 ) async {
@@ -94,24 +132,48 @@ class Cover extends ConsumerWidget {
     final colors = context.theme.colors;
     final hide =
         game.isNsfw && !(ref.watch(adultCoversProvider).asData?.value ?? false);
-    final placeholder = ColoredBox(
-      color: colors.secondary,
-      child: Center(
-        child: Icon(
-          FLucideIcons.bookOpen,
-          color: colors.mutedForeground,
-          size: 28,
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+              colors.primary.withValues(alpha: .16),
+              colors.card,
+            ),
+            colors.muted,
+          ],
         ),
       ),
+      child: Center(
+        child: Icon(FLucideIcons.gamepad2, color: colors.primary, size: 32),
+      ),
     );
+    Widget fadeIn(
+      BuildContext context,
+      Widget child,
+      int? frame,
+      bool synchronous,
+    ) {
+      if (synchronous) return child;
+      return AnimatedSwitcher(
+        duration: motionDuration(context, feedbackDuration),
+        layoutBuilder: (current, previous) =>
+            Stack(fit: StackFit.expand, children: [...previous, ?current]),
+        child: frame == null ? placeholder : child,
+      );
+    }
+
     Widget picture = placeholder;
     final url = game.coverUrl;
     if (url.startsWith('https://') || url.startsWith('http://')) {
       final bytes = ref.watch(_remoteCover(url)).asData?.value;
       if (bytes != null) {
         picture = Image.memory(
-          Uint8List.fromList(bytes),
+          bytes,
           fit: BoxFit.cover,
+          frameBuilder: fadeIn,
           errorBuilder: (_, _, _) => placeholder,
         );
       }
@@ -119,13 +181,15 @@ class Cover extends ConsumerWidget {
       picture = Image.file(
         File(url),
         fit: BoxFit.cover,
+        frameBuilder: fadeIn,
         errorBuilder: (_, _, _) => placeholder,
       );
     }
     return Semantics(
       label: hide ? context.strings.adultCover : game.name,
       image: true,
-      child: ClipRect(
+      child: ClipRRect(
+        borderRadius: context.theme.style.borderRadius.sm,
         child: hide
             ? ImageFiltered(
                 imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
@@ -153,8 +217,10 @@ class SheetContainer extends StatelessWidget {
     final colors = context.theme.colors;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        color: colors.card,
+        borderRadius: BorderRadius.vertical(
+          top: context.theme.style.borderRadius.lg.topLeft,
+        ),
         border: Border(top: BorderSide(color: colors.border)),
       ),
       child: SafeArea(

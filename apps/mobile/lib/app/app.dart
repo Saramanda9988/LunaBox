@@ -3,14 +3,34 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart'
     show ColorScheme, MaterialApp, NoSplash, ThemeData;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/game_detail/detail_page.dart';
 import '../features/library/library_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/stats/stats_page.dart';
+import 'appearance.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+CustomTransitionPage<void> _tab(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  final duration = motionDuration(context, feedbackDuration);
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
+    transitionsBuilder: (_, animation, _, child) => FadeTransition(
+      opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
+      child: child,
+    ),
+    child: child,
+  );
+}
 
 final _router = GoRouter(
   routes: [
@@ -36,7 +56,19 @@ final _router = GoRouter(
             children: [
               for (var i = 0; i < paths.length; i++)
                 FBottomNavigationBarItem(
-                  icon: Icon(icons[i]),
+                  icon: AnimatedContainer(
+                    duration: motionDuration(context),
+                    curve: Curves.easeOut,
+                    width: 52,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: context.theme.colors.primary.withValues(
+                        alpha: i == current ? .12 : 0,
+                      ),
+                      borderRadius: context.theme.style.borderRadius.pill,
+                    ),
+                    child: Icon(icons[i], size: 21),
+                  ),
                   label: Text(labels[i]),
                 ),
             ],
@@ -45,9 +77,21 @@ final _router = GoRouter(
         );
       },
       routes: [
-        GoRoute(path: '/', builder: (_, _) => const LibraryPage()),
-        GoRoute(path: '/stats', builder: (_, _) => const StatsPage()),
-        GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+        GoRoute(
+          path: '/',
+          pageBuilder: (context, state) =>
+              _tab(context, state, const LibraryPage()),
+        ),
+        GoRoute(
+          path: '/stats',
+          pageBuilder: (context, state) =>
+              _tab(context, state, const StatsPage()),
+        ),
+        GoRoute(
+          path: '/settings',
+          pageBuilder: (context, state) =>
+              _tab(context, state, const SettingsPage()),
+        ),
       ],
     ),
     GoRoute(
@@ -57,7 +101,7 @@ final _router = GoRouter(
   ],
 );
 
-class LunaBoxApp extends StatelessWidget {
+class LunaBoxApp extends ConsumerWidget {
   const LunaBoxApp({super.key});
 
   ThemeData _materialFallback(FThemeData theme) {
@@ -81,13 +125,30 @@ class LunaBoxApp extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearanceProvider);
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final duration = reduced ? Duration.zero : transitionDuration;
+    final light = lunaThemeFor(
+      Brightness.light,
+      accent: appearance.accent,
+      radius: appearance.radius,
+      reducedMotion: reduced,
+    );
+    final dark = lunaThemeFor(
+      Brightness.dark,
+      accent: appearance.accent,
+      radius: appearance.radius,
+      reducedMotion: reduced,
+    );
     return MaterialApp.router(
       title: 'LunaBox',
       debugShowCheckedModeBanner: false,
       routerConfig: _router,
-      theme: _materialFallback(lunaLightTheme),
-      darkTheme: _materialFallback(lunaDarkTheme),
+      themeMode: appearance.mode,
+      themeAnimationDuration: duration,
+      theme: _materialFallback(light),
+      darkTheme: _materialFallback(dark),
       localizationsDelegates: const [
         FLocalizations.delegate,
         ...Strings.localizationsDelegates,
@@ -104,9 +165,17 @@ class LunaBoxApp extends StatelessWidget {
         return const Locale('zh');
       },
       builder: (context, child) {
-        final theme = lunaThemeFor(MediaQuery.platformBrightnessOf(context));
+        final theme = switch (appearance.mode) {
+          ThemeMode.system =>
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark
+                ? dark
+                : light,
+          ThemeMode.dark => dark,
+          ThemeMode.light => light,
+        };
         return FTheme(
           data: theme,
+          motion: FThemeMotion(duration: duration, curve: Curves.easeOut),
           child: FToaster(child: child!),
         );
       },

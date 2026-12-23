@@ -74,21 +74,7 @@ class _DetailState extends ConsumerState<DetailPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(11),
-                    child: SizedBox(
-                      width: 112,
-                      height: 158,
-                      child: Cover(game),
-                    ),
-                  ),
-                ),
+                SizedBox(width: 112, height: 168, child: Cover(game)),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(

@@ -21,6 +21,48 @@ class StringsEn extends Strings {
   String get settings => 'Settings';
 
   @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get systemMode => 'System';
+
+  @override
+  String get lightMode => 'Light';
+
+  @override
+  String get darkMode => 'Dark';
+
+  @override
+  String get accent => 'Accent';
+
+  @override
+  String get iceBlue => 'Ice blue';
+
+  @override
+  String get indigo => 'Indigo';
+
+  @override
+  String get violet => 'Violet';
+
+  @override
+  String get pine => 'Pine';
+
+  @override
+  String get rose => 'Rose';
+
+  @override
+  String get cornerRadius => 'Corner radius';
+
+  @override
+  String get resetAppearance => 'Reset appearance';
+
+  @override
+  String get localGame => 'Local game';
+
+  @override
+  String get clearFilters => 'Clear filters';
+
+  @override
   String get search => 'Search games';
 
   @override

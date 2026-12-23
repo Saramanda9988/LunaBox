@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../import/storage_access.dart';
+import 'appearance_card.dart';
 
 const _kinds = [
   'wine-pe',
@@ -103,6 +105,8 @@ class _SettingsState extends ConsumerState<SettingsPage>
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
         children: [
+          const AppearanceCard(),
+          const SizedBox(height: 20),
           AsyncBody(
             available,
             (supported) => supported
@@ -167,11 +171,7 @@ class _SettingsState extends ConsumerState<SettingsPage>
                                       details: Text(
                                         '$installedCount / ${backend.components.length}',
                                       ),
-                                      suffix: Icon(
-                                        showComponents
-                                            ? FLucideIcons.chevronUp
-                                            : FLucideIcons.chevronDown,
-                                      ),
+                                      suffix: _DisclosureIcon(showComponents),
                                       onPress: () => setState(
                                         () => showComponents = !showComponents,
                                       ),
@@ -213,11 +213,7 @@ class _SettingsState extends ConsumerState<SettingsPage>
                                     prefix: const Icon(FLucideIcons.wrench),
                                     title: Text(t.overrideComponent),
                                     subtitle: Text(t.overrideComponentHint),
-                                    suffix: Icon(
-                                      overrideOpen
-                                          ? FLucideIcons.chevronUp
-                                          : FLucideIcons.chevronDown,
-                                    ),
+                                    suffix: _DisclosureIcon(overrideOpen),
                                     onPress: () => setState(
                                       () => showOverride = !overrideOpen,
                                     ),
@@ -275,7 +271,7 @@ class _SettingsState extends ConsumerState<SettingsPage>
                     children: [
                       FTile(
                         prefix: const Icon(FLucideIcons.cpu),
-                        title: Text(t.unavailable),
+                        title: Text(t.unavailable, maxLines: 5),
                       ),
                     ],
                   ),
@@ -347,4 +343,17 @@ class _SettingsState extends ConsumerState<SettingsPage>
       ),
     );
   }
+}
+
+class _DisclosureIcon extends StatelessWidget {
+  const _DisclosureIcon(this.expanded);
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) => AnimatedRotation(
+    turns: expanded ? .5 : 0,
+    duration: motionDuration(context),
+    curve: Curves.easeOut,
+    child: const Icon(FLucideIcons.chevronDown),
+  );
 }

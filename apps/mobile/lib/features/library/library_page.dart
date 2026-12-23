@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/controls.dart';
 import '../../app/providers.dart';
 import '../../app/widgets.dart';
 import '../../data/db/database.dart';
@@ -16,7 +17,14 @@ class LibraryPage extends ConsumerStatefulWidget {
 }
 
 class _LibraryState extends ConsumerState<LibraryPage> {
-  String search = '';
+  final query = TextEditingController();
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
   String? filter;
   bool importing = false;
 
@@ -115,162 +123,197 @@ class _LibraryState extends ConsumerState<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
-    final colors = context.theme.colors;
-    final typo = context.theme.typography;
-
+    final library = ref.watch(libraryProvider);
+    final search = query.text.trim().toLowerCase();
     return FScaffold(
       childPad: false,
       header: FHeader(
         title: Text(t.library),
         suffixes: [
-          FHeaderAction(
-            icon: const Icon(FLucideIcons.folderPlus),
+          FButton.icon(
+            size: .sm,
             semanticsLabel: t.importFolder,
             onPress: importing ? null : _import,
+            child: const Icon(FLucideIcons.plus),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (importing)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: FProgress(),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: FTextField(
-              hint: t.search,
-              prefixBuilder: (context, style, variants) =>
-                  FTextField.prefixIconBuilder(
-                    context,
-                    style,
-                    variants,
-                    const Icon(FLucideIcons.search),
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Column(
+                children: [
+                  if (importing)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: FProgress(),
+                    ),
+                  FTextField(
+                    hint: t.search,
+                    textInputAction: .search,
+                    prefixBuilder: (context, style, variants) =>
+                        FTextField.prefixIconBuilder(
+                          context,
+                          style,
+                          variants,
+                          const Icon(FLucideIcons.search),
+                        ),
+                    clearable: (value) => value.text.isNotEmpty,
+                    control: .managed(
+                      controller: query,
+                      onChange: (_) => setState(() {}),
+                    ),
                   ),
-              clearable: (value) => value.text.isNotEmpty,
-              control: .managed(
-                onChange: (value) =>
-                    setState(() => search = value.text.trim().toLowerCase()),
+                ],
               ),
             ),
           ),
-          SizedBox(
-            height: 56,
-            child: ListView(
+          SliverToBoxAdapter(
+            child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                for (final status in <String?>[null, ...statuses])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Center(
-                      child: FButton(
-                        variant: filter == status ? .primary : .outline,
-                        size: .xs,
-                        mainAxisSize: .min,
-                        onPress: () => setState(
-                          () => filter = filter == status ? null : status,
-                        ),
-                        child: Text(
-                          status == null ? t.all : statusName(status, t),
+              padding: const EdgeInsets.fromLTRB(12, 6, 4, 8),
+              child: Row(
+                children: [
+                  for (final status in <String?>[null, ...statuses])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 46),
+                        child: FilterPill(
+                          selected: filter == status,
+                          label: status == null ? t.all : statusName(status, t),
+                          onPress: () => setState(
+                            () => filter = filter == status ? null : status,
+                          ),
                         ),
                       ),
                     ),
+                ],
+              ),
+            ),
+          ),
+          if (library.asData case final data?)
+            _results(data.value, search)
+          else
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: AsyncBody(library, (_) => const SizedBox.shrink()),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _results(List<Game> items, String search) {
+    final t = context.strings;
+    final games = items
+        .where(
+          (game) =>
+              (filter == null || game.status == filter) &&
+              (game.name.toLowerCase().contains(search) ||
+                  game.company.toLowerCase().contains(search) ||
+                  game.aliases.toLowerCase().contains(search)),
+        )
+        .toList();
+    if (games.isEmpty) {
+      final empty = items.isEmpty;
+      final colors = context.theme.colors;
+      final typo = context.theme.typography;
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: .12),
+                    borderRadius: context.theme.style.borderRadius.lg,
+                  ),
+                  child: Icon(
+                    empty ? FLucideIcons.bookOpen : FLucideIcons.search,
+                    size: 28,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  empty ? t.empty : t.noMatches,
+                  textAlign: TextAlign.center,
+                  style: typo.display.lg.copyWith(fontWeight: FontWeight.w600),
+                ),
+                if (empty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    t.emptyHint,
+                    textAlign: TextAlign.center,
+                    style: typo.body.sm.copyWith(color: colors.mutedForeground),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                if (empty)
+                  FButton(
+                    mainAxisSize: .min,
+                    prefix: const Icon(FLucideIcons.folderPlus),
+                    onPress: importing ? null : _import,
+                    child: Text(t.importFolder),
+                  )
+                else
+                  FButton(
+                    variant: .outline,
+                    mainAxisSize: .min,
+                    onPress: () => setState(() {
+                      query.clear();
+                      filter = null;
+                    }),
+                    child: Text(t.clearFilters),
                   ),
               ],
             ),
           ),
-          Expanded(
-            child: AsyncBody(ref.watch(libraryProvider), (items) {
-              if (items.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: colors.secondary,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: Icon(
-                            FLucideIcons.bookOpen,
-                            size: 28,
-                            color: colors.foreground,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          t.empty,
-                          style: typo.display.lg.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colors.foreground,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          t.emptyHint,
-                          textAlign: TextAlign.center,
-                          style: typo.body.sm.copyWith(
-                            color: colors.mutedForeground,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        FButton(
-                          mainAxisSize: .min,
-                          prefix: const Icon(FLucideIcons.folderPlus),
-                          onPress: importing ? null : _import,
-                          child: Text(t.importFolder),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              final games = items
-                  .where(
-                    (g) =>
-                        (filter == null || g.status == filter) &&
-                        (g.name.toLowerCase().contains(search) ||
-                            g.aliases.toLowerCase().contains(search)),
-                  )
-                  .toList();
-              if (games.isEmpty) {
-                return Center(
-                  child: Text(
-                    t.noMatches,
-                    style: typo.body.sm.copyWith(color: colors.mutedForeground),
-                  ),
-                );
-              }
-              return GridView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 200,
-                  childAspectRatio: .62,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 12,
-                ),
-                itemCount: games.length,
-                itemBuilder: (context, index) {
-                  final game = games[index];
-                  return _GameGridCard(
-                    game: game,
-                    statusLabel: statusName(game.status, t),
-                    onPress: () => context.push('/game/${game.id}'),
-                    onLongPress: () => actions(game),
-                  );
-                },
+        ),
+      );
+    }
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 12.0;
+          final width = constraints.crossAxisExtent;
+          final scaler = MediaQuery.textScalerOf(context);
+          final columns = width < 288 ? 2 : (width / 180).ceil().clamp(3, 12);
+          final coverHeight = (width - gap * (columns - 1)) / columns * 1.5;
+          final captionHeight =
+              12 +
+              (scaler.scale(14) * 1.35).ceil() +
+              (scaler.scale(12) * 1.35).ceil();
+          return SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisExtent: coverHeight + captionHeight,
+              crossAxisSpacing: gap,
+              mainAxisSpacing: 20,
+            ),
+            itemCount: games.length,
+            itemBuilder: (context, index) {
+              final game = games[index];
+              return _GameGridCard(
+                key: ValueKey(game.id),
+                game: game,
+                coverHeight: coverHeight,
+                onPress: () => context.push('/game/${game.id}'),
+                onLongPress: () => actions(game),
               );
-            }),
-          ),
-        ],
+            },
+          );
+        },
       ),
     );
   }
@@ -279,13 +322,14 @@ class _LibraryState extends ConsumerState<LibraryPage> {
 class _GameGridCard extends StatelessWidget {
   const _GameGridCard({
     required this.game,
-    required this.statusLabel,
+    required this.coverHeight,
     required this.onPress,
     required this.onLongPress,
+    super.key,
   });
 
   final Game game;
-  final String statusLabel;
+  final double coverHeight;
   final VoidCallback onPress;
   final VoidCallback onLongPress;
 
@@ -293,24 +337,51 @@ class _GameGridCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
-
+    final company = game.company.trim();
     return FTappable(
       onPress: onPress,
       onLongPress: onLongPress,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.border),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(11),
-                child: SizedBox.expand(child: Cover(game)),
-              ),
+          SizedBox(
+            height: coverHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Cover(game),
+                PositionedDirectional(
+                  bottom: 6,
+                  end: 6,
+                  start: 6,
+                  child: Align(
+                    alignment: AlignmentDirectional.bottomEnd,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xd9ffffff),
+                        borderRadius: context.theme.style.borderRadius.pill,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          statusName(game.status, context.strings),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: typo.body.xs.copyWith(
+                            fontSize: 10,
+                            height: 1.4,
+                            color: const Color(0xff171717),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 8),
@@ -319,16 +390,22 @@ class _GameGridCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: typo.body.sm.copyWith(
+              fontSize: 14,
+              height: 1.35,
               fontWeight: FontWeight.w600,
               color: colors.foreground,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            statusLabel,
+            company.isEmpty ? context.strings.localGame : company,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: typo.body.xs.copyWith(color: colors.mutedForeground),
+            style: typo.body.xs.copyWith(
+              fontSize: 12,
+              height: 1.35,
+              color: colors.mutedForeground,
+            ),
           ),
         ],
       ),

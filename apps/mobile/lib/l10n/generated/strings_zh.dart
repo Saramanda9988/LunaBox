@@ -21,6 +21,48 @@ class StringsZh extends Strings {
   String get settings => '设置';
 
   @override
+  String get appearance => '外观';
+
+  @override
+  String get systemMode => '跟随系统';
+
+  @override
+  String get lightMode => '浅色';
+
+  @override
+  String get darkMode => '深色';
+
+  @override
+  String get accent => '主题色';
+
+  @override
+  String get iceBlue => '冰月青蓝';
+
+  @override
+  String get indigo => '靛蓝';
+
+  @override
+  String get violet => '紫罗兰';
+
+  @override
+  String get pine => '松绿';
+
+  @override
+  String get rose => '玫瑰';
+
+  @override
+  String get cornerRadius => '基础圆角';
+
+  @override
+  String get resetAppearance => '恢复默认外观';
+
+  @override
+  String get localGame => '本地游戏';
+
+  @override
+  String get clearFilters => '清除筛选';
+
+  @override
   String get search => '搜索游戏';
 
   @override

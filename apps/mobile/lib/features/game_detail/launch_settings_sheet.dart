@@ -200,7 +200,7 @@ class _LaunchSettingsState extends ConsumerState<LaunchSettingsSheet> {
             const SizedBox(height: 12),
             Expanded(
               child: loading
-                  ? const Center(child: FCircularProgress())
+                  ? const Center(child: LoadingIndicator())
                   : SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

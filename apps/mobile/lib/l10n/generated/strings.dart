@@ -116,6 +116,90 @@ abstract class Strings {
   /// **'设置'**
   String get settings;
 
+  /// No description provided for @appearance.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观'**
+  String get appearance;
+
+  /// No description provided for @systemMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随系统'**
+  String get systemMode;
+
+  /// No description provided for @lightMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅色'**
+  String get lightMode;
+
+  /// No description provided for @darkMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'深色'**
+  String get darkMode;
+
+  /// No description provided for @accent.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题色'**
+  String get accent;
+
+  /// No description provided for @iceBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'冰月青蓝'**
+  String get iceBlue;
+
+  /// No description provided for @indigo.
+  ///
+  /// In zh, this message translates to:
+  /// **'靛蓝'**
+  String get indigo;
+
+  /// No description provided for @violet.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫罗兰'**
+  String get violet;
+
+  /// No description provided for @pine.
+  ///
+  /// In zh, this message translates to:
+  /// **'松绿'**
+  String get pine;
+
+  /// No description provided for @rose.
+  ///
+  /// In zh, this message translates to:
+  /// **'玫瑰'**
+  String get rose;
+
+  /// No description provided for @cornerRadius.
+  ///
+  /// In zh, this message translates to:
+  /// **'基础圆角'**
+  String get cornerRadius;
+
+  /// No description provided for @resetAppearance.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认外观'**
+  String get resetAppearance;
+
+  /// No description provided for @localGame.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地游戏'**
+  String get localGame;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除筛选'**
+  String get clearFilters;
+
   /// No description provided for @search.
   ///
   /// In zh, this message translates to:
