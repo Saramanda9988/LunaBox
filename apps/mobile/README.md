@@ -33,16 +33,21 @@ flutter build apk --target-platform android-arm64
 
 ## 代码结构
 
+采用 Feature-first 分层组织，跨层和跨业务包仅通过公开入口文件（barrel）引用：
+
 | 目录 | 职责 |
 | --- | --- |
-| `lib/app` | Material 3 主题、导航、依赖注入及共用控件 |
-| `lib/data/db` | Drift 表定义与 SQLite 连接 |
-| `lib/data/repositories` | 游戏及元数据关联、游玩记录、统计查询 |
-| `lib/import` | 存储授权、目录扫描及批量导入 |
-| `lib/launch`、`lib/tracking` | Umeshu 启动计划、会话事件处理与中断恢复 |
-| `lib/metadata` | 元数据请求、统一 User-Agent 与封面缓存 |
-| `lib/features` | 游戏库、详情、统计与设置页面 |
-| `lib/l10n` | 中文、英文 ARB 资源及生成文件 |
+| `lib/app` | 应用根组件与 GoRouter 路由装配 |
+| `lib/components/ui` | 全局共享且业务无关的原子 UI 组件 |
+| `lib/theme` | 主题、强调色与动效时长配置 |
+| `lib/db` | Drift 表定义与 SQLite 数据库连接 |
+| `lib/stores` | 跨页面共享应用状态、偏好持久化与基础 DI |
+| `lib/features/library` | 游戏库、目录导入、元数据检索、封面缓存与状态选择 |
+| `lib/features/launcher` | Umeshu 启动计划、单游戏启动设置、游玩时长追踪与会话仓储 |
+| `lib/features/game_detail` | 游戏详情页及其子区块组件 |
+| `lib/features/statistics` | 游玩统计汇总、每日图表与排行榜 |
+| `lib/features/settings` | 外观设置、运行环境状态、组件覆盖与权限设置 |
+| `lib/l10n` | 中文、英文 ARB 资源、生成文件与本地化工具 |
 | `test` | 内存数据库、启动与计时、元数据样本及界面测试 |
 
 从游戏库导入时，可指定单款游戏目录，也可选择一个包含多个游戏目录的上级目录。扫描器检查游戏目录及其下两层子目录，以可执行文件为准，并按目录去重。启动时使用游戏 UUID 作为 Umeshu prefix 标识，每次游玩另行分配会话 UUID。
