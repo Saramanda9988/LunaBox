@@ -77,6 +77,7 @@ type StartService struct {
 	activeSessions   map[string]*activePlaySession
 	activeSessionsMu sync.Mutex
 	setProcessMuted  func(uint32, bool) (bool, error)
+	externalWatcher  externalLaunchWatcher
 }
 
 type launchedProcess struct {
