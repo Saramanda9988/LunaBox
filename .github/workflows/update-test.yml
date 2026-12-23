@@ -247,6 +247,7 @@ jobs:
           name: lunabox-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}-portable
           path: apps/desktop/signed/LunaBox-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}-portable.zip
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload unsigned installer payload
         id: upload-unsigned-installer-payload
@@ -315,6 +316,7 @@ jobs:
           name: update-runtime-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}-${{ matrix.mode }}
           path: apps/desktop/update-runtime/
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload unsigned installer
         id: upload-unsigned-installer
@@ -358,6 +360,7 @@ jobs:
           name: lunabox-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}-installer
           path: apps/desktop/signed-installer/LunaBox-${{ needs.prepare.outputs.version }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
+          retention-days: 1
 
   build-macos-prerelease:
     name: macOS ${{ matrix.arch }} / DMG
@@ -428,6 +431,7 @@ jobs:
           name: update-runtime-${{ needs.prepare.outputs.version }}-darwin-${{ matrix.arch }}-installer
           path: apps/desktop/build/release/LunaBox-${{ needs.prepare.outputs.version }}-macos-${{ matrix.arch }}/LunaBox.app/
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload DMG
         uses: actions/upload-artifact@v4
@@ -435,6 +439,7 @@ jobs:
           name: lunabox-${{ needs.prepare.outputs.version }}-macos-${{ matrix.arch }}
           path: apps/desktop/build/release/LunaBox-${{ needs.prepare.outputs.version }}-macos-${{ matrix.arch }}.dmg
           if-no-files-found: error
+          retention-days: 1
 
   create-prerelease:
     name: Create Test Update Release
@@ -666,3 +671,43 @@ jobs:
           generate_release_notes: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cleanup-artifacts:
+    name: Delete temporary workflow artifacts
+    needs: [prepare, build-prerelease, build-macos-prerelease, create-prerelease]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete artifacts uploaded by this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          KEEP_DELIVERABLES: ${{ needs.create-prerelease.result != 'success' }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          repo = os.environ["REPO"]
+          run_id = os.environ["RUN_ID"]
+          keep_deliverables = os.environ["KEEP_DELIVERABLES"].lower() == "true"
+          resp = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100"],
+              text=True,
+          )
+          for art in json.loads(resp).get("artifacts", []):
+              name = art["name"]
+              art_id = art["id"]
+              if keep_deliverables and name.startswith("lunabox-"):
+                  print(f"Keeping deliverable artifact: {name} ({art_id})")
+                  continue
+              print(f"Deleting temporary artifact: {name} ({art_id})")
+              subprocess.run(
+                  ["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/artifacts/{art_id}"],
+                  check=False,
+              )
+          PY

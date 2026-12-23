@@ -43,6 +43,11 @@ const (
 
 // PluginInfo 是向界面暴露的插件状态快照。
 type PluginInfo struct {
+	FromMarket    bool   `json:"from_market,omitempty"`
+	MarketUpdate  string `json:"market_update,omitempty"`
+	MarketWarning string `json:"market_warning,omitempty"`
+	MarketBlocked bool   `json:"market_blocked,omitempty"`
+
 	ID          string              `json:"id"`
 	Version     string              `json:"version"`
 	APIVersion  int                 `json:"api_version"`
@@ -76,6 +81,7 @@ type Plugin struct {
 	IsDev    bool
 
 	manager *Manager
+	devLang string
 	scope   *Scope
 
 	rt      *moejs.Runtime
@@ -102,13 +108,17 @@ type Plugin struct {
 	pendingMu    sync.Mutex
 	pendingTrees map[string]UITreeUpdate
 
+	active atomic.Bool // apply 完成且 Manager 能接收插槽挂载请求
 	closed atomic.Bool
 }
 
 type windowCallbacks struct {
-	onMove  []moejs.Value
-	onFocus []moejs.Value
-	onClose []moejs.Value
+	size     WindowSize
+	nextID   uint64
+	onMove   []moejs.Value
+	onResize map[uint64]moejs.Value
+	onFocus  []moejs.Value
+	onClose  []moejs.Value
 }
 
 // defaultUARoundTripper 为插件 fetch 请求设置默认 User-Agent（AGENTS.md MUST），
@@ -144,7 +154,7 @@ func (m *Manager) newPluginHTTPClient(timeout time.Duration) *http.Client {
 	return client
 }
 
-func startPluginRuntime(m *Manager, manifest Manifest, dir, dataDir string, isDev bool) (*Plugin, error) {
+func startPluginRuntime(m *Manager, manifest Manifest, dir, dataDir string, isDev bool, devLang string) (*Plugin, error) {
 	p := &Plugin{
 		ID:           manifest.ID,
 		Manifest:     manifest,
@@ -152,6 +162,7 @@ func startPluginRuntime(m *Manager, manifest Manifest, dir, dataDir string, isDe
 		DataDir:      dataDir,
 		IsDev:        isDev,
 		manager:      m,
+		devLang:      devLang,
 		scope:        NewScope(m.ctx),
 		renderFns:    make(map[string]moejs.Value),
 		actionFns:    make(map[string]moejs.Value),
@@ -188,7 +199,7 @@ func startPluginRuntime(m *Manager, manifest Manifest, dir, dataDir string, isDe
 	baseImporter := &moejs.Importer{Resolve: resolveFn}
 	imp := node.Importer(baseImporter)
 
-	locale := m.currentLanguage()
+	locale := p.language()
 	rt := moejs.NewRuntime(moejs.Options{
 		Locale:      locale,
 		Importer:    imp,

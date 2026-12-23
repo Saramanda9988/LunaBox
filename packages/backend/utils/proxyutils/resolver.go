@@ -23,6 +23,7 @@ type Resolver struct {
 
 	mu           sync.Mutex
 	current      *ProxySelection
+	description  string
 	expiresAt    time.Time
 	knownTargets map[string]struct{}
 }
@@ -63,6 +64,7 @@ func newResolver(
 		now:          now,
 		load:         loadSystem,
 		current:      selection,
+		description:  desc,
 		expiresAt:    now().Add(systemProxyRefreshInterval),
 		knownTargets: make(map[string]struct{}),
 	}
@@ -77,22 +79,25 @@ func (r *Resolver) Selection() *ProxySelection {
 	if r == nil {
 		return nil
 	}
+	selection, _ := r.snapshot()
+	return selection
+}
+
+func (r *Resolver) snapshot() (*ProxySelection, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-
 	if !r.dynamic {
-		return r.current
+		return r.current, r.description
 	}
 	now := r.now()
-	if now.Before(r.expiresAt) {
-		return r.current
+	if !now.Before(r.expiresAt) {
+		if selection, desc, err := r.load(); err == nil {
+			r.current, r.description = selection, desc
+			r.rememberTargetsLocked(selection)
+		}
+		r.expiresAt = now.Add(systemProxyRefreshInterval)
 	}
-	if selection, _, err := r.load(); err == nil {
-		r.current = selection
-		r.rememberTargetsLocked(selection)
-	}
-	r.expiresAt = now.Add(systemProxyRefreshInterval)
-	return r.current
+	return r.current, r.description
 }
 
 // Proxy is suitable for http.Transport.Proxy.
@@ -115,7 +120,7 @@ func (r *Resolver) IsProxyDialTarget(address string) bool {
 }
 
 func (r *Resolver) rememberTargetsLocked(selection *ProxySelection) {
-	if selection == nil {
+	if selection == nil || r.knownTargets == nil {
 		return
 	}
 	for target := range selection.AllowedDialTargets() {

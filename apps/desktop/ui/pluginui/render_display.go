@@ -1,0 +1,721 @@
+package pluginui
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"lunabox/backend/plugin"
+	"lunabox/desktop/ui/assets"
+	"lunabox/desktop/ui/components"
+	"lunabox/desktop/ui/components/better"
+	"lunabox/desktop/ui/env"
+	"lunabox/desktop/ui/locales"
+	"lunabox/desktop/ui/theme"
+)
+
+func (m *Manager) renderText(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, parentHovered bool) ui.Element {
+	p := n.Props
+	txt := propStr(p, "text")
+	step := mapFontStepProp(p)
+	weight := mapFontWeight(propStr(p, "weight"))
+	col := mapToneColor(t, propStr(p, "tone"))
+	if customCol, ok := resolveColor(t, p["color"]); ok {
+		col = customCol
+	}
+	if parentHovered {
+		if gt := propStr(p, "groupHoverTone"); gt != "" {
+			col = mapToneColor(t, gt)
+		}
+		if gc, ok := resolveColor(t, p["groupHoverColor"]); ok {
+			col = gc
+		}
+	}
+	hoverChangeID := eventID(n, "hoverChange")
+	hasSelfHover := p["hoverColor"] != nil || p["hoverTone"] != nil || hoverChangeID != ""
+	ctx := c
+	if hasSelfHover {
+		ctx = c.Key(key)
+	}
+	el := components.Text(ctx, txt, step, weight, col)
+	if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+		el.Cursor(cur)
+	}
+	if hasSelfHover {
+		hovered := el.Hovered()
+		if hovered {
+			if ht := propStr(p, "hoverTone"); ht != "" {
+				el.TextColor(mapToneColor(t, ht))
+			}
+			if hc, ok := resolveColor(t, p["hoverColor"]); ok {
+				el.TextColor(hc)
+			}
+		}
+		if hoverChangeID != "" {
+			m.notifyHoverChange(el, inst, hoverChangeID, hovered)
+		}
+	}
+	if wrapVal, hasWrap := p["wrap"]; hasWrap {
+		if b, ok := wrapVal.(bool); ok && !b {
+			el.NoWrap()
+		}
+	}
+	if maxLines := int(propFloat(p, "maxLines")); maxLines == 1 {
+		el.SingleLine()
+	}
+	if propBool(p, "selectable") {
+		el.Selectable()
+	}
+	if lbl := propStr(p, "label"); lbl != "" {
+		el.Label(lbl)
+	}
+	applyMarginProps(el, p)
+	return el
+}
+
+func (m *Manager) renderBadge(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, parentHovered bool) ui.Element {
+	p := n.Props
+	pressID := eventID(n, "press")
+	closeID := eventID(n, "close")
+	lbl := propStr(p, "label")
+	tone := propStr(p, "tone")
+	bg, fg := mapBadgeColors(t, tone)
+	el := ui.Row(c.Key(key)).Padding(2, 8).Radius(999).Gap(4).AlignItems(ui.Center).Background(bg)
+	if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+		el.Cursor(cur)
+	} else if pressID != "" {
+		el.Cursor(ui.CursorPointer)
+	}
+	m.applyHoverEffects(el, t, p, n.Events, inst, false, parentHovered, hoverBaseState{
+		borderWidth: 0,
+		opacity:     1,
+	})
+	if pressID != "" {
+		el.OnClick(func() { m.dispatch(inst, pressID, nil) })
+	}
+	el.Children(func() {
+		if ic := assets.SafeIcon(propStr(p, "icon"), ""); ic != "" {
+			components.Icon(c, ic, 14, fg)
+		}
+		components.Text(c, lbl, theme.TextXS, theme.WeightMedium, fg).NoWrap()
+		if propBool(p, "closable") && closeID != "" {
+			ui.ButtonBase(c.Key(key + "-close")).FocusRing(false).OnClick(func() {
+				m.dispatch(inst, closeID, nil)
+			}).Children(func() {
+				components.Icon(c, "close", 12, fg)
+			})
+		}
+	})
+	return el
+}
+
+func (m *Manager) renderCard(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots, parentHovered bool) ui.Element {
+	p := n.Props
+	pressID := eventID(n, "press")
+	pad := mapSpacing(propStr(p, "padding"))
+	if pad == 0 {
+		pad = 12
+	}
+	bg, border := t.GlassCard(t.CardBg, t.CardBorder)
+	card := ui.Column(c.Key(key)).Radius(12).Clip().Background(bg).Border(t.HL, border)
+	if w := propFloat(p, "width"); w > 0 {
+		card.Width(w)
+	} else {
+		card.FillWidth()
+	}
+	if h := propFloat(p, "height"); h > 0 {
+		card.Height(h)
+	} else if propStr(p, "height") == "full" {
+		card.FillHeight()
+	}
+	if propBool(p, "dragWindow") {
+		card.DragWindow()
+	}
+	if cur, ok := mapCursor(propStr(p, "cursor")); ok {
+		card.Cursor(cur)
+	} else if pressID != "" {
+		card.Cursor(ui.CursorPointer)
+	}
+	cardHovered := false
+	hoverable := propBool(p, "hoverable")
+	childWantsHover := false
+	for _, child := range n.Children {
+		if childNeedsParentHover(child) {
+			childWantsHover = true
+			break
+		}
+	}
+	if hoverable || childWantsHover || hasSelfHoverSpec(p, n.Events) {
+		cardHovered = card.Hovered()
+	}
+	if hoverable && cardHovered {
+		card.Border(t.HL, t.CardBorderHover)
+	}
+	m.applyHoverEffects(card, t, p, n.Events, inst, false, parentHovered, hoverBaseState{
+		borderWidth: t.HL,
+		opacity:     1,
+	})
+	if pressID != "" {
+		card.OnClick(func() { m.dispatch(inst, pressID, nil) })
+	}
+	card.Children(func() {
+		if cover := propStr(p, "cover"); cover != "" {
+			if bmp := m.loadBitmap(cover); bmp != nil {
+				ui.Image(c, bmp).FillWidth().Height(160).Fit(ui.Cover)
+			} else {
+				ui.Box(c).FillWidth().Height(160).Background(t.CoverBg)
+			}
+		}
+		ui.Column(c).FillWidth().Padding(pad).Gap(8).Children(func() {
+			if title := propStr(p, "title"); title != "" {
+				components.Text(c, title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
+			}
+			for i, child := range n.Children {
+				if child != nil && childWantsHover {
+					if propBool(child.Props, "showOnHover") && !cardHovered {
+						continue
+					}
+					if propBool(child.Props, "hideOnHover") && cardHovered {
+						continue
+					}
+				}
+				m.renderNodeWithHover(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives, cardHovered)
+			}
+		})
+	})
+	return card
+}
+
+func (m *Manager) renderCollapsible(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
+	p := n.Props
+	open := m.getCollapsibleState(inst, key, propBool(p, "defaultOpen"))
+	icon := assets.SafeIcon(propStr(p, "icon"), "")
+	if icon == "" {
+		switch propStr(p, "status") {
+		case "running":
+			icon = "loading"
+		case "done":
+			icon = "check-circle-outline"
+		case "error":
+			icon = "alert-circle-outline"
+		default:
+			icon = "chevron-right"
+		}
+	}
+	return components.CollapsibleSection(c, t, key, components.CollapsibleSectionProps{
+		Title: propStr(p, "title"),
+		Icon:  icon,
+		Open:  open,
+	}, func() {
+		for i, child := range n.Children {
+			m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+		}
+	})
+}
+
+func (m *Manager) renderProgress(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	lbl := propStr(p, "label")
+	if propBool(p, "indeterminate") {
+		return ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
+			components.Spinner(c, 16, t.Accent)
+			if lbl != "" {
+				components.Text(c, lbl, theme.TextSM, theme.WeightNormal, t.TextMuted)
+			}
+		})
+	}
+	val := float64(propFloat(p, "value"))
+	if val > 1 {
+		val = val / 100
+	}
+	if val < 0 {
+		val = 0
+	}
+	barColor := t.Accent
+	switch propStr(p, "tone") {
+	case "success":
+		barColor = theme.Success500
+	case "warning":
+		barColor = theme.Warning500
+	case "danger":
+		barColor = theme.Error500
+	}
+	return ui.Column(c.Key(key)).FillWidth().Gap(4).Children(func() {
+		if lbl != "" {
+			components.Text(c, lbl, theme.TextXS, theme.WeightMedium, t.TextMuted)
+		}
+		components.ProgressBar(c, t, val, barColor)
+	})
+}
+
+func (m *Manager) renderAvatar(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	sz := propFloat(p, "size")
+	if sz <= 0 {
+		sz = 32
+	}
+	src := propStr(p, "src")
+	fb := propStr(p, "fallback")
+	box := ui.Box(c.Key(key)).Size(sz, sz).Radius(sz / 2).Clip().Center().Background(t.ChipBg)
+	box.Children(func() {
+		if bmp := m.loadBitmap(src); bmp != nil {
+			ui.Image(c, bmp).Fill().Fit(ui.Cover)
+		} else if fb != "" {
+			components.Text(c, fb, theme.TextXS, theme.WeightSemibold, t.TextStrong)
+		}
+	})
+	return box
+}
+
+func (m *Manager) renderEmpty(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	icon := assets.SafeIcon(propStr(p, "icon"), "package-variant")
+	return ui.Column(c.Key(key)).FillWidth().Padding(24).Gap(8).Center().Children(func() {
+		components.Icon(c, icon, 36, t.TextFaint)
+		if title := propStr(p, "title"); title != "" {
+			components.Text(c, title, theme.TextBase, theme.WeightMedium, t.TextMuted)
+		}
+		if desc := propStr(p, "description"); desc != "" {
+			components.Text(c, desc, theme.TextSM, theme.WeightNormal, t.TextFaint)
+		}
+	})
+}
+
+func (m *Manager) renderSkeleton(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	lines := int(propFloat(p, "lines"))
+	if lines <= 0 {
+		lines = 3
+	}
+	h := propFloat(p, "height")
+	if h <= 0 {
+		h = 16
+	}
+	return ui.Column(c.Key(key)).FillWidth().Gap(8).Children(func() {
+		for i := 0; i < lines; i++ {
+			ui.Box(c.Key(fmt.Sprintf("%s-sk%d", key, i))).FillWidth().Height(h).Radius(6).Background(t.ChipBg)
+		}
+	})
+}
+
+func (m *Manager) renderTooltip(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
+	var childEl ui.Element
+	if len(n.Children) > 0 {
+		childEl = m.renderNode(c, t, inst, n.Children[0], key+"-child", natives)
+	}
+	if tip := propStr(n.Props, "content"); tip != "" && childEl.Valid() {
+		better.Tooltip(c, t, childEl, tip)
+	}
+	return childEl
+}
+
+func (m *Manager) renderDivider(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	col := t.Divider
+	if propBool(p, "subtle") {
+		col = t.Divider.Alpha(0.45)
+	}
+	el := ui.Box(c.Key(key)).FillWidth().Height(t.HL).Background(col)
+	if my := propSpacing(p, "marginY"); my > 0 {
+		el.Margin(my, 0)
+	}
+	return el
+}
+
+func (m *Manager) renderIcon(c *ui.Context, t *theme.Theme, key string, p map[string]any, parentHovered bool) ui.Element {
+	fallback := "circle-medium"
+	if _, hasFb := p["fallback"]; hasFb {
+		fallback = propStr(p, "fallback")
+	}
+	name := assets.SafeIcon(propStr(p, "name"), fallback)
+	if name == "" {
+		return ui.Element{}
+	}
+	sz := propFloat(p, "size")
+	if sz <= 0 {
+		sz = 16
+	}
+	col := mapToneColor(t, propStr(p, "tone"))
+	if customCol, ok := resolveColor(t, p["color"]); ok {
+		col = customCol
+	}
+	if parentHovered {
+		if gt := propStr(p, "groupHoverTone"); gt != "" {
+			col = mapToneColor(t, gt)
+		}
+		if gc, ok := resolveColor(t, p["groupHoverColor"]); ok {
+			col = gc
+		}
+	}
+	hasSelfHover := p["hoverColor"] != nil || p["hoverTone"] != nil
+	ctx := c
+	if hasSelfHover {
+		ctx = c.Key(key)
+	}
+	el := components.Icon(ctx, name, sz, col)
+	if hasSelfHover && el.Hovered() {
+		if ht := propStr(p, "hoverTone"); ht != "" {
+			el.TextColor(mapToneColor(t, ht))
+		}
+		if hc, ok := resolveColor(t, p["hoverColor"]); ok {
+			el.TextColor(hc)
+		}
+	}
+	return el
+}
+
+var springSquishEase = theme.CubicBezier(0.34, 1.56, 0.64, 1)
+
+// renderSpringPressBox 为支持按压 Q 弹（springPress: true）的容器提供原生帧率弹簧压扁动画与 pressIn/pressOut 事件。
+// 外层使用稳定尺寸的 ButtonBase 承接命中测试，内层围绕底边中心 (0.5, 1.0) 做弹性形变，避免按压边缘抖动。
+func (m *Manager) renderSpringPressBox(
+	c *ui.Context,
+	t *theme.Theme,
+	inst *Instance,
+	key string,
+	p map[string]any,
+	events map[string]string,
+	children []*plugin.UINode,
+	natives NativeSlots,
+	parentHovered bool,
+) ui.Element {
+	btn := ui.ButtonBase(c.Key(key)).FocusRing(false).Cursor(ui.CursorPointer)
+	m.applyLayoutPropsWithHover(btn, t, p, events, inst, parentHovered)
+	if events["press"] == "" {
+		btn.OnClick(func() {})
+	}
+
+	pressed := btn.Pressed()
+	wasPressed := ui.Local(btn, "spring-was-pressed", func() bool { return false })
+	bounceUntil := ui.Local(btn, "spring-until", func() time.Time { return time.Time{} })
+
+	if pressed && !*wasPressed {
+		*wasPressed = true
+		*bounceUntil = c.Now().Add(95 * time.Millisecond)
+		c.After(95 * time.Millisecond)
+		if id := events["pressIn"]; id != "" {
+			m.dispatch(inst, id, nil)
+		}
+	} else if !pressed && *wasPressed {
+		*wasPressed = false
+		if id := events["pressOut"]; id != "" {
+			m.dispatch(inst, id, nil)
+		}
+	}
+
+	squished := pressed
+	if !squished && !bounceUntil.IsZero() {
+		if rem := bounceUntil.Sub(c.Now()); rem > 0 {
+			squished = true
+			c.After(rem)
+		} else {
+			*bounceUntil = time.Time{}
+		}
+	}
+
+	squishX := propFloat(p, "squishX")
+	if squishX <= 0 {
+		squishX = 1.05
+	}
+	squishY := propFloat(p, "squishY")
+	if squishY <= 0 {
+		squishY = 0.88
+	}
+	targetSX, targetSY := float32(1.0), float32(1.0)
+	if squished {
+		targetSX, targetSY = squishX, squishY
+	}
+	sx := btn.AnimateWith("spring-sx", targetSX, 220*time.Millisecond, springSquishEase)
+	sy := btn.AnimateWith("spring-sy", targetSY, 220*time.Millisecond, springSquishEase)
+	if propBool(p, "flipX") {
+		sx = -sx
+	}
+
+	btn.Children(func() {
+		ui.Box(c.Key(key+"-spring-body")).Fill().TransformOrigin(0.5, 1.0).Scale(sx, sy).Children(func() {
+			for i, child := range children {
+				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+			}
+		})
+	})
+	return btn
+}
+
+// renderImage 渲染通用图片原语：支持回退图（fallbackSrc）、按自然宽高比适配 maxWidth/maxHeight、
+// 绝对定位铺底（position="absolute" + inset）、高斯模糊（blur）、点击预览（previewable）以及 onLoad/onError 去重回调。
+func (m *Manager) renderImage(
+	c *ui.Context,
+	t *theme.Theme,
+	inst *Instance,
+	key string,
+	n *plugin.UINode,
+) ui.Element {
+	return m.renderImageWithHover(c, t, inst, key, n, false)
+}
+
+func (m *Manager) renderImageWithHover(
+	c *ui.Context,
+	t *theme.Theme,
+	inst *Instance,
+	key string,
+	n *plugin.UINode,
+	parentHovered bool,
+) ui.Element {
+	p := n.Props
+	src := propStr(p, "src")
+	fallbackSrc := propStr(p, "fallbackSrc")
+	if src == "" && fallbackSrc != "" {
+		src = fallbackSrc
+		fallbackSrc = ""
+	}
+	w := propFloat(p, "width")
+	h := propFloat(p, "height")
+	maxW := propFloat(p, "maxWidth")
+	maxH := propFloat(p, "maxHeight")
+	rad := propRadius(p, "radius")
+	pressID := eventID(n, "press")
+	loadID := eventID(n, "load")
+	errorID := eventID(n, "error")
+	previewable := propBool(p, "previewable")
+	transparent := propBool(p, "transparent")
+	hoverBorder := propBool(p, "hoverBorder")
+	hideWhenEmpty := propBool(p, "hideWhenEmpty")
+	blurRadius := propBlur(p, "blur")
+	fit := ui.Cover
+	if propStr(p, "fit") == "contain" {
+		fit = ui.Contain
+	}
+
+	isAbsolute := propStr(p, "position") == "absolute"
+	box := ui.Box(c.Key(key))
+
+	// 在 ScrollArea 内时自动懒加载：完全位于视口（含上下缓冲）之外的图片不触发磁盘/网络解码，
+	// 仅读取已命中内存缓存的位图，滚近视口后再按需加载。
+	deferLoad := false
+	if m.viewport.active && !hideWhenEmpty && !propBool(p, "eager") {
+		bb := box.Bounds()
+		if m.viewport.measuring || bb.H <= 0 {
+			deferLoad = true
+			asked := ui.Local(box, "lazy-measured", func() bool { return false })
+			if !*asked {
+				*asked = true
+				c.Invalidate()
+			}
+		} else if bb.Y+bb.H < m.viewport.top || bb.Y > m.viewport.bottom {
+			deferLoad = true
+		}
+	}
+
+	var primarySrc, imgSrc ui.ImageSource
+	if deferLoad {
+		primarySrc = m.peekLoadedImage(src)
+		imgSrc = primarySrc
+		if imgSrc == nil && fallbackSrc != "" && fallbackSrc != src {
+			imgSrc = m.peekLoadedImage(fallbackSrc)
+		}
+	} else {
+		primarySrc = m.LoadImageSource(src)
+		imgSrc = primarySrc
+		if imgSrc == nil && fallbackSrc != "" && fallbackSrc != src {
+			imgSrc = m.LoadImageSource(fallbackSrc)
+		}
+	}
+
+	if src != "" && !deferLoad {
+		if primarySrc != nil && loadID != "" {
+			token := "ok:" + src
+			if inst.ImageNotified[key] != token {
+				inst.ImageNotified[key] = token
+				var iw, ih int
+				if bmp, ok := primarySrc.(*ui.Bitmap); ok && bmp != nil {
+					iw, ih = bmp.Size()
+				}
+				m.dispatch(inst, loadID, map[string]any{"src": src, "width": iw, "height": ih})
+			}
+		} else if primarySrc == nil && errorID != "" && m.isImageFailed(src) {
+			token := "err:" + src
+			if inst.ImageNotified[key] != token {
+				inst.ImageNotified[key] = token
+				m.dispatch(inst, errorID, map[string]any{"src": src})
+			}
+		}
+	}
+
+	if hideWhenEmpty && imgSrc == nil {
+		return ui.Element{}
+	}
+
+	// 未显式指定 width/height 但给了 maxWidth/maxHeight 时，按自然宽高比等比缩放（不放大超过原图）
+	naturalFit := w <= 0 && h <= 0 && (maxW > 0 || maxH > 0) && !isAbsolute &&
+		propStr(p, "width") != "full" && propStr(p, "height") != "full"
+	if naturalFit {
+		if maxW <= 0 {
+			maxW = 460
+		}
+		if maxH <= 0 {
+			maxH = 160
+		}
+		w, h = maxW*0.75, maxH*0.75
+		if bmp, ok := imgSrc.(*ui.Bitmap); ok && bmp != nil {
+			bw, bh := bmp.Size()
+			if bw > 0 && bh > 0 {
+				scale := min(maxW/float32(bw), maxH/float32(bh))
+				if scale > 1 {
+					scale = 1
+				}
+				w = float32(bw) * scale
+				h = float32(bh) * scale
+			}
+		}
+	}
+
+	if !transparent {
+		box.Clip().Background(t.CoverBg)
+	} else if rad > 0 {
+		box.Clip()
+	}
+
+	var imgLayoutEvents map[string]string
+	if len(n.Events) > 0 {
+		for k, v := range n.Events {
+			if k == "press" || k == "load" || k == "error" {
+				continue
+			}
+			if imgLayoutEvents == nil {
+				imgLayoutEvents = make(map[string]string, len(n.Events))
+			}
+			imgLayoutEvents[k] = v
+		}
+	}
+	m.applyLayoutPropsWithHover(box, t, p, imgLayoutEvents, inst, parentHovered)
+
+	if !isAbsolute {
+		if w > 0 {
+			box.Width(w)
+		} else if propStr(p, "width") == "full" || !naturalFit {
+			box.FillWidth()
+		}
+		if h > 0 {
+			box.Height(h)
+		} else if propStr(p, "height") == "full" {
+			box.FillHeight()
+		} else if ar := propFloat(p, "aspectRatio"); ar > 0 && w > 0 {
+			box.Height(w / ar)
+		} else if !naturalFit {
+			box.Height(160)
+		}
+	}
+
+	if rad > 0 {
+		box.Radius(rad)
+	}
+	if previewable || pressID != "" {
+		box.Cursor(ui.CursorPointer)
+		if hoverBorder {
+			if box.Hovered() {
+				box.Border(1.5, theme.White.Alpha(0.85))
+			} else {
+				box.Border(t.HL, theme.White.Alpha(0.22))
+			}
+		}
+		box.OnClick(func() {
+			if previewable && src != "" {
+				inst.PreviewSrc = src
+				inst.PreviewOpen = true
+			}
+			if pressID != "" {
+				m.dispatch(inst, pressID, src)
+			}
+		})
+	}
+	box.Children(func() {
+		if imgSrc != nil {
+			img := ui.Image(c, imgSrc).Fill().Fit(fit)
+			if blurRadius > 0 {
+				img.Blur(blurRadius)
+			}
+		}
+	})
+	return box
+}
+
+func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key string, p map[string]any, rowPressID string) ui.Element {
+	type colDef struct {
+		Key   string
+		Label string
+	}
+	var cols []colDef
+	if rawCols, ok := p["columns"].([]any); ok {
+		for _, item := range rawCols {
+			if mp, ok := item.(map[string]any); ok {
+				cols = append(cols, colDef{Key: strVal(mp["key"]), Label: strVal(mp["label"])})
+			} else if s, ok := item.(string); ok {
+				cols = append(cols, colDef{Key: s, Label: s})
+			}
+		}
+	}
+	rawRows, _ := p["rows"].([]any)
+	bg, border := t.GlassPanel(t.PanelBg, t.PanelBorder)
+	return ui.Column(c.Key(key)).FillWidth().Radius(10).Clip().Background(bg).Border(t.HL, border).Children(func() {
+		if len(cols) > 0 {
+			ui.Row(c.Key(key+"-hdr")).FillWidth().Padding(8, 12).Gap(8).
+				Background(t.ChipBg).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
+				for _, col := range cols {
+					ui.Box(c.Key(key + "-h-" + col.Key)).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						components.Text(c, col.Label, theme.TextXS, theme.WeightSemibold, t.TextMuted).SingleLine()
+					})
+				}
+			})
+		}
+		for i, rawRow := range rawRows {
+			rowMap, _ := rawRow.(map[string]any)
+			rIdx := i
+			row := ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, i))).FillWidth().Padding(8, 12).Gap(8).
+				BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider)
+			if rowPressID != "" {
+				if row.Hovered() {
+					row.Background(t.MenuHover)
+				}
+				row.OnClick(func() { m.dispatch(inst, rowPressID, map[string]any{"index": rIdx, "row": rowMap}) })
+			}
+			row.Children(func() {
+				for _, col := range cols {
+					val := ""
+					if rowMap != nil {
+						val = strVal(rowMap[col.Key])
+					}
+					ui.Box(c.Key(fmt.Sprintf("%s-r%d-%s", key, i, col.Key))).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						components.Text(c, val, theme.TextSM, theme.WeightNormal, t.Text).SingleLine()
+					})
+				}
+			})
+		}
+	})
+}
+
+func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key, code, lang string, copyable bool) ui.Element {
+	services := c.Services()
+	bg := t.Pick(theme.Brand100, theme.Brand900)
+	border := t.Divider
+	return ui.Column(c.Key(key)).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
+		if lang != "" || copyable {
+			ui.Row(c).FillWidth().Padding(4, 10).AlignItems(ui.Center).Justify(ui.SpaceBetween).
+				BorderWidth(0, 0, t.HL, 0).BorderColor(border).Children(func() {
+				components.Text(c, lang, theme.TextXS, theme.WeightMedium, t.TextMuted)
+				if copyable {
+					better.Button(c, t, key+"-copy", better.ButtonProps{
+						Label:   locales.NativePluginsCopyCode(),
+						Variant: better.ButtonGhost,
+						Size:    better.ButtonSM,
+						OnClick: func() {
+							services.WriteClipboard(code)
+							m.env.Toast(c, env.Success(locales.NativePluginsCopied()))
+						},
+					})
+				}
+			})
+		}
+		ui.Box(c).FillWidth().Padding(10).Children(func() {
+			el := components.Text(c, code, theme.TextXS, theme.WeightNormal, t.TextStrong).Selectable()
+			if mf := theme.ActiveMonoFont(); mf != "" {
+				el.Font(mf)
+			}
+		})
+	})
+}

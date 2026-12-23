@@ -12,6 +12,7 @@ import (
 	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
 	"lunabox/backend/plugin"
+	"lunabox/desktop/ui/assets"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/components/modal"
@@ -68,6 +69,12 @@ type Page struct {
 	openedAt time.Time
 	dirty    bool      // 编辑后尚未自动保存
 	dirtyAt  time.Time // 最后一次编辑的时间（View 用 c.Now() 记下，与防抖用同一个时钟）
+
+	heroWait pluginui.FirstRender
+
+	toolbarWhenKey string
+	toolbarWhenSeq int
+	toolbarWhen    map[string]bool
 
 	tab             string
 	launchMode      enums.LaunchMode
@@ -136,7 +143,7 @@ func (p *Page) Open(id string, now time.Time) {
 	p.gen++
 	p.game, p.tags = nil, nil
 	p.loading, p.openedAt = true, now
-	p.tab = p.defaultTab()
+	p.tab = "" // 等插件完成注册后再选择默认标签页，保留显式指定的标签页。
 	if p.debugTab != "" {
 		p.tab = p.debugTab
 	}
@@ -144,6 +151,7 @@ func (p *Page) Open(id string, now time.Time) {
 		p.tab, p.nextTab = p.nextTab, ""
 	}
 	p.statusOpen, p.viewerOpen, p.fullCover, p.tagEditor = false, false, nil, components.TagEditor{}
+	p.toolbarWhenKey, p.toolbarWhen = "", nil
 	p.category, p.categoryInitial, p.guide, p.addSession = modal.AddToCategory{}, nil, guideModal{}, addSessionModal{}
 	p.scroll = components.ScrollBar{}
 	p.tabScroll = ui.ScrollState{}
@@ -216,11 +224,13 @@ func (p *Page) autoSave(now time.Time) (wait time.Duration) {
 // Leave 在离开页面、进入另一个游戏前调用：补存未保存的修改，以及编辑面板里还没到期的来源 ID（抽屉打开时离开页面）。
 func (p *Page) Leave() {
 	p.Flush()
+	p.heroWait = pluginui.FirstRender{}
 	edit.Flush(&p.editPanel, p.panel())
 	if p.plugins != nil {
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailTab)
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailHero)
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailHeader)
+		p.plugins.UnmountBySlot(plugin.SlotGameDetailToolbar)
 		p.plugins.UnmountBySlot(plugin.SlotGameDetailAside)
 		p.plugins.UnmountBySlot(plugin.SlotGameLaunchCompat)
 	}
@@ -286,7 +296,7 @@ func (p *Page) Title() string {
 }
 
 // Loading 报告游戏数据是否还在加载（截图用）。
-func (p *Page) Loading() bool { return p.loading || p.stats.loading }
+func (p *Page) Loading() bool { return p.loading || p.stats.loading || p.heroWait.Loading() }
 
 // SetTab 让之后进入的详情页停在某个标签页（截图调试用）。
 func (p *Page) SetTab(tab string) { p.tab, p.debugTab = tab, tab }
@@ -310,11 +320,14 @@ func defaultLaunchMode(g models.Game) enums.LaunchMode {
 	case enums.LaunchModeSteam, enums.LaunchModeCompatibility, enums.LaunchModeAdmin:
 		return g.LaunchMode
 	}
+	if enums.IsPluginLaunchMode(g.LaunchMode) {
+		return g.LaunchMode
+	}
 	return enums.LaunchModeNormal
 }
 
-// launchOptions 对应页头的 launchOptions：普通启动，macOS 加兼容层启动，支持 Steam 启动时加 Steam，Windows 加管理员启动。
-// 文字按当前语言取，每帧重建。
+// launchOptions 对应页头的 launchOptions：普通启动，macOS 加兼容层启动，支持 Steam 启动时加 Steam，Windows 加管理员启动，
+// 以及插件注册的自定义启动方式。文字按当前语言取，每帧重建。
 func launchOptions(l *launch.Launcher, g *models.Game) []better.SplitOption {
 	opts := []better.SplitOption{
 		{Key: string(enums.LaunchModeNormal), Label: locales.GameCardStartGame(), Description: locales.GameCardNormalLaunchDesc(), Icon: "play"},
@@ -327,6 +340,14 @@ func launchOptions(l *launch.Launcher, g *models.Game) []better.SplitOption {
 	}
 	if l.SupportsAdmin() {
 		opts = append(opts, better.SplitOption{Key: string(enums.LaunchModeAdmin), Label: locales.GameCardStartAsAdmin(), Description: locales.GameCardAdminLaunchDesc(), Icon: "shield-account"})
+	}
+	for _, m := range l.PluginModes(g) {
+		opts = append(opts, better.SplitOption{
+			Key:         m.ID,
+			Label:       m.Name,
+			Description: m.Description,
+			Icon:        assets.SafeIcon(m.Icon, "play"),
+		})
 	}
 	return opts
 }

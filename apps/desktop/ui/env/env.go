@@ -36,6 +36,8 @@ const (
 	PathCategories   = "/categories"
 	PathCategory     = "/categories/{id}" // 收藏详情，Route.Param("id") 是收藏夹 ID
 	PathPlugins      = "/plugins"
+	PathMarketPlugin = "/plugins/market/{id}"
+	PathMarketCollection = "/plugins/collections/{id}"
 	PathPluginDetail = "/plugins/{id}" // 插件详情，Route.Param("id") 是插件 ID
 	PathDownloads    = "/downloads"
 	PathSettings     = "/settings"
@@ -45,6 +47,9 @@ const (
 
 // PluginDetailPath 返回插件详情页的路由路径。
 func PluginDetailPath(id string) string { return "/plugins/" + url.PathEscape(id) }
+
+func MarketPluginPath(id string) string { return "/plugins/market/" + url.PathEscape(id) }
+func MarketCollectionPath(id string) string { return "/plugins/collections/" + url.PathEscape(id) }
 
 // PluginPagePath 返回插件侧边栏页面的路由路径。
 func PluginPagePath(pluginID, id string) string {

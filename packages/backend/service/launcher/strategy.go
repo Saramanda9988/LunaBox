@@ -9,6 +9,7 @@ import (
 	"lunabox/backend/utils/timerutils"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -20,12 +21,32 @@ const (
 	DetectionSteamDirectory
 )
 
+func (m DetectionMode) String() string {
+	switch m {
+	case DetectionLauncherOnly:
+		return "launcher_only"
+	case DetectionSteamDirectory:
+		return "steam_directory"
+	default:
+		return "staged"
+	}
+}
+
 type ExitWatchMode int
 
 const (
 	ExitWatchDisabled ExitWatchMode = iota
 	ExitWatchGameProcessPresence
 )
+
+func (m ExitWatchMode) String() string {
+	switch m {
+	case ExitWatchGameProcessPresence:
+		return "game_process_presence"
+	default:
+		return "disabled"
+	}
+}
 
 type ActiveTrack = timerutils.ActiveTrack
 
@@ -43,7 +64,36 @@ type ExitWatch struct {
 	IgnoreRootProcess bool
 }
 
+type MagpiePlan struct {
+	Enabled bool
+	File    string
+	Args    []string
+	Dir     string
+}
+
+type SteamPlan struct {
+	Enabled       bool
+	File          string
+	Args          []string
+	Dir           string
+	LaunchID      string
+	LaunchKind    string
+	UserID        string
+	LaunchOptions string
+	URL           string
+}
+
+type LocaleEmulatorPlan struct {
+	Enabled bool
+	File    string
+	Args    []string
+	Dir     string
+	Target  string
+}
+
 type LaunchPlan struct {
+	Strategy             string
+	Runner               string
 	File                 string
 	Args                 []string
 	Dir                  string
@@ -55,11 +105,15 @@ type LaunchPlan struct {
 	ExitWatch            ExitWatch
 	EnableProcessHandoff bool
 	Magpie               bool
+	MagpiePlan           *MagpiePlan
+	SteamPlan            *SteamPlan
+	LocaleEmulatorPlan   *LocaleEmulatorPlan
 	RunAsAdmin           bool
 }
 
 // LaunchOptions defines optional game launch overrides.
 type LaunchOptions struct {
+	LaunchMode        *string
 	UseLocaleEmulator *bool
 	UseMagpie         *bool
 	RunAsAdmin        *bool
@@ -108,7 +162,41 @@ func SelectLauncherStrategyWithRunners(game *models.Game, opts LaunchOptions, cf
 	if game == nil {
 		return nil, fmt.Errorf("game is nil")
 	}
+	if modeID := RequestedPluginLaunchMode(game, opts); modeID != "" {
+		if mr, ok := runners.(LaunchModeRegistry); ok {
+			if mode, found := mr.ResolveMode(runtime.GOOS, modeID); found {
+				return mode.Strategy(modeID, cfg), nil
+			}
+		}
+		return nil, newStrategyError("invalid-config", "launch_mode", "未知或不可用的插件启动方式", fmt.Sprintf("launch_mode=%s", modeID))
+	}
 	return selectPlatformLauncherStrategy(game, opts, cfg, runners)
+}
+
+func RequestedPluginLaunchMode(game *models.Game, opts LaunchOptions) string {
+	if opts.LaunchMode != nil {
+		mode := enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode))
+		if enums.IsPluginLaunchMode(mode) {
+			return string(mode)
+		}
+		return ""
+	}
+	if opts.UseSteam != nil && *opts.UseSteam {
+		return ""
+	}
+	if opts.UseCompatibility != nil && *opts.UseCompatibility {
+		return ""
+	}
+	if opts.RunAsAdmin != nil && *opts.RunAsAdmin {
+		return ""
+	}
+	if game != nil {
+		mode := enums.NormalizeLaunchMode(game.LaunchMode)
+		if enums.IsPluginLaunchMode(mode) {
+			return string(mode)
+		}
+	}
+	return ""
 }
 
 func ShouldUseSteamLaunch(game *models.Game, opts LaunchOptions) bool {
@@ -118,7 +206,33 @@ func ShouldUseSteamLaunch(game *models.Game, opts LaunchOptions) bool {
 	if opts.UseSteam != nil {
 		return *opts.UseSteam
 	}
+	if opts.LaunchMode != nil {
+		return enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode)) == enums.LaunchModeSteam
+	}
 	return enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeSteam
+}
+
+func ShouldRunAsAdmin(game *models.Game, opts LaunchOptions) bool {
+	if opts.RunAsAdmin != nil {
+		return *opts.RunAsAdmin
+	}
+	if opts.LaunchMode != nil {
+		return enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode)) == enums.LaunchModeAdmin
+	}
+	return game != nil && enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeAdmin
+}
+
+func ShouldUseCompatibility(game *models.Game, opts LaunchOptions) bool {
+	if opts.UseCompatibility != nil {
+		return *opts.UseCompatibility
+	}
+	if opts.LaunchMode != nil {
+		return enums.NormalizeLaunchMode(enums.LaunchMode(*opts.LaunchMode)) == enums.LaunchModeCompatibility
+	}
+	if opts.WineRunner != nil {
+		return strings.TrimSpace(*opts.WineRunner) != ""
+	}
+	return game != nil && enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeCompatibility
 }
 
 func SupportsSteamLaunch(game *models.Game, opts LaunchOptions) bool {
@@ -224,11 +338,50 @@ func EffectiveProcessDetectionDir(gameDirectory string, launchDirectory string) 
 	return configuredAbs
 }
 
+func BuildMagpiePlan(enabled bool, cfg *appconf.AppConfig) *MagpiePlan {
+	magpiePath := ""
+	if cfg != nil {
+		magpiePath = strings.TrimSpace(cfg.MagpiePath)
+	}
+	if magpiePath == "" {
+		return &MagpiePlan{Enabled: enabled}
+	}
+	return &MagpiePlan{
+		Enabled: enabled,
+		File:    magpiePath,
+		Args:    []string{"-t"},
+		Dir:     filepath.Dir(magpiePath),
+	}
+}
+
+func BuildLocaleEmulatorPlan(enabled bool, cfg *appconf.AppConfig, targetPath string, launchDir string) *LocaleEmulatorPlan {
+	lePath := ""
+	if cfg != nil {
+		lePath = strings.TrimSpace(cfg.LocaleEmulatorPath)
+	}
+	target := strings.TrimSpace(targetPath)
+	if lePath == "" {
+		return &LocaleEmulatorPlan{Enabled: enabled, Target: target, Dir: launchDir}
+	}
+	var args []string
+	if target != "" {
+		args = []string{target}
+	}
+	return &LocaleEmulatorPlan{
+		Enabled: enabled,
+		File:    lePath,
+		Args:    args,
+		Dir:     launchDir,
+		Target:  target,
+	}
+}
+
 func buildStagedWindowsPlan(file string, args []string, dir string, displayName string, useMagpie bool, runAsAdmin bool) LaunchPlan {
 	if strings.TrimSpace(displayName) == "" {
 		displayName = filepath.Base(file)
 	}
 	return LaunchPlan{
+		Strategy:      "native",
 		File:          file,
 		Args:          args,
 		Dir:           dir,

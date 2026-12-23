@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -44,6 +45,28 @@ func TestScopeLIFOAndIdempotent(t *testing.T) {
 	}
 	if root.Context().Err() == nil || child.Context().Err() == nil {
 		t.Fatalf("contexts should be canceled after Dispose")
+	}
+}
+
+func TestManifestPlatforms(t *testing.T) {
+	const mac = "darwin-arm64"
+	var m Manifest
+	if err := json.Unmarshal([]byte(`{"platforms":["darwin-arm64"]}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Platforms.validate(mac); err != nil {
+		t.Fatal(err)
+	}
+	for _, other := range []string{"windows-amd64", "linux-arm64", "darwin-amd64"} {
+		if m.Platforms.validate(other) == nil {
+			t.Fatalf("accepted %s", other)
+		}
+	}
+	for _, raw := range []string{"null", "[]", `"darwin-arm64"`, `["darwin-arm64","darwin-arm64"]`, `["darwin-arm64","other"]`} {
+		var invalid PluginPlatforms
+		if json.Unmarshal([]byte(raw), &invalid) == nil && invalid.validate(mac) == nil {
+			t.Fatalf("accepted %s", raw)
+		}
 	}
 }
 
@@ -326,14 +349,19 @@ func TestInstallUpgradeAndUninstallZip(t *testing.T) {
 	tmp := t.TempDir()
 	zipPath := filepath.Join(tmp, "zip-demo.zip")
 
-	makeZip := func(ver string) {
+	makeZip := func(ver string, platforms ...string) {
 		f, err := os.Create(zipPath)
 		if err != nil {
 			t.Fatal(err)
 		}
 		zw := zip.NewWriter(f)
 		w1, _ := zw.Create("zip-demo/plugin.json")
-		_, _ = w1.Write([]byte(`{"id":"zip-demo","version":"` + ver + `","apiVersion":1,"main":"main.js","name":{"en-US":"Zip Demo"}}`))
+		if err := json.NewEncoder(w1).Encode(Manifest{
+			ID: "zip-demo", Version: ver, APIVersion: 1, Platforms: platforms,
+			Main: "main.js", Name: map[string]string{"en-US": "Zip Demo"},
+		}); err != nil {
+			t.Fatal(err)
+		}
 		w2, _ := zw.Create("zip-demo/main.js")
 		_, _ = w2.Write([]byte(`export function apply(ctx) { ctx.storage.set('v', '` + ver + `'); }`))
 		_ = zw.Close()
@@ -356,6 +384,20 @@ func TestInstallUpgradeAndUninstallZip(t *testing.T) {
 	info, err := mgr.InstallFromZip(zipPath)
 	if err != nil || info.Status != StatusActive {
 		t.Fatalf("InstallFromZip failed: %+v err=%v", info, err)
+	}
+
+	// 安装预览和确认都应拦截其他平台的更新，并保留原版本。
+	other := "windows-amd64"
+	if runtime.GOOS == "windows" {
+		other = "darwin-arm64"
+	}
+	makeZip("1.1.0", other)
+	current := runtime.GOOS + "-" + runtime.GOARCH
+	if _, err := mgr.InspectZip(zipPath); err == nil || !strings.Contains(err.Error(), current) {
+		t.Fatalf("expected preview platform error, got %v", err)
+	}
+	if _, err := mgr.InstallFromZip(zipPath); err == nil || !strings.Contains(err.Error(), current) {
+		t.Fatalf("expected install platform error, got %v", err)
 	}
 
 	// 升级到 1.1.0

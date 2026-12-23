@@ -88,6 +88,7 @@ func (s *StartService) emitGameRunning(session *activePlaySession, pid uint32, p
 
 func toHookLaunchOptions(o launcherpkg.LaunchOptions) hooks.LaunchOptions {
 	return hooks.LaunchOptions{
+		LaunchMode:        o.LaunchMode,
 		UseLocaleEmulator: o.UseLocaleEmulator,
 		UseMagpie:         o.UseMagpie,
 		RunAsAdmin:        o.RunAsAdmin,
@@ -101,6 +102,7 @@ func toHookLaunchOptions(o launcherpkg.LaunchOptions) hooks.LaunchOptions {
 
 func fromHookLaunchOptions(o hooks.LaunchOptions) launcherpkg.LaunchOptions {
 	return launcherpkg.LaunchOptions{
+		LaunchMode:        o.LaunchMode,
 		UseLocaleEmulator: o.UseLocaleEmulator,
 		UseMagpie:         o.UseMagpie,
 		RunAsAdmin:        o.RunAsAdmin,
@@ -124,25 +126,114 @@ func toHookLaunchPlan(p launcherpkg.LaunchPlan) hooks.LaunchPlan {
 	if args == nil {
 		args = []string{}
 	}
-	return hooks.LaunchPlan{
-		File:       p.File,
-		Args:       slices.Clone(args),
-		Dir:        p.Dir,
-		Env:        env,
-		RunAsAdmin: p.RunAsAdmin,
+	hp := hooks.LaunchPlan{
+		Strategy:             p.Strategy,
+		Runner:               p.Runner,
+		File:                 p.File,
+		Args:                 slices.Clone(args),
+		Dir:                  p.Dir,
+		Env:                  env,
+		RunAsAdmin:           p.RunAsAdmin,
+		DisplayName:          p.DisplayName,
+		DetectionDir:         p.DetectionDir,
+		DetectionMode:        p.DetectionMode.String(),
+		EnableProcessHandoff: p.EnableProcessHandoff,
+		UseMagpie:            p.Magpie,
+		ActiveTrack: hooks.LaunchActiveTrack{
+			Kind:           string(p.ActiveTrack.Kind),
+			BundlePath:     p.ActiveTrack.BundlePath,
+			ExecutablePath: p.ActiveTrack.ExecutablePath,
+			WinePrefix:     p.ActiveTrack.WinePrefix,
+			Bottle:         p.ActiveTrack.Bottle,
+		},
+		ExitWatch: hooks.LaunchExitWatch{
+			Mode:              p.ExitWatch.Mode.String(),
+			DetectionDir:      p.ExitWatch.DetectionDir,
+			IgnoreRootProcess: p.ExitWatch.IgnoreRootProcess,
+		},
 	}
+	if p.MagpiePlan != nil {
+		hp.Magpie = &hooks.LaunchMagpiePlan{
+			Enabled: p.MagpiePlan.Enabled,
+			File:    p.MagpiePlan.File,
+			Args:    slices.Clone(p.MagpiePlan.Args),
+			Dir:     p.MagpiePlan.Dir,
+		}
+	} else if p.Magpie {
+		hp.Magpie = &hooks.LaunchMagpiePlan{Enabled: true}
+	}
+	if p.SteamPlan != nil {
+		hp.Steam = &hooks.LaunchSteamPlan{
+			Enabled:       p.SteamPlan.Enabled,
+			File:          p.SteamPlan.File,
+			Args:          slices.Clone(p.SteamPlan.Args),
+			Dir:           p.SteamPlan.Dir,
+			LaunchID:      p.SteamPlan.LaunchID,
+			LaunchKind:    p.SteamPlan.LaunchKind,
+			UserID:        p.SteamPlan.UserID,
+			LaunchOptions: p.SteamPlan.LaunchOptions,
+			URL:           p.SteamPlan.URL,
+		}
+	}
+	if p.LocaleEmulatorPlan != nil {
+		hp.LocaleEmulator = &hooks.LaunchLocaleEmulatorPlan{
+			Enabled: p.LocaleEmulatorPlan.Enabled,
+			File:    p.LocaleEmulatorPlan.File,
+			Args:    slices.Clone(p.LocaleEmulatorPlan.Args),
+			Dir:     p.LocaleEmulatorPlan.Dir,
+			Target:  p.LocaleEmulatorPlan.Target,
+		}
+	}
+	return hp
 }
 
 // applyHookLaunchPlan 写回插件可改的字段；file 改成空值时保留原值，避免把计划改坏。
+// 进程检测与追踪相关字段不写回，避免插件误伤活跃计时与进程退出判定。
 func applyHookLaunchPlan(dst *launcherpkg.LaunchPlan, src hooks.LaunchPlan) {
+	origFile := dst.File
+	origDisplayName := dst.DisplayName
 	if file := strings.TrimSpace(src.File); file != "" && file != dst.File {
 		dst.File = file
-		// 显示名跟随新的启动文件，后面的默认值逻辑会补上
-		dst.DisplayName = ""
+		// 显示名未显式修改时跟随新的启动文件，后面的默认值逻辑会补上
+		if strings.TrimSpace(src.DisplayName) == "" || src.DisplayName == origDisplayName {
+			dst.DisplayName = ""
+		} else {
+			dst.DisplayName = strings.TrimSpace(src.DisplayName)
+		}
+	} else if dn := strings.TrimSpace(src.DisplayName); dn != "" && dn != origDisplayName && origFile == dst.File {
+		dst.DisplayName = dn
 	}
 	dst.Args = slices.Clone(src.Args)
 	dst.Dir = src.Dir
 	dst.RunAsAdmin = src.RunAsAdmin
+
+	// 兼容通过 use_magpie 或 magpie.enabled 开关 Magpie，以及修改 Magpie 启动命令
+	origMagpie := dst.Magpie
+	nextMagpie := origMagpie
+	if src.Magpie != nil && src.Magpie.Enabled != origMagpie {
+		nextMagpie = src.Magpie.Enabled
+	} else if src.UseMagpie != origMagpie {
+		nextMagpie = src.UseMagpie
+	}
+	dst.Magpie = nextMagpie
+	if src.Magpie != nil {
+		if dst.MagpiePlan == nil {
+			dst.MagpiePlan = &launcherpkg.MagpiePlan{}
+		}
+		dst.MagpiePlan.Enabled = nextMagpie
+		if f := strings.TrimSpace(src.Magpie.File); f != "" {
+			dst.MagpiePlan.File = f
+		}
+		if src.Magpie.Args != nil {
+			dst.MagpiePlan.Args = slices.Clone(src.Magpie.Args)
+		}
+		if d := strings.TrimSpace(src.Magpie.Dir); d != "" {
+			dst.MagpiePlan.Dir = d
+		}
+	} else if dst.MagpiePlan != nil {
+		dst.MagpiePlan.Enabled = nextMagpie
+	}
+
 	keys := make([]string, 0, len(src.Env))
 	for k := range src.Env {
 		if strings.TrimSpace(k) != "" {

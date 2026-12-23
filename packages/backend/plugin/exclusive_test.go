@@ -145,6 +145,51 @@ func TestHeroSlotRequiresGameExclusive(t *testing.T) {
 	}
 }
 
+func TestPageSlotsRequireExclusiveAndRender(t *testing.T) {
+	tmp := t.TempDir()
+	plugins := filepath.Join(tmp, "plugins")
+	writeExclusivePlugin(t, plugins, "pages", []string{"categories"}, `export function apply(ctx) {
+		ctx.ui.slot("page.categories", {id:"list", render: () => null});
+		ctx.ui.slot("page.category", {id:"detail", hideTopBar:true, render: () => null});
+	}`)
+	invalid := map[string]string{
+		"wrong-category": `ctx.ui.slot("page.game", {id:"a", render: () => null})`,
+		"no-render":      `ctx.ui.slot("page.category", {id:"a"})`,
+		"protected":      `ctx.ui.slot("page.plugins", {id:"a", render: () => null})`,
+		"duplicate":      `for (const id of ["a","b"]) ctx.ui.slot("page.categories", {id, render: () => null})`,
+	}
+	for id, code := range invalid {
+		writeExclusivePlugin(t, plugins, id, []string{"categories"}, "export function apply(ctx) {"+code+"}")
+	}
+	mgr := newExclusiveManager(t, tmp)
+	for id := range invalid {
+		if _, err := mgr.Enable(id); err == nil {
+			t.Errorf("accepted invalid page registration %s", id)
+		}
+	}
+	var registered SlotRegistration
+	defer mgr.UI().SubscribeChanges(func() {
+		if regs := mgr.UI().Slots(SlotPageCategory); len(regs) > 0 {
+			registered = regs[0]
+			if registered.Ready() {
+				t.Error("page accepted mounts during apply")
+			}
+		}
+	})()
+	if _, err := mgr.Enable("pages"); err != nil {
+		t.Fatal(err)
+	}
+	if registered.PluginID != "pages" || !registered.Ready() {
+		t.Fatal("page did not become available after activation")
+	}
+	for slot, hidden := range map[string]bool{SlotPageCategories: false, SlotPageCategory: true} {
+		regs := mgr.UI().Slots(slot)
+		if len(regs) != 1 || !regs[0].HasRender || regs[0].HideTopBar != hidden {
+			t.Errorf("unexpected %s registrations: %+v", slot, regs)
+		}
+	}
+}
+
 func TestThemeOverridesPutFullThemesFirst(t *testing.T) {
 	r := newUIRegistry()
 	r.RegisterTheme(ThemeOverride{PluginID: "tweak", ID: "t"})
@@ -156,5 +201,17 @@ func TestThemeOverridesPutFullThemesFirst(t *testing.T) {
 	}
 	if want := []string{"full", "tweak", "tweak2"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
+	}
+}
+
+func TestDecorationReloadKeepsLatestRegistration(t *testing.T) {
+	reg := newUIRegistry()
+	d := DecorationRegistration{PluginID: "demo", ID: "badge", HasRender: true}
+	old := reg.RegisterDecoration(d)
+	before := reg.Decorations()[0]
+	reg.RegisterDecoration(d)
+	old()
+	if got := reg.Decorations(); len(got) != 1 || got[0].Generation == before.Generation {
+		t.Fatalf("expected a fresh registration, got %v", got)
 	}
 }

@@ -31,7 +31,7 @@ type SelectProps struct {
 
 // Select 对应 BetterSelect：按钮 px-3 py-2 pr-10 rounded-md，弹出列表 mt-1 py-1 rounded-md max-h-60，
 // 选项 py-2 pl-10 pr-4，选中项左侧 check。宽度填满父元素。
-func Select(c *ui.Context, t *theme.Theme, key string, p SelectProps) {
+func Select(c *ui.Context, t *theme.Theme, key string, p SelectProps) ui.Element {
 	label := p.Placeholder
 	if label == "" {
 		label = locales.NativeSelectPlaceholder()
@@ -84,6 +84,7 @@ func Select(c *ui.Context, t *theme.Theme, key string, p SelectProps) {
 			})
 		})
 	})
+	return btn
 }
 
 // selectOptions 是弹出列表里的选项：py-2 pl-10 pr-4，选中项左侧 check。

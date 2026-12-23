@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"runtime"
 	"strings"
@@ -98,9 +99,13 @@ type App struct {
 	downloads  *downloads.Page
 	stats      *stats.Page
 	dragDrop   *importer.DragDrop // 根布局的拖放导入（DragDropImportModal）
-	location   string             // 上一次构建时的路由位置，变化时详情页、收藏页重新加载
-	scale      float64            // 窗口所在显示器的缩放比例
-	maximised  bool
+	route      routeState         // 当前路由、页面接管状态与首次渲染进度
+	pageMount         uint64 // 每次挂载使用独立实例，隔离上一次访问的异步结果
+	scale             float64
+	maximised         bool
+	mainOuterW        int
+	mainOuterH        int
+	lastPluginWinSize plugin.MainWindowSize
 
 	showHUD bool
 	hudOn   atomic.Bool
@@ -189,6 +194,7 @@ func New(list Backend, svc *api.Services, opts Options) *App {
 		}
 	}
 	a.plugins = pluginui.New(e, pluginui.HostCallbacks{
+		OnStateChanged: a.pluginsPage.Refresh,
 		OnOpenDrawer: func(pluginID, drawerID string, props json.RawMessage) {
 			a.openWorkspaceDrawer(pluginID, drawerID, props)
 		},
@@ -244,8 +250,10 @@ func (a *App) Attach(win *mygo.Window) {
 	}
 	a.env.Covers.Start(win, a.env.Backend.DataDir())
 	a.syncScale()
-	a.trackMaximisation(win, func() { a.syncScale(); win.Invalidate() })
+	a.syncOuterWindowSize()
+	a.trackMaximisation(win, func() { a.syncScale(); a.syncOuterWindowSize(); win.Invalidate() })
 	win.OnMove(func() { a.syncScale(); win.Invalidate() })
+	win.OnResize(func() { a.syncOuterWindowSize() })
 	go a.perf.SampleMemory(a.hudOn.Load, win.Invalidate)
 	a.library.Reload()
 	if a.opts.Bench {
@@ -278,6 +286,41 @@ func (a *App) syncScale() {
 	}
 }
 
+func (a *App) syncOuterWindowSize() {
+	if a.env.Win == nil {
+		return
+	}
+	b := a.env.Win.Bounds()
+	cb := a.env.Win.ContentBounds()
+	a.mainOuterW, a.mainOuterH = b.Width, b.Height
+	// 若首帧尚未跑过 View，先上报初始尺寸让插件尽早读到有效值。
+	if a.lastPluginWinSize.ContentWidth == 0 && cb.Width > 0 && cb.Height > 0 {
+		a.reportMainWindowSize(plugin.MainWindowSize{
+			Width:         b.Width,
+			Height:        b.Height,
+			ContentWidth:  cb.Width,
+			ContentHeight: cb.Height,
+			MainWidth:     cb.Width,
+		})
+	}
+}
+
+func (a *App) reportMainWindowSize(sz plugin.MainWindowSize) {
+	if sz.Width <= 0 {
+		sz.Width = sz.ContentWidth
+	}
+	if sz.Height <= 0 {
+		sz.Height = sz.ContentHeight
+	}
+	if sz == a.lastPluginWinSize {
+		return
+	}
+	a.lastPluginWinSize = sz
+	if a.env.Svc != nil && a.env.Svc.Plugin != nil {
+		a.env.Svc.Plugin.UpdateMainWindowSize(sz)
+	}
+}
+
 // SetScale 供测试在没有窗口时指定缩放。
 func (a *App) SetScale(scale float64) { a.scale = scale }
 
@@ -286,6 +329,7 @@ func (a *App) View(c *ui.Context) {
 	start := time.Now()
 	// 缩放后一个 DIP 占 a.scale × zoom 个物理像素：发丝线、吸附到设备像素的尺寸与背景图都按它计算。
 	scale := a.scale * a.zoom(c)
+	a.plugins.BeginDevelopmentFrame(a.env.Win, c.Zoom())
 	t := theme.New(c.Theme().Dark, scale)
 	var pluginGlassBg string
 	var pluginGlassBlur int
@@ -312,7 +356,7 @@ func (a *App) View(c *ui.Context) {
 	// 背景层：absolute inset-0 bg-cover bg-center，filter: blur(background_blur px)，scale(1.1)。图在后台裁好、模糊好，
 	// 画在根元素的底色之上、所有子元素之下；还没算好时先露出底色。
 	cfg := a.env.Config()
-	hideTopBar := cfg != nil && cfg.HideTopBar
+	hideTopBar := a.prepareRoute(c, cfg)
 	hideWindowButtons := runtime.GOOS == "darwin"
 	t.TopbarHidden = hideTopBar
 	if hideTopBar && !hideWindowButtons {
@@ -354,6 +398,13 @@ func (a *App) View(c *ui.Context) {
 			bar.SideBar(c, t, bar.SideBarProps{State: &a.sidebar, Router: a.router, Config: cfg, Env: a.env})
 			drawerW := a.activeDrawerWidth()
 			a.env.MainWidth = winW - a.sidebar.Width() - drawerW
+			a.reportMainWindowSize(plugin.MainWindowSize{
+				Width:         a.mainOuterW,
+				Height:        a.mainOuterH,
+				ContentWidth:  int(math.Round(float64(winW))),
+				ContentHeight: int(math.Round(float64(winH))),
+				MainWidth:     int(math.Round(float64(a.env.MainWidth))),
+			})
 			// <main>：flex-1 overflow-hidden，玻璃模式下 rgba(var(--main-bg-rgb), background_opacity)
 			a.routes(c).Basis(0).Clip().Background(t.MainBg())
 			if a.drawerOpen {
@@ -396,7 +447,8 @@ func (a *App) View(c *ui.Context) {
 		// 隐藏顶栏时：主内容区顶部叠加渐进式毛玻璃与同底色渐隐，页面声明 FullBleedTop（首页的全屏模糊封面、
 		// 详情页贴顶的头图）时渐隐淡出；上方叠加 28px 可拖动区域（避开侧边栏与右上角窗口按钮/滚动条），
 		// 放在灵动岛之前以免遮挡灵动岛的点击与拖动。
-		bar.TopBarFade(c, t, a.sidebar.Width(), !a.env.FullBleedTop)
+		// 渐隐动画仅跟随当前页面的滚动，切换页面时从新页面的初始状态开始。
+		bar.TopBarFade(c.Key("topbar-fade-"+a.route.location), t, a.sidebar.Width(), !a.env.FullBleedTop)
 		rightInset := t.Gutter()
 		if !barProps.HideWindowButtons {
 			rightInset = bar.WindowControlsWidth
@@ -586,9 +638,9 @@ func (a *App) topbarPluginItems(c *ui.Context, t *theme.Theme) {
 		if btn.Hovered() {
 			btn.Background(t.ControlHover)
 		}
-		btn.OnClick(func() {
-			svc.InvokeAction(s.PluginID, plugin.SlotTopbarItem, s.ID, nil)
-		}).Children(func() {
+		press := func() { svc.InvokeAction(s.PluginID, plugin.SlotTopbarItem, s.ID, nil) }
+		a.plugins.DevelopmentButton(s.PluginID, "tb-plugin-"+s.PluginID+"-"+s.ID, s.Title, btn.Bounds(), press)
+		btn.OnClick(press).Children(func() {
 			components.Icon(c, icon, 15, col)
 		})
 		if s.Title != "" {
@@ -616,7 +668,7 @@ func (a *App) Screenshot(path string) {
 		pending := make(chan int, 1)
 		a.env.Win.Update(func() {
 			n := a.env.Covers.Pending()
-			if a.home.Loading() || a.library.Loading() || a.detail.Loading() || a.categories.Loading() || a.category.Loading() || a.settings.Loading() {
+			if a.route.wait.Loading() || a.home.Loading() || a.library.Loading() || a.detail.Loading() || a.categories.Loading() || a.category.Loading() || a.settings.Loading() {
 				n++
 			}
 			pending <- n

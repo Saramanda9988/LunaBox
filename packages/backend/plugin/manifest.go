@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -27,6 +28,7 @@ type Manifest struct {
 	ID          string            `json:"id"`
 	Version     string            `json:"version"`
 	APIVersion  int               `json:"apiVersion"`
+	Platforms   PluginPlatforms   `json:"platforms,omitempty"`
 	Engines     EnginesDecl       `json:"engines,omitempty"`
 	Main        string            `json:"main"`
 	Name        map[string]string `json:"name"`
@@ -40,6 +42,38 @@ type Manifest struct {
 	Keywords    []string          `json:"keywords,omitempty"`
 	// Exclusive 是独占类别（见 ExclusiveCategory）：同类插件同时只能启用一个。
 	Exclusive []ExclusiveCategory `json:"exclusive,omitempty"`
+}
+
+// PluginPlatforms 列出版本支持的宿主系统和架构。省略时支持全部平台。
+type PluginPlatforms []string
+
+func (p *PluginPlatforms) UnmarshalJSON(data []byte) error {
+	var values []string
+	if err := json.Unmarshal(data, &values); err != nil || len(values) == 0 {
+		return fmt.Errorf("platforms 必须为非空字符串数组")
+	}
+	*p = values
+	return nil
+}
+
+func (p PluginPlatforms) validate(current string) error {
+	if p == nil {
+		return nil
+	}
+	for i, value := range p {
+		switch value {
+		case "darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64", "windows-amd64", "windows-arm64":
+		default:
+			return fmt.Errorf("platforms 包含未知平台 %q", value)
+		}
+		if slices.Contains(p[:i], value) {
+			return fmt.Errorf("platforms 包含重复平台 %q", value)
+		}
+	}
+	if !slices.Contains(p, current) {
+		return fmt.Errorf("当前平台为 %s，插件仅支持 %s", current, strings.Join(p, "、"))
+	}
+	return nil
 }
 
 // LoadManifest 读取并解析插件目录下的 plugin.json。
@@ -83,6 +117,9 @@ func (m Manifest) Validate(hostVersion string) error {
 	}
 	if len(m.Name) == 0 {
 		return fmt.Errorf("插件清单缺少 name 字段")
+	}
+	if err := m.Platforms.validate(runtime.GOOS + "-" + runtime.GOARCH); err != nil {
+		return err
 	}
 	if err := validateExclusive(m.Exclusive); err != nil {
 		return err

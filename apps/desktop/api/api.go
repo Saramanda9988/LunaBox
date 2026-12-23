@@ -50,6 +50,7 @@ type Services struct {
 	Presets     GameFilterPresetService
 	Import      ImportService
 	Plugin      PluginService
+	PluginDev   PluginDevelopment
 }
 
 // Events 是服务事件的订阅（原版的 Events.On）：fn 总在窗口的主线程上调用，data 是事件的第一个参数。
@@ -337,4 +338,11 @@ type ImportService interface {
 	FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, searchName string, preferredSource enums.SourceType) (vo.BatchImportMetadataMatchResult, error)
 	CheckImportMetadataDuplicates(requests []vo.ImportMetadataDuplicateRequest) ([]vo.ImportMetadataDuplicateResult, error)
 	BatchImportGames(candidates []vo.BatchImportCandidate) (service.ImportResult, error)
+}
+
+// PluginDevelopment controls local CLI access for this run of the desktop app.
+type PluginDevelopment interface {
+	Enabled() bool
+	SetEnabled(bool) error
+	PluginID() string
 }

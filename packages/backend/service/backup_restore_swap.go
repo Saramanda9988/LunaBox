@@ -1,7 +1,6 @@
 package service
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +8,7 @@ import (
 	"path/filepath"
 
 	"lunabox/backend/utils/apputils"
+	"lunabox/backend/utils/dbutils"
 )
 
 // 启动时的恢复分两步，保证要么全部生效、要么现有数据保持不变：
@@ -127,7 +127,7 @@ func stageRestoreDatabase(stagingDir, importDir, rawDB string) (string, error) {
 		return rawDB, nil
 	}
 	dbPath := filepath.Join(stagingDir, "lunabox.db")
-	db, err := sql.Open("duckdb", dbPath)
+	db, err := dbutils.OpenDuckDBFile(dbPath)
 	if err != nil {
 		return "", fmt.Errorf("打开数据库失败: %w", err)
 	}

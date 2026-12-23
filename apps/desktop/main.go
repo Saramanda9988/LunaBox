@@ -15,6 +15,7 @@ import (
 
 	"lunabox/backend/bootstrap"
 	"lunabox/desktop/app"
+	"lunabox/desktop/host"
 	_ "lunabox/desktop/ui/locales" // 注册界面的多语言目录（ui/locales），它的语言就是应用的语言
 )
 
@@ -49,6 +50,13 @@ func main() {
 	if len(os.Args) == 2 && runSteamMode(os.Args[1]) {
 		return
 	}
+	if runtime.GOOS == "windows" && len(os.Args) == 2 && os.Args[1] == host.PickerArg {
+		if err := host.RunPicker(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	// 默认的 GOGC=100 让堆在两次 GC 之间涨到存活量的两倍（翻游戏库时解码封面的垃圾一来就是几十 MB）。
 	// 界面程序分配得不多：50 在游戏库滚动压测里帧间隔没有变化，working set 少约 25 MB。环境变量 GOGC 仍然优先。
 	if os.Getenv("GOGC") == "" {

@@ -4,21 +4,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { initCommand, skillsCommand } from './init.mjs';
-import { packCommand } from './pack.mjs';
+import { ENTRY_CANDIDATES, findEntry, packCommand } from './pack.mjs';
 
-const ENTRY_CANDIDATES = [
-  'src/index.tsx',
-  'src/index.ts',
-  'src/main.tsx',
-  'src/main.ts',
-  'index.tsx',
-  'index.ts',
-];
 const VALID_PLATFORMS = new Set(['browser', 'neutral']);
-
-function findEntry(cwd) {
-  return ENTRY_CANDIDATES.map((c) => path.join(cwd, c)).find((p) => fs.existsSync(p));
-}
 
 async function loadEsbuild(cwd) {
   try {
@@ -79,7 +67,7 @@ export async function buildPlugin(dir, options = {}) {
   }
 
   const esbuild = await loadEsbuild(cwd);
-  await esbuild.build({
+  const config = {
     entryPoints: [entry],
     outfile: outFile,
     bundle: true,
@@ -93,7 +81,34 @@ export async function buildPlugin(dir, options = {}) {
     jsxImportSource: 'lunabox',
     external: ['lunabox', 'lunabox/jsx-runtime', 'node:buffer'],
     sourcemap: false,
-  });
+  };
+  if (options.watch) {
+    let first = true;
+    let resolveFirst;
+    const initial = new Promise(resolve => { resolveFirst = resolve; });
+    config.plugins = [{
+      name: 'lunabox-dev-watch',
+      setup(build) {
+        build.onEnd(result => {
+          const error = result.errors[0]?.text;
+          if (first) resolveFirst(error);
+          else options.watch(error);
+          first = false;
+        });
+      },
+    }];
+    const context = await esbuild.context(config);
+    try {
+      await context.watch();
+      const error = await initial;
+      if (error) throw new Error(error);
+      return { built: true, outFile, dispose: () => context.dispose() };
+    } catch (err) {
+      await context.dispose();
+      throw err;
+    }
+  }
+  await esbuild.build(config);
   if (!options.quiet) {
     console.log(`Built ${manifest.id}@${manifest.version} -> ${outFile}`);
   }
@@ -105,16 +120,35 @@ function printUsage() {
   console.log('                           [--source=<owner/repo[#ref]|dir>] [--skills|--no-skills] [--yes] [--force]');
   console.log('       lunabox-plugin skills [dir] [--source=<owner/repo|dir>] [--yes]');
   console.log('       lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]');
+  console.log('       lunabox-plugin dev [dir] [--minify] [--platform=browser|neutral] [--route=<path>] [--state=<state>]');
+  console.log('                           [--theme=light|dark|system] [--lang=<locale>] [--width=<dip>] [--height=<dip>]');
+  console.log('       lunabox-plugin ui windows|snapshot|screenshot|click|fill|scroll|wait|stop [--dir=<project>] [--json]');
+  console.log('         ui --help  Show selectors, window targeting and screenshot options.');
   console.log('       lunabox-plugin pack [dir] [--out=<dir|file.zip>] [--build] [--minify]');
   console.log('                           [--platform=browser|neutral] [--include=<path>] [--dry-run] [--json]');
+  console.log('       lunabox-plugin list [components|hooks|helpers|api|slots|events|tokens|types|icons|demos] [--json]');
+  console.log('       lunabox-plugin info <name> [--json]');
+  console.log('       lunabox-plugin search <keyword> [--json]');
+  console.log('       lunabox-plugin demo <name> [--json]');
+  console.log('       lunabox-plugin doctor [dir] [--source] [--strict] [--host=<version>] [--market] [--json]');
+  console.log('         --source  Check the plugin source with TypeScript, even before the first build.');
+  console.log('         --strict  Include source checks and fail on warnings.');
 }
 
 async function main() {
   const [, , cmd, ...rest] = process.argv;
-  if (cmd === 'init') {
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
+    printUsage();
+  } else if (['list', 'info', 'search', 'demo', 'doctor'].includes(cmd)) {
+    const { infoCommand } = await import('./info.mjs');
+    infoCommand(cmd, rest);
+  } else if (cmd === 'init') {
     await initCommand(rest);
   } else if (cmd === 'skills') {
     await skillsCommand(rest);
+  } else if (cmd === 'dev' || cmd === 'ui') {
+    const { previewCommand } = await import('./preview.mjs');
+    await previewCommand(cmd, rest, buildPlugin);
   } else if (cmd === 'build') {
     const opts = parseBuildArgs(rest);
     await buildPlugin(opts.positional[0] || '.', {

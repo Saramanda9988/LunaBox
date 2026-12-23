@@ -67,6 +67,7 @@ func (g TagGroup) Sources() []string {
 
 // GameTagsProps 是 GameTags 的属性。增删标签与点击跳转都交给调用方。
 type GameTagsProps struct {
+	GameID    string
 	Groups    []TagGroup   // GroupTags 合并后的标签；调用方在标签变化时算一次
 	Translate tagname.Mode // 标签名的显示方式（enable_tag_translation、show_tag_original_name）
 	Editor    *TagEditor
@@ -77,19 +78,103 @@ type GameTagsProps struct {
 	Tooltip func(anchor ui.Element, g TagGroup)
 }
 
-// GameTags 对应 GameTags.tsx：flex flex-wrap items-center gap-2 的标签胶囊，末尾是虚线的“添加标签”按钮，
-// 点击后变成输入框：Enter 或失去焦点时提交，Esc 取消，空白时直接收起。
-// 原版没有的：同名标签合并成一个胶囊（批量删除在编辑页的“游戏标签”里）。
+const (
+	tagGap         = 8
+	tagPaddingY    = 6
+	tagPreviewRows = 4
+)
+
+type tagPreview struct {
+	expanded, revealToggle bool
+}
+
+// GameTags 完整展示前四行，超出时在第五行渐隐区域上方显示展开按钮。
 func GameTags(c *ui.Context, t *theme.Theme, p GameTagsProps) {
-	ui.Row(c.Key("game-tags")).Wrap().GapX(8).GapY(8).AlignItems(ui.Center).Children(func() {
-		for _, g := range p.Groups {
-			tagPill(c, t, g, p)
+	wrap := ui.Column(c.Key("game-tags-" + p.GameID)).FillWidth()
+	state := ui.Local(wrap, "preview", func() tagPreview { return tagPreview{} })
+	lineHeight := theme.TextXS.Line + 2*(tagPaddingY+t.HL)
+	fullHeight := tagPreviewRows*(lineHeight+tagGap) - tagGap
+	previewHeight := fullHeight + tagGap + lineHeight
+	wrap.Children(func() {
+		// 四周留出悬停删除按钮伸出标签的空间。
+		const outset = 4
+		viewport := ui.Column(c.Key("viewport")).Margin(-outset).Padding(outset)
+		overflow := false
+		viewport.Children(func() {
+			row := ui.Row(c.Key("tags")).FillWidth().Shrink(0).Wrap().Gap(tagGap).AlignItems(ui.Center)
+			bounds := row.LayoutBounds()
+			overflow = bounds.H > fullHeight+overflowEpsilon
+			row.Draw(func(_ *ui.Painter, r ui.Rect) {
+				if r.W != bounds.W || r.H != bounds.H {
+					c.Invalidate()
+				}
+			})
+			// 第五行仅供预览，折叠时键盘焦点跳过渐隐和裁切区域。
+			previewOnly := func(item ui.Element) {
+				if !state.expanded && overflow && item.LayoutBounds().Y >= bounds.Y+fullHeight {
+					item.IgnoreInput(true).AccessHidden(true)
+				}
+			}
+			row.Children(func() {
+				for _, g := range p.Groups {
+					previewOnly(tagPill(c, t, g, p))
+				}
+				if p.Editor.Adding {
+					tagInput(c, t, p)
+				} else {
+					previewOnly(addTagButton(c, t, func() { p.Editor.Adding = true }))
+				}
+			})
+		})
+		if !overflow {
+			state.expanded = false
 		}
-		if p.Editor.Adding {
-			tagInput(c, t, p)
-		} else {
-			addTagButton(c, t, func() { p.Editor.Adding = true })
+		if !state.expanded && !p.Editor.Adding {
+			viewport.MaxHeight(previewHeight + 2*outset).Clip()
+			if overflow {
+				viewport.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+					{Color: theme.Black, At: 0},
+					{Color: theme.Black, At: (fullHeight + outset) / (previewHeight + 2*outset)},
+					{Color: ui.Transparent, At: 1},
+				}})
+			}
 		}
+		if overflow && !p.Editor.Adding {
+			tagToggle(c, t, state, lineHeight)
+		}
+	})
+}
+
+func tagToggle(c *ui.Context, t *theme.Theme, state *tagPreview, lineHeight float32) {
+	holder := ui.Row(c.Key("toggle")).Center().PassThrough()
+	if state.expanded {
+		holder.FillWidth().Height(44)
+	} else {
+		holder.Absolute().Left(0).Right(0).Bottom(0).Height(lineHeight)
+	}
+	holder.Children(func() {
+		label := locales.NativeTagsExpandAll()
+		if state.expanded {
+			label = locales.NativeTagsCollapse()
+		}
+		btn := ui.ButtonBase(c.Key("button")).Height(28).Padding(0, 12).Gap(4).Radius(999).AlignItems(ui.Center).
+			Label(label).Expanded(state.expanded)
+		if state.revealToggle {
+			btn.ScrollIntoView()
+			state.revealToggle = false
+		}
+		bg, fg := t.AppBg.Mix(t.TextStrong, 0.10), t.Text
+		if btn.Hovered() {
+			bg, fg = t.AppBg.Mix(t.TextStrong, 0.16), t.TextStrong
+		}
+		btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond)).OnClick(func() {
+			state.expanded = !state.expanded
+			state.revealToggle = !state.expanded
+		}).Children(func() {
+			Text(c, label, theme.TextXS, theme.WeightMedium, fg).NoWrap()
+			angle := btn.AnimateTo("rotate", theme.Bool(state.expanded)*180, theme.Tween(150*time.Millisecond))
+			Icon(c, "chevron-down", 14, fg).Rotate(angle)
+		})
 	})
 }
 
@@ -97,7 +182,7 @@ func GameTags(c *ui.Context, t *theme.Theme, p GameTagsProps) {
 // bg-white ring-2 ring-brand-200（dark:border-brand-400 dark:bg-brand-900 dark:ring-brand-700），自动聚焦。
 func tagInput(c *ui.Context, t *theme.Theme, p GameTagsProps) {
 	ed := p.Editor
-	in := ui.TextInputBase(c.Key("tag-input"), &ed.Input).Width(128).Padding(6, 12).Radius(999).AutoFocus().
+	in := ui.TextInputBase(c.Key("tag-input"), &ed.Input).Width(128).Padding(tagPaddingY, 12).Radius(999).AutoFocus().
 		FontSize(theme.TextXS.Size).FixedLineHeight(theme.TextXS.Line).TextColor(t.TextStrong).
 		Placeholder(locales.TagsInputPlaceholder()).PlaceholderColor(t.FieldPlaceholder()).Label(locales.TagsInputPlaceholder())
 	if theme.UIFont != "" {
@@ -130,8 +215,8 @@ func tagInput(c *ui.Context, t *theme.Theme, p GameTagsProps) {
 }
 
 // tagPill 对应 TagPill：rounded-full px-3 py-1.5 text-xs；用户标签是虚线边框。剧透标签在点开前遮住文字。
-func tagPill(c *ui.Context, t *theme.Theme, g TagGroup, p GameTagsProps) {
-	pill := ui.Row(c.Key(g.Key)).MaxWidthPercent(100).Padding(6, 12).Radius(999).AlignItems(ui.Center)
+func tagPill(c *ui.Context, t *theme.Theme, g TagGroup, p GameTagsProps) ui.Element {
+	pill := ui.Row(c.Key("tag-"+g.Key)).MaxWidthPercent(100).Padding(tagPaddingY, 12).Radius(999).AlignItems(ui.Center)
 	if !g.Scraped() {
 		pill.Border(t.HL, t.Pick(theme.Brand400.Alpha(0.8), theme.Brand500.Alpha(0.7))).BorderStyle(ui.BorderDashed).
 			Background(t.Pick(theme.White.Alpha(0.7), theme.Brand900.Alpha(0.45)))
@@ -144,7 +229,7 @@ func tagPill(c *ui.Context, t *theme.Theme, g TagGroup, p GameTagsProps) {
 	hovered := pill.Hovered()
 	name := tagname.Display(g.Name, p.Translate)
 	pill.Children(func() {
-		label := ui.ButtonBase(c.Key("label")).Padding(0, 2).Radius(999).FocusRing(false).Label(name)
+		label := ui.ButtonBase(c.Key("label")).Padding(0, 2).MinWidth(0).Shrink(1).Radius(999).FocusRing(false).Label(name)
 		color := t.Pick(theme.Brand700, theme.Brand200)
 		if label.Hovered() {
 			color = t.Pick(theme.Brand900, theme.White)
@@ -170,6 +255,7 @@ func tagPill(c *ui.Context, t *theme.Theme, g TagGroup, p GameTagsProps) {
 	if p.Tooltip != nil {
 		p.Tooltip(pill, g)
 	}
+	return pill
 }
 
 // tagDeleteButton：absolute -right-1 -top-1 h-4.5 w-4.5 rounded-full border shadow-sm，悬停胶囊时淡入。
@@ -195,8 +281,8 @@ func tagDeleteButton(c *ui.Context, t *theme.Theme, show bool, onClick func()) {
 }
 
 // addTagButton：inline-flex gap-1.5 rounded-full border border-dashed px-3 py-1.5 text-xs。
-func addTagButton(c *ui.Context, t *theme.Theme, onAdd func()) {
-	btn := ui.ButtonBase(c.Key("add-tag")).Padding(6, 12).Radius(999).Gap(6).AlignItems(ui.Center).FocusRing(false)
+func addTagButton(c *ui.Context, t *theme.Theme, onAdd func()) ui.Element {
+	btn := ui.ButtonBase(c.Key("add-tag")).Padding(tagPaddingY, 12).Radius(999).Gap(6).AlignItems(ui.Center).FocusRing(false)
 	border, fg, bg := t.Pick(theme.Brand300, theme.Brand600), t.Pick(theme.Brand500, theme.Brand400), ui.Transparent
 	if btn.Hovered() {
 		border, fg, bg = t.Pick(theme.Brand500, theme.Brand400), t.Pick(theme.Brand600, theme.Brand200), t.Pick(theme.Brand50, theme.Brand800.Alpha(0.5))
@@ -209,4 +295,5 @@ func addTagButton(c *ui.Context, t *theme.Theme, onAdd func()) {
 		Icon(c, "plus", 14, fg)
 		Text(c, locales.TagsAdd(), theme.TextXS, theme.WeightNormal, fg).NoWrap()
 	})
+	return btn
 }

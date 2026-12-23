@@ -51,31 +51,41 @@ func (p *Page) View(c *ui.Context) {
 		p.env.Toast(c, env.Error(p.failed()))
 		p.failed = nil
 	}
-	switch {
-	case p.loading && p.game == nil:
+	if !p.loading && p.game == nil {
+		p.notFound(c, t)
+		return
+	}
+	// 游戏数据和插件首帧都可能异步到达。先确定页头与顶部渐隐，再构建正文。
+	hero, pending := p.prepareHero(t)
+	if p.game != nil {
+		pending = p.heroWait.Wait(c, pending)
+	}
+	p.env.FullBleedTop = (pending || hero != nil) && p.scroll.State.Y < heroFadeScroll
+	if pending || p.game == nil {
 		if wait := skeletonDelay - c.Now().Sub(p.openedAt); wait > 0 {
 			c.After(wait)
 			return
 		}
-		p.skeleton(c, t)
-		return
-	case p.game == nil:
-		p.notFound(c, t)
+		if pending {
+			ui.Box(c.Key("hero-loading")).Fill().Center().Children(func() {
+				components.Spinner(c, 30, theme.Brand500)
+			})
+		} else {
+			p.skeleton(c, t)
+		}
 		return
 	}
 
 	fullW := p.env.MainWidth
 	availW := fullW - 2*pagePadding
 	hidden := p.hiddenTabs()
-	if hidden[p.tab] || (strings.HasPrefix(p.tab, "plugin:") && !p.hasPluginTab(p.tab)) {
+	if p.tab == "" || hidden[p.tab] || (strings.HasPrefix(p.tab, "plugin:") && !p.hasPluginTab(p.tab)) {
 		p.tab = p.defaultTab()
 	}
-	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
-	hasHeroSlot := p.plugins != nil && len(heroSlots) > 0
 	asideSlots := p.pluginSlots(plugin.SlotGameDetailAside)
 	hasAside := p.plugins != nil && len(asideSlots) > 0
 	contentW := availW
-	if hasHeroSlot || hasAside {
+	if hero != nil || hasAside {
 		contentW = min(availW, detailContentMaxW)
 	}
 
@@ -107,23 +117,11 @@ func (p *Page) View(c *ui.Context) {
 	}
 
 	sc := components.PageScroll(c, t, "game-scroll", &p.scroll)
-	if hasHeroSlot {
+	if hero != nil {
 		// 全出血 Hero 布局：顶部与左右紧贴边缘，底部渐变融入页面，正文区再加水平内边距对齐
 		sc.Padding(0, 0, pagePadding, 0).Children(func() {
 			ui.Column(c).Width(fullW).Gap(0).Children(func() {
-				hasHero := p.renderHero(c, t, contentW)
-				// 全出血头图贴着窗口顶部：未滚动时隐藏顶栏的顶部渐隐，避免盖住头图和返回按钮
-				if hasHero && p.scroll.State.Y < heroFadeScroll {
-					p.env.FullBleedTop = true
-				}
-				if !hasHero {
-					ui.Column(c).FillWidth().Padding(pagePadding, pagePadding, 24, pagePadding).Children(func() {
-						ui.Column(c).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(func() {
-							p.backButton(c, t)
-							p.header(c, t, contentW)
-						})
-					})
-				}
+				p.plugins.RenderInstanceWithNatives(c, t, hero, p.detailNatives(contentW))
 				ui.Column(c.Key("detail-body-wrap")).FillWidth().Padding(8, pagePadding, 0, pagePadding).Children(func() {
 					ui.Column(c.Key("detail-body-inner")).Width(contentW).Margin(0, ui.Auto).Gap(24).Children(renderBody)
 				})
@@ -312,25 +310,31 @@ func (p *Page) detailNatives(contentW float32) pluginui.NativeSlots {
 	}
 }
 
-func (p *Page) renderHero(c *ui.Context, t *theme.Theme, contentW float32) bool {
-	if p.plugins == nil || p.game == nil {
-		return false
+func (p *Page) prepareHero(t *theme.Theme) (hero *pluginui.Instance, pending bool) {
+	if p.heroWait.TimedOut || p.plugins == nil {
+		return nil, false
 	}
 	heroSlots := p.pluginSlots(plugin.SlotGameDetailHero)
-	if len(heroSlots) == 0 {
-		return false
+	if len(heroSlots) == 0 || !heroSlots[0].HasRender {
+		return nil, false
+	}
+	if p.game == nil || !heroSlots[0].Ready() {
+		return nil, true
 	}
 	slot := heroSlots[0]
 	g := p.game
-	ready := p.plugins.RenderSlotWithNatives(c, t, plugin.SlotGameDetailHero, slot.PluginID, slot.ID, g.ID, map[string]any{
+	hero = p.plugins.EnsureMounted(plugin.SlotGameDetailHero, slot.PluginID, slot.ID, g.ID, map[string]any{
 		"gameId":          g.ID,
 		"game":            g,
 		"blurNsfw":        blurNSFW(p.env),
 		"contentMaxWidth": detailContentMaxW,
 		// 隐藏顶栏时窗口顶部 28px 是拖动区与窗口按钮，头图的返回胶囊按此下移避让
 		"safeTop": env.TopbarHeight - t.TopOffset(env.TopbarHeight),
-	}, p.detailNatives(contentW))
-	return ready
+	})
+	if hero.Tree == nil && hero.Error == "" {
+		return nil, hero.Pending()
+	}
+	return hero, false
 }
 
 func (p *Page) asideColumn(c *ui.Context, t *theme.Theme, slots []plugin.SlotRegistration, contentW float32) {
@@ -385,17 +389,7 @@ func (p *Page) header(c *ui.Context, t *theme.Theme, contentW float32) {
 			})
 			p.infoGrid(c, t)
 			p.summary(c, t)
-			components.GameTags(c, t, components.GameTagsProps{
-				Groups:    p.tags,
-				Translate: tagname.ModeOf(p.env.Config()),
-				Editor:    &p.tagEditor,
-				OnClick:   func(g components.TagGroup) { p.links.FilterByTag(g.Name) },
-				OnDelete:  func(g components.TagGroup) { p.deleteTags(c, []components.TagGroup{g}) },
-				OnAdd:     func(name string) { p.addTag(c, name) },
-				Tooltip: func(anchor ui.Element, g components.TagGroup) {
-					better.Tooltip(c, t, anchor, tagSourcesText(g))
-				},
-			})
+			p.gameTags(c, t)
 			if p.plugins != nil && p.env.Svc != nil && p.env.Svc.Plugin != nil {
 				for _, slot := range p.env.Svc.Plugin.Slots(plugin.SlotGameDetailHeader) {
 					p.plugins.RenderSlot(c, t, plugin.SlotGameDetailHeader, slot.PluginID, slot.ID, g.ID, map[string]any{
@@ -480,6 +474,7 @@ func (p *Page) deleteTags(c *ui.Context, groups []components.TagGroup) {
 
 func (p *Page) gameTags(c *ui.Context, t *theme.Theme) {
 	components.GameTags(c, t, components.GameTagsProps{
+		GameID:    p.game.ID,
 		Groups:    p.tags,
 		Translate: tagname.ModeOf(p.env.Config()),
 		Editor:    &p.tagEditor,
@@ -527,12 +522,19 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, width float32) {
 	options := launchOptions(p.launcher, g)
 	mode := p.launcher.EffectiveMode(p.launchMode, g) // selectedLaunchMode
 	option := launchOption(options, mode)
+	toolbarSlots := p.visibleToolbarSlots(g)
 
 	launchW := 2*t.HL + 10 + 16 + 4 + textWidth(c, option.Label) + 10 + 2*t.HL + 6 + 16 + 6
 	statusW := float32(len(components.GameStatuses)-1)*(40+6) + 12 + 16 + 6 + textWidth(c, components.GameStatusLabel(status)) + 12
 	actionsW := float32(1 + toolbarGap + 3*32 + 3*6 + 32)
 	if len(links) > 1 {
 		actionsW += 48 - 32
+	}
+	if len(toolbarSlots) > 0 {
+		actionsW += float32(len(toolbarSlots)) * (32 + 6)
+	}
+	if len(p.pluginSlots(plugin.SlotGameActions)) > 0 {
+		actionsW += 32 + 6
 	}
 	compact := launchW+statusW+actionsW+2*toolbarGap+4 > width
 
@@ -578,6 +580,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme, width float32) {
 				}
 				actionButton(c, t, "guide", guideIcon, locales.GameEditOpenGuide(), dir == "" || p.guide.loading, func() { p.openGuides(c) })
 				actionButton(c, t, "category", "folder-plus-outline", locales.AddToCategoryTitle(), false, func() { p.openCategories(c) })
+				p.pluginToolbarSlots(c, t, g, toolbarSlots)
 				p.pluginMoreActions(c, t, g)
 			})
 		})
@@ -883,10 +886,15 @@ func (p *Page) tabBar(c *ui.Context, t *theme.Theme, hidden map[string]bool) {
 			color, border = t.TabHover, theme.Brand300
 		}
 		bounds := btn.Bounds()
-		btn.OnClick(func() {
+		press := func() {
 			p.tab = tabKey
 			revealTab(bounds)
-		}).Children(func() {
+		}
+		if p.plugins != nil && strings.HasPrefix(tabKey, "plugin:") {
+			pid, _, _ := strings.Cut(strings.TrimPrefix(tabKey, "plugin:"), "/")
+			p.plugins.DevelopmentButton(pid, tabKey, label, bounds, press)
+		}
+		btn.OnClick(press).Children(func() {
 			components.TextMargin(c, label, theme.TextSM, theme.WeightMedium, color, 0, 4, 14, 4).NoWrap()
 			ui.Box(c).Height(2).FillWidth().Background(border)
 		})
@@ -1000,6 +1008,98 @@ func tabArrow(c *ui.Context, t *theme.Theme, key string, prev bool, onClick func
 			components.Icon(c, icon, 18, btn.AnimateColor("fg", fg, theme.Tween(150*time.Millisecond)))
 		})
 	})
+}
+
+func (p *Page) visibleToolbarSlots(g *models.Game) []plugin.SlotRegistration {
+	if g == nil {
+		return nil
+	}
+	slots := p.pluginSlots(plugin.SlotGameDetailToolbar)
+	if len(slots) == 0 {
+		p.toolbarWhenKey, p.toolbarWhen = "", nil
+		return nil
+	}
+	p.syncToolbarSlotWhen(slots, g)
+	out := make([]plugin.SlotRegistration, 0, len(slots))
+	for _, s := range slots {
+		if !s.HasRender && !s.HasOnPress && !s.HasRun {
+			continue
+		}
+		if s.HasWhen && !p.toolbarWhen[s.PluginID+"::"+s.ID] {
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func (p *Page) syncToolbarSlotWhen(slots []plugin.SlotRegistration, g *models.Game) {
+	var whenSlots []plugin.SlotRegistration
+	var parts []string
+	for _, s := range slots {
+		if (s.HasRender || s.HasOnPress || s.HasRun) && s.HasWhen {
+			whenSlots = append(whenSlots, s)
+			parts = append(parts, fmt.Sprintf("%s::%s:%d", s.PluginID, s.ID, s.Generation))
+		}
+	}
+	if len(whenSlots) == 0 || g == nil || p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		p.toolbarWhenKey, p.toolbarWhen = "", nil
+		return
+	}
+	key := strings.Join(append([]string{
+		g.ID, g.Path, g.GameDirectory, string(g.SourceType), g.SourceID,
+		string(g.Status), string(g.LaunchMode), g.UpdatedAt.UTC().Format(time.RFC3339Nano),
+	}, parts...), "\x00")
+	if key == p.toolbarWhenKey {
+		return
+	}
+	p.toolbarWhenKey = key
+	p.toolbarWhenSeq++
+	seq, gen := p.toolbarWhenSeq, p.gen
+	svc := p.env.Svc.Plugin
+	gameCopy := *g
+	p.env.Async(func() func() {
+		res := make(map[string]bool, len(whenSlots))
+		for _, s := range whenSlots {
+			res[s.PluginID+"::"+s.ID] = svc.CheckActionWhen(s.PluginID, plugin.SlotGameDetailToolbar, s.ID, gameCopy)
+		}
+		return func() {
+			if gen != p.gen || p.toolbarWhenSeq != seq {
+				return
+			}
+			p.toolbarWhen = res
+		}
+	})
+}
+
+func (p *Page) pluginToolbarSlots(c *ui.Context, t *theme.Theme, g *models.Game, slots []plugin.SlotRegistration) {
+	if len(slots) == 0 || g == nil || p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return
+	}
+	svc := p.env.Svc.Plugin
+	props := map[string]any{
+		"gameId":   g.ID,
+		"game":     g,
+		"blurNsfw": blurNSFW(p.env),
+	}
+	for _, slot := range slots {
+		s := slot
+		if s.HasRender {
+			if p.plugins != nil {
+				p.plugins.RenderSlot(c, t, plugin.SlotGameDetailToolbar, s.PluginID, s.ID, g.ID, props)
+			}
+			continue
+		}
+		icon := assets.SafeIcon(s.Icon, "puzzle")
+		label := s.Title
+		if label == "" {
+			label = s.ID
+		}
+		gameCopy := *g
+		actionButton(c, t, "plugin-tb-"+s.PluginID+"-"+s.ID, icon, label, false, func() {
+			svc.InvokeAction(s.PluginID, plugin.SlotGameDetailToolbar, s.ID, gameCopy)
+		})
+	}
 }
 
 func (p *Page) pluginMoreActions(c *ui.Context, t *theme.Theme, g *models.Game) {

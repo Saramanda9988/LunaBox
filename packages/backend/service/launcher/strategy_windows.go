@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"lunabox/backend/appconf"
-	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
 	"os"
 	"path/filepath"
@@ -23,7 +22,9 @@ type localeEmulatorStrategy struct {
 	cfg *appconf.AppConfig
 }
 
-type steamWindowsStrategy struct{}
+type steamWindowsStrategy struct {
+	cfg *appconf.AppConfig
+}
 
 func supportsPlatformSteamLaunch(_ *models.Game) bool {
 	return true
@@ -33,7 +34,7 @@ func builtinCompatibilityRunners() []CompatibilityRunner { return nil }
 
 func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *appconf.AppConfig, _ RunnerRegistry) (LauncherStrategy, error) {
 	if ShouldUseSteamLaunch(game, opts) {
-		return steamWindowsStrategy{}, nil
+		return steamWindowsStrategy{cfg: cfg}, nil
 	}
 	useLE := EffectiveBool(opts.UseLocaleEmulator, game.UseLocaleEmulator)
 	if useLE && cfg != nil && cfg.LocaleEmulatorPath != "" {
@@ -44,21 +45,27 @@ func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *
 
 func (s nativeWindowsStrategy) Plan(ctx context.Context, game *models.Game, opts LaunchOptions) (LaunchPlan, error) {
 	useMagpie := EffectiveBool(opts.UseMagpie, game.UseMagpie)
-	runAsAdmin := EffectiveBool(opts.RunAsAdmin, enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeAdmin)
+	runAsAdmin := ShouldRunAsAdmin(game, opts)
 	path := game.Path
 	launchDir := filepath.Dir(path)
 	plan := buildStagedWindowsPlan(path, nil, launchDir, filepath.Base(path), useMagpie, runAsAdmin)
+	plan.Strategy = "native"
 	plan.DetectionDir = EffectiveProcessDetectionDir(game.GameDirectory, launchDir)
+	plan.MagpiePlan = BuildMagpiePlan(useMagpie, s.cfg)
+	plan.LocaleEmulatorPlan = BuildLocaleEmulatorPlan(false, s.cfg, path, launchDir)
 	return plan, nil
 }
 
 func (s localeEmulatorStrategy) Plan(ctx context.Context, game *models.Game, opts LaunchOptions) (LaunchPlan, error) {
 	useMagpie := EffectiveBool(opts.UseMagpie, game.UseMagpie)
-	runAsAdmin := EffectiveBool(opts.RunAsAdmin, enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeAdmin)
+	runAsAdmin := ShouldRunAsAdmin(game, opts)
 	path := game.Path
 	launchDir := filepath.Dir(path)
 	plan := buildStagedWindowsPlan(s.cfg.LocaleEmulatorPath, []string{path}, launchDir, filepath.Base(s.cfg.LocaleEmulatorPath), useMagpie, runAsAdmin)
+	plan.Strategy = "locale_emulator"
 	plan.DetectionDir = EffectiveProcessDetectionDir(game.GameDirectory, launchDir)
+	plan.MagpiePlan = BuildMagpiePlan(useMagpie, s.cfg)
+	plan.LocaleEmulatorPlan = BuildLocaleEmulatorPlan(true, s.cfg, path, launchDir)
 	return plan, nil
 }
 
@@ -85,16 +92,32 @@ func (s steamWindowsStrategy) Plan(ctx context.Context, game *models.Game, opts 
 		return LaunchPlan{}, fmt.Errorf("Steam 启动需要游戏安装目录用于进程检测")
 	}
 	detectionDir := EffectiveProcessDetectionDir(game.GameDirectory, launchDirectory)
+	useMagpie := EffectiveBool(opts.UseMagpie, game.UseMagpie)
+	steamURL := "steam://rungameid/" + launchID
+	steamArgs := []string{"-silent", steamURL}
 
 	return LaunchPlan{
+		Strategy:      "steam",
 		File:          steamExe,
-		Args:          []string{"-silent", "steam://rungameid/" + launchID},
+		Args:          steamArgs,
 		Dir:           steamPath,
 		DetectionDir:  detectionDir,
 		DetectionMode: DetectionSteamDirectory,
 		DisplayName:   "steam.exe",
-		Magpie:        EffectiveBool(opts.UseMagpie, game.UseMagpie),
-		RunAsAdmin:    false,
+		Magpie:        useMagpie,
+		MagpiePlan:    BuildMagpiePlan(useMagpie, s.cfg),
+		SteamPlan: &SteamPlan{
+			Enabled:       true,
+			File:          steamExe,
+			Args:          append([]string(nil), steamArgs...),
+			Dir:           steamPath,
+			LaunchID:      launchID,
+			LaunchKind:    strings.TrimSpace(game.SteamLaunchKind),
+			UserID:        strings.TrimSpace(game.SteamUserID),
+			LaunchOptions: strings.TrimSpace(game.SteamLaunchOptions),
+			URL:           steamURL,
+		},
+		RunAsAdmin: false,
 		ActiveTrack: ActiveTrack{
 			Kind: ActiveTrackDefault,
 		},

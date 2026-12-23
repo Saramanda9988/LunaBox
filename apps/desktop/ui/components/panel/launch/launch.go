@@ -62,7 +62,7 @@ type State struct {
 }
 
 // launchModeOptions 对应面板的 launchModeOptions：普通启动，Windows 加管理员启动，macOS 加兼容层启动，
-// 支持 Steam 启动时加 Steam。
+// 支持 Steam 启动时加 Steam，以及插件注册的自定义启动方式。
 func (l *Launcher) launchModeOptions(g *models.Game) []better.SelectOption {
 	opts := []better.SelectOption{{Label: locales.GameLaunchLaunchModeNormal(), Value: string(enums.LaunchModeNormal)}}
 	if l.SupportsAdmin() {
@@ -73,6 +73,19 @@ func (l *Launcher) launchModeOptions(g *models.Game) []better.SelectOption {
 	}
 	if l.SupportsSteam(g) {
 		opts = append(opts, better.SelectOption{Label: locales.GameLaunchLaunchModeSteam(), Value: string(enums.LaunchModeSteam)})
+	}
+	foundSaved := false
+	for _, m := range l.PluginModes(g) {
+		opts = append(opts, better.SelectOption{Label: m.Name, Value: m.ID})
+		if m.ID == string(g.LaunchMode) {
+			foundSaved = true
+		}
+	}
+	if enums.IsPluginLaunchMode(g.LaunchMode) && !foundSaved {
+		opts = append(opts, better.SelectOption{
+			Label: locales.GameLaunchLaunchModePluginUnavailable(string(g.LaunchMode)),
+			Value: string(g.LaunchMode),
+		})
 	}
 	return opts
 }
@@ -164,9 +177,10 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Game) {
 
 	g := h.p.Game
 	mode := l.EffectiveMode(g.LaunchMode, g)
+	isPluginMode := enums.IsPluginLaunchMode(g.LaunchMode)
 	steam := mode == enums.LaunchModeSteam
 	showSteam := steam && l.SupportsSteam(g)
-	showWine := l.SupportsWine() && !steam && (l.goos == "linux" || mode == enums.LaunchModeCompatibility)
+	showWine := l.SupportsWine() && !steam && !isPluginMode && (l.goos == "linux" || mode == enums.LaunchModeCompatibility)
 
 	ui.Column(c.Key("launch-panel")).Gap(24).Children(func() {
 		h.processCard(c, t)
@@ -174,7 +188,7 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Game) {
 			h.compatCard(c, t, showSteam, showWine)
 		}
 		if l.SupportsAdmin() {
-			h.enhancementCard(c, t, steam)
+			h.enhancementCard(c, t, steam || isPluginMode)
 		}
 	})
 
@@ -369,7 +383,13 @@ func (h *handlers) loadTools() {
 func (h *handlers) processCard(c *ui.Context, t *theme.Theme) {
 	g, l := h.p.Game, h.l
 	mode := l.EffectiveMode(g.LaunchMode, g)
-	wineManaged := l.SupportsWine() && mode != enums.LaunchModeSteam
+	selectValue := string(mode)
+	pluginMode, hasPluginMode := l.FindPluginMode(g, string(g.LaunchMode))
+	isMissingPluginMode := enums.IsPluginLaunchMode(g.LaunchMode) && !hasPluginMode
+	if enums.IsPluginLaunchMode(g.LaunchMode) {
+		selectValue = string(g.LaunchMode)
+	}
+	wineManaged := l.SupportsWine() && mode != enums.LaunchModeSteam && !enums.IsPluginLaunchMode(g.LaunchMode)
 	winW, _ := c.Size()
 	card(c, t, "process-card", 24).Children(func() {
 		// 标题下的空 <p className="mt-1"> 没有高度，外边距与 space-y-6 合并，不占位置。
@@ -378,10 +398,16 @@ func (h *handlers) processCard(c *ui.Context, t *theme.Theme) {
 		ui.Column(c).Children(func() {
 			fieldLabel(c, t, locales.GameLaunchLaunchMode(), 4)
 			better.Select(c, t, "launch-mode", better.SelectProps{
-				Value:    string(mode),
+				Value:    selectValue,
 				Options:  l.launchModeOptions(g),
 				OnChange: func(v string) { h.launchModeChange(c, enums.LaunchMode(v)) },
 			})
+			switch {
+			case hasPluginMode && pluginMode.Description != "":
+				components.TextMargin(c, pluginMode.Description, theme.TextXS, theme.WeightNormal, t.TextMuted, 4, 0, 0, 0)
+			case isMissingPluginMode:
+				components.TextMargin(c, locales.GameLaunchLaunchModePluginUnavailableHint(), theme.TextXS, theme.WeightNormal, t.TextMuted, 4, 0, 0, 0)
+			}
 		})
 
 		// glass-input w-full px-3 py-2 border border-brand-300 dark:border-brand-600 rounded-md bg-brand-50

@@ -301,6 +301,220 @@ func TestApplyGamePatchFields(t *testing.T) {
 	}
 }
 
+func TestWindowSizeMainAndPluginWindowAPIs(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"win-size": `import { Text } from 'lunabox';
+export function apply(ctx) {
+  ctx.storage.set('initialMain', ctx.window.main.getSize());
+  const mainEvents = [];
+  const offMain = ctx.window.main.onResize((sz) => {
+    mainEvents.push(sz);
+    ctx.storage.set('mainEvents', mainEvents);
+    ctx.storage.set('latestMain', ctx.window.main.getSize());
+    if (mainEvents.length === 1) offMain();
+  });
+
+  const win = ctx.window.open('float', {
+    title: 'Float',
+    width: 360,
+    height: 240,
+    render: () => Text({ text: 'hi' }),
+  });
+  ctx.storage.set('initialSub', win.getSize());
+  const subEvents = [];
+  const offSub = win.onResize((sz) => {
+    subEvents.push(sz);
+    ctx.storage.set('subEvents', subEvents);
+    ctx.storage.set('latestSub', win.getSize());
+    if (subEvents.length === 1) offSub();
+  });
+}`,
+	}, []string{"win-size"})
+
+	mgr.UpdateMainWindowSize(MainWindowSize{
+		Width: 1280, Height: 800, ContentWidth: 1280, ContentHeight: 772, MainWidth: 1024,
+	})
+	enableTestPlugin(t, mgr, "win-size")
+
+	var initialMain MainWindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "initialMain"), &initialMain); err != nil {
+		t.Fatal(err)
+	}
+	if initialMain.Width != 1280 || initialMain.ContentHeight != 772 || initialMain.MainWidth != 1024 {
+		t.Fatalf("unexpected initial main size: %+v", initialMain)
+	}
+
+	// 第一次变化应触发回调，并随后取消订阅
+	mgr.UpdateMainWindowSize(MainWindowSize{
+		Width: 1440, Height: 900, ContentWidth: 1440, ContentHeight: 872, MainWidth: 1184,
+	})
+	var mainEvents []MainWindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "mainEvents"), &mainEvents); err != nil {
+		t.Fatal(err)
+	}
+	if len(mainEvents) != 1 || mainEvents[0].Width != 1440 || mainEvents[0].MainWidth != 1184 {
+		t.Fatalf("unexpected main resize events: %+v", mainEvents)
+	}
+	// 第二次变化不应再投递到已取消订阅的监听函数
+	mgr.UpdateMainWindowSize(MainWindowSize{
+		Width: 1600, Height: 900, ContentWidth: 1600, ContentHeight: 872, MainWidth: 1344,
+	})
+	time.Sleep(50 * time.Millisecond)
+	if p := mgr.activePlugin("win-size"); p != nil {
+		if raw, ok := p.storage.Get("mainEvents"); ok {
+			var after []MainWindowSize
+			_ = json.Unmarshal(raw, &after)
+			if len(after) != 1 {
+				t.Fatalf("disposed main onResize still fired: %+v", after)
+			}
+		}
+	}
+
+	var initialSub WindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "initialSub"), &initialSub); err != nil {
+		t.Fatal(err)
+	}
+	if initialSub.Width != 360 || initialSub.Height != 240 {
+		t.Fatalf("unexpected initial sub window size: %+v", initialSub)
+	}
+
+	mgr.NotifyWindowEvent("win-size", "float", "resize", map[string]any{
+		"width": 500, "height": 320, "contentWidth": 500, "contentHeight": 292,
+	})
+	var subEvents []WindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "subEvents"), &subEvents); err != nil {
+		t.Fatal(err)
+	}
+	if len(subEvents) != 1 || subEvents[0].Width != 500 || subEvents[0].ContentHeight != 292 {
+		t.Fatalf("unexpected sub resize events: %+v", subEvents)
+	}
+	var latestSub WindowSize
+	if err := json.Unmarshal(waitStorage(t, mgr, "win-size", "latestSub"), &latestSub); err != nil {
+		t.Fatal(err)
+	}
+	if latestSub.Width != 500 || latestSub.Height != 320 || latestSub.ContentHeight != 292 {
+		t.Fatalf("sub getSize did not update: %+v", latestSub)
+	}
+}
+
+func TestVirtualListAndVirtualGridUnloadOffscreenItems(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"virt": `import { VirtualList, VirtualGrid, Box, Text } from 'lunabox';
+export function apply(ctx) {
+  const items = Array.from({ length: 3000 }, (_, i) => ({ id: 'g-' + i, title: 'Game ' + i }));
+  ctx.ui.slot('sidebar.page', {
+    id: 'list',
+    title: 'List',
+    render: () => VirtualList({
+      k: 'vl',
+      items,
+      itemHeight: 50,
+      gap: 10,
+      height: 240,
+      overscan: 1,
+      keyExtractor: (it) => it.id,
+      onRangeChange: (r) => ctx.storage.set('listRange', r),
+      renderItem: (it) => Box({ k: it.id + '-row', children: Text({ text: it.title }) }),
+    }),
+  });
+  ctx.ui.slot('sidebar.page', {
+    id: 'grid',
+    title: 'Grid',
+    render: () => VirtualGrid({
+      k: 'vg',
+      items,
+      minColWidth: 180,
+      itemHeight: (w) => Math.ceil(w * 1.2),
+      gap: 12,
+      height: 300,
+      overscan: 1,
+      initialViewportWidth: 600,
+      keyExtractor: (it) => it.id,
+      onRangeChange: (r) => ctx.storage.set('gridRange', r),
+      renderItem: (it) => Box({ k: it.id + '-card', children: Text({ text: it.title }) }),
+    }),
+  });
+}`,
+	}, []string{"virt"})
+
+	var mu sync.Mutex
+	trees := map[string]UITreeUpdate{}
+	unsub := mgr.UI().SubscribeTreeUpdates(func(u UITreeUpdate) {
+		mu.Lock()
+		trees[u.InstanceID] = u
+		mu.Unlock()
+	})
+	defer unsub()
+	enableTestPlugin(t, mgr, "virt")
+
+	waitTree := func(instID string, minVer uint64) UITreeUpdate {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			mu.Lock()
+			u, ok := trees[instID]
+			mu.Unlock()
+			if ok && u.Version >= minVer {
+				return u
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for tree %s v>=%d", instID, minVer)
+		return UITreeUpdate{}
+	}
+
+	// 1. VirtualList 3000 项：初始只渲染首屏 + overscan，不会触发 2000 节点上限
+	mgr.MountSlot("inst-vlist", "virt", SlotSidebarPage, "list", nil)
+	u1 := waitTree("inst-vlist", 1)
+	if u1.Error != "" || u1.Tree == nil {
+		t.Fatalf("VirtualList initial render failed: err=%q tree=%v", u1.Error, u1.Tree)
+	}
+	if u1.Tree.Type != "ScrollArea" || len(u1.Tree.Children) != 1 {
+		t.Fatalf("unexpected VirtualList root: %+v", u1.Tree)
+	}
+	canvas := u1.Tree.Children[0]
+	if got := len(canvas.Children); got == 0 || got > 12 {
+		t.Fatalf("expected only visible window items in canvas, got %d", got)
+	}
+	if canvas.Children[0].Key != "g-0" {
+		t.Fatalf("expected first mounted key g-0, got %q", canvas.Children[0].Key)
+	}
+	vpHandler := u1.Tree.Events["viewportChange"]
+	if vpHandler == "" {
+		t.Fatalf("expected viewportChange handler on ScrollArea")
+	}
+
+	// 滚动到第 1000 项附近（stride=60 -> scrollTop=60000）
+	mgr.DispatchEvent(UIEvent{
+		InstanceID: "inst-vlist",
+		PluginID:   "virt",
+		HandlerID:  vpHandler,
+		Version:    u1.Version,
+		Payload:    map[string]any{"scrollTop": 60000.0, "viewportHeight": 240.0, "viewportWidth": 500.0, "maxScroll": 179000.0},
+	})
+	u2 := waitTree("inst-vlist", u1.Version+1)
+	if u2.Error != "" || u2.Tree == nil {
+		t.Fatalf("VirtualList scrolled render failed: err=%q", u2.Error)
+	}
+	scrolledCanvas := u2.Tree.Children[0]
+	if len(scrolledCanvas.Children) == 0 || scrolledCanvas.Children[0].Key != "g-999" {
+		t.Fatalf("expected scrolled window to start at g-999 (1000-overscan), got %+v", scrolledCanvas.Children[0].Key)
+	}
+
+	// 2. VirtualGrid 3000 项：600px 宽下应为 3 列，仅挂载首屏少量行
+	mgr.MountSlot("inst-vgrid", "virt", SlotSidebarPage, "grid", nil)
+	g1 := waitTree("inst-vgrid", 1)
+	if g1.Error != "" || g1.Tree == nil {
+		t.Fatalf("VirtualGrid initial render failed: err=%q", g1.Error)
+	}
+	gCanvas := g1.Tree.Children[0]
+	if len(gCanvas.Children) == 0 || len(gCanvas.Children) > 8 {
+		t.Fatalf("expected only visible rows in VirtualGrid, got %d", len(gCanvas.Children))
+	}
+	if len(gCanvas.Children[0].Children) != 3 {
+		t.Fatalf("expected 3 columns at 600px width, got %d", len(gCanvas.Children[0].Children))
+	}
+}
+
 func TestMergeJSONObject(t *testing.T) {
 	dst := map[string]any{"plan": map[string]any{"file": "a", "args": []any{"x"}}, "keep": 1.0}
 	mergeJSONObject(dst, map[string]any{"plan": map[string]any{"args": []any{"y"}}, "cancel": true})

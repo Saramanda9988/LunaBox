@@ -253,7 +253,12 @@ func NormalizePlugins(config *AppConfig) bool {
 				continue
 			}
 			seen[id] = struct{}{}
-			out = append(out, PluginEntry{ID: id, Enabled: entry.Enabled})
+			entry.ID = id
+			if entry.Source != "" && entry.Source != PluginSourceMarket {
+				entry.Source = ""
+				changed = true
+			}
+			out = append(out, entry)
 		}
 		if len(out) != len(config.Plugins) {
 			changed = true

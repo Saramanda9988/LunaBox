@@ -1,12 +1,16 @@
 package pluginui
 
 import (
+	"image/color"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"lunabox/backend/plugin"
+	"lunabox/desktop/api"
 	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
@@ -193,6 +197,29 @@ func TestRenderPrimitivesStackGradientAndSafeIcon(t *testing.T) {
 	}, 1200, 600)
 	tt.Frame()
 	tt.Advance(20 * time.Millisecond)
+}
+
+func TestImageRotatesAroundCenter(t *testing.T) {
+	mgr := New(&env.Env{MainWidth: 100}, HostCallbacks{})
+	inst := newInstance("image-rotation", "demo", plugin.SlotSettingsSection, "sec", "")
+	props := map[string]any{
+		"position": "absolute", "left": 20, "top": 40, "width": 60, "height": 20,
+		"transparent": true, "background": "#ff0000", "radius": 4,
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(100, 100).Background(theme.White).Children(func() {
+			mgr.renderImage(c, theme.New(false, 1), inst, "cover", &plugin.UINode{Type: "Image", Props: props})
+		})
+	}, 100, 100)
+	tt.Frame()
+	if img := tt.Image(); img.RGBAAt(25, 50).G != 0 || img.RGBAAt(50, 25).G != 255 {
+		t.Fatal("expected horizontal image before rotation")
+	}
+	props["rotate"] = -90.0
+	tt.Frame()
+	if img := tt.Image(); img.RGBAAt(25, 50).G != 255 || img.RGBAAt(50, 25).G != 0 {
+		t.Fatal("expected vertical image centered at (50,50)")
+	}
 }
 
 func TestLoadImageSourceUntypedNilAndUncachedImagePrimitives(t *testing.T) {
@@ -626,5 +653,205 @@ func TestPluginScrollAreaAutoScrollBottomAllowsUserScroll(t *testing.T) {
 	}
 }
 
+func TestPluginFocusedShortcuts(t *testing.T) {
+	stub := &formStub{}
+	m := New(&env.Env{Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("chat", "demo", plugin.SlotSidebarPage, "chat", "")
+	inst.Tree = &plugin.UINode{
+		Type: "Column", Key: "card", Events: map[string]string{"escape": "deny"},
+		Children: []*plugin.UINode{{
+			Type: "Row", Key: "accept",
+			Props:  map[string]any{"label": "Accept", "autoFocus": true, "width": 120.0, "height": 36.0},
+			Events: map[string]string{"enter": "allow", "press": "click"},
+		}},
+	}
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Column(c).Fill().Children(func() {
+			m.RenderInstance(c, th, inst)
+			ui.ButtonBase(c.Key("other")).Size(120, 36).Label("Other")
+		})
+	}, 400, 300)
+	tt.Frame()
+	if !tt.Focused("Accept") {
+		t.Fatal("expected focus on the default action")
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.KeyRepeat(0, ui.KeyEnter)
+	tt.Key(0, ui.KeyEscape)
+	tt.KeyRepeat(0, ui.KeyEscape)
+	if err := tt.Click("Other"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Key(0, ui.KeyEscape)
+	if len(stub.events) != 2 || stub.events[0].HandlerID != "allow" || stub.events[1].HandlerID != "deny" {
+		t.Fatalf("expected exactly one Enter and one Escape: %+v", stub.events)
+	}
+}
 
+func TestNativeHoverStyleGroupHoverAndOnHoverChange(t *testing.T) {
+	stub := &formStub{}
+	m := New(&env.Env{MainWidth: 600, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("hover-inst", "demo", plugin.SlotSidebarPage, "hover", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "Box",
+		Key:  "hover-card",
+		Props: map[string]any{
+			"width":      160.0,
+			"height":     80.0,
+			"background": "#101010",
+			"cursor":     "pointer",
+			"hover": map[string]any{
+				"background":  "#204080",
+				"borderColor": "#ffffff",
+				"shadow":      "md",
+				"opacity":     0.9,
+				"scale":       1.04,
+				"translateY":  -2.0,
+				"duration":    0.0,
+			},
+		},
+		Events: map[string]string{
+			"hoverChange": "h-hover",
+		},
+		Children: []*plugin.UINode{
+			{
+				Type: "Text",
+				Key:  "hover-title",
+				Props: map[string]any{
+					"text":            "Hover Me",
+					"color":           "#aaaaaa",
+					"groupHoverColor": "#ffffff",
+				},
+			},
+			{
+				Type: "Box",
+				Key:  "hover-child",
+				Props: map[string]any{
+					"width":  40.0,
+					"height": 20.0,
+					"groupHover": map[string]any{
+						"background": "#ff0000",
+						"scale":      map[string]any{"x": 1.1, "y": 1.1},
+						"duration":   0.0,
+					},
+				},
+			},
+		},
+	}
 
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(300, 200).Children(func() {
+			m.RenderInstance(c, th, inst)
+		})
+	}, 300, 200)
+	tt.Frame()
+	if len(stub.events) != 0 {
+		t.Fatalf("expected no hover events before pointer enters, got %+v", stub.events)
+	}
+
+	// 移入元素：onHoverChange(true) 只触发一次，连续重绘不重复派发
+	tt.Move(60, 40)
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) != 1 || stub.events[0].HandlerID != "h-hover" || stub.events[0].Payload != true {
+		t.Fatalf("expected single hoverChange(true), got %+v", stub.events)
+	}
+
+	// 移出元素：onHoverChange(false) 只触发一次
+	tt.Move(260, 180)
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) != 2 || stub.events[1].HandlerID != "h-hover" || stub.events[1].Payload != false {
+		t.Fatalf("expected single hoverChange(false), got %+v", stub.events)
+	}
+}
+
+func TestScrollAreaViewportChangeAndLazyImageLoading(t *testing.T) {
+	dir := t.TempDir()
+	topImg := filepath.Join(dir, "top.png")
+	bottomImg := filepath.Join(dir, "bottom.png")
+	if err := os.WriteFile(topImg, makeTestPNG(t, 24, 24, color.RGBA{R: 255, G: 0, B: 0, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bottomImg, makeTestPNG(t, 24, 24, color.RGBA{R: 0, G: 255, B: 0, A: 255}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stub := &formStub{}
+	mgr := New(&env.Env{MainWidth: 300, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("scroll-vp", "demo", plugin.SlotSidebarPage, "vp", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "ScrollArea",
+		Key:  "sc-vp",
+		Props: map[string]any{
+			"height":       100.0,
+			"viewportStep": 60.0,
+		},
+		Events: map[string]string{
+			"viewportChange": "h-vp",
+		},
+		Children: []*plugin.UINode{
+			{Type: "Image", Key: "img-top", Props: map[string]any{"src": topImg, "width": 40.0, "height": 40.0}},
+			{Type: "Box", Key: "gap-box", Props: map[string]any{"width": "full", "height": 900.0}},
+			{Type: "Image", Key: "img-bottom", Props: map[string]any{"src": bottomImg, "width": 40.0, "height": 40.0}},
+		},
+	}
+
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(200, 100).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 200, 100)
+	tt.Frame()
+	tt.Frame()
+
+	// 1. 应派发初始视口事件
+	if len(stub.events) != 1 || stub.events[0].HandlerID != "h-vp" {
+		t.Fatalf("expected 1 initial viewportChange event, got %+v", stub.events)
+	}
+	// 2. 顶部图片在视口内应加载，底部图片在 940px 之外不应触发加载
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if mgr.getCachedBitmap(topImg) != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if mgr.getCachedBitmap(topImg) == nil {
+		t.Fatalf("expected visible top image to be loaded")
+	}
+	if mgr.getCachedBitmap(bottomImg) != nil {
+		t.Fatalf("expected far-offscreen bottom image not to load before scrolling near it")
+	}
+
+	// 3. 小幅滚动（< viewportStep=60）不重复派发事件
+	tt.Scroll(100, 50, 0, 20)
+	tt.Frame()
+	if len(stub.events) != 1 {
+		t.Fatalf("expected scroll delta < viewportStep to be throttled, got %d events", len(stub.events))
+	}
+
+	// 4. 滚到底部：应派发 viewportChange 且底部图片按需加载
+	tt.Scroll(100, 50, 0, 1000)
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) < 2 {
+		t.Fatalf("expected viewportChange after scrolling to bottom, got %+v", stub.events)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if mgr.getCachedBitmap(bottomImg) != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if mgr.getCachedBitmap(bottomImg) == nil {
+		t.Fatalf("expected bottom image to load once scrolled into viewport")
+	}
+}

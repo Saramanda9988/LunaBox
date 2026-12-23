@@ -47,6 +47,30 @@ type RunnerRegistry interface {
 	List(goos string) []RunnerMeta
 }
 
+type LaunchModeMeta struct {
+	Generation   uint64         `json:"-"`
+	ID           string         `json:"id"`
+	PluginID     string         `json:"plugin_id,omitempty"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description,omitempty"`
+	Icon         string         `json:"icon,omitempty"`
+	Platforms    []string       `json:"platforms,omitempty"`
+	RequiresPath bool           `json:"requires_path"`
+	Tracking     RunnerTracking `json:"tracking,omitempty"`
+	HasWhen      bool           `json:"has_when,omitempty"`
+}
+
+type CustomLaunchMode interface {
+	Meta() LaunchModeMeta
+	Match(modeID string) bool
+	Strategy(modeID string, cfg *appconf.AppConfig) LauncherStrategy
+}
+
+type LaunchModeRegistry interface {
+	ResolveMode(goos string, modeID string) (CustomLaunchMode, bool)
+	ListModes(goos string) []LaunchModeMeta
+}
+
 func builtinWineMeta(id, name, platform string) RunnerMeta {
 	return RunnerMeta{ID: id, Name: name, Platforms: []string{platform},
 		SupportsArgs: true, SupportsPrefix: true, Tracking: RunnerTrackingWine}

@@ -2575,7 +2575,7 @@ func (msgs Messages) AddGameModalToastDuplicateSource(source string) string {
 	return Catalog.Format(msgs.locale, "addGameModal_toast_duplicateSource", map[string]any{"source": source})
 }
 
-// AddGameModalExecutablePlaceholder says "请选择一个可执行程序"
+// AddGameModalExecutablePlaceholder says "选择启动程序或粘贴完整路径"
 // in the language the app shows.
 //
 // addGameModal.executablePlaceholder
@@ -2583,7 +2583,7 @@ func AddGameModalExecutablePlaceholder() string {
 	return In(i18n.Locale()).AddGameModalExecutablePlaceholder()
 }
 
-// AddGameModalExecutablePlaceholder says "请选择一个可执行程序"
+// AddGameModalExecutablePlaceholder says "选择启动程序或粘贴完整路径"
 // in the language of msgs.
 //
 // addGameModal.executablePlaceholder
@@ -7521,6 +7521,38 @@ func (msgs Messages) GameLaunchWineRunnerPluginUnavailableHint() string {
 	return Catalog.Format(msgs.locale, "gameLaunch_wineRunnerPluginUnavailableHint", nil)
 }
 
+// GameLaunchLaunchModePluginUnavailable says "{mode}（不可用）"
+// in the language the app shows.
+//
+// 保存的插件启动方式不可用时显示的选项
+func GameLaunchLaunchModePluginUnavailable(mode string) string {
+	return In(i18n.Locale()).GameLaunchLaunchModePluginUnavailable(mode)
+}
+
+// GameLaunchLaunchModePluginUnavailable says "{mode}（不可用）"
+// in the language of msgs.
+//
+// 保存的插件启动方式不可用时显示的选项
+func (msgs Messages) GameLaunchLaunchModePluginUnavailable(mode string) string {
+	return Catalog.Format(msgs.locale, "gameLaunch_launchModePluginUnavailable", map[string]any{"mode": mode})
+}
+
+// GameLaunchLaunchModePluginUnavailableHint says "请启用或重新安装提供此启动方式的插件，或选择其他启动方式。"
+// in the language the app shows.
+//
+// 如何恢复不可用的插件启动方式
+func GameLaunchLaunchModePluginUnavailableHint() string {
+	return In(i18n.Locale()).GameLaunchLaunchModePluginUnavailableHint()
+}
+
+// GameLaunchLaunchModePluginUnavailableHint says "请启用或重新安装提供此启动方式的插件，或选择其他启动方式。"
+// in the language of msgs.
+//
+// 如何恢复不可用的插件启动方式
+func (msgs Messages) GameLaunchLaunchModePluginUnavailableHint() string {
+	return Catalog.Format(msgs.locale, "gameLaunch_launchModePluginUnavailableHint", nil)
+}
+
 // NativePluginRunnerArgs says "启动参数"
 // in the language the app shows.
 //
@@ -11587,13 +11619,13 @@ func (msgs Messages) SettingsSectionsMetadata() string {
 	return Catalog.Format(msgs.locale, "settings_sections_metadata", nil)
 }
 
-// SettingsSectionsAppData says "应用数据"
+// SettingsSectionsAppData says "应用数据与诊断"
 // in the language the app shows.
 //
 // settings.sections.appData
 func SettingsSectionsAppData() string { return In(i18n.Locale()).SettingsSectionsAppData() }
 
-// SettingsSectionsAppData says "应用数据"
+// SettingsSectionsAppData says "应用数据与诊断"
 // in the language of msgs.
 //
 // settings.sections.appData
@@ -14153,6 +14185,38 @@ func SettingsPortableSetupToastCliUnregisterFailed(error string) string {
 // settings.portableSetup.toast.cliUnregisterFailed
 func (msgs Messages) SettingsPortableSetupToastCliUnregisterFailed(error string) string {
 	return Catalog.Format(msgs.locale, "settings_portableSetup_toast_cliUnregisterFailed", map[string]any{"error": error})
+}
+
+// SettingsAppDataIsolateFilePicker says "文件选择兼容模式"
+// in the language the app shows.
+//
+// settings.appData.isolateFilePicker
+func SettingsAppDataIsolateFilePicker() string {
+	return In(i18n.Locale()).SettingsAppDataIsolateFilePicker()
+}
+
+// SettingsAppDataIsolateFilePicker says "文件选择兼容模式"
+// in the language of msgs.
+//
+// settings.appData.isolateFilePicker
+func (msgs Messages) SettingsAppDataIsolateFilePicker() string {
+	return Catalog.Format(msgs.locale, "settings_appData_isolateFilePicker", nil)
+}
+
+// SettingsAppDataIsolateFilePickerHint says "…"
+// in the language the app shows.
+//
+// settings.appData.isolateFilePickerHint
+func SettingsAppDataIsolateFilePickerHint() string {
+	return In(i18n.Locale()).SettingsAppDataIsolateFilePickerHint()
+}
+
+// SettingsAppDataIsolateFilePickerHint says "…"
+// in the language of msgs.
+//
+// settings.appData.isolateFilePickerHint
+func (msgs Messages) SettingsAppDataIsolateFilePickerHint() string {
+	return Catalog.Format(msgs.locale, "settings_appData_isolateFilePickerHint", nil)
 }
 
 // SettingsAppDataLogsTitle says "日志导出"
@@ -25411,6 +25475,34 @@ func (msgs Messages) NativeTagsSources(sources string) string {
 	return Catalog.Format(msgs.locale, "native_tags_sources", map[string]any{"sources": sources})
 }
 
+// NativeTagsExpandAll says "展开全部"
+// in the language the app shows.
+//
+// 游戏详情页展开全部标签的按钮
+func NativeTagsExpandAll() string { return In(i18n.Locale()).NativeTagsExpandAll() }
+
+// NativeTagsExpandAll says "展开全部"
+// in the language of msgs.
+//
+// 游戏详情页展开全部标签的按钮
+func (msgs Messages) NativeTagsExpandAll() string {
+	return Catalog.Format(msgs.locale, "native_tags_expandAll", nil)
+}
+
+// NativeTagsCollapse says "收起"
+// in the language the app shows.
+//
+// 游戏详情页将标签收起至四行的按钮
+func NativeTagsCollapse() string { return In(i18n.Locale()).NativeTagsCollapse() }
+
+// NativeTagsCollapse says "收起"
+// in the language of msgs.
+//
+// 游戏详情页将标签收起至四行的按钮
+func (msgs Messages) NativeTagsCollapse() string {
+	return Catalog.Format(msgs.locale, "native_tags_collapse", nil)
+}
+
 // NativeTagsSourceUser says "手动添加"
 // in the language the app shows.
 //
@@ -25675,6 +25767,750 @@ func (msgs Messages) NativeSettingsSectionsPlugins() string {
 	return Catalog.Format(msgs.locale, "native_settings_sections_plugins", nil)
 }
 
+// NativePluginsMarket says "插件市场"
+// in the language the app shows.
+//
+// 市场标签页标题
+func NativePluginsMarket() string { return In(i18n.Locale()).NativePluginsMarket() }
+
+// NativePluginsMarket says "插件市场"
+// in the language of msgs.
+//
+// 市场标签页标题
+func (msgs Messages) NativePluginsMarket() string {
+	return Catalog.Format(msgs.locale, "native_plugins_market", nil)
+}
+
+// NativePluginsMine says "我的插件"
+// in the language the app shows.
+//
+// 本机插件列表标签页标题
+func NativePluginsMine() string { return In(i18n.Locale()).NativePluginsMine() }
+
+// NativePluginsMine says "我的插件"
+// in the language of msgs.
+//
+// 本机插件列表标签页标题
+func (msgs Messages) NativePluginsMine() string {
+	return Catalog.Format(msgs.locale, "native_plugins_mine", nil)
+}
+
+// NativePluginsMore says "更多操作"
+// in the language the app shows.
+//
+// 我的插件工具菜单按钮
+func NativePluginsMore() string { return In(i18n.Locale()).NativePluginsMore() }
+
+// NativePluginsMore says "更多操作"
+// in the language of msgs.
+//
+// 我的插件工具菜单按钮
+func (msgs Messages) NativePluginsMore() string {
+	return Catalog.Format(msgs.locale, "native_plugins_more", nil)
+}
+
+// NativePluginsMarketOverview says "概述"
+// in the language the app shows.
+//
+// 市场插件简介区标题
+func NativePluginsMarketOverview() string { return In(i18n.Locale()).NativePluginsMarketOverview() }
+
+// NativePluginsMarketOverview says "概述"
+// in the language of msgs.
+//
+// 市场插件简介区标题
+func (msgs Messages) NativePluginsMarketOverview() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketOverview", nil)
+}
+
+// NativePluginsMarketCategory says "分类"
+// in the language the app shows.
+//
+// 插件市场分类标签
+func NativePluginsMarketCategory() string { return In(i18n.Locale()).NativePluginsMarketCategory() }
+
+// NativePluginsMarketCategory says "分类"
+// in the language of msgs.
+//
+// 插件市场分类标签
+func (msgs Messages) NativePluginsMarketCategory() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCategory", nil)
+}
+
+// NativePluginsMarketKeywords says "关键词"
+// in the language the app shows.
+//
+// 插件市场关键词标签
+func NativePluginsMarketKeywords() string { return In(i18n.Locale()).NativePluginsMarketKeywords() }
+
+// NativePluginsMarketKeywords says "关键词"
+// in the language of msgs.
+//
+// 插件市场关键词标签
+func (msgs Messages) NativePluginsMarketKeywords() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketKeywords", nil)
+}
+
+// NativePluginsMarketRecent says "最近更新"
+// in the language the app shows.
+//
+// 页首统计中的更新日期
+func NativePluginsMarketRecent() string { return In(i18n.Locale()).NativePluginsMarketRecent() }
+
+// NativePluginsMarketRecent says "最近更新"
+// in the language of msgs.
+//
+// 页首统计中的更新日期
+func (msgs Messages) NativePluginsMarketRecent() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketRecent", nil)
+}
+
+// NativePluginsMarketPackageSize says "包体大小"
+// in the language the app shows.
+//
+// 页首统计中的压缩包大小
+func NativePluginsMarketPackageSize() string {
+	return In(i18n.Locale()).NativePluginsMarketPackageSize()
+}
+
+// NativePluginsMarketPackageSize says "包体大小"
+// in the language of msgs.
+//
+// 页首统计中的压缩包大小
+func (msgs Messages) NativePluginsMarketPackageSize() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPackageSize", nil)
+}
+
+// NativePluginsMarketVersion says "版本"
+// in the language the app shows.
+//
+// 插件详情中的市场版本
+func NativePluginsMarketVersion() string { return In(i18n.Locale()).NativePluginsMarketVersion() }
+
+// NativePluginsMarketVersion says "版本"
+// in the language of msgs.
+//
+// 插件详情中的市场版本
+func (msgs Messages) NativePluginsMarketVersion() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketVersion", nil)
+}
+
+// NativePluginsMarketDate says "更新日期"
+// in the language the app shows.
+//
+// 插件详情中的最近更新日期
+func NativePluginsMarketDate() string { return In(i18n.Locale()).NativePluginsMarketDate() }
+
+// NativePluginsMarketDate says "更新日期"
+// in the language of msgs.
+//
+// 插件详情中的最近更新日期
+func (msgs Messages) NativePluginsMarketDate() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketDate", nil)
+}
+
+// NativePluginsMarketApi says "插件 API"
+// in the language the app shows.
+//
+// 插件接口版本
+func NativePluginsMarketApi() string { return In(i18n.Locale()).NativePluginsMarketApi() }
+
+// NativePluginsMarketApi says "插件 API"
+// in the language of msgs.
+//
+// 插件接口版本
+func (msgs Messages) NativePluginsMarketApi() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketApi", nil)
+}
+
+// NativePluginsMarketVisit says "访问主页"
+// in the language the app shows.
+//
+// 打开插件主页
+func NativePluginsMarketVisit() string { return In(i18n.Locale()).NativePluginsMarketVisit() }
+
+// NativePluginsMarketVisit says "访问主页"
+// in the language of msgs.
+//
+// 打开插件主页
+func (msgs Messages) NativePluginsMarketVisit() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketVisit", nil)
+}
+
+// NativePluginsMarketViewRepo says "查看仓库"
+// in the language the app shows.
+//
+// 打开插件源代码仓库
+func NativePluginsMarketViewRepo() string { return In(i18n.Locale()).NativePluginsMarketViewRepo() }
+
+// NativePluginsMarketViewRepo says "查看仓库"
+// in the language of msgs.
+//
+// 打开插件源代码仓库
+func (msgs Messages) NativePluginsMarketViewRepo() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketViewRepo", nil)
+}
+
+// NativePluginsMarketCopyId says "复制插件 ID"
+// in the language the app shows.
+//
+// 复制市场插件标识
+func NativePluginsMarketCopyId() string { return In(i18n.Locale()).NativePluginsMarketCopyId() }
+
+// NativePluginsMarketCopyId says "复制插件 ID"
+// in the language of msgs.
+//
+// 复制市场插件标识
+func (msgs Messages) NativePluginsMarketCopyId() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCopyId", nil)
+}
+
+// NativePluginsMarketCopyHash says "复制完整 SHA-256"
+// in the language the app shows.
+//
+// 复制当前市场版本的完整校验值
+func NativePluginsMarketCopyHash() string { return In(i18n.Locale()).NativePluginsMarketCopyHash() }
+
+// NativePluginsMarketCopyHash says "复制完整 SHA-256"
+// in the language of msgs.
+//
+// 复制当前市场版本的完整校验值
+func (msgs Messages) NativePluginsMarketCopyHash() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCopyHash", nil)
+}
+
+// NativePluginsMarketPlatforms says "最新版支持 {platforms}"
+// in the language the app shows.
+//
+// 最新发布版本支持的平台
+func NativePluginsMarketPlatforms(platforms string) string {
+	return In(i18n.Locale()).NativePluginsMarketPlatforms(platforms)
+}
+
+// NativePluginsMarketPlatforms says "最新版支持 {platforms}"
+// in the language of msgs.
+//
+// 最新发布版本支持的平台
+func (msgs Messages) NativePluginsMarketPlatforms(platforms string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatforms", map[string]any{"platforms": platforms})
+}
+
+// NativePluginsMarketPlatformUnsupportedBadge says "平台不适配"
+// in the language the app shows.
+//
+// 插件市场卡片上表示当前平台不适配的角标
+func NativePluginsMarketPlatformUnsupportedBadge() string {
+	return In(i18n.Locale()).NativePluginsMarketPlatformUnsupportedBadge()
+}
+
+// NativePluginsMarketPlatformUnsupportedBadge says "平台不适配"
+// in the language of msgs.
+//
+// 插件市场卡片上表示当前平台不适配的角标
+func (msgs Messages) NativePluginsMarketPlatformUnsupportedBadge() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatformUnsupportedBadge", nil)
+}
+
+// NativePluginsMarketPlatformUnsupported says "当前平台不适配此插件"
+// in the language the app shows.
+//
+// 插件不支持当前系统或架构时的提示
+func NativePluginsMarketPlatformUnsupported() string {
+	return In(i18n.Locale()).NativePluginsMarketPlatformUnsupported()
+}
+
+// NativePluginsMarketPlatformUnsupported says "当前平台不适配此插件"
+// in the language of msgs.
+//
+// 插件不支持当前系统或架构时的提示
+func (msgs Messages) NativePluginsMarketPlatformUnsupported() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatformUnsupported", nil)
+}
+
+// NativePluginsMarketPlatformUnsupportedWithList says "当前平台不适配，仅支持 {platforms}"
+// in the language the app shows.
+//
+// 插件不支持当前系统或架构并列出支持平台时的提示
+func NativePluginsMarketPlatformUnsupportedWithList(platforms string) string {
+	return In(i18n.Locale()).NativePluginsMarketPlatformUnsupportedWithList(platforms)
+}
+
+// NativePluginsMarketPlatformUnsupportedWithList says "当前平台不适配，仅支持 {platforms}"
+// in the language of msgs.
+//
+// 插件不支持当前系统或架构并列出支持平台时的提示
+func (msgs Messages) NativePluginsMarketPlatformUnsupportedWithList(platforms string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPlatformUnsupportedWithList", map[string]any{"platforms": platforms})
+}
+
+// NativePluginsCollectionSkipPlatform says "跳过，当前平台不适配"
+// in the language the app shows.
+//
+// 合集成员不支持当前平台时的跳过提示
+func NativePluginsCollectionSkipPlatform() string {
+	return In(i18n.Locale()).NativePluginsCollectionSkipPlatform()
+}
+
+// NativePluginsCollectionSkipPlatform says "跳过，当前平台不适配"
+// in the language of msgs.
+//
+// 合集成员不支持当前平台时的跳过提示
+func (msgs Messages) NativePluginsCollectionSkipPlatform() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionSkipPlatform", nil)
+}
+
+// NativePluginsMarketDownload says "下载 v{version}"
+// in the language the app shows.
+//
+// 下载并确认安装的兼容版本
+func NativePluginsMarketDownload(version string) string {
+	return In(i18n.Locale()).NativePluginsMarketDownload(version)
+}
+
+// NativePluginsMarketDownload says "下载 v{version}"
+// in the language of msgs.
+//
+// 下载并确认安装的兼容版本
+func (msgs Messages) NativePluginsMarketDownload(version string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketDownload", map[string]any{"version": version})
+}
+
+// NativePluginsMarketNoDescription says "作者暂未提供插件简介。"
+// in the language the app shows.
+//
+// 插件简介为空时的提示
+func NativePluginsMarketNoDescription() string {
+	return In(i18n.Locale()).NativePluginsMarketNoDescription()
+}
+
+// NativePluginsMarketNoDescription says "作者暂未提供插件简介。"
+// in the language of msgs.
+//
+// 插件简介为空时的提示
+func (msgs Messages) NativePluginsMarketNoDescription() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketNoDescription", nil)
+}
+
+// NativePluginsMarketNoLicense says "未声明"
+// in the language the app shows.
+//
+// 许可证为空时的提示
+func NativePluginsMarketNoLicense() string { return In(i18n.Locale()).NativePluginsMarketNoLicense() }
+
+// NativePluginsMarketNoLicense says "未声明"
+// in the language of msgs.
+//
+// 许可证为空时的提示
+func (msgs Messages) NativePluginsMarketNoLicense() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketNoLicense", nil)
+}
+
+// NativePluginsMarketRepository says "源代码"
+// in the language the app shows.
+//
+// 插件仓库链接
+func NativePluginsMarketRepository() string { return In(i18n.Locale()).NativePluginsMarketRepository() }
+
+// NativePluginsMarketRepository says "源代码"
+// in the language of msgs.
+//
+// 插件仓库链接
+func (msgs Messages) NativePluginsMarketRepository() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketRepository", nil)
+}
+
+// NativePluginsMarketDownloadCollection says "下载合集包"
+// in the language the app shows.
+//
+// 插件合集详情页的整包下载按钮
+func NativePluginsMarketDownloadCollection() string {
+	return In(i18n.Locale()).NativePluginsMarketDownloadCollection()
+}
+
+// NativePluginsMarketDownloadCollection says "下载合集包"
+// in the language of msgs.
+//
+// 插件合集详情页的整包下载按钮
+func (msgs Messages) NativePluginsMarketDownloadCollection() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketDownloadCollection", nil)
+}
+
+// NativePluginsCollectionInstall says "新安装"
+// in the language the app shows.
+//
+// 合集确认框中的新增安装状态
+func NativePluginsCollectionInstall() string {
+	return In(i18n.Locale()).NativePluginsCollectionInstall()
+}
+
+// NativePluginsCollectionInstall says "新安装"
+// in the language of msgs.
+//
+// 合集确认框中的新增安装状态
+func (msgs Messages) NativePluginsCollectionInstall() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionInstall", nil)
+}
+
+// NativePluginsCollectionKeep says "保留本机版本"
+// in the language the app shows.
+//
+// 合集安装时跳过本地插件或相同及更高版本
+func NativePluginsCollectionKeep() string { return In(i18n.Locale()).NativePluginsCollectionKeep() }
+
+// NativePluginsCollectionKeep says "保留本机版本"
+// in the language of msgs.
+//
+// 合集安装时跳过本地插件或相同及更高版本
+func (msgs Messages) NativePluginsCollectionKeep() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionKeep", nil)
+}
+
+// NativePluginsCollectionSkip says "跳过，合集内暂无可用的兼容版本"
+// in the language the app shows.
+//
+// 合集成员缺少可用的兼容版本
+func NativePluginsCollectionSkip() string { return In(i18n.Locale()).NativePluginsCollectionSkip() }
+
+// NativePluginsCollectionSkip says "跳过，合集内暂无可用的兼容版本"
+// in the language of msgs.
+//
+// 合集成员缺少可用的兼容版本
+func (msgs Messages) NativePluginsCollectionSkip() string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionSkip", nil)
+}
+
+// NativePluginsCollectionDone says "成功安装 {count} 个插件"
+// in the language the app shows.
+//
+// 完成批量安装后显示成功的插件数量
+func NativePluginsCollectionDone(count string) string {
+	return In(i18n.Locale()).NativePluginsCollectionDone(count)
+}
+
+// NativePluginsCollectionDone says "成功安装 {count} 个插件"
+// in the language of msgs.
+//
+// 完成批量安装后显示成功的插件数量
+func (msgs Messages) NativePluginsCollectionDone(count string) string {
+	return Catalog.Format(msgs.locale, "native_plugins_collectionDone", map[string]any{"count": count})
+}
+
+// NativePluginsMarketMembers says "包含的插件"
+// in the language the app shows.
+//
+// 合集成员列表标题
+func NativePluginsMarketMembers() string { return In(i18n.Locale()).NativePluginsMarketMembers() }
+
+// NativePluginsMarketMembers says "包含的插件"
+// in the language of msgs.
+//
+// 合集成员列表标题
+func (msgs Messages) NativePluginsMarketMembers() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketMembers", nil)
+}
+
+// NativePluginsMarketUnavailable says "暂不可用"
+// in the language the app shows.
+//
+// 市场合集中的下架插件
+func NativePluginsMarketUnavailable() string {
+	return In(i18n.Locale()).NativePluginsMarketUnavailable()
+}
+
+// NativePluginsMarketUnavailable says "暂不可用"
+// in the language of msgs.
+//
+// 市场合集中的下架插件
+func (msgs Messages) NativePluginsMarketUnavailable() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketUnavailable", nil)
+}
+
+// NativePluginsMarketCheckFailed says "版本兼容性检查失败"
+// in the language the app shows.
+//
+// 吊销清单读取失败时的提示
+func NativePluginsMarketCheckFailed() string {
+	return In(i18n.Locale()).NativePluginsMarketCheckFailed()
+}
+
+// NativePluginsMarketCheckFailed says "版本兼容性检查失败"
+// in the language of msgs.
+//
+// 吊销清单读取失败时的提示
+func (msgs Messages) NativePluginsMarketCheckFailed() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCheckFailed", nil)
+}
+
+// NativePluginsMarketDetailsFailed says "详情加载失败"
+// in the language the app shows.
+//
+// 市场插件和合集详情加载错误提示
+func NativePluginsMarketDetailsFailed() string {
+	return In(i18n.Locale()).NativePluginsMarketDetailsFailed()
+}
+
+// NativePluginsMarketDetailsFailed says "详情加载失败"
+// in the language of msgs.
+//
+// 市场插件和合集详情加载错误提示
+func (msgs Messages) NativePluginsMarketDetailsFailed() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketDetailsFailed", nil)
+}
+
+// NativePluginsMarketSearch says "搜索插件"
+// in the language the app shows.
+//
+// 搜索框占位文字
+func NativePluginsMarketSearch() string { return In(i18n.Locale()).NativePluginsMarketSearch() }
+
+// NativePluginsMarketSearch says "搜索插件"
+// in the language of msgs.
+//
+// 搜索框占位文字
+func (msgs Messages) NativePluginsMarketSearch() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketSearch", nil)
+}
+
+// NativePluginsMarketAll says "全部分类"
+// in the language the app shows.
+//
+// 分类筛选器的默认选项
+func NativePluginsMarketAll() string { return In(i18n.Locale()).NativePluginsMarketAll() }
+
+// NativePluginsMarketAll says "全部分类"
+// in the language of msgs.
+//
+// 分类筛选器的默认选项
+func (msgs Messages) NativePluginsMarketAll() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketAll", nil)
+}
+
+// NativePluginsMarketEmpty says "没有找到匹配的插件"
+// in the language the app shows.
+//
+// 市场搜索没有结果时的提示
+func NativePluginsMarketEmpty() string { return In(i18n.Locale()).NativePluginsMarketEmpty() }
+
+// NativePluginsMarketEmpty says "没有找到匹配的插件"
+// in the language of msgs.
+//
+// 市场搜索没有结果时的提示
+func (msgs Messages) NativePluginsMarketEmpty() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketEmpty", nil)
+}
+
+// NativePluginsMarketFailed says "插件市场加载失败"
+// in the language the app shows.
+//
+// 市场加载错误标题
+func NativePluginsMarketFailed() string { return In(i18n.Locale()).NativePluginsMarketFailed() }
+
+// NativePluginsMarketFailed says "插件市场加载失败"
+// in the language of msgs.
+//
+// 市场加载错误标题
+func (msgs Messages) NativePluginsMarketFailed() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketFailed", nil)
+}
+
+// NativePluginsMarketUpdate says "更新"
+// in the language the app shows.
+//
+// 市场插件升级按钮
+func NativePluginsMarketUpdate() string { return In(i18n.Locale()).NativePluginsMarketUpdate() }
+
+// NativePluginsMarketUpdate says "更新"
+// in the language of msgs.
+//
+// 市场插件升级按钮
+func (msgs Messages) NativePluginsMarketUpdate() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketUpdate", nil)
+}
+
+// NativePluginsMarketManage says "管理"
+// in the language the app shows.
+//
+// 打开本机插件详情的按钮
+func NativePluginsMarketManage() string { return In(i18n.Locale()).NativePluginsMarketManage() }
+
+// NativePluginsMarketManage says "管理"
+// in the language of msgs.
+//
+// 打开本机插件详情的按钮
+func (msgs Messages) NativePluginsMarketManage() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketManage", nil)
+}
+
+// NativePluginsMarketCheck says "检查更新"
+// in the language the app shows.
+//
+// 手动检查市场更新的按钮
+func NativePluginsMarketCheck() string { return In(i18n.Locale()).NativePluginsMarketCheck() }
+
+// NativePluginsMarketCheck says "检查更新"
+// in the language of msgs.
+//
+// 手动检查市场更新的按钮
+func (msgs Messages) NativePluginsMarketCheck() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCheck", nil)
+}
+
+// NativePluginsMarketCurrent says "当前版本为最新兼容版本"
+// in the language the app shows.
+//
+// 版本查询结果提示
+func NativePluginsMarketCurrent() string { return In(i18n.Locale()).NativePluginsMarketCurrent() }
+
+// NativePluginsMarketCurrent says "当前版本为最新兼容版本"
+// in the language of msgs.
+//
+// 版本查询结果提示
+func (msgs Messages) NativePluginsMarketCurrent() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCurrent", nil)
+}
+
+// NativePluginsMarketChecked says "插件更新检查完成"
+// in the language the app shows.
+//
+// 手动检查更新结束时的提示
+func NativePluginsMarketChecked() string { return In(i18n.Locale()).NativePluginsMarketChecked() }
+
+// NativePluginsMarketChecked says "插件更新检查完成"
+// in the language of msgs.
+//
+// 手动检查更新结束时的提示
+func (msgs Messages) NativePluginsMarketChecked() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketChecked", nil)
+}
+
+// NativePluginsMarketIncompatible says "当前系统或 LunaBox 版本暂无兼容的插件版本"
+// in the language the app shows.
+//
+// 市场没有兼容版本时的提示
+func NativePluginsMarketIncompatible() string {
+	return In(i18n.Locale()).NativePluginsMarketIncompatible()
+}
+
+// NativePluginsMarketIncompatible says "当前系统或 LunaBox 版本暂无兼容的插件版本"
+// in the language of msgs.
+//
+// 市场没有兼容版本时的提示
+func (msgs Messages) NativePluginsMarketIncompatible() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketIncompatible", nil)
+}
+
+// NativePluginsMarketPrev says "上一页"
+// in the language the app shows.
+//
+// 市场分页的前一页按钮
+func NativePluginsMarketPrev() string { return In(i18n.Locale()).NativePluginsMarketPrev() }
+
+// NativePluginsMarketPrev says "上一页"
+// in the language of msgs.
+//
+// 市场分页的前一页按钮
+func (msgs Messages) NativePluginsMarketPrev() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPrev", nil)
+}
+
+// NativePluginsMarketNext says "下一页"
+// in the language the app shows.
+//
+// 市场分页的后一页按钮
+func NativePluginsMarketNext() string { return In(i18n.Locale()).NativePluginsMarketNext() }
+
+// NativePluginsMarketNext says "下一页"
+// in the language of msgs.
+//
+// 市场分页的后一页按钮
+func (msgs Messages) NativePluginsMarketNext() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketNext", nil)
+}
+
+// NativePluginsMarketNotes says "版本说明"
+// in the language the app shows.
+//
+// 安装确认框内的更新说明标题
+func NativePluginsMarketNotes() string { return In(i18n.Locale()).NativePluginsMarketNotes() }
+
+// NativePluginsMarketNotes says "版本说明"
+// in the language of msgs.
+//
+// 安装确认框内的更新说明标题
+func (msgs Messages) NativePluginsMarketNotes() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketNotes", nil)
+}
+
+// NativePluginsMarketBlocked says "此版本因以下原因被停用"
+// in the language the app shows.
+//
+// 吊销版本的停用原因标题
+func NativePluginsMarketBlocked() string { return In(i18n.Locale()).NativePluginsMarketBlocked() }
+
+// NativePluginsMarketBlocked says "此版本因以下原因被停用"
+// in the language of msgs.
+//
+// 吊销版本的停用原因标题
+func (msgs Messages) NativePluginsMarketBlocked() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketBlocked", nil)
+}
+
+// NativePluginsMarketWarning says "版本警告"
+// in the language the app shows.
+//
+// 吊销清单中的警告标题
+func NativePluginsMarketWarning() string { return In(i18n.Locale()).NativePluginsMarketWarning() }
+
+// NativePluginsMarketWarning says "版本警告"
+// in the language of msgs.
+//
+// 吊销清单中的警告标题
+func (msgs Messages) NativePluginsMarketWarning() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketWarning", nil)
+}
+
+// NativePluginsMarketAuthor says "作者中心"
+// in the language the app shows.
+//
+// 打开 Umbra 作者中心的按钮
+func NativePluginsMarketAuthor() string { return In(i18n.Locale()).NativePluginsMarketAuthor() }
+
+// NativePluginsMarketAuthor says "作者中心"
+// in the language of msgs.
+//
+// 打开 Umbra 作者中心的按钮
+func (msgs Messages) NativePluginsMarketAuthor() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketAuthor", nil)
+}
+
+// NativePluginsMarketCount says "安装次数"
+// in the language the app shows.
+//
+// 市场下载图标的无障碍名称
+func NativePluginsMarketCount() string { return In(i18n.Locale()).NativePluginsMarketCount() }
+
+// NativePluginsMarketCount says "安装次数"
+// in the language of msgs.
+//
+// 市场下载图标的无障碍名称
+func (msgs Messages) NativePluginsMarketCount() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketCount", nil)
+}
+
+// NativePluginsMarketPrivacy says "安装成功后，LunaBox 会向 Umbra 发送插件 ID、版本号和匿名安装标识，用于统计安装次数。"
+// in the language the app shows.
+//
+// 安装统计的数据用途说明
+func NativePluginsMarketPrivacy() string { return In(i18n.Locale()).NativePluginsMarketPrivacy() }
+
+// NativePluginsMarketPrivacy says "安装成功后，LunaBox 会向 Umbra 发送插件 ID、版本号和匿名安装标识，用于统计安装次数。"
+// in the language of msgs.
+//
+// 安装统计的数据用途说明
+func (msgs Messages) NativePluginsMarketPrivacy() string {
+	return Catalog.Format(msgs.locale, "native_plugins_marketPrivacy", nil)
+}
+
 // NativePluginsEmpty says "尚未安装任何插件"
 // in the language the app shows.
 //
@@ -25689,13 +26525,13 @@ func (msgs Messages) NativePluginsEmpty() string {
 	return Catalog.Format(msgs.locale, "native_plugins_empty", nil)
 }
 
-// NativePluginsEmptyHint says "可通过安装 .zip 插件包或添加本地开发目录加载插件。"
+// NativePluginsEmptyHint says "可从插件市场安装，也可选择本地 ZIP 包或添加开发目录。"
 // in the language the app shows.
 //
 // extra:native.plugins.emptyHint
 func NativePluginsEmptyHint() string { return In(i18n.Locale()).NativePluginsEmptyHint() }
 
-// NativePluginsEmptyHint says "可通过安装 .zip 插件包或添加本地开发目录加载插件。"
+// NativePluginsEmptyHint says "可从插件市场安装，也可选择本地 ZIP 包或添加开发目录。"
 // in the language of msgs.
 //
 // extra:native.plugins.emptyHint
@@ -25715,6 +26551,28 @@ func NativePluginsInstallZip() string { return In(i18n.Locale()).NativePluginsIn
 // extra:native.plugins.installZip
 func (msgs Messages) NativePluginsInstallZip() string {
 	return Catalog.Format(msgs.locale, "native_plugins_installZip", nil)
+}
+
+// NativePluginsDeveloperMode says "开发者模式"
+// in the language the app shows.
+func NativePluginsDeveloperMode() string { return In(i18n.Locale()).NativePluginsDeveloperMode() }
+
+// NativePluginsDeveloperMode says "开发者模式"
+// in the language of msgs.
+func (msgs Messages) NativePluginsDeveloperMode() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developerMode", nil)
+}
+
+// NativePluginsDeveloperModeHint says "允许本机插件 CLI …"
+// in the language the app shows.
+func NativePluginsDeveloperModeHint() string {
+	return In(i18n.Locale()).NativePluginsDeveloperModeHint()
+}
+
+// NativePluginsDeveloperModeHint says "允许本机插件 CLI …"
+// in the language of msgs.
+func (msgs Messages) NativePluginsDeveloperModeHint() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developerModeHint", nil)
 }
 
 // NativePluginsAddDevDir says "添加开发目录"
@@ -26381,7 +27239,7 @@ func (msgs Messages) NativePluginsDetailSourceDev() string {
 	return Catalog.Format(msgs.locale, "native_plugins_detail_sourceDev", nil)
 }
 
-// NativePluginsDetailSourceInstalled says "已安装"
+// NativePluginsDetailSourceInstalled says "本地安装"
 // in the language the app shows.
 //
 // extra:native.plugins.detail.sourceInstalled
@@ -26389,7 +27247,7 @@ func NativePluginsDetailSourceInstalled() string {
 	return In(i18n.Locale()).NativePluginsDetailSourceInstalled()
 }
 
-// NativePluginsDetailSourceInstalled says "已安装"
+// NativePluginsDetailSourceInstalled says "本地安装"
 // in the language of msgs.
 //
 // extra:native.plugins.detail.sourceInstalled
@@ -26601,4 +27459,20 @@ func NativePluginsCloudTestFailed(name string, error string) string {
 // 插件云同步源连接测试失败提示
 func (msgs Messages) NativePluginsCloudTestFailed(name string, error string) string {
 	return Catalog.Format(msgs.locale, "native_plugins_cloudTestFailed", map[string]any{"name": name, "error": error})
+}
+
+// NativeAddGameInvalidExecutablePath says "找不到该启动程序，请检查路径是否为有效文件"
+// in the language the app shows.
+//
+// 添加本地游戏时粘贴或输入的启动程序路径不存在或不是文件时的提示
+func NativeAddGameInvalidExecutablePath() string {
+	return In(i18n.Locale()).NativeAddGameInvalidExecutablePath()
+}
+
+// NativeAddGameInvalidExecutablePath says "找不到该启动程序，请检查路径是否为有效文件"
+// in the language of msgs.
+//
+// 添加本地游戏时粘贴或输入的启动程序路径不存在或不是文件时的提示
+func (msgs Messages) NativeAddGameInvalidExecutablePath() string {
+	return Catalog.Format(msgs.locale, "native_addGameInvalidExecutablePath", nil)
 }

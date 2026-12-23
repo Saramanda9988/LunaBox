@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"lunabox/backend/appconf"
-	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
 	"os"
 	"path/filepath"
@@ -63,12 +62,7 @@ func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *
 
 	path := strings.TrimSpace(game.Path)
 	ext := strings.ToLower(filepath.Ext(path))
-	useCompatibility := enums.NormalizeLaunchMode(game.LaunchMode) == enums.LaunchModeCompatibility
-	if opts.UseCompatibility != nil {
-		useCompatibility = *opts.UseCompatibility
-	} else if opts.WineRunner != nil {
-		useCompatibility = strings.TrimSpace(*opts.WineRunner) != ""
-	}
+	useCompatibility := ShouldUseCompatibility(game, opts)
 
 	if useCompatibility {
 		runnerID := EffectiveString(opts.WineRunner, game.WineRunner)
@@ -129,13 +123,28 @@ func (s steamDarwinStrategy) Plan(ctx context.Context, game *models.Game, opts L
 		return LaunchPlan{}, fmt.Errorf("Steam 启动需要游戏安装目录用于进程检测")
 	}
 
+	steamURL := "steam://rungameid/" + launchID
+	steamArgs := []string{"-silent", steamURL}
+	steamDir := filepath.Dir(steamExecutable)
 	return LaunchPlan{
+		Strategy:      "steam",
 		File:          steamExecutable,
-		Args:          []string{"-silent", "steam://rungameid/" + launchID},
-		Dir:           filepath.Dir(steamExecutable),
+		Args:          steamArgs,
+		Dir:           steamDir,
 		DetectionDir:  detectionDir,
 		DetectionMode: DetectionSteamDirectory,
 		DisplayName:   "steam_osx",
+		SteamPlan: &SteamPlan{
+			Enabled:       true,
+			File:          steamExecutable,
+			Args:          append([]string(nil), steamArgs...),
+			Dir:           steamDir,
+			LaunchID:      launchID,
+			LaunchKind:    strings.TrimSpace(game.SteamLaunchKind),
+			UserID:        strings.TrimSpace(game.SteamUserID),
+			LaunchOptions: strings.TrimSpace(game.SteamLaunchOptions),
+			URL:           steamURL,
+		},
 		ActiveTrack: ActiveTrack{
 			Kind: ActiveTrackProcessTree,
 		},
@@ -165,6 +174,7 @@ func findSteamExecutable() (string, error) {
 
 func (s nativeAppStrategy) Plan(ctx context.Context, game *models.Game, opts LaunchOptions) (LaunchPlan, error) {
 	return LaunchPlan{
+		Strategy:      "native",
 		File:          game.Path,
 		Dir:           filepath.Dir(game.Path),
 		DetectionDir:  game.Path,
@@ -179,6 +189,7 @@ func (s nativeAppStrategy) Plan(ctx context.Context, game *models.Game, opts Lau
 
 func (s nativeExecutableStrategy) Plan(ctx context.Context, game *models.Game, opts LaunchOptions) (LaunchPlan, error) {
 	return LaunchPlan{
+		Strategy:      "native",
 		File:          game.Path,
 		Dir:           filepath.Dir(game.Path),
 		DetectionDir:  filepath.Dir(game.Path),
@@ -214,6 +225,8 @@ func (s wineSystemStrategy) Plan(ctx context.Context, game *models.Game, opts La
 	env = append(env, wineEnv...)
 	args := append([]string{game.Path}, wineArgs...)
 	return LaunchPlan{
+		Strategy:      "wine",
+		Runner:        wineRunnerSystem,
 		File:          winePath,
 		Args:          args,
 		Dir:           filepath.Dir(game.Path),
@@ -224,6 +237,7 @@ func (s wineSystemStrategy) Plan(ctx context.Context, game *models.Game, opts La
 		ActiveTrack: ActiveTrack{
 			Kind:           ActiveTrackWineRootPID,
 			ExecutablePath: game.Path,
+			WinePrefix:     prefix,
 		},
 	}, nil
 }
@@ -255,6 +269,8 @@ func (s wineCrossoverStrategy) Plan(ctx context.Context, game *models.Game, opts
 	env = append(env, wineEnv...)
 	args := append([]string{game.Path}, wineArgs...)
 	return LaunchPlan{
+		Strategy:      "crossover",
+		Runner:        wineRunnerCrossover,
 		File:          winePath,
 		Args:          args,
 		Dir:           filepath.Dir(game.Path),

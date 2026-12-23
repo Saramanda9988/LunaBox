@@ -99,7 +99,13 @@ func (m *processModal) view(c *ui.Context, t *theme.Theme, l *Launcher, p panel.
 			m.refreshButton(c, t, p)
 			ui.Row(c).Margin(24, 0, 0, 0).Gap(12).Justify(ui.End).Children(func() {
 				components.ModalTextButton(c, t, "process-cancel", locales.ProcessSelectModalCancelBtn()).OnClick(func() { m.open = false })
-				primaryModalButton(c, t, "process-confirm", locales.ProcessSelectModalConfirmBtn(), m.selected == "").OnClick(func() { m.confirm(c, l, p) })
+				label := locales.ProcessSelectModalConfirmBtn()
+				confirm := components.ModalPrimaryButton(c, t, "process-confirm", label, false).Label(label)
+				if m.selected == "" {
+					components.Disable(confirm, 0.5)
+				} else {
+					confirm.OnClick(func() { m.confirm(c, l, p) })
+				}
 			})
 		})
 	})
@@ -183,14 +189,14 @@ func (m *processModal) processRow(c *ui.Context, t *theme.Theme, pr processutils
 	}
 	switch {
 	case selected:
-		btn.Background(t.Pick(primary100, primary900.Alpha(0.3)))
+		btn.Background(t.Pick(t.AccentSoft, t.AccentSoft.Alpha(0.3)))
 	case btn.Hovered():
 		btn.Background(t.Pick(theme.Brand100, theme.Brand800))
 	}
 	btn.Transition(theme.ColorsTransition(150 * time.Millisecond))
 	iconColor, nameColor, weight := t.Pick(theme.Brand500, theme.Brand400), t.Pick(theme.Brand700, theme.Brand300), theme.WeightNormal
 	if selected {
-		iconColor, nameColor, weight = t.Pick(primary600, primary400), t.Pick(primary700, primary300), theme.WeightMedium
+		iconColor, nameColor, weight = t.AccentText, t.AccentSoftText, theme.WeightMedium
 	}
 	btn.OnClick(func() { m.selected = pr.Name }).Children(func() {
 		ui.Row(c).Gap(12).AlignItems(ui.Center).MinWidth(0).Children(func() {
@@ -208,7 +214,7 @@ func (m *processModal) refreshButton(c *ui.Context, t *theme.Theme, p panel.Game
 		btn := ui.ButtonBase(c.Key("process-refresh")).Gap(4).AlignItems(ui.Center).FocusRing(false)
 		color := t.Pick(theme.Brand600, theme.Brand400)
 		if btn.Hovered() && !m.loading {
-			color = t.Pick(primary600, primary400)
+			color = t.AccentText
 		}
 		color = btn.AnimateColor("text", color, theme.Tween(150*time.Millisecond))
 		if m.loading {

@@ -1,5 +1,7 @@
 package enums
 
+import "strings"
+
 type LaunchMode string
 
 const (
@@ -19,11 +21,20 @@ var AllLaunchModes = []struct {
 	{LaunchModeCompatibility, "COMPATIBILITY"},
 }
 
+func IsPluginLaunchMode(mode LaunchMode) bool {
+	s := strings.TrimSpace(string(mode))
+	return strings.HasPrefix(s, "plugin:") && len(s) > len("plugin:")
+}
+
 func NormalizeLaunchMode(mode LaunchMode) LaunchMode {
-	switch mode {
+	s := strings.TrimSpace(string(mode))
+	switch LaunchMode(s) {
 	case LaunchModeAdmin, LaunchModeSteam, LaunchModeCompatibility:
-		return mode
+		return LaunchMode(s)
 	default:
+		if IsPluginLaunchMode(LaunchMode(s)) {
+			return LaunchMode(s)
+		}
 		return LaunchModeNormal
 	}
 }

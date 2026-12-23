@@ -1,10 +1,12 @@
 package launch
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,6 +75,9 @@ type Launcher struct {
 	activeID string // activeGameRuntimeId：灵动岛显示的游戏
 	seq      int
 	steam    steamFlow
+	modeWhenKey string
+	modeWhenSeq int
+	modeWhen    map[string]bool
 	// latest 是最近一帧页面传来的内容（Modals 与 View 每帧更新）。后台结果回到主线程时，
 	// 在它的游戏上合并改动，而不是在发起操作时的旧副本上。
 	latest panel.Game
@@ -123,6 +128,79 @@ func (l *Launcher) SupportsSteam(_ *models.Game) bool {
 	return false
 }
 
+// PluginModes 返回当前平台且满足 when(game) 条件的插件启动方式。
+func (l *Launcher) PluginModes(g *models.Game) []launcherpkg.LaunchModeMeta {
+	if l == nil || l.env == nil || l.env.Svc == nil || l.env.Svc.Plugin == nil {
+		return nil
+	}
+	modes := l.env.Svc.Plugin.LaunchModes(l.goos)
+	if len(modes) == 0 {
+		l.modeWhenKey, l.modeWhen = "", nil
+		return nil
+	}
+	l.syncModeWhen(modes, g)
+	out := make([]launcherpkg.LaunchModeMeta, 0, len(modes))
+	for _, m := range modes {
+		if m.HasWhen && !l.modeWhen[m.ID] {
+			continue
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func (l *Launcher) syncModeWhen(modes []launcherpkg.LaunchModeMeta, g *models.Game) {
+	var whenModes []launcherpkg.LaunchModeMeta
+	var parts []string
+	for _, m := range modes {
+		if m.HasWhen {
+			whenModes = append(whenModes, m)
+			parts = append(parts, fmt.Sprintf("%s:%d", m.ID, m.Generation))
+		}
+	}
+	if len(whenModes) == 0 || g == nil {
+		l.modeWhenKey, l.modeWhen = "", nil
+		return
+	}
+	key := strings.Join(append([]string{
+		g.ID, g.Path, g.GameDirectory, string(g.SourceType), g.SourceID,
+		g.SteamLaunchID, string(g.LaunchMode), g.UpdatedAt.UTC().Format(time.RFC3339Nano), l.goos,
+	}, parts...), "\x00")
+	if key == l.modeWhenKey {
+		return
+	}
+	l.modeWhenKey = key
+	l.modeWhenSeq++
+	seq := l.modeWhenSeq
+	svc := l.env.Svc.Plugin
+	gameCopy := *g
+	l.env.Async(func() func() {
+		res := make(map[string]bool, len(whenModes))
+		for _, m := range whenModes {
+			res[m.ID] = svc.CheckLaunchModeWhen(m.ID, gameCopy)
+		}
+		return func() {
+			if l.modeWhenSeq != seq {
+				return
+			}
+			l.modeWhen = res
+		}
+	})
+}
+
+// FindPluginMode 查找当前可用的插件启动方式。
+func (l *Launcher) FindPluginMode(g *models.Game, modeID string) (launcherpkg.LaunchModeMeta, bool) {
+	if !enums.IsPluginLaunchMode(enums.LaunchMode(modeID)) {
+		return launcherpkg.LaunchModeMeta{}, false
+	}
+	for _, m := range l.PluginModes(g) {
+		if m.ID == modeID {
+			return m, true
+		}
+	}
+	return launcherpkg.LaunchModeMeta{}, false
+}
+
 // EffectiveMode 对应详情页的 selectedLaunchMode 与面板里的 launchMode：当前平台不支持的启动方式按普通启动。
 func (l *Launcher) EffectiveMode(m enums.LaunchMode, g *models.Game) enums.LaunchMode {
 	switch {
@@ -130,6 +208,11 @@ func (l *Launcher) EffectiveMode(m enums.LaunchMode, g *models.Game) enums.Launc
 		m == enums.LaunchModeCompatibility && !l.SupportsCompatibility(),
 		m == enums.LaunchModeAdmin && !l.SupportsAdmin(),
 		m == "":
+		return enums.LaunchModeNormal
+	case enums.IsPluginLaunchMode(m):
+		if _, ok := l.FindPluginMode(g, string(m)); ok {
+			return m
+		}
 		return enums.LaunchModeNormal
 	}
 	return m
@@ -367,15 +450,23 @@ func (l *Launcher) gameOr(fallback *models.Game) models.Game {
 // launchOptions 对应 performStartGame 传给 startGame 的选项：不支持管理员启动的平台上，管理员启动按普通启动。
 func (l *Launcher) launchOptions(mode enums.LaunchMode) launcherpkg.LaunchOptions {
 	f, tr := false, true
+	if enums.IsPluginLaunchMode(mode) {
+		m := string(mode)
+		return launcherpkg.LaunchOptions{LaunchMode: &m}
+	}
 	switch {
 	case mode == enums.LaunchModeAdmin && l.SupportsAdmin():
-		return launcherpkg.LaunchOptions{RunAsAdmin: &tr, UseSteam: &f, UseCompatibility: &f}
+		m := string(enums.LaunchModeAdmin)
+		return launcherpkg.LaunchOptions{LaunchMode: &m, RunAsAdmin: &tr, UseSteam: &f, UseCompatibility: &f}
 	case mode == enums.LaunchModeSteam:
-		return launcherpkg.LaunchOptions{UseSteam: &tr}
+		m := string(enums.LaunchModeSteam)
+		return launcherpkg.LaunchOptions{LaunchMode: &m, UseSteam: &tr}
 	case mode == enums.LaunchModeCompatibility:
-		return launcherpkg.LaunchOptions{RunAsAdmin: &f, UseSteam: &f, UseCompatibility: &tr}
+		m := string(enums.LaunchModeCompatibility)
+		return launcherpkg.LaunchOptions{LaunchMode: &m, RunAsAdmin: &f, UseSteam: &f, UseCompatibility: &tr}
 	}
-	return launcherpkg.LaunchOptions{RunAsAdmin: &f, UseSteam: &f, UseCompatibility: &f}
+	m := string(enums.LaunchModeNormal)
+	return launcherpkg.LaunchOptions{LaunchMode: &m, RunAsAdmin: &f, UseSteam: &f, UseCompatibility: &f}
 }
 
 // performStart 对应 performStartGame 与 store.startGame：先乐观地记为 launching，StartGameWithOptions 失败或

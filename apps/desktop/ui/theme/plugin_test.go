@@ -49,10 +49,13 @@ func TestApplyPluginOverridesPrimaryBtnText(t *testing.T) {
 
 func TestPluginOverridesAccentAndTabTokens(t *testing.T) {
 	th := New(false, 1)
-	// 默认值与改造前的硬编码颜色一致
-	if th.Accent != Primary500 || th.AccentText != Primary600 || th.TabActive != Brand700 || th.TabIndicator != Neutral500 {
+	if th.Accent != Neutral500 || th.AccentText != Neutral600 || th.TabActive != Brand700 || th.TabIndicator != Neutral500 {
 		t.Fatalf("unexpected light defaults: accent=%v accentText=%v tabActive=%v tabIndicator=%v",
 			th.Accent, th.AccentText, th.TabActive, th.TabIndicator)
+	}
+	dark := New(true, 1)
+	if dark.Accent != Neutral500 || dark.AccentText != Neutral400 || dark.AccentSoft != Neutral900 || dark.AccentSoftText != Neutral300 {
+		t.Fatalf("unexpected dark accent colors: %v %v %v %v", dark.Accent, dark.AccentText, dark.AccentSoft, dark.AccentSoftText)
 	}
 	if th.PrimaryOr(Neutral500, Black) != Neutral500 {
 		t.Fatal("PrimaryOr should return the default while PrimaryBtn is built-in")

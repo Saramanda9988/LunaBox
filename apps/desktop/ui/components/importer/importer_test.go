@@ -510,8 +510,37 @@ func TestAddGameLocalNeedsExecutable(t *testing.T) {
 	if a.step != "local" {
 		t.Fatalf("manual add without an executable: step %q", a.step)
 	}
-	a.exe, a.name = `D:\Games\Sakura\sakura.exe`, "Sakura"
-	h.frames(1)
+	dir := filepath.Join(t.TempDir(), "Sakura")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dir, "game chs.exe")
+	if err := os.WriteFile(exe, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	h.click(t, locales.AddGameModalExecutablePlaceholder())
+	// Multi-line paste is ignored.
+	h.tt.SetClipboard(exe + "\n" + exe)
+	h.tt.Command("paste")
+	h.frames(2)
+	if a.exe != "" {
+		t.Fatalf("multiline paste mutated exe: %q", a.exe)
+	}
+	// Unquoted paste with trailing newline strips whitespace/newline cleanly.
+	h.tt.SetClipboard(exe + "\r\n")
+	h.tt.Command("paste")
+	h.frames(2)
+	if a.exe != exe || a.name != "Sakura" {
+		t.Fatalf("pasted unquoted %q, name %q", a.exe, a.name)
+	}
+	// Quoted paste replaces selection and strips quotes.
+	h.tt.Command("selectAll")
+	h.tt.SetClipboard(`"` + exe + `"`)
+	h.tt.Command("paste")
+	h.frames(2)
+	if a.exe != exe || a.name != "Sakura" {
+		t.Fatalf("pasted %q, name %q", a.exe, a.name)
+	}
 	h.click(t, locales.CommonManualAdd())
 	h.click(t, locales.CommonSave())
 	h.frames(2)
@@ -519,7 +548,7 @@ func TestAddGameLocalNeedsExecutable(t *testing.T) {
 	if err := h.svc.DB.QueryRow(`SELECT path, status FROM games WHERE name = 'Sakura'`).Scan(&path, &status); err != nil {
 		t.Fatal(err)
 	}
-	if path != `D:\Games\Sakura\sakura.exe` || status != string(enums.StatusNotStarted) {
+	if path != exe || status != string(enums.StatusNotStarted) {
 		t.Fatalf("path %q, status %q", path, status)
 	}
 }

@@ -2,6 +2,7 @@ package appdata
 
 import (
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -103,6 +104,25 @@ func TestRenderAndExportLogs(t *testing.T) {
 	h.click(t, locales.SettingsAppDataExportLogs())
 	if !h.tt.HasText(locales.SettingsAppDataToastExportLogsSuccess(`D:\logs.zip`)) {
 		t.Errorf("missing success toast in %q", h.tt.Texts())
+	}
+}
+
+func TestFilePickerCompatibility(t *testing.T) {
+	h := newHarness(t)
+	label, hint := locales.SettingsAppDataIsolateFilePicker(), locales.SettingsAppDataIsolateFilePickerHint()
+	if runtime.GOOS != "windows" {
+		if h.tt.HasText(label) || h.tt.HasText(hint) {
+			t.Fatal("file picker compatibility is Windows-only")
+		}
+		return
+	}
+	if !h.tt.HasText(hint) {
+		t.Fatal("missing file picker compatibility hint")
+	}
+	initial := h.cfg.IsolateFilePicker
+	h.click(t, label)
+	if h.cfg.IsolateFilePicker == initial {
+		t.Fatal("file picker setting did not toggle")
 	}
 }
 

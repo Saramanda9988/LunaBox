@@ -21,7 +21,7 @@ func RenderConfigSchemaForm(c *ui.Context, t *theme.Theme, e *env.Env, pluginID 
 	svc := e.Svc.Plugin
 	values := svc.GetConfigValues(pluginID)
 
-	ui.Column(c.Key("plugin-cfg-"+pluginID)).FillWidth().Gap(16).Children(func() {
+	ui.Column(c.Key("plugin-cfg-" + pluginID)).FillWidth().Gap(16).Children(func() {
 		if schema.Description != "" {
 			components.Text(c, schema.Description, theme.TextSM, theme.WeightNormal, t.TextMuted)
 		}

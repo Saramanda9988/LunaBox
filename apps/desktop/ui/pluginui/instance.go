@@ -63,12 +63,54 @@ type Instance struct {
 	PreviewOpen   bool
 }
 
+// Pending 表示插件尚未提交首帧。空内容也会递增版本，首次渲染抛出异常时版本可能仍为零。
+func (inst *Instance) Pending() bool {
+	return inst.Version == 0 && inst.Tree == nil && inst.Error == ""
+}
+
+// FirstRender 限制页面等待插件首次响应的时间，超时后本次访问保留原生布局。
+type FirstRender struct {
+	since    time.Time
+	TimedOut bool
+}
+
+func (w *FirstRender) Loading() bool { return !w.since.IsZero() }
+
+func (w *FirstRender) Elapsed(c *ui.Context) time.Duration { return c.Now().Sub(w.since) }
+
+func (w *FirstRender) Wait(c *ui.Context, pending bool) bool {
+	if !pending || w.TimedOut {
+		w.since = time.Time{}
+		return false
+	}
+	if w.since.IsZero() {
+		w.since = c.Now()
+	}
+	const timeout = 10 * time.Second
+	if wait := timeout - c.Now().Sub(w.since); wait > 0 {
+		c.After(wait)
+		return true
+	}
+	w.since, w.TimedOut = time.Time{}, true
+	return false
+}
+
 // HostCallbacks 由 ui.App 注入，处理插件发起的全局 UI 动作（抽屉、导入弹窗、导航等）。
 type HostCallbacks struct {
+	OnStateChanged    func()
 	OnOpenDrawer      func(pluginID, drawerID string, props json.RawMessage)
 	OnCloseDrawer     func()
 	OnOpenImportModal func(props json.RawMessage)
 	OnMainWindowCmd   func(action string)
+}
+
+// activeViewport 记录当前正在渲染的 ScrollArea 视口纵坐标范围（含缓冲），
+// 用于让视口外的图片跳过磁盘/网络解码，直到滚动靠近视口再按需加载。
+type activeViewport struct {
+	active    bool
+	measuring bool
+	top       float32
+	bottom    float32
 }
 
 // Manager 持有所有插件 UI 实例、独立子窗口与图片缓存，随 ui.App 存活。
@@ -76,9 +118,13 @@ type Manager struct {
 	env       *env.Env
 	callbacks HostCallbacks
 
-	instances map[string]*Instance // instanceID -> *Instance
-	windows   map[string]*pluginWindow
-	dialogs   []*pendingDialog // ctx.ui.confirm / select，按请求顺序逐个显示
+	frames      map[int]*devFrame
+	recording   *devFrame
+	viewport    activeViewport
+	generations map[[3]string]uint64 // (slot, plugin, registration) -> active generation
+	instances   map[string]*Instance // instanceID -> *Instance
+	windows     map[string]*pluginWindow
+	dialogs     []*pendingDialog // ctx.ui.confirm / select，按请求顺序逐个显示
 
 	unsubTree   func()
 	unsubUI     func()
@@ -145,22 +191,21 @@ func (m *Manager) Attach(win *mygo.Window) {
 			m.applyTreeUpdate(u)
 		})
 	})
-	m.unsubUI = svc.SubscribeUIChanges(func() {
+	registrationsChanged := func() {
 		runOnUI(func() {
+			m.syncRegistrations()
 			m.syncFonts()
+			if m.callbacks.OnStateChanged != nil {
+				m.callbacks.OnStateChanged()
+			}
 			if win != nil {
 				win.Invalidate()
 			}
 		})
-	})
-	m.unsubState = svc.SubscribeState(func() {
-		runOnUI(func() {
-			m.syncFonts()
-			if win != nil {
-				win.Invalidate()
-			}
-		})
-	})
+	}
+	m.unsubUI = svc.SubscribeUIChanges(registrationsChanged)
+	m.unsubState = svc.SubscribeState(registrationsChanged)
+	m.syncRegistrations()
 	m.unsubAction = svc.SubscribeActions(func(a plugin.UIAction) {
 		runOnUI(func() {
 			m.handleAction(a)
@@ -172,6 +217,33 @@ func (m *Manager) Attach(win *mygo.Window) {
 		})
 	})
 	m.syncFonts()
+}
+
+// 只在注册或插件状态变化时读取注册表。热重载可能在两帧之间完成，同名注册也要重新挂载。
+// 整页接管由路由持有实例并检查 Generation，独立窗口由窗口指令管理。
+func (m *Manager) syncRegistrations() {
+	svc := m.env.Svc.Plugin
+	next := make(map[[3]string]uint64)
+	for _, s := range svc.Slots("") {
+		if s.Ready() && s.HasRender {
+			next[[3]string{s.SlotName, s.PluginID, s.ID}] = s.Generation
+		}
+	}
+	for _, d := range svc.Decorations() {
+		if d.Ready() && d.HasRender {
+			next[[3]string{plugin.SlotAppDecoration, d.PluginID, d.ID}] = d.Generation
+		}
+	}
+	for id, inst := range m.instances {
+		if strings.HasPrefix(inst.SlotName, "page.") || strings.HasPrefix(id, "window:") {
+			continue
+		}
+		key := [3]string{inst.SlotName, inst.PluginID, inst.RegID}
+		if gen, ok := next[key]; !ok || gen != m.generations[key] {
+			m.Unmount(id)
+		}
+	}
+	m.generations = next
 }
 
 // Close 取消全部订阅并关闭所有插件子窗口。
@@ -200,6 +272,9 @@ func (m *Manager) Close() {
 func (m *Manager) applyTreeUpdate(u plugin.UITreeUpdate) {
 	inst, ok := m.instances[u.InstanceID]
 	if !ok {
+		if !strings.HasPrefix(u.InstanceID, "window:") {
+			return // 插槽卸载后到达的提交
+		}
 		// 独立窗口可能在 open 之前就产生了第一棵树，提前建实例缓存
 		inst = newInstance(u.InstanceID, u.PluginID, "", "", "")
 		m.instances[u.InstanceID] = inst
@@ -287,7 +362,7 @@ func propsHash(props any) string {
 	return hex.EncodeToString(h[:8])
 }
 
-// EnsureMounted 确保插槽实例已挂载；若 props 发生变化则先卸载再挂载（见 §9.4）。
+// EnsureMounted 挂载激活的插槽，参数变化时保留实例并更新视图。
 func (m *Manager) EnsureMounted(slotName, pluginID, regID, scopeKey string, props any) *Instance {
 	id := InstanceID(slotName, pluginID, regID, scopeKey)
 	pk := propsHash(props)
@@ -303,6 +378,11 @@ func (m *Manager) EnsureMounted(slotName, pluginID, regID, scopeKey string, prop
 		return inst
 	}
 	inst := newInstance(id, pluginID, slotName, regID, pk)
+	if m.generations != nil && !strings.HasPrefix(slotName, "page.") {
+		if _, ready := m.generations[[3]string{slotName, pluginID, regID}]; !ready {
+			return inst // apply 尚未结束，等激活通知后再挂载
+		}
+	}
 	m.instances[id] = inst
 	if m.env != nil && m.env.Svc != nil && m.env.Svc.Plugin != nil {
 		m.env.Svc.Plugin.MountSlot(id, pluginID, slotName, regID, props)

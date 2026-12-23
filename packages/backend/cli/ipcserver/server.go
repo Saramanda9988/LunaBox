@@ -104,6 +104,10 @@ func StartServer(app *cli.CoreApp, runtime appruntime.Runtime) *http.Server {
 		applog.LogErrorf(app.Ctx, "IPC Server failed to acquire port: %v", err)
 		return nil
 	}
+	// The desktop shell owns the developer-mode gate and the UI thread.
+	if dev, ok := runtime.(interface{ BindPluginDevelopment(*http.ServeMux, int) }); ok {
+		dev.BindPluginDevelopment(mux, port)
+	}
 	savePort(port)
 	server := &http.Server{Handler: mux}
 

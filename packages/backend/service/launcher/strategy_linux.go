@@ -87,6 +87,7 @@ func selectPlatformLauncherStrategy(game *models.Game, opts LaunchOptions, cfg *
 func (s nativeLinuxStrategy) Plan(ctx context.Context, game *models.Game, opts LaunchOptions) (LaunchPlan, error) {
 	launchDir := filepath.Dir(game.Path)
 	return LaunchPlan{
+		Strategy:      "native",
 		File:          game.Path,
 		Dir:           launchDir,
 		DetectionDir:  EffectiveProcessDetectionDir(game.GameDirectory, launchDir),
@@ -122,6 +123,8 @@ func (s wineLinuxStrategy) Plan(ctx context.Context, game *models.Game, opts Lau
 	args := append([]string{game.Path}, wineArgs...)
 	launchDir := filepath.Dir(game.Path)
 	return LaunchPlan{
+		Strategy:      "wine",
+		Runner:        wineRunnerSystem,
 		File:          winePath,
 		Args:          args,
 		Dir:           launchDir,
@@ -176,6 +179,8 @@ func (s protonLinuxStrategy) Plan(ctx context.Context, game *models.Game, opts L
 	args := append([]string{"waitforexitandrun", game.Path}, protonArgs...)
 	launchDir := filepath.Dir(game.Path)
 	return LaunchPlan{
+		Strategy:      "proton",
+		Runner:        runner,
 		File:          tool.ProtonPath,
 		Args:          args,
 		Dir:           launchDir,
@@ -218,13 +223,26 @@ func (s steamLinuxStrategy) Plan(ctx context.Context, game *models.Game, opts La
 		workingDir = ""
 	}
 
+	steamURL := "steam://rungameid/" + strings.TrimSpace(launchID)
 	return LaunchPlan{
+		Strategy:      "steam",
 		File:          file,
 		Args:          args,
 		Dir:           workingDir,
 		DetectionDir:  detectionDir,
 		DetectionMode: DetectionSteamDirectory,
 		DisplayName:   displayName,
+		SteamPlan: &SteamPlan{
+			Enabled:       true,
+			File:          file,
+			Args:          append([]string(nil), args...),
+			Dir:           workingDir,
+			LaunchID:      strings.TrimSpace(launchID),
+			LaunchKind:    strings.TrimSpace(game.SteamLaunchKind),
+			UserID:        strings.TrimSpace(game.SteamUserID),
+			LaunchOptions: strings.TrimSpace(game.SteamLaunchOptions),
+			URL:           steamURL,
+		},
 		ActiveTrack: ActiveTrack{
 			Kind: ActiveTrackDefault,
 		},

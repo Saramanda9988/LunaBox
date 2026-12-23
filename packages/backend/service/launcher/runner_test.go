@@ -97,3 +97,28 @@ func TestSelectCustomCompatibilityStrategy(t *testing.T) {
 		t.Fatalf("unregistered runner = %v", err)
 	}
 }
+
+func TestRequestedPluginLaunchModeAndSteamOverride(t *testing.T) {
+	pluginMode := "plugin:demo/cloud"
+	normalMode := "normal"
+	yes := true
+
+	gamePlugin := &models.Game{LaunchMode: "plugin:demo/cloud"}
+	if got := RequestedPluginLaunchMode(gamePlugin, LaunchOptions{}); got != pluginMode {
+		t.Fatalf("persisted plugin mode = %q", got)
+	}
+	if got := RequestedPluginLaunchMode(gamePlugin, LaunchOptions{LaunchMode: &normalMode}); got != "" {
+		t.Fatalf("overridden to normal still got %q", got)
+	}
+	if got := RequestedPluginLaunchMode(gamePlugin, LaunchOptions{UseSteam: &yes}); got != "" {
+		t.Fatalf("overridden to steam still got %q", got)
+	}
+
+	gameSteam := &models.Game{LaunchMode: "steam"}
+	if got := RequestedPluginLaunchMode(gameSteam, LaunchOptions{LaunchMode: &pluginMode}); got != pluginMode {
+		t.Fatalf("temporary plugin mode = %q", got)
+	}
+	if ShouldUseSteamLaunch(gameSteam, LaunchOptions{LaunchMode: &pluginMode}) {
+		t.Fatal("ShouldUseSteamLaunch should be false when overridden by plugin launch mode")
+	}
+}

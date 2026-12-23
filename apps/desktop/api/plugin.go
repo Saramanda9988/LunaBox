@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+
 	"lunabox/backend/plugin"
 	"lunabox/backend/service/cloudprovider"
 	"lunabox/backend/service/launcher"
@@ -16,6 +18,17 @@ type PluginService interface {
 	Reorder(ids []string) error
 	OpenPluginDir(id string) error
 
+	OpenMarketAuthor() error
+	OpenMarketLink(string) error
+	GetMarketPlugin(context.Context, string) (*plugin.MarketDetail, error)
+	GetMarketCollection(context.Context, string) (*plugin.MarketCollection, error)
+	ListMarket(context.Context, plugin.MarketQuery) (*plugin.MarketPage, error)
+	MarketCategories(context.Context) ([]plugin.MarketCategory, error)
+	PreviewMarketCollection(context.Context, plugin.MarketCollection) ([]plugin.ZipInstallPreview, error)
+	PreviewMarket(context.Context, string) (plugin.ZipInstallPreview, error)
+	InstallMarket(plugin.MarketRelease) (plugin.PluginInfo, error)
+	CheckMarketUpdates(context.Context) error
+
 	InspectZip(zipPath string) (plugin.ZipInstallPreview, error)
 	InstallFromZip(zipPath string) (plugin.PluginInfo, error)
 	Uninstall(id string, deleteData bool) error
@@ -28,6 +41,8 @@ type PluginService interface {
 	// Started 报告启动时启用的插件是否已全部加载（之前读到的主题覆盖还不完整）。
 	Started() bool
 	LaunchRunners(goos string) []launcher.RunnerMeta
+	LaunchModes(goos string) []launcher.LaunchModeMeta
+	CheckLaunchModeWhen(modeID string, game any) bool
 	CloudProviders() []cloudprovider.ExternalProviderMeta
 	Slots(slotName string) []plugin.SlotRegistration
 	ThemeOverrides() []plugin.ThemeOverride
@@ -45,6 +60,7 @@ type PluginService interface {
 	InvokeAction(pluginID, slotName, regID string, payload any)
 	CheckActionWhen(pluginID, slotName, regID string, payload any) bool
 	NotifyWindowEvent(pluginID, windowID, event string, payload map[string]any)
+	UpdateMainWindowSize(size plugin.MainWindowSize)
 	// ResolveDialog 把用户对插件对话框的回答交还插件；result 为 nil 表示取消。
 	ResolveDialog(pluginID, dialogID string, result any)
 

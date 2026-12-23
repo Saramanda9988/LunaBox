@@ -175,8 +175,9 @@ type AppConfig struct {
 	WindowZoomFactor float64 `json:"window_zoom_factor"` // 应用界面缩放倍率
 	// WindowMaterial 是上次运行时主题插件请求的侧边栏材质（"acrylic" | "mica"，空为不使用）。
 	// Windows 的窗口只有创建时带上材质，之后才能开关它，所以启动时按这里创建主窗口。
-	WindowMaterial string `json:"window_material,omitempty"`
-	LaunchAtLogin  bool   `json:"launch_at_login"` // Windows 登录后自动启动应用
+	WindowMaterial    string `json:"window_material,omitempty"`
+	IsolateFilePicker bool   `json:"isolate_file_picker"` // Windows 文件选择兼容模式
+	LaunchAtLogin     bool   `json:"launch_at_login"`     // Windows 登录后自动启动应用
 	// 活跃时间追踪配置
 	RecordActiveTimeOnly       bool `json:"record_active_time_only"`       // 仅记录活跃游玩时长（窗口在前台时）
 	PauseActiveTimeWhenIdle    bool `json:"pause_active_time_when_idle"`   // 仅记录活跃时长时，长时间无输入也暂停计时
@@ -236,8 +237,11 @@ type AppConfig struct {
 	PluginDevPaths []string      `json:"plugin_dev_paths,omitempty"` // 开发中的插件目录，直接从源目录加载
 }
 
-// PluginEntry 记录已发现插件的启用状态与执行顺序。
+const PluginSourceMarket = "market"
+
+// PluginEntry 记录插件的启用状态、安装来源与执行顺序。旧配置缺少来源时视为本地安装。
 type PluginEntry struct {
+	Source  string `json:"source,omitempty"`
 	ID      string `json:"id"`
 	Enabled bool   `json:"enabled"`
 }

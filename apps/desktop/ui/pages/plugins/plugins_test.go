@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -22,7 +23,9 @@ type stubPluginService struct {
 }
 
 func (s *stubPluginService) LaunchRunners(string) []launcher.RunnerMeta             { return nil }
-func (s *stubPluginService) CloudProviders() []cloudprovider.ExternalProviderMeta { return nil }
+func (s *stubPluginService) LaunchModes(string) []launcher.LaunchModeMeta           { return nil }
+func (s *stubPluginService) CheckLaunchModeWhen(string, any) bool                   { return true }
+func (s *stubPluginService) CloudProviders() []cloudprovider.ExternalProviderMeta   { return nil }
 
 func (s *stubPluginService) List() []plugin.PluginInfo                  { return s.list }
 func (s *stubPluginService) DevPaths() []string                         { return s.devPaths }
@@ -42,8 +45,12 @@ func (s *stubPluginService) Slots(slotName string) []plugin.SlotRegistration {
 	return out
 }
 
-func TestEmptyPluginsPage(t *testing.T) {
+func (s *stubPluginService) CheckMarketUpdates(context.Context) error { return nil }
+
+func TestPluginsPageDefaultsToMine(t *testing.T) {
 	e := &env.Env{
+		Router:    ui.NewRouter(env.PathPlugins),
+		Svc:       &api.Services{Plugin: &stubPluginService{}},
 		Theme:     theme.New(false, 1),
 		MainWidth: 960,
 	}
@@ -81,7 +88,7 @@ func TestPluginsListShowsLocalBadgeAndOmitsDevDirsSection(t *testing.T) {
 	e := &env.Env{
 		Theme:     theme.New(false, 1),
 		MainWidth: 960,
-		Router:    ui.NewRouter(env.PathPlugins),
+		Router:    ui.NewRouter(minePath),
 		Svc:       &api.Services{Plugin: stub},
 	}
 	page := New(e)
@@ -121,7 +128,7 @@ func TestPluginsListInstalledOmitsLocalBadge(t *testing.T) {
 	e := &env.Env{
 		Theme:     theme.New(false, 1),
 		MainWidth: 960,
-		Router:    ui.NewRouter(env.PathPlugins),
+		Router:    ui.NewRouter(minePath),
 		Svc:       &api.Services{Plugin: stub},
 	}
 	page := New(e)
@@ -201,6 +208,15 @@ func TestPluginDetailShowsSettingsAndSourceInfo(t *testing.T) {
 	}
 }
 
+type testDevelopment struct{ enabled bool }
+
+func (d *testDevelopment) Enabled() bool    { return d.enabled }
+func (d *testDevelopment) PluginID() string { return "" }
+func (d *testDevelopment) SetEnabled(v bool) error {
+	d.enabled = v
+	return nil
+}
+
 func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	stub := &stubPluginService{
 		list: []plugin.PluginInfo{
@@ -214,12 +230,13 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 			},
 		},
 	}
+	dev := &testDevelopment{}
 	const mainW = 1400
 	e := &env.Env{
 		Theme:     theme.New(false, 1),
 		MainWidth: mainW,
-		Router:    ui.NewRouter(env.PathPlugins),
-		Svc:       &api.Services{Plugin: stub},
+		Router:    ui.NewRouter(minePath),
+		Svc:       &api.Services{Plugin: stub, PluginDev: dev},
 	}
 	page := New(e)
 	page.Open()
@@ -237,13 +254,16 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected install button %q", locales.NativePluginsInstallZip())
 	}
-	addDevRect, ok := tt.Find(locales.NativePluginsAddDevDir())
+	checkRect, ok := tt.Find(locales.NativePluginsMarketCheck())
 	if !ok {
-		t.Fatalf("expected add-dev button %q", locales.NativePluginsAddDevDir())
+		t.Fatal("missing update action")
 	}
-	openDirRect, ok := tt.Find(locales.NativePluginsOpenDir())
+	moreRect, ok := tt.Find(locales.NativePluginsMore())
 	if !ok {
-		t.Fatalf("expected open-dir button %q", locales.NativePluginsOpenDir())
+		t.Fatal("missing more menu")
+	}
+	if tt.HasText(locales.NativePluginsOpenDir()) || tt.HasText(locales.NativePluginsAddDevDir()) {
+		t.Fatal("secondary actions should be in the menu")
 	}
 	cardRect, ok := tt.Find("番茄钟悬浮窗")
 	if !ok {
@@ -253,8 +273,8 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	// Toolbar buttons sit below the page title and above the plugin list.
 	for name, r := range map[string]ui.Rect{
 		"install": installRect,
-		"add-dev": addDevRect,
-		"open":    openDirRect,
+		"check":   checkRect,
+		"more":    moreRect,
 	} {
 		if r.Y < titleRect.Y+titleRect.H {
 			t.Fatalf("%s button (y=%.1f) should be below title (bottom=%.1f)", name, r.Y, titleRect.Y+titleRect.H)
@@ -264,18 +284,31 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 		}
 	}
 
-	// On wide viewports where page is centered (listMaxW < contentW), title and toolbar both align with the centered 1200px container.
+	// On wide viewports where page is centered (pageMaxW < contentW), title and toolbar both align with the centered 1200px container.
 	contentW := float32(mainW - 2*pagePadding)
-	bodyLeft := pagePadding + (contentW-listMaxW)/2
-	bodyRight := bodyLeft + listMaxW
+	bodyLeft := pagePadding + (contentW-pageMaxW)/2
+	bodyRight := bodyLeft + pageMaxW
 	if diff := titleRect.X - bodyLeft; diff < -1 || diff > 1 {
 		t.Fatalf("title (x=%.1f) should align with centered container left (%.1f)", titleRect.X, bodyLeft)
 	}
 	if installRect.X < bodyLeft-1 {
 		t.Fatalf("install button (x=%.1f) should align inside centered body left (%.1f)", installRect.X, bodyLeft)
 	}
-	if openDirRect.X+openDirRect.W > bodyRight+1 {
-		t.Fatalf("open-dir button (right=%.1f) should align inside centered body right (%.1f)", openDirRect.X+openDirRect.W, bodyRight)
+	if moreRect.X+moreRect.W > bodyRight+1 {
+		t.Fatalf("menu button (right=%.1f) should align inside centered body right (%.1f)", moreRect.X+moreRect.W, bodyRight)
+	}
+
+	if err := tt.Click(locales.NativePluginsMore()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, name := range []string{locales.NativePluginsOpenDir(), locales.NativePluginsAddDevDir(), locales.NativePluginsMarketAuthor(), locales.NativePluginsDeveloperMode()} {
+		if !tt.HasText(name) {
+			t.Fatalf("missing %s: %v", name, tt.Texts())
+		}
+	}
+	if err := tt.Click(locales.NativePluginsDeveloperMode()); err != nil || !dev.enabled {
+		t.Fatalf("developer mode switch: enabled=%v err=%v", dev.enabled, err)
 	}
 }
 
@@ -288,7 +321,7 @@ func TestEmptyPluginsFillsRemainingHeightAndCentersContent(t *testing.T) {
 	e := &env.Env{
 		Theme:     theme.New(true, 1.5),
 		MainWidth: winW,
-		Router:    ui.NewRouter(env.PathPlugins),
+		Router:    ui.NewRouter(minePath),
 		Svc:       &api.Services{Plugin: stub},
 	}
 	page := New(e)

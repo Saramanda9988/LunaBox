@@ -14,15 +14,7 @@ import (
 // Consolas… 里前几个都不存在，落到 Consolas。
 const monoFont = "Consolas"
 
-// 原版用到、theme 里没有的颜色（uno.config.ts 的 primary、warning、neutral-900）。
 var (
-	primary100 = ui.Hex("#ede9fe")
-	primary300 = ui.Hex("#c4b5fd")
-	primary400 = ui.Hex("#a78bfa")
-	primary600 = ui.Hex("#6d5dd3")
-	primary700 = ui.Hex("#5b4cb8")
-	primary900 = ui.Hex("#2e2660")
-	primary200 = ui.Hex("#ddd6fe")
 	warning100 = ui.Hex("#fef3c7")
 	warning400 = ui.Hex("#fbbf24")
 	warning600 = ui.Hex("#d97706")
@@ -131,26 +123,4 @@ func actionInput(c *ui.Context, t *theme.Theme, key string, value *string, label
 		row.Shadow(0, 0, 0, 2, t.FieldFocus())
 	}
 	return in
-}
-
-// primaryModalButton 是 ProcessSelectModal 的确认按钮：px-4 py-2 text-sm font-medium text-white bg-primary-600
-// hover:bg-primary-700 rounded-lg shadow-sm shadow-primary-200 dark:shadow-none disabled:opacity-50。
-// 与 components.ModalPrimaryButton（bg-neutral-600）不同，这里是月光紫。
-func primaryModalButton(c *ui.Context, t *theme.Theme, key, label string, disabled bool) ui.Element {
-	btn := ui.ButtonBase(c.Key(key)).Padding(8, 16).Radius(t.ControlRadius(8)).FocusRing(false).Label(label)
-	bg := primary600
-	if btn.Hovered() && !disabled {
-		bg = primary700
-	}
-	btn.Background(bg).Transition(theme.ColorsTransition(150 * time.Millisecond))
-	if !t.Dark {
-		btn.Shadow(0, 1, 2, 0, primary200)
-	}
-	if disabled {
-		components.Disable(btn, 0.5)
-	}
-	btn.Children(func() {
-		components.Text(c, label, theme.TextSM, theme.WeightMedium, theme.White).NoWrap()
-	})
-	return btn
 }

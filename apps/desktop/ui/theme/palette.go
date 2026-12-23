@@ -37,19 +37,19 @@ var (
 	Black     = ui.Hex("#000000")
 )
 
-// uno.config.ts 的语义色（primary、success、warning、error、info）与 Tailwind 默认的 green 色阶。
+// 内置主题的主色沿用按钮和标签栏的蓝灰色阶。
 // Tailwind 的 amber、red、emerald 与 warning、error、success 取值相同，直接用后者。
 var (
-	Primary50  = ui.Hex("#f5f3ff")
-	Primary100 = ui.Hex("#ede9fe")
-	Primary200 = ui.Hex("#ddd6fe")
-	Primary300 = ui.Hex("#c4b5fd")
-	Primary400 = ui.Hex("#a78bfa")
-	Primary500 = ui.Hex("#7c6aef")
-	Primary600 = ui.Hex("#6d5dd3")
-	Primary700 = ui.Hex("#5b4cb8")
-	Primary800 = ui.Hex("#4a3d96")
-	Primary900 = ui.Hex("#2e2660")
+	Primary50  = Neutral50
+	Primary100 = Neutral100
+	Primary200 = Neutral200
+	Primary300 = Neutral300
+	Primary400 = Neutral400
+	Primary500 = Neutral500
+	Primary600 = Neutral600
+	Primary700 = Neutral700
+	Primary800 = Neutral800
+	Primary900 = Neutral900
 
 	Success50  = ui.Hex("#ecfdf5")
 	Success100 = ui.Hex("#d1fae5")
