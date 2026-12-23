@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lunabox_mobile/data/db/database.dart';
-import 'package:lunabox_mobile/data/repositories/games.dart';
-import 'package:lunabox_mobile/data/repositories/sessions.dart';
-import 'package:lunabox_mobile/tracking/playtime_tracker.dart';
+import 'package:lunabox_mobile/db/db.dart';
+import 'package:lunabox_mobile/features/launcher/launcher.dart';
+import 'package:lunabox_mobile/features/library/library.dart';
 import 'package:umeshu/umeshu.dart';
 
 void main() {

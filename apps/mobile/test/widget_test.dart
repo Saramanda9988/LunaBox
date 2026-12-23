@@ -2,7 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lunabox_mobile/app/app.dart';
-import 'package:lunabox_mobile/app/providers.dart';
+import 'package:lunabox_mobile/features/launcher/launcher.dart';
+import 'package:lunabox_mobile/features/library/library.dart';
+import 'package:lunabox_mobile/features/statistics/statistics.dart';
+import 'package:lunabox_mobile/stores/stores.dart';
 
 void main() {
   testWidgets('Chinese empty library and all navigation destinations', (

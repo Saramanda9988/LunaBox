@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lunabox_mobile/tracking/playtime_tracker.dart';
+import 'package:lunabox_mobile/features/launcher/launcher.dart';
 import 'package:umeshu/umeshu.dart';
 
 class _SessionLog implements SessionRecorder {

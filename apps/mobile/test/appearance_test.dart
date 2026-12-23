@@ -1,13 +1,15 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forui/forui.dart';
 import 'package:lunabox_mobile/app/app.dart';
-import 'package:lunabox_mobile/app/appearance.dart';
-import 'package:lunabox_mobile/app/providers.dart';
-import 'package:lunabox_mobile/app/theme.dart';
-import 'package:lunabox_mobile/app/widgets.dart';
-import 'package:lunabox_mobile/data/db/database.dart';
+import 'package:lunabox_mobile/db/db.dart';
+import 'package:lunabox_mobile/features/launcher/launcher.dart';
+import 'package:lunabox_mobile/features/library/library.dart';
+import 'package:lunabox_mobile/stores/stores.dart';
+import 'package:lunabox_mobile/theme/theme.dart';
 
 Game _game(int index) => Game(
   id: '$index',

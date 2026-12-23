@@ -2,9 +2,8 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lunabox_mobile/data/db/database.dart';
-import 'package:lunabox_mobile/data/repositories/games.dart';
-import 'package:lunabox_mobile/import/folder_import.dart';
+import 'package:lunabox_mobile/db/db.dart';
+import 'package:lunabox_mobile/features/library/library.dart';
 import 'package:umeshu/umeshu.dart';
 
 class UnsupportedRuntime extends Umeshu {

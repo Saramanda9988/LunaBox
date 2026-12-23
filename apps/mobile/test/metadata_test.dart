@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lunabox_mobile/metadata/clients.dart';
-import 'package:lunabox_mobile/metadata/cover_cache.dart';
+import 'package:lunabox_mobile/features/library/library.dart';
+import 'package:lunabox_mobile/stores/stores.dart';
 
 void main() {
   test(

@@ -4,17 +4,16 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' show MaterialApp;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lunabox_mobile/app/providers.dart';
-import 'package:lunabox_mobile/app/theme.dart';
-import 'package:lunabox_mobile/app/widgets.dart';
-import 'package:lunabox_mobile/data/db/database.dart';
-import 'package:lunabox_mobile/data/repositories/games.dart';
-import 'package:lunabox_mobile/data/repositories/sessions.dart';
-import 'package:lunabox_mobile/features/game_detail/launch_settings_sheet.dart';
-import 'package:lunabox_mobile/launch/game_launcher.dart';
-import 'package:lunabox_mobile/tracking/playtime_tracker.dart';
+import 'package:forui/forui.dart';
+import 'package:lunabox_mobile/db/db.dart';
+import 'package:lunabox_mobile/features/launcher/launcher.dart';
+import 'package:lunabox_mobile/features/library/library.dart';
+import 'package:lunabox_mobile/l10n/l10n.dart';
+import 'package:lunabox_mobile/stores/stores.dart';
+import 'package:lunabox_mobile/theme/theme.dart';
 import 'package:umeshu/umeshu.dart';
 
 class FakeRuntime extends Umeshu {
