@@ -79,6 +79,8 @@ class _UmeshuRuntimeSheetState extends ConsumerState<UmeshuRuntimeSheet> {
     final colors = context.theme.colors;
     final typo = context.theme.typography;
     final dark = colors.brightness == Brightness.dark;
+    final surface = dark ? const Color(0xff0d0d0d) : const Color(0xffffffff);
+    final border = dark ? const Color(0x1fffffff) : const Color(0xffe4e4e7);
     final divider = dark ? const Color(0x1affffff) : const Color(0xffe4e4e7);
     final available = ref.watch(availableProvider);
     final backendInfo = available.asData?.value == true
@@ -136,107 +138,202 @@ class _UmeshuRuntimeSheetState extends ConsumerState<UmeshuRuntimeSheet> {
             ];
             final installedCount = items.where((c) => c.installed).length;
 
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SheetPanel(
+            // Lazy ListView.builder with per-row framed borders: zero ClipRRect
+            // saveLayers during open animation and 120fps scrolling.
+            final totalItems = 3 + items.length;
+            return ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: totalItems,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return SheetPanel(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final (index, entry) in [
-                          ('x86', backend.readyForX86, backend.missingForX86),
-                          ('x64', backend.readyForX64, backend.missingForX64),
-                        ].indexed) ...[
-                          if (index > 0)
-                            Container(height: 0.75, color: divider),
-                          SettingRow(
-                            icon: entry.$2
-                                ? FLucideIcons.circleCheck
-                                : FLucideIcons.circleAlert,
-                            iconColor: entry.$2
-                                ? colors.primary
-                                : colors.mutedForeground,
-                            title: entry.$1,
-                            subtitle: entry.$2
-                                ? t.ready
-                                : '${t.missing} · ${entry.$3.join(', ')}',
-                            trailing: FBadge(
-                              variant: entry.$2 ? .secondary : .outline,
-                              child: Text(entry.$2 ? t.ready : t.missing),
-                            ),
-                          ),
-                        ],
+                        _ArchRow(
+                          arch: 'x86',
+                          ready: backend.readyForX86,
+                          missing: backend.missingForX86,
+                        ),
+                        Container(height: 0.75, color: divider),
+                        _ArchRow(
+                          arch: 'x64',
+                          ready: backend.readyForX64,
+                          missing: backend.missingForX64,
+                        ),
                       ],
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 16),
-                    child: Text(
-                      allReady ? t.runtimeBundledHint : t.runtimeMissingHint,
-                      style: typo.body.xs.copyWith(
-                        color: colors.mutedForeground,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                    child: Text(
-                      '${t.bundledComponents} · $installedCount / ${items.length}',
-                      style: typo.body.xs.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: colors.mutedForeground,
-                      ),
-                    ),
-                  ),
-                  SheetPanel(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (index, item) in items.indexed) ...[
-                          if (index > 0)
-                            Container(height: 0.75, color: divider),
-                          SettingRow(
-                            icon: item.installed
-                                ? FLucideIcons.check
-                                : FLucideIcons.minus,
-                            iconColor: item.installed
-                                ? colors.primary
-                                : colors.mutedForeground,
-                            title: item.kind,
-                            subtitle:
-                                item.subtitle ??
-                                (item.installed ? null : t.missing),
-                            trailing: _InstallComponentButton(
-                              semanticsLabel:
-                                  '${t.replaceComponent}: ${item.kind}',
-                              installing: _installingKind == item.kind,
-                              disabled:
-                                  _installingKind != null &&
-                                  _installingKind != item.kind,
-                              onPress: () => _installComponent(item.kind),
-                            ),
+                  );
+                }
+                if (index == 1) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 8, 6, 16),
+                        child: Text(
+                          allReady
+                              ? t.runtimeBundledHint
+                              : t.runtimeMissingHint,
+                          style: typo.body.xs.copyWith(
+                            color: colors.mutedForeground,
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
-                    child: Text(
-                      t.installComponentHint,
-                      style: typo.body.xs.copyWith(
-                        color: colors.mutedForeground,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                        child: Text(
+                          '${t.bundledComponents} · $installedCount / ${items.length}',
+                          style: typo.body.xs.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: colors.mutedForeground,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                final compIndex = index - 2;
+                if (compIndex < items.length) {
+                  final item = items[compIndex];
+                  return _FramedRow(
+                    surface: surface,
+                    border: border,
+                    divider: divider,
+                    index: compIndex,
+                    count: items.length,
+                    child: SettingRow(
+                      icon: item.installed
+                          ? FLucideIcons.check
+                          : FLucideIcons.minus,
+                      iconColor: item.installed
+                          ? colors.primary
+                          : colors.mutedForeground,
+                      title: item.kind,
+                      subtitle:
+                          item.subtitle ?? (item.installed ? null : t.missing),
+                      trailing: _InstallComponentButton(
+                        semanticsLabel: '${t.replaceComponent}: ${item.kind}',
+                        installing: _installingKind == item.kind,
+                        disabled:
+                            _installingKind != null &&
+                            _installingKind != item.kind,
+                        onPress: () => _installComponent(item.kind),
                       ),
                     ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+                  child: Text(
+                    t.installComponentHint,
+                    style: typo.body.xs.copyWith(color: colors.mutedForeground),
                   ),
-                ],
-              ),
+                );
+              },
             );
           }),
         );
       }),
+    );
+  }
+}
+
+class _ArchRow extends StatelessWidget {
+  const _ArchRow({
+    required this.arch,
+    required this.ready,
+    required this.missing,
+  });
+
+  final String arch;
+  final bool ready;
+  final List<String> missing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.strings;
+    final colors = context.theme.colors;
+    return SettingRow(
+      icon: ready ? FLucideIcons.circleCheck : FLucideIcons.circleAlert,
+      iconColor: ready ? colors.primary : colors.mutedForeground,
+      title: arch,
+      subtitle: ready ? t.ready : '${t.missing} · ${missing.join(', ')}',
+      trailing: FBadge(
+        variant: ready ? .secondary : .outline,
+        child: Text(ready ? t.ready : t.missing),
+      ),
+    );
+  }
+}
+
+class _FramedRow extends StatelessWidget {
+  const _FramedRow({
+    required this.surface,
+    required this.border,
+    required this.divider,
+    required this.index,
+    required this.count,
+    required this.child,
+  });
+
+  final Color surface;
+  final Color border;
+  final Color divider;
+  final int index;
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const r = Radius.circular(14);
+    final isFirst = index == 0;
+    final isLast = index == count - 1;
+    final side = BorderSide(color: border, width: 0.75);
+    final div = BorderSide(color: divider, width: 0.75);
+
+    if (isFirst && isLast) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: const BorderRadius.all(r),
+          border: Border.fromBorderSide(side),
+        ),
+        child: child,
+      );
+    }
+    if (isFirst) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: const BorderRadius.vertical(top: r),
+          border: Border.fromBorderSide(side),
+        ),
+        child: child,
+      );
+    }
+    if (isLast) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: const BorderRadius.vertical(bottom: r),
+          border: Border.fromBorderSide(side),
+        ),
+        child: child,
+      );
+    }
+    final isBeforeLast = index == count - 2;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border(
+          left: side,
+          right: side,
+          bottom: isBeforeLast ? BorderSide.none : div,
+        ),
+      ),
+      child: child,
     );
   }
 }

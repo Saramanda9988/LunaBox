@@ -1,5 +1,15 @@
+import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
+
+// HeroUI Native (@gorhom/bottom-sheet) exponential-out easing and spring snap.
+const _sheetEnterCurve = Cubic(0.16, 1.0, 0.3, 1.0);
+const _sheetExitCurve = Cubic(0.4, 0.0, 1.0, 1.0);
+const _sheetSnapSpring = SpringDescription(
+  mass: 1.0,
+  stiffness: 420.0,
+  damping: 38.0,
+);
 
 /// Displays a bottom sheet using a lightweight [PopupRoute] without
 /// `BackdropFilter`, keeping expand, collapse, and interactive drag-to-dismiss
@@ -50,11 +60,11 @@ class _AppSheetRoute<T> extends PopupRoute<T> {
 
   @override
   Duration get transitionDuration =>
-      reducedMotion ? Duration.zero : const Duration(milliseconds: 280);
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 260);
 
   @override
   Duration get reverseTransitionDuration =>
-      reducedMotion ? Duration.zero : const Duration(milliseconds: 200);
+      reducedMotion ? Duration.zero : const Duration(milliseconds: 190);
 
   @override
   Curve get barrierCurve => Curves.easeOut;
@@ -64,8 +74,30 @@ class _AppSheetRoute<T> extends PopupRoute<T> {
     end: Offset.zero,
   );
 
+  CurvedAnimation? _curvedAnimation;
+  Animation<Offset>? _curvedSlide;
+  Animation<Offset>? _linearSlide;
   bool _dragging = false;
   double _sheetHeight = 0;
+
+  @override
+  Animation<double> createAnimation() {
+    final anim = super.createAnimation();
+    _curvedAnimation = CurvedAnimation(
+      parent: anim,
+      curve: _sheetEnterCurve,
+      reverseCurve: _sheetExitCurve,
+    );
+    _curvedSlide = _slideTween.animate(_curvedAnimation!);
+    _linearSlide = _slideTween.animate(anim);
+    return anim;
+  }
+
+  @override
+  void dispose() {
+    _curvedAnimation?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget buildPage(
@@ -75,22 +107,43 @@ class _AppSheetRoute<T> extends PopupRoute<T> {
   ) => _AppSheetHost(
     maxHeightRatio: maxHeightRatio,
     onHeightMeasured: (h) => _sheetHeight = h,
-    onDragStart: () => _dragging = true,
+    onDragStart: () {
+      if (!_dragging) {
+        _dragging = true;
+        changedInternalState();
+      }
+    },
     onDragUpdate: (delta) {
       final ctrl = controller;
       if (ctrl == null || _sheetHeight <= 0) return;
       ctrl.value = (ctrl.value - delta / _sheetHeight).clamp(0.0, 1.0);
     },
     onDragEnd: (velocity) {
-      _dragging = false;
       final ctrl = controller;
       if (ctrl == null) return;
-      if (velocity > 500 || ctrl.value < 0.7) {
+      if (velocity > 500 || ctrl.value < 0.72) {
         if (isCurrent) {
           Navigator.of(context).pop();
         }
       } else {
-        ctrl.forward();
+        final normalizedVelocity = _sheetHeight > 0
+            ? (-velocity / _sheetHeight)
+            : 0.0;
+        ctrl
+            .animateWith(
+              SpringSimulation(
+                _sheetSnapSpring,
+                ctrl.value,
+                1.0,
+                normalizedVelocity,
+              ),
+            )
+            .whenComplete(() {
+              if (_dragging) {
+                _dragging = false;
+                changedInternalState();
+              }
+            });
       }
     },
     child: builder(context),
@@ -102,19 +155,10 @@ class _AppSheetRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    final progress = _dragging
-        ? animation
-        : CurvedAnimation(
-            parent: animation,
-            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-            reverseCurve: Curves.easeInCubic,
-          );
-    return SlideTransition(
-      position: _slideTween.animate(progress),
-      child: child,
-    );
-  }
+  ) => SlideTransition(
+    position: _dragging ? _linearSlide! : _curvedSlide!,
+    child: child,
+  );
 }
 
 class _SheetDragScope extends InheritedWidget {
@@ -289,10 +333,16 @@ class SheetContainer extends StatelessWidget {
 /// Inner content surface inside a [SheetContainer] with a fine hairline border
 /// and crisp background contrast (matching Umi UI's TablePanel / CodeBlock body).
 class SheetPanel extends StatelessWidget {
-  const SheetPanel({required this.child, this.padding, super.key});
+  const SheetPanel({
+    required this.child,
+    this.padding,
+    this.clip = false,
+    super.key,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  final bool clip;
 
   @override
   Widget build(BuildContext context) {
@@ -302,18 +352,17 @@ class SheetPanel extends StatelessWidget {
     final border = dark ? const Color(0x1fffffff) : const Color(0xffe4e4e7);
     const radius = BorderRadius.all(Radius.circular(14));
 
+    final inner = padding != null
+        ? Padding(padding: padding!, child: child)
+        : child;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: surface,
         borderRadius: radius,
         border: Border.all(color: border, width: 0.75),
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: padding != null
-            ? Padding(padding: padding!, child: child)
-            : child,
-      ),
+      child: clip ? ClipRRect(borderRadius: radius, child: inner) : inner,
     );
   }
 }
@@ -353,6 +402,7 @@ class SheetOptionList extends StatelessWidget {
         : const Color(0xffe4e4e7);
 
     return SheetPanel(
+      clip: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

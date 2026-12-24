@@ -36,6 +36,6 @@ final availableProvider = FutureProvider(
   (ref) => ref.watch(launcherProvider).isAvailable(),
 );
 
-final backendProvider = FutureProvider.autoDispose(
+final backendProvider = FutureProvider(
   (ref) => ref.watch(runtimeProvider).backendInfo(),
 );
