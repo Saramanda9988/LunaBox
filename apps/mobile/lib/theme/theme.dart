@@ -83,6 +83,17 @@ FThemeData _buildLunaTheme(
       hapticFeedback: const FHapticFeedback(),
       touch: true,
     ),
+    switchStyle: FSwitchStyle.inherit(colors: colors, style: style).copyWith(
+      trackColor: FVariants(
+        Color(dark ? 0xff2e2e32 : 0xffe4e4e7),
+        variants: {
+          [.disabled]: colors.disable(Color(dark ? 0xff2e2e32 : 0xffe4e4e7)),
+          [.selected]: colors.primary,
+          [.selected.and(.disabled)]: colors.disable(colors.primary),
+        },
+      ),
+      thumbColor: const FVariants.all(Color(0xffffffff)),
+    ),
     dialogRouteStyle: FDialogRouteStyle(
       barrierFilter: FDialogRouteStyle.defaultBarrierFilter,
       motion: FDialogRouteMotion(

@@ -118,21 +118,40 @@ class _SettingsState extends ConsumerState<SettingsPage>
                 ),
                 SettingRow(
                   title: t.showNsfw,
-                  trailing: FSwitch(
-                    value: adultCovers ?? false,
-                    enabled: adultCovers != null,
-                    onChange: (value) async {
-                      try {
-                        await setAdultCovers(value);
-                        if (mounted) {
-                          ref.invalidate(adultCoversProvider);
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          notify(context, e);
-                        }
-                      }
-                    },
+                  onPress: adultCovers == null
+                      ? null
+                      : () async {
+                          try {
+                            await setAdultCovers(!adultCovers);
+                            if (mounted) {
+                              ref.invalidate(adultCoversProvider);
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              notify(context, e);
+                            }
+                          }
+                        },
+                  trailing: SizedBox(
+                    height: 28,
+                    child: FittedBox(
+                      child: FSwitch(
+                        value: adultCovers ?? false,
+                        enabled: adultCovers != null,
+                        onChange: (value) async {
+                          try {
+                            await setAdultCovers(value);
+                            if (mounted) {
+                              ref.invalidate(adultCoversProvider);
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              notify(context, e);
+                            }
+                          }
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ],

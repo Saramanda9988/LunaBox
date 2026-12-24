@@ -81,6 +81,7 @@ class _RuntimeScreenState extends ConsumerState<RuntimeScreen> {
     return FScaffold(
       childPad: false,
       header: FHeader.nested(
+        titleAlignment: AlignmentDirectional.centerStart,
         title: Text(t.runtime),
         prefixes: [FHeaderAction.back(onPress: () => context.pop())],
       ),

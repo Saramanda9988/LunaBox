@@ -59,6 +59,7 @@ class _DetailState extends ConsumerState<DetailPage> {
     return FScaffold(
       childPad: false,
       header: FHeader.nested(
+        titleAlignment: AlignmentDirectional.centerStart,
         title: Text(t.detail),
         prefixes: [FHeaderAction.back(onPress: () => context.pop())],
       ),
