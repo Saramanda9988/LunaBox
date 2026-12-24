@@ -26,12 +26,18 @@ class UnavailableLauncher implements GameLauncher {
 }
 
 class UmeshuLauncher implements GameLauncher {
-  UmeshuLauncher(this.games, this.tracker, {Umeshu? runtime})
-    : runtime = runtime ?? Umeshu.instance;
+  UmeshuLauncher(
+    this.games,
+    this.tracker, {
+    Umeshu? runtime,
+    this.launchSession,
+  }) : runtime = runtime ?? Umeshu.instance;
 
   final Umeshu runtime;
   final GamesRepository games;
   final PlaytimeTracker tracker;
+  final Future<UmeshuSessionResult> Function(UmeshuLaunchRequest)?
+  launchSession;
   bool _busy = false;
 
   @override
@@ -64,15 +70,14 @@ class UmeshuLauncher implements GameLauncher {
         overridesJson: jsonEncode({'schema_version': 1, 'prefix_id': game.id}),
       );
       tracker.register(session, game.id);
-      final result = await runtime.launch(
-        UmeshuLaunchRequest(
-          title: game.name,
-          gameDir: game.gameDirectory,
-          sessionId: session,
-          planJson: plan,
-          showOverlay: options.showOverlay,
-        ),
+      final request = UmeshuLaunchRequest(
+        title: game.name,
+        gameDir: game.gameDirectory,
+        sessionId: session,
+        planJson: plan,
+        showOverlay: options.showOverlay,
       );
+      final result = await (launchSession ?? runtime.launch)(request);
       return LaunchOutcome(
         result.abnormal ? LaunchState.failed : LaunchState.finished,
         result.summary,

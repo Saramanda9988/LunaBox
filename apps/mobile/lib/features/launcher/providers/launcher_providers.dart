@@ -7,6 +7,7 @@ import '../../../stores/stores.dart';
 import '../../library/library.dart';
 import '../repositories/sessions_repository.dart';
 import '../services/game_launcher.dart';
+import '../services/luna_game_host.dart';
 import '../services/playtime_tracker.dart';
 
 final sessionsProvider = Provider(
@@ -27,9 +28,17 @@ final launcherProvider = Provider<GameLauncher>((ref) {
     return UnavailableLauncher();
   }
   final runtime = ref.watch(runtimeProvider);
-  final tracker = PlaytimeTracker(ref.watch(sessionsProvider), runtime.events);
+  final tracker = PlaytimeTracker(
+    ref.watch(sessionsProvider),
+    LunaGameHost.events,
+  );
   ref.onDispose(tracker.close);
-  return UmeshuLauncher(ref.watch(gamesProvider), tracker, runtime: runtime);
+  return UmeshuLauncher(
+    ref.watch(gamesProvider),
+    tracker,
+    runtime: runtime,
+    launchSession: LunaGameHost.launch,
+  );
 });
 
 final availableProvider = FutureProvider(

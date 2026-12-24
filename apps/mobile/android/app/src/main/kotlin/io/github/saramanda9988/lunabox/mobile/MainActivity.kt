@@ -1,6 +1,7 @@
 package io.github.saramanda9988.lunabox.mobile
 
 import android.content.ContentValues
+import android.content.Intent
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
@@ -9,18 +10,27 @@ import android.os.Looper
 import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import io.github.saramanda9988.lunabox.mobile.game.LunaGameActivity
+import io.github.saramanda9988.lunabox.mobile.game.LunaGameSessionBus
+import io.umeshu.runtime.ui.UmeshuLaunchRequest
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
   private val ioExecutor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
+  private var pendingGameResult: MethodChannel.Result? = null
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
-    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, MEDIA_CHANNEL)
+    val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+    MethodChannel(messenger, MEDIA_CHANNEL)
       .setMethodCallHandler { call, result ->
         if (call.method != "saveImage") {
           result.notImplemented()
@@ -44,9 +54,78 @@ class MainActivity : FlutterActivity() {
           }
         }
       }
+
+    EventChannel(messenger, GAME_EVENTS_CHANNEL).setStreamHandler(
+      object : EventChannel.StreamHandler {
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+          LunaGameSessionBus.attachSink(events)
+        }
+
+        override fun onCancel(arguments: Any?) {
+          LunaGameSessionBus.attachSink(null)
+        }
+      },
+    )
+
+    MethodChannel(messenger, GAME_SESSION_CHANNEL)
+      .setMethodCallHandler { call, result ->
+        if (call.method != "launch") {
+          result.notImplemented()
+          return@setMethodCallHandler
+        }
+        if (pendingGameResult != null) {
+          result.error("invalid_argument", "A game launch is already pending", null)
+          return@setMethodCallHandler
+        }
+        val requestJson = call.argument<String>("requestJson")
+        if (requestJson.isNullOrBlank()) {
+          result.error("invalid_argument", "Missing launch request JSON", null)
+          return@setMethodCallHandler
+        }
+        try {
+          val json = JSONObject(requestJson)
+          fun optStr(key: String): String? = if (json.isNull(key)) null else json.optString(key).takeUnless { it.isBlank() }
+          val request = UmeshuLaunchRequest(
+            title = json.getString("title"),
+            gameDir = json.getString("game_dir"),
+            sessionId = optStr("session_id") ?: UUID.randomUUID().toString(),
+            planJson = optStr("plan_json"),
+            settingsJson = optStr("settings_json"),
+            overridesJson = optStr("overrides_json"),
+            showOverlay = json.optBoolean("show_overlay", true),
+          )
+          pendingGameResult = result
+          @Suppress("DEPRECATION")
+          startActivityForResult(LunaGameActivity.createIntent(this, request), GAME_LAUNCH_REQUEST)
+        } catch (e: Exception) {
+          pendingGameResult = null
+          result.error("internal_error", e.message ?: e.javaClass.simpleName, null)
+        }
+      }
+  }
+
+  @Suppress("DEPRECATION")
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    if (requestCode == GAME_LAUNCH_REQUEST) {
+      val reply = pendingGameResult
+      pendingGameResult = null
+      val json = data?.getStringExtra(LunaGameActivity.EXTRA_RESULT_JSON)
+      if (reply != null) {
+        if (!json.isNullOrBlank()) {
+          reply.success(json)
+        } else {
+          reply.error("internal_error", "Missing game session result", null)
+        }
+      }
+      return
+    }
+    super.onActivityResult(requestCode, resultCode, data)
   }
 
   override fun onDestroy() {
+    LunaGameSessionBus.attachSink(null)
+    pendingGameResult?.error("unsupported", "Host activity destroyed", null)
+    pendingGameResult = null
     ioExecutor.shutdown()
     super.onDestroy()
   }
@@ -103,5 +182,8 @@ class MainActivity : FlutterActivity() {
 
   companion object {
     private const val MEDIA_CHANNEL = "io.github.saramanda9988.lunabox.mobile/media"
+    private const val GAME_SESSION_CHANNEL = "io.github.saramanda9988.lunabox.mobile/game_session"
+    private const val GAME_EVENTS_CHANNEL = "io.github.saramanda9988.lunabox.mobile/game_session_events"
+    private const val GAME_LAUNCH_REQUEST = 0x554E
   }
 }
