@@ -246,6 +246,21 @@ class StringsEn extends Strings {
   String get close => 'Close';
 
   @override
+  String get zoomIn => 'Zoom in';
+
+  @override
+  String get zoomOut => 'Zoom out';
+
+  @override
+  String get resetZoom => 'Reset zoom';
+
+  @override
+  String get saveToGallery => 'Save to gallery';
+
+  @override
+  String get savedToGallery => 'Saved to gallery';
+
+  @override
   String get expand => 'Show more';
 
   @override

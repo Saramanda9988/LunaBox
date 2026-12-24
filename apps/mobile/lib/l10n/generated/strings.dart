@@ -560,6 +560,36 @@ abstract class Strings {
   /// **'关闭'**
   String get close;
 
+  /// No description provided for @zoomIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大'**
+  String get zoomIn;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'缩小'**
+  String get zoomOut;
+
+  /// No description provided for @resetZoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'还原'**
+  String get resetZoom;
+
+  /// No description provided for @saveToGallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存到相册'**
+  String get saveToGallery;
+
+  /// No description provided for @savedToGallery.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存到相册'**
+  String get savedToGallery;
+
   /// No description provided for @expand.
   ///
   /// In zh, this message translates to:

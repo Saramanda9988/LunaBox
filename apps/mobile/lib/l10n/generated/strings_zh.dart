@@ -243,6 +243,21 @@ class StringsZh extends Strings {
   String get close => '关闭';
 
   @override
+  String get zoomIn => '放大';
+
+  @override
+  String get zoomOut => '缩小';
+
+  @override
+  String get resetZoom => '还原';
+
+  @override
+  String get saveToGallery => '保存到相册';
+
+  @override
+  String get savedToGallery => '已保存到相册';
+
+  @override
   String get expand => '展开';
 
   @override

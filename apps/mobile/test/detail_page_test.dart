@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 // ignore: deprecated_member_use
@@ -89,17 +91,54 @@ const _png1x1 = <int>[
   0x82,
 ];
 
+// Same PNG with a trailing marker byte so tests distinguish original vs thumb.
+final _fullPng = Uint8List.fromList([..._png1x1, 0x42]);
+final _thumbPng = Uint8List.fromList(_png1x1);
+
 void main() {
+  test('RemoteImageCache deduplicates requests and persists to disk', () async {
+    final dir = await Directory.systemTemp.createTemp('lunabox-img-cache');
+    addTearDown(() => dir.delete(recursive: true));
+    var hits = 0;
+    final client = MockClient((_) async {
+      hits++;
+      return http.Response.bytes(_fullPng, 200);
+    });
+    addTearDown(client.close);
+
+    final cache1 = RemoteImageCache(client, directory: () async => dir);
+    final results = await Future.wait([
+      cache1.get('https://example.org/a.png'),
+      cache1.get('https://example.org/a.png'),
+    ]);
+    expect(hits, 1);
+    expect(results[0], _fullPng);
+    expect(cache1.peek('https://example.org/a.png'), _fullPng);
+
+    // Wait briefly for fire-and-forget disk write, then verify cold cache hits disk.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final cache2 = RemoteImageCache(client, directory: () async => dir);
+    final fromDisk = await cache2.get('https://example.org/a.png');
+    expect(hits, 1);
+    expect(fromDisk, _fullPng);
+  });
+
   testWidgets(
-    'game detail page renders hero, screenshots viewer, and debounced launch config',
+    'game detail page renders hero, screenshots viewer toolbar, and debounced launch config',
     (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       final httpClient = MobileHttpClient(
-        MockClient((_) async => http.Response.bytes(_png1x1, 200)),
+        MockClient((request) async {
+          final isThumb = request.url.path.contains('_t.png');
+          return http.Response.bytes(isThumb ? _thumbPng : _fullPng, 200);
+        }),
         version: Future.value('1.0.0'),
       );
       addTearDown(httpClient.close);
+
+      Uint8List? savedBytes;
+      String? savedName;
 
       final games = GamesRepository(db);
       final id = (await games.importFolder(
@@ -138,6 +177,14 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             httpProvider.overrideWithValue(httpClient),
+            imageCacheProvider.overrideWithValue(
+              RemoteImageCache(httpClient, useDiskCache: false),
+            ),
+            gallerySaverProvider.overrideWithValue((bytes, {baseName}) async {
+              savedBytes = bytes;
+              savedName = baseName;
+              return '/Pictures/LunaBox/saved.png';
+            }),
             gameProvider(id).overrideWith((ref) => Stream.value(game)),
             timeProvider(id).overrideWith((ref) => Stream.value(3660)),
             recentProvider(id).overrideWith((ref) => Stream.value(const [])),
@@ -192,6 +239,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ImageViewer), findsOneWidget);
       expect(find.text('1 / 2'), findsOneWidget);
+
+      // Bottom capsule toolbar: zoom in, zoom out, reset, save original image.
+      expect(find.bySemanticsLabel('放大'), findsOneWidget);
+      expect(find.bySemanticsLabel('缩小'), findsOneWidget);
+      expect(find.bySemanticsLabel('还原'), findsOneWidget);
+      expect(find.bySemanticsLabel('保存到相册'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('放大'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('还原'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('保存到相册'));
+      await tester.pumpAndSettle();
+      expect(savedBytes, _fullPng);
+      expect(savedName, contains('Witch on the Holy Night'));
+      expect(find.text('已保存到相册'), findsOneWidget);
+
+      // Clear toast timers cleanly.
+      await tester.pump(const Duration(seconds: 4));
 
       // Close ImageViewer.
       await tester.tap(find.bySemanticsLabel('关闭'));

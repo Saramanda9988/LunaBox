@@ -6,6 +6,7 @@ export 'domain/library_sort.dart';
 export 'domain/metadata.dart';
 export 'infrastructure/cover_cache.dart';
 export 'infrastructure/metadata_clients.dart';
+export 'infrastructure/remote_image_cache.dart';
 export 'infrastructure/storage_access.dart';
 export 'providers/library_providers.dart';
 export 'repositories/games_repository.dart';

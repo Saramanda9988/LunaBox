@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/widgets.dart';
@@ -22,6 +23,43 @@ class GameOverviewTab extends ConsumerStatefulWidget {
 
 class _GameOverviewTabState extends ConsumerState<GameOverviewTab> {
   bool _expanded = false;
+  late List<GameScreenshot> _screenshots;
+
+  @override
+  void initState() {
+    super.initState();
+    _screenshots = GameScreenshot.decodeList(widget.game.screenshots);
+    _schedulePrefetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant GameOverviewTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.game.screenshots != widget.game.screenshots) {
+      _screenshots = GameScreenshot.decodeList(widget.game.screenshots);
+      _schedulePrefetch();
+    }
+  }
+
+  void _schedulePrefetch() {
+    if (_screenshots.isEmpty) return;
+    // Pre-warm the first 3 original screenshots in the background so opening
+    // ImageViewer skips waiting for a cold network round-trip.
+    final urls = [for (final shot in _screenshots.take(3)) shot.url];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(imageCacheProvider).prefetch(urls, concurrency: 2));
+    });
+  }
+
+  void _prefetchNeighbors(List<GameScreenshot> screenshots, int index) {
+    final targets = <String>[
+      screenshots[index].url,
+      if (index + 1 < screenshots.length) screenshots[index + 1].url,
+      if (index - 1 >= 0) screenshots[index - 1].url,
+    ];
+    unawaited(ref.read(imageCacheProvider).prefetch(targets, concurrency: 2));
+  }
 
   String _sourceLabel(String sourceType, Strings t) => switch (sourceType) {
     'vndb' => 'VNDB',
@@ -30,12 +68,37 @@ class _GameOverviewTabState extends ConsumerState<GameOverviewTab> {
   };
 
   void _openViewer(List<GameScreenshot> screenshots, int index) {
-    final closeLabel = context.strings.close;
+    final t = context.strings;
+    _prefetchNeighbors(screenshots, index);
     showImageViewer(
       context: context,
       itemCount: screenshots.length,
       initialIndex: index,
-      closeLabel: closeLabel,
+      closeLabel: t.close,
+      zoomInLabel: t.zoomIn,
+      zoomOutLabel: t.zoomOut,
+      resetZoomLabel: t.resetZoom,
+      saveLabel: t.saveToGallery,
+      onPageChanged: (page) => _prefetchNeighbors(screenshots, page),
+      onSave: (page) async {
+        try {
+          // Always download/save the original full-resolution screenshot.
+          final bytes = await ref
+              .read(imageCacheProvider)
+              .get(screenshots[page].url);
+          await ref.read(gallerySaverProvider)(
+            bytes,
+            baseName: '${widget.game.name}_${page + 1}',
+          );
+          if (mounted) {
+            notify(context, t.savedToGallery);
+          }
+        } catch (e) {
+          if (mounted) {
+            notify(context, e);
+          }
+        }
+      },
       itemBuilder: (context, i) =>
           _ScreenshotViewerImage(screenshot: screenshots[i]),
     );
@@ -50,7 +113,7 @@ class _GameOverviewTabState extends ConsumerState<GameOverviewTab> {
     final divider = dark ? const Color(0x1affffff) : const Color(0xffe4e4e7);
     final summary = widget.game.summary.trim();
     final isLongSummary = summary.length > 180 || summary.contains('\n');
-    final screenshots = GameScreenshot.decodeList(widget.game.screenshots);
+    final screenshots = _screenshots;
     final showAdult = ref.watch(adultCoversProvider).asData?.value ?? false;
 
     final infoRows = <(String, String)>[
@@ -202,10 +265,12 @@ class _ScreenshotThumb extends ConsumerWidget {
     final colors = context.theme.colors;
     final dark = colors.brightness == Brightness.dark;
     final border = dark ? const Color(0x24ffffff) : const Color(0xffe4e4e7);
-    final bytes = ref
-        .watch(remoteImageProvider(screenshot.displayThumbnailUrl))
-        .asData
-        ?.value;
+    final cache = ref.read(imageCacheProvider);
+    final thumbUrl = screenshot.displayThumbnailUrl;
+    final bytes =
+        cache.peek(screenshot.url) ??
+        cache.peek(thumbUrl) ??
+        ref.watch(remoteImageProvider(thumbUrl)).asData?.value;
 
     final placeholder = DecoratedBox(
       decoration: BoxDecoration(color: colors.muted),
@@ -277,14 +342,22 @@ class _ScreenshotViewerImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final full = ref.watch(remoteImageProvider(screenshot.url));
-    final thumbBytes = screenshot.thumbnailUrl != null
-        ? ref.watch(remoteImageProvider(screenshot.thumbnailUrl!)).asData?.value
+    final cache = ref.read(imageCacheProvider);
+    final cachedFull = cache.peek(screenshot.url);
+    final fullAsync = cachedFull != null
+        ? AsyncData(cachedFull)
+        : ref.watch(remoteImageProvider(screenshot.url));
+    final fullBytes = fullAsync.asData?.value;
+
+    final thumbUrl = screenshot.thumbnailUrl;
+    final thumbBytes = thumbUrl != null
+        ? (cache.peek(thumbUrl) ??
+              ref.watch(remoteImageProvider(thumbUrl)).asData?.value)
         : null;
-    final bytes = full.asData?.value ?? thumbBytes;
+    final bytes = fullBytes ?? thumbBytes;
 
     if (bytes != null) {
-      return Image.memory(
+      final image = Image.memory(
         bytes,
         fit: BoxFit.contain,
         gaplessPlayback: true,
@@ -294,8 +367,31 @@ class _ScreenshotViewerImage extends ConsumerWidget {
           color: Color(0x99ffffff),
         ),
       );
+      if (fullBytes == null && fullAsync.isLoading) {
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            image,
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0x80000000),
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(10),
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: FCircularProgress(),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+      return image;
     }
-    if (full.hasError) {
+    if (fullAsync.hasError) {
       return const Icon(
         FLucideIcons.imageOff,
         size: 32,
