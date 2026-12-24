@@ -9,6 +9,7 @@ import '../../../l10n/l10n.dart';
 import '../../launcher/launcher.dart';
 import '../../library/library.dart';
 import '../components/game_hero_header.dart';
+import '../components/game_overview_tab.dart';
 import '../components/play_history_section.dart';
 
 class DetailPage extends ConsumerStatefulWidget {
@@ -21,6 +22,7 @@ class DetailPage extends ConsumerStatefulWidget {
 
 class _DetailState extends ConsumerState<DetailPage> {
   bool running = false;
+  int _tab = 0;
 
   Future<void> _launch(Game game) async {
     setState(() => running = true);
@@ -47,6 +49,23 @@ class _DetailState extends ConsumerState<DetailPage> {
     }
   }
 
+  Future<void> _remove(Game game) async {
+    final t = context.strings;
+    final confirmed = await showConfirmDialog(
+      context: context,
+      title: t.remove,
+      body: '${game.name}\n\n${t.removeHint}',
+      cancelLabel: t.cancel,
+      confirmLabel: t.remove,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await ref.read(gamesProvider).remove(game.id);
+    if (mounted) {
+      context.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
@@ -60,7 +79,6 @@ class _DetailState extends ConsumerState<DetailPage> {
       childPad: false,
       header: FHeader.nested(
         titleAlignment: AlignmentDirectional.centerStart,
-        title: Text(t.detail),
         prefixes: [FHeaderAction.back(onPress: () => context.pop())],
       ),
       child: AsyncBody(ref.watch(gameProvider(widget.id)), (game) {
@@ -72,99 +90,64 @@ class _DetailState extends ConsumerState<DetailPage> {
             ),
           );
         }
+        final supported = available.asData?.value == true;
+
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
             GameHeroHeader(
               game: game,
+              running: running,
+              canLaunch: supported,
+              unavailableReason: available.asData?.value == false
+                  ? t.unavailable
+                  : null,
+              errorText: available.hasError ? available.error.toString() : null,
+              onLaunch: () => _launch(game),
               onChangeStatus: () => chooseStatus(context, ref, game),
-            ),
-            const SizedBox(height: 20),
-            FButton(
-              prefix: Icon(running ? FLucideIcons.clock : FLucideIcons.play),
-              onPress: running || available.asData?.value != true
-                  ? null
-                  : () => _launch(game),
-              child: Text(running ? t.running : t.play),
-            ),
-            if (available.asData?.value == false) ...[
-              const SizedBox(height: 8),
-              Text(
-                t.unavailable,
-                style: typo.body.xs.copyWith(color: colors.mutedForeground),
+              onOpenMetadata: () => showAppSheet<void>(
+                context: context,
+                maxHeightRatio: 0.86,
+                builder: (_) => MetadataSheet(game),
               ),
-            ],
-            if (available.hasError) ...[
-              const SizedBox(height: 8),
-              Text(
-                available.error.toString(),
-                style: typo.body.xs.copyWith(color: colors.destructive),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (available.asData?.value == true) ...[
-                  Expanded(
-                    child: FButton(
-                      variant: .outline,
-                      prefix: const Icon(FLucideIcons.slidersHorizontal),
-                      onPress: running
-                          ? null
-                          : () => showAppSheet<void>(
-                              context: context,
-                              maxHeightRatio: 0.88,
-                              builder: (_) => LaunchSettingsSheet(game),
-                            ),
-                      child: Text(t.launchSettings),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: FButton(
-                    variant: .outline,
-                    prefix: const Icon(FLucideIcons.sparkles),
-                    onPress: () => showAppSheet<void>(
-                      context: context,
-                      maxHeightRatio: 0.86,
-                      builder: (_) => MetadataSheet(game),
-                    ),
-                    child: Text(t.metadata),
-                  ),
-                ),
-              ],
+              onRemove: () => _remove(game),
             ),
-            if (game.summary.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              FCard(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    game.summary,
-                    style: typo.body.sm.copyWith(color: colors.foreground),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            FTileGroup(
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                FTile(
-                  prefix: const Icon(FLucideIcons.folder),
-                  title: Text(t.directory),
-                  subtitle: Text(game.gameDirectory),
-                ),
-                FTile(
-                  prefix: const Icon(FLucideIcons.clock),
-                  title: Text(t.total),
-                  details: AsyncBody(time, (sec) => Text(elapsed(sec, t))),
-                ),
-              ],
+            UnderlineTabs(
+              labels: [t.tabOverview, t.tabLaunchConfig, t.tabPlayData],
+              selected: _tab,
+              onChange: (index) => setState(() => _tab = index),
             ),
-            const SizedBox(height: 20),
-            PlayHistorySection(sessions: recent),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: switch (_tab) {
+                0 => GameOverviewTab(game: game),
+                1 =>
+                  supported
+                      ? LaunchSettingsPanel(game)
+                      : SheetPanel(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Icon(
+                                FLucideIcons.cpu,
+                                size: 18,
+                                color: colors.mutedForeground,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  t.unavailable,
+                                  style: typo.body.sm.copyWith(
+                                    color: colors.mutedForeground,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                _ => PlayHistorySection(totalSeconds: time, sessions: recent),
+              },
+            ),
           ],
         );
       }),

@@ -225,6 +225,33 @@ class StringsZh extends Strings {
   String get detail => '游戏详情';
 
   @override
+  String get tabOverview => '概览';
+
+  @override
+  String get tabLaunchConfig => '启动配置';
+
+  @override
+  String get tabPlayData => '游玩数据';
+
+  @override
+  String get summary => '简介';
+
+  @override
+  String get expand => '展开';
+
+  @override
+  String get collapse => '收起';
+
+  @override
+  String get gameInfo => '游戏信息';
+
+  @override
+  String get executable => '可执行文件';
+
+  @override
+  String get source => '数据来源';
+
+  @override
   String get directory => '游戏目录';
 
   @override

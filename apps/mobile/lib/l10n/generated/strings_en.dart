@@ -228,6 +228,33 @@ class StringsEn extends Strings {
   String get detail => 'Game details';
 
   @override
+  String get tabOverview => 'Overview';
+
+  @override
+  String get tabLaunchConfig => 'Launch';
+
+  @override
+  String get tabPlayData => 'Play data';
+
+  @override
+  String get summary => 'Summary';
+
+  @override
+  String get expand => 'Show more';
+
+  @override
+  String get collapse => 'Show less';
+
+  @override
+  String get gameInfo => 'Game info';
+
+  @override
+  String get executable => 'Executable';
+
+  @override
+  String get source => 'Source';
+
+  @override
   String get directory => 'Game directory';
 
   @override

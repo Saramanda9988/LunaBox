@@ -1,3 +1,4 @@
+export 'components/launch_settings_panel.dart';
 export 'components/launch_settings_sheet.dart';
 export 'domain/launch_options.dart';
 export 'providers/launcher_providers.dart';

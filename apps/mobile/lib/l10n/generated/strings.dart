@@ -524,6 +524,60 @@ abstract class Strings {
   /// **'游戏详情'**
   String get detail;
 
+  /// No description provided for @tabOverview.
+  ///
+  /// In zh, this message translates to:
+  /// **'概览'**
+  String get tabOverview;
+
+  /// No description provided for @tabLaunchConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动配置'**
+  String get tabLaunchConfig;
+
+  /// No description provided for @tabPlayData.
+  ///
+  /// In zh, this message translates to:
+  /// **'游玩数据'**
+  String get tabPlayData;
+
+  /// No description provided for @summary.
+  ///
+  /// In zh, this message translates to:
+  /// **'简介'**
+  String get summary;
+
+  /// No description provided for @expand.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开'**
+  String get expand;
+
+  /// No description provided for @collapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get collapse;
+
+  /// No description provided for @gameInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'游戏信息'**
+  String get gameInfo;
+
+  /// No description provided for @executable.
+  ///
+  /// In zh, this message translates to:
+  /// **'可执行文件'**
+  String get executable;
+
+  /// No description provided for @source.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据来源'**
+  String get source;
+
   /// No description provided for @directory.
   ///
   /// In zh, this message translates to:
