@@ -1,10 +1,73 @@
 // ignore: deprecated_member_use
-import 'package:flutter/material.dart' show ColorScheme, NoSplash, ThemeData;
+import 'package:flutter/material.dart'
+    show
+        ColorScheme,
+        NoSplash,
+        PageTransitionsBuilder,
+        PageTransitionsTheme,
+        ThemeData;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 
 // ignore: deprecated_member_use
 export 'package:flutter/material.dart' show ThemeMode;
+
+/// Lightweight horizontal slide transition without whole-screen shrinking
+/// (replaces Android's PredictiveBackPageTransitionsBuilder zoom-card effect).
+class _SlidePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SlidePageTransitionsBuilder();
+
+  static const _enterCurve = Cubic(0.16, 1.0, 0.3, 1.0);
+  static final _primaryTween = Tween<Offset>(
+    begin: const Offset(1.0, 0.0),
+    end: Offset.zero,
+  );
+  static final _secondaryTween = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(-0.16, 0.0),
+  );
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+    final primary = CurvedAnimation(
+      parent: animation,
+      curve: _enterCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final secondary = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: _enterCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return SlideTransition(
+      position: _secondaryTween.animate(secondary),
+      child: SlideTransition(
+        position: _primaryTween.animate(primary),
+        child: child,
+      ),
+    );
+  }
+}
+
+const _pageTransitionsTheme = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: _SlidePageTransitionsBuilder(),
+    TargetPlatform.iOS: _SlidePageTransitionsBuilder(),
+    TargetPlatform.macOS: _SlidePageTransitionsBuilder(),
+    TargetPlatform.linux: _SlidePageTransitionsBuilder(),
+    TargetPlatform.windows: _SlidePageTransitionsBuilder(),
+    TargetPlatform.fuchsia: _SlidePageTransitionsBuilder(),
+  },
+);
 
 const _brandLight = 0xff007ca3;
 const _brandDark = 0xff2cb3d9;
@@ -122,6 +185,7 @@ ThemeData _buildMaterialFallback(FThemeData theme) {
     brightness: c.brightness,
     scaffoldBackgroundColor: c.background,
     splashFactory: NoSplash.splashFactory,
+    pageTransitionsTheme: _pageTransitionsTheme,
     colorScheme: ColorScheme(
       brightness: c.brightness,
       primary: c.primary,
