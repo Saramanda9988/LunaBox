@@ -58,6 +58,28 @@ void main() {
     },
   );
 
+  test('locale persists the last choice and tolerates invalid data', () async {
+    final directory = await Directory.systemTemp.createTemp();
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/locale.json');
+    expect(await loadLocale(file), defaultAppLocale);
+    await file.writeAsString('{');
+    expect(await loadLocale(file), defaultAppLocale);
+    final container = ProviderContainer.test(
+      overrides: [
+        saveLocaleProvider.overrideWithValue(
+          (value) => saveLocale(file, value),
+        ),
+      ],
+    );
+    final controller = container.read(localeProvider.notifier);
+    await Future.wait([
+      controller.setLocale(AppLocale.zh),
+      controller.setLocale(AppLocale.en),
+    ]);
+    expect(await loadLocale(file), AppLocale.en);
+  });
+
   test('library sort persists choices and orders games accurately', () async {
     final directory = await Directory.systemTemp.createTemp();
     addTearDown(() => directory.delete(recursive: true));
@@ -110,12 +132,16 @@ void main() {
     addTearDown(tester.view.reset);
 
     var savedMode = defaultThemeMode;
+    var savedLocale = defaultAppLocale;
     var savedSort = defaultLibrarySort;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           saveAppearanceProvider.overrideWithValue((value) async {
             savedMode = value;
+          }),
+          saveLocaleProvider.overrideWithValue((value) async {
+            savedLocale = value;
           }),
           saveLibrarySortProvider.overrideWithValue((value) async {
             savedSort = value;
@@ -223,10 +249,16 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
 
-    // Settings appearance card: only system/light/dark mode (no accent or corner radius).
+    // Settings page: theme & language entry rows open bottom sheets, runtime opens its own screen.
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
+    expect(find.text('主题'), findsOneWidget);
+    expect(find.text('语言'), findsOneWidget);
     expect(find.byType(FSlider), findsNothing);
+
+    await tester.tap(find.text('主题'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择主题'), findsOneWidget);
     await tester.tap(find.text('浅色'));
     await tester.pumpAndSettle();
     expect(savedMode, ThemeMode.light);
@@ -234,13 +266,36 @@ void main() {
       tester.element(find.text('外观')).theme.colors.brightness,
       Brightness.light,
     );
-    await tester.tap(find.text('跟随系统'));
+
+    await tester.tap(find.text('主题'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('跟随系统').last);
     await tester.pumpAndSettle();
     expect(savedMode, ThemeMode.system);
     expect(
       tester.element(find.text('外观')).theme.colors.brightness,
       Brightness.dark,
     );
+
+    await tester.tap(find.text('语言'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择语言'), findsOneWidget);
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(savedLocale, AppLocale.en);
+    expect(find.text('Appearance'), findsOneWidget);
+
+    await tester.tap(find.text('Language'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('System').last);
+    await tester.pumpAndSettle();
+    expect(savedLocale, AppLocale.system);
+
+    await tester.tap(find.text('Umeshu 运行环境'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Android 13'), findsOneWidget);
+    await tester.tap(find.byType(FHeaderAction));
+    await tester.pumpAndSettle();
 
     tester.platformDispatcher.localesTestValue = const [Locale('en')];
     tester.platformDispatcher.accessibilityFeaturesTestValue =

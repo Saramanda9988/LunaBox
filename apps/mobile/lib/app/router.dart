@@ -93,5 +93,9 @@ final appRouter = GoRouter(
       path: '/game/:id',
       builder: (_, state) => DetailPage(state.pathParameters['id']!),
     ),
+    GoRoute(
+      path: '/settings/runtime',
+      builder: (_, _) => const RuntimeScreen(),
+    ),
   ],
 );

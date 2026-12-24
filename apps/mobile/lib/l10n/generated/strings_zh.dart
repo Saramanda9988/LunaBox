@@ -24,6 +24,24 @@ class StringsZh extends Strings {
   String get appearance => '外观';
 
   @override
+  String get theme => '主题';
+
+  @override
+  String get selectTheme => '选择主题';
+
+  @override
+  String get language => '语言';
+
+  @override
+  String get selectLanguage => '选择语言';
+
+  @override
+  String get chinese => '简体中文';
+
+  @override
+  String get english => 'English';
+
+  @override
   String get systemMode => '跟随系统';
 
   @override
@@ -262,6 +280,15 @@ class StringsZh extends Strings {
 
   @override
   String get bundledComponents => '内置组件状态';
+
+  @override
+  String get installComponentHint => '点击组件右侧按钮，可从本地文件或 ZIP 覆盖安装单个组件。';
+
+  @override
+  String get replaceComponent => '安装或覆盖组件';
+
+  @override
+  String get runtimeUnavailableShort => '不可用';
 
   @override
   String get overrideComponent => '高级：覆盖单个组件';

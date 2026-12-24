@@ -122,6 +122,42 @@ abstract class Strings {
   /// **'外观'**
   String get appearance;
 
+  /// No description provided for @theme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get theme;
+
+  /// No description provided for @selectTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择主题'**
+  String get selectTheme;
+
+  /// No description provided for @language.
+  ///
+  /// In zh, this message translates to:
+  /// **'语言'**
+  String get language;
+
+  /// No description provided for @selectLanguage.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择语言'**
+  String get selectLanguage;
+
+  /// No description provided for @chinese.
+  ///
+  /// In zh, this message translates to:
+  /// **'简体中文'**
+  String get chinese;
+
+  /// No description provided for @english.
+  ///
+  /// In zh, this message translates to:
+  /// **'English'**
+  String get english;
+
   /// No description provided for @systemMode.
   ///
   /// In zh, this message translates to:
@@ -601,6 +637,24 @@ abstract class Strings {
   /// In zh, this message translates to:
   /// **'内置组件状态'**
   String get bundledComponents;
+
+  /// No description provided for @installComponentHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击组件右侧按钮，可从本地文件或 ZIP 覆盖安装单个组件。'**
+  String get installComponentHint;
+
+  /// No description provided for @replaceComponent.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装或覆盖组件'**
+  String get replaceComponent;
+
+  /// No description provided for @runtimeUnavailableShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'不可用'**
+  String get runtimeUnavailableShort;
 
   /// No description provided for @overrideComponent.
   ///

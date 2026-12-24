@@ -222,7 +222,7 @@ class SheetContainer extends StatelessWidget {
               ),
               if (title != null || trailing != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 0, 2, 10),
+                  padding: const EdgeInsets.fromLTRB(8, 2, 2, 12),
                   child: Row(
                     children: [
                       if (title case final label?)
@@ -231,9 +231,9 @@ class SheetContainer extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: typo.body.sm.copyWith(
+                            style: typo.display.sm.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: colors.mutedForeground,
+                              color: colors.foreground,
                             ),
                           ),
                         )
@@ -342,7 +342,11 @@ class _SheetOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final typo = context.theme.typography;
-    final fg = item.destructive ? colors.destructive : colors.foreground;
+    final fg = item.destructive
+        ? colors.destructive
+        : item.selected
+        ? colors.primary
+        : colors.foreground;
     final iconColor = item.destructive
         ? colors.destructive
         : item.selected

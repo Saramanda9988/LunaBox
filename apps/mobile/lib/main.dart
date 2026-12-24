@@ -17,6 +17,9 @@ Future<void> main() async {
         initialAppearanceProvider.overrideWithValue(
           await loadAppearance(await appearanceFile()),
         ),
+        initialLocaleProvider.overrideWithValue(
+          await loadLocale(await localeFile()),
+        ),
         initialLibrarySortProvider.overrideWithValue(
           await loadLibrarySort(await librarySortFile()),
         ),

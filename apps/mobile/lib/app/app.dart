@@ -17,11 +17,13 @@ class LunaBoxApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appearanceProvider);
+    final appLocale = ref.watch(localeProvider);
     final reduced = MediaQuery.disableAnimationsOf(context);
     return MaterialApp.router(
       title: 'LunaBox',
       debugShowCheckedModeBanner: false,
       routerConfig: appRouter,
+      locale: appLocale.toLocale(),
       themeMode: mode,
       themeAnimationDuration: Duration.zero,
       theme: lunaMaterialLightTheme,

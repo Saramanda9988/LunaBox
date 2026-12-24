@@ -24,6 +24,24 @@ class StringsEn extends Strings {
   String get appearance => 'Appearance';
 
   @override
+  String get theme => 'Theme';
+
+  @override
+  String get selectTheme => 'Choose theme';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get selectLanguage => 'Choose language';
+
+  @override
+  String get chinese => '简体中文';
+
+  @override
+  String get english => 'English';
+
+  @override
   String get systemMode => 'System';
 
   @override
@@ -267,6 +285,16 @@ class StringsEn extends Strings {
 
   @override
   String get bundledComponents => 'Bundled components';
+
+  @override
+  String get installComponentHint =>
+      'Tap the action button on any component to install or override it from a local file or ZIP.';
+
+  @override
+  String get replaceComponent => 'Install or replace component';
+
+  @override
+  String get runtimeUnavailableShort => 'Unavailable';
 
   @override
   String get overrideComponent => 'Advanced: Override component';
