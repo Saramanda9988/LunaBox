@@ -11,14 +11,12 @@ import '../../../l10n/l10n.dart';
 import '../../../stores/stores.dart';
 import '../../../theme/theme.dart';
 
-final _remoteCover = FutureProvider.autoDispose.family<Uint8List, String>((
-  ref,
-  url,
-) async {
-  final response = await ref.watch(httpProvider).get(Uri.parse(url));
-  checkResponse(response);
-  return response.bodyBytes;
-});
+final remoteImageProvider = FutureProvider.autoDispose
+    .family<Uint8List, String>((ref, url) async {
+      final response = await ref.watch(httpProvider).get(Uri.parse(url));
+      checkResponse(response);
+      return response.bodyBytes;
+    });
 
 class Cover extends ConsumerWidget {
   const Cover(
@@ -86,7 +84,7 @@ class Cover extends ConsumerWidget {
     Widget picture = placeholder;
     final url = game.coverUrl;
     if (url.startsWith('https://') || url.startsWith('http://')) {
-      final bytes = ref.watch(_remoteCover(url)).asData?.value;
+      final bytes = ref.watch(remoteImageProvider(url)).asData?.value;
       if (bytes != null) {
         picture = Image.memory(
           bytes,

@@ -75,6 +75,8 @@
   "tabLaunchConfig": "Launch",
   "tabPlayData": "Play data",
   "summary": "Summary",
+  "screenshots": "Screenshots",
+  "close": "Close",
   "expand": "Show more",
   "collapse": "Show less",
   "gameInfo": "Game info",

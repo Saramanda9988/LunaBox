@@ -240,6 +240,12 @@ class StringsEn extends Strings {
   String get summary => 'Summary';
 
   @override
+  String get screenshots => 'Screenshots';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get expand => 'Show more';
 
   @override

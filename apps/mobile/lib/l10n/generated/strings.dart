@@ -548,6 +548,18 @@ abstract class Strings {
   /// **'简介'**
   String get summary;
 
+  /// No description provided for @screenshots.
+  ///
+  /// In zh, this message translates to:
+  /// **'截图'**
+  String get screenshots;
+
+  /// No description provided for @close.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get close;
+
   /// No description provided for @expand.
   ///
   /// In zh, this message translates to:

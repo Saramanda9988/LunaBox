@@ -17,6 +17,7 @@ Game _game(int index) => Game(
   aliases: '[]',
   coverUrl: '',
   coverSourceUrl: '',
+  screenshots: '[]',
   company: index == 0 ? '' : 'Studio ${index.toString().padLeft(2, '0')}',
   summary: '',
   releaseDate: '',

@@ -121,6 +121,7 @@ class GamesRepository {
             releaseDate: Value(entry.released),
             coverUrl: Value(coverPath),
             coverSourceUrl: Value(entry.cover),
+            screenshots: Value(GameScreenshot.encodeList(entry.screenshots)),
             isNsfw: Value(entry.nsfw),
             sourceType: Value(entry.source),
             sourceId: Value(entry.id),

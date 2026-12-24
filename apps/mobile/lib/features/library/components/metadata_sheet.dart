@@ -88,6 +88,10 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
     final t = context.strings;
     final colors = context.theme.colors;
     final typo = context.theme.typography;
+    final dark = colors.brightness == Brightness.dark;
+    final dividerColor = dark
+        ? const Color(0x1affffff)
+        : const Color(0xffe4e4e7);
 
     return SheetContainer(
       title: t.metadata,
@@ -108,97 +112,111 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetPanel(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Segments(
-                    labels: const ['VNDB', 'Bangumi'],
-                    selected: source,
-                    onChange: _selectSource,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FTextField(
-                          control: .managed(controller: query),
-                          hint: t.searchMeta,
-                          textInputAction: .search,
-                          onSubmit: (_) => setState(() => results = _results()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FButton.icon(
-                        semanticsLabel: t.searchAction,
-                        onPress: () => setState(() => results = _results()),
-                        child: const Icon(FLucideIcons.search),
-                      ),
-                    ],
-                  ),
-                  if (binding) ...[
-                    const SizedBox(height: 10),
-                    const FProgress(),
-                  ],
-                ],
-              ),
+            Segments(
+              labels: const ['VNDB', 'Bangumi'],
+              selected: source,
+              onChange: _selectSource,
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: FutureBuilder<List<Metadata>>(
-                future: results,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const SheetPanel(
-                      child: Center(child: LoadingIndicator()),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return SheetPanel(
-                      padding: const EdgeInsets.all(16),
-                      child: Center(
-                        child: Text(
-                          snapshot.error.toString(),
-                          style: typo.body.sm.copyWith(
-                            color: colors.destructive,
+              child: SheetPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FTextField(
+                                  control: .managed(controller: query),
+                                  hint: t.searchMeta,
+                                  textInputAction: .search,
+                                  onSubmit: (_) =>
+                                      setState(() => results = _results()),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FButton.icon(
+                                semanticsLabel: t.searchAction,
+                                onPress: () =>
+                                    setState(() => results = _results()),
+                                child: const Icon(FLucideIcons.search),
+                              ),
+                            ],
                           ),
-                        ),
+                          if (binding) ...[
+                            const SizedBox(height: 10),
+                            const FProgress(),
+                          ],
+                        ],
                       ),
-                    );
-                  }
-                  final matches = snapshot.data ?? [];
-                  if (matches.isEmpty) {
-                    return SheetPanel(
-                      padding: const EdgeInsets.all(16),
-                      child: Center(
-                        child: Text(
-                          t.noResults,
-                          style: typo.body.sm.copyWith(
-                            color: colors.mutedForeground,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                  return SingleChildScrollView(
-                    child: SheetOptionList(
-                      items: [
-                        for (final match in matches)
-                          SheetOptionItem(
-                            title: match.name,
-                            subtitle: [
-                              match.id,
-                              match.released,
-                              match.company,
-                            ].where((s) => s.isNotEmpty).join(' · '),
-                            showChevron: true,
-                            onPress: binding ? null : () => _bind(match),
-                          ),
-                      ],
                     ),
-                  );
-                },
+                    Container(height: 0.75, color: dividerColor),
+                    Expanded(
+                      child: FutureBuilder<List<Metadata>>(
+                        future: results,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState !=
+                              ConnectionState.done) {
+                            return const Center(child: LoadingIndicator());
+                          }
+                          if (snapshot.hasError) {
+                            return Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
+                                child: Text(
+                                  snapshot.error.toString(),
+                                  style: typo.body.sm.copyWith(
+                                    color: colors.destructive,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          final matches = snapshot.data ?? [];
+                          if (matches.isEmpty) {
+                            return Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
+                                child: Text(
+                                  t.noResults,
+                                  style: typo.body.sm.copyWith(
+                                    color: colors.mutedForeground,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          return ListView.separated(
+                            padding: EdgeInsets.zero,
+                            itemCount: matches.length,
+                            separatorBuilder: (_, _) =>
+                                Container(height: 0.75, color: dividerColor),
+                            itemBuilder: (context, index) {
+                              final match = matches[index];
+                              return SheetOptionRow(
+                                item: SheetOptionItem(
+                                  title: match.name,
+                                  subtitle: [
+                                    match.id,
+                                    match.released,
+                                    match.company,
+                                  ].where((s) => s.isNotEmpty).join(' · '),
+                                  showChevron: true,
+                                  onPress: binding ? null : () => _bind(match),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

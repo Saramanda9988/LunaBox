@@ -237,6 +237,12 @@ class StringsZh extends Strings {
   String get summary => '简介';
 
   @override
+  String get screenshots => '截图';
+
+  @override
+  String get close => '关闭';
+
+  @override
   String get expand => '展开';
 
   @override

@@ -409,7 +409,7 @@ class SheetOptionList extends StatelessWidget {
         children: [
           for (final (index, item) in items.indexed) ...[
             if (index > 0) Container(height: 0.75, color: dividerColor),
-            _SheetOptionRow(item: item, colors: colors),
+            SheetOptionRow(item: item),
           ],
         ],
       ),
@@ -417,14 +417,14 @@ class SheetOptionList extends StatelessWidget {
   }
 }
 
-class _SheetOptionRow extends StatelessWidget {
-  const _SheetOptionRow({required this.item, required this.colors});
+class SheetOptionRow extends StatelessWidget {
+  const SheetOptionRow({required this.item, super.key});
 
   final SheetOptionItem item;
-  final FColors colors;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.theme.colors;
     final typo = context.theme.typography;
     final fg = item.destructive
         ? colors.destructive

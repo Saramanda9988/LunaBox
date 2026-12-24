@@ -22,7 +22,7 @@ class VndbClient {
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'filters': ['search', '=', query],
-        'fields': 'title, alttitle, released, developers.name, image.url, image.sexual, description, rating',
+        'fields': 'title, alttitle, released, developers.name, image.url, image.sexual, description, rating, screenshots.url, screenshots.thumbnail, screenshots.sexual',
       }),
     );
     return [
@@ -35,6 +35,15 @@ class VndbClient {
     final image = row['image'] as Json?;
     final alt = row['alttitle'] as String?;
     final rating = row['rating'] as num?;
+    final screenshots = <GameScreenshot>[
+      for (final shot in (row['screenshots'] as List? ?? []).whereType<Json>())
+        if ((shot['url'] as String?)?.isNotEmpty == true)
+          GameScreenshot(
+            url: shot['url'] as String,
+            thumbnailUrl: shot['thumbnail'] as String?,
+            nsfw: (shot['sexual'] as num? ?? 0) >= 1,
+          ),
+    ];
     return Metadata(
       id: row['id'] as String,
       name: row['title'] as String,
@@ -48,6 +57,7 @@ class VndbClient {
           .join(', '),
       released: row['released'] ?? '',
       summary: row['description'] ?? '',
+      screenshots: screenshots,
     );
   }
 }

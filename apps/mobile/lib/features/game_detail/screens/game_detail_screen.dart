@@ -123,7 +123,7 @@ class _DetailState extends ConsumerState<DetailPage> {
                 0 => GameOverviewTab(game: game),
                 1 =>
                   supported
-                      ? LaunchSettingsPanel(game)
+                      ? LaunchSettingsPanel(game, autoSave: true)
                       : SheetPanel(
                           padding: const EdgeInsets.all(16),
                           child: Row(

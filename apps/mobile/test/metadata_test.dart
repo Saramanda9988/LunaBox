@@ -46,8 +46,18 @@ void main() {
       expect(vn.nsfw, isTrue);
       expect(vn.rating, 8.4);
       expect(vn.company, 'Studio Blue');
+      expect(vn.screenshots, hasLength(2));
+      expect(vn.screenshots[0].url, 'https://example.org/s1.jpg');
+      expect(vn.screenshots[0].thumbnailUrl, 'https://example.org/s1_t.jpg');
+      expect(vn.screenshots[0].nsfw, isFalse);
+      expect(vn.screenshots[1].url, 'https://example.org/s2.jpg');
+      expect(vn.screenshots[1].nsfw, isTrue);
       expect(calls.first.method, 'POST');
       expect(jsonDecode(calls.first.body)['filters'], ['search', '=', 'Moon']);
+      expect(
+        jsonDecode(calls.first.body)['fields'],
+        contains('screenshots.url'),
+      );
       final bg = BangumiClient(client);
       final summary = (await bg.search('月')).single;
       expect((summary.id, summary.source), ('73', 'bangumi'));

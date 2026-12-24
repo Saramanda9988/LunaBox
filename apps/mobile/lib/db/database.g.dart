@@ -62,6 +62,18 @@ class $GamesTable extends Games with TableInfo<$GamesTable, Game> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _screenshotsMeta = const VerificationMeta(
+    'screenshots',
+  );
+  @override
+  late final GeneratedColumn<String> screenshots = GeneratedColumn<String>(
+    'screenshots',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
   static const VerificationMeta _companyMeta = const VerificationMeta(
     'company',
   );
@@ -229,6 +241,7 @@ class $GamesTable extends Games with TableInfo<$GamesTable, Game> {
     aliases,
     coverUrl,
     coverSourceUrl,
+    screenshots,
     company,
     summary,
     rating,
@@ -287,6 +300,15 @@ class $GamesTable extends Games with TableInfo<$GamesTable, Game> {
         coverSourceUrl.isAcceptableOrUnknown(
           data['cover_source_url']!,
           _coverSourceUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('screenshots')) {
+      context.handle(
+        _screenshotsMeta,
+        screenshots.isAcceptableOrUnknown(
+          data['screenshots']!,
+          _screenshotsMeta,
         ),
       );
     }
@@ -420,6 +442,10 @@ class $GamesTable extends Games with TableInfo<$GamesTable, Game> {
         DriftSqlType.string,
         data['${effectivePrefix}cover_source_url'],
       )!,
+      screenshots: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}screenshots'],
+      )!,
       company: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}company'],
@@ -491,6 +517,7 @@ class Game extends DataClass implements Insertable<Game> {
   final String aliases;
   final String coverUrl;
   final String coverSourceUrl;
+  final String screenshots;
   final String company;
   final String summary;
   final double? rating;
@@ -511,6 +538,7 @@ class Game extends DataClass implements Insertable<Game> {
     required this.aliases,
     required this.coverUrl,
     required this.coverSourceUrl,
+    required this.screenshots,
     required this.company,
     required this.summary,
     this.rating,
@@ -534,6 +562,7 @@ class Game extends DataClass implements Insertable<Game> {
     map['aliases'] = Variable<String>(aliases);
     map['cover_url'] = Variable<String>(coverUrl);
     map['cover_source_url'] = Variable<String>(coverSourceUrl);
+    map['screenshots'] = Variable<String>(screenshots);
     map['company'] = Variable<String>(company);
     map['summary'] = Variable<String>(summary);
     if (!nullToAbsent || rating != null) {
@@ -564,6 +593,7 @@ class Game extends DataClass implements Insertable<Game> {
       aliases: Value(aliases),
       coverUrl: Value(coverUrl),
       coverSourceUrl: Value(coverSourceUrl),
+      screenshots: Value(screenshots),
       company: Value(company),
       summary: Value(summary),
       rating: rating == null && nullToAbsent
@@ -598,6 +628,7 @@ class Game extends DataClass implements Insertable<Game> {
       aliases: serializer.fromJson<String>(json['aliases']),
       coverUrl: serializer.fromJson<String>(json['coverUrl']),
       coverSourceUrl: serializer.fromJson<String>(json['coverSourceUrl']),
+      screenshots: serializer.fromJson<String>(json['screenshots']),
       company: serializer.fromJson<String>(json['company']),
       summary: serializer.fromJson<String>(json['summary']),
       rating: serializer.fromJson<double?>(json['rating']),
@@ -623,6 +654,7 @@ class Game extends DataClass implements Insertable<Game> {
       'aliases': serializer.toJson<String>(aliases),
       'coverUrl': serializer.toJson<String>(coverUrl),
       'coverSourceUrl': serializer.toJson<String>(coverSourceUrl),
+      'screenshots': serializer.toJson<String>(screenshots),
       'company': serializer.toJson<String>(company),
       'summary': serializer.toJson<String>(summary),
       'rating': serializer.toJson<double?>(rating),
@@ -646,6 +678,7 @@ class Game extends DataClass implements Insertable<Game> {
     String? aliases,
     String? coverUrl,
     String? coverSourceUrl,
+    String? screenshots,
     String? company,
     String? summary,
     Value<double?> rating = const Value.absent(),
@@ -666,6 +699,7 @@ class Game extends DataClass implements Insertable<Game> {
     aliases: aliases ?? this.aliases,
     coverUrl: coverUrl ?? this.coverUrl,
     coverSourceUrl: coverSourceUrl ?? this.coverSourceUrl,
+    screenshots: screenshots ?? this.screenshots,
     company: company ?? this.company,
     summary: summary ?? this.summary,
     rating: rating.present ? rating.value : this.rating,
@@ -690,6 +724,9 @@ class Game extends DataClass implements Insertable<Game> {
       coverSourceUrl: data.coverSourceUrl.present
           ? data.coverSourceUrl.value
           : this.coverSourceUrl,
+      screenshots: data.screenshots.present
+          ? data.screenshots.value
+          : this.screenshots,
       company: data.company.present ? data.company.value : this.company,
       summary: data.summary.present ? data.summary.value : this.summary,
       rating: data.rating.present ? data.rating.value : this.rating,
@@ -723,6 +760,7 @@ class Game extends DataClass implements Insertable<Game> {
           ..write('aliases: $aliases, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('coverSourceUrl: $coverSourceUrl, ')
+          ..write('screenshots: $screenshots, ')
           ..write('company: $company, ')
           ..write('summary: $summary, ')
           ..write('rating: $rating, ')
@@ -748,6 +786,7 @@ class Game extends DataClass implements Insertable<Game> {
     aliases,
     coverUrl,
     coverSourceUrl,
+    screenshots,
     company,
     summary,
     rating,
@@ -772,6 +811,7 @@ class Game extends DataClass implements Insertable<Game> {
           other.aliases == this.aliases &&
           other.coverUrl == this.coverUrl &&
           other.coverSourceUrl == this.coverSourceUrl &&
+          other.screenshots == this.screenshots &&
           other.company == this.company &&
           other.summary == this.summary &&
           other.rating == this.rating &&
@@ -794,6 +834,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
   final Value<String> aliases;
   final Value<String> coverUrl;
   final Value<String> coverSourceUrl;
+  final Value<String> screenshots;
   final Value<String> company;
   final Value<String> summary;
   final Value<double?> rating;
@@ -815,6 +856,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
     this.aliases = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.coverSourceUrl = const Value.absent(),
+    this.screenshots = const Value.absent(),
     this.company = const Value.absent(),
     this.summary = const Value.absent(),
     this.rating = const Value.absent(),
@@ -837,6 +879,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
     this.aliases = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.coverSourceUrl = const Value.absent(),
+    this.screenshots = const Value.absent(),
     this.company = const Value.absent(),
     this.summary = const Value.absent(),
     this.rating = const Value.absent(),
@@ -864,6 +907,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
     Expression<String>? aliases,
     Expression<String>? coverUrl,
     Expression<String>? coverSourceUrl,
+    Expression<String>? screenshots,
     Expression<String>? company,
     Expression<String>? summary,
     Expression<double>? rating,
@@ -886,6 +930,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
       if (aliases != null) 'aliases': aliases,
       if (coverUrl != null) 'cover_url': coverUrl,
       if (coverSourceUrl != null) 'cover_source_url': coverSourceUrl,
+      if (screenshots != null) 'screenshots': screenshots,
       if (company != null) 'company': company,
       if (summary != null) 'summary': summary,
       if (rating != null) 'rating': rating,
@@ -910,6 +955,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
     Value<String>? aliases,
     Value<String>? coverUrl,
     Value<String>? coverSourceUrl,
+    Value<String>? screenshots,
     Value<String>? company,
     Value<String>? summary,
     Value<double?>? rating,
@@ -932,6 +978,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
       aliases: aliases ?? this.aliases,
       coverUrl: coverUrl ?? this.coverUrl,
       coverSourceUrl: coverSourceUrl ?? this.coverSourceUrl,
+      screenshots: screenshots ?? this.screenshots,
       company: company ?? this.company,
       summary: summary ?? this.summary,
       rating: rating ?? this.rating,
@@ -967,6 +1014,9 @@ class GamesCompanion extends UpdateCompanion<Game> {
     }
     if (coverSourceUrl.present) {
       map['cover_source_url'] = Variable<String>(coverSourceUrl.value);
+    }
+    if (screenshots.present) {
+      map['screenshots'] = Variable<String>(screenshots.value);
     }
     if (company.present) {
       map['company'] = Variable<String>(company.value);
@@ -1024,6 +1074,7 @@ class GamesCompanion extends UpdateCompanion<Game> {
           ..write('aliases: $aliases, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('coverSourceUrl: $coverSourceUrl, ')
+          ..write('screenshots: $screenshots, ')
           ..write('company: $company, ')
           ..write('summary: $summary, ')
           ..write('rating: $rating, ')

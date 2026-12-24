@@ -9,6 +9,7 @@ class Games extends Table {
   TextColumn get aliases => text().withDefault(const Constant('[]'))();
   TextColumn get coverUrl => text().withDefault(const Constant(''))();
   TextColumn get coverSourceUrl => text().withDefault(const Constant(''))();
+  TextColumn get screenshots => text().withDefault(const Constant('[]'))();
   TextColumn get company => text().withDefault(const Constant(''))();
   TextColumn get summary => text().withDefault(const Constant(''))();
   RealColumn get rating => real().nullable()();
@@ -80,9 +81,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'lunabox'));
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(games, games.screenshots);
+      }
+    },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
 }
