@@ -425,6 +425,8 @@ func (p *Plugin) buildGamesAPI() map[string]any {
 			}
 			svc := p.manager.deps.Game
 			switch {
+			case opts.Source != "" && len(opts.Fields) > 0:
+				err = svc.UpdateGameFromRemoteBySourceWithFieldsContext(ctx, id, opts.Source, opts.Fields)
 			case opts.Source != "":
 				err = svc.UpdateGameFromRemoteBySourceContext(ctx, id, opts.Source)
 			case len(opts.Fields) > 0:

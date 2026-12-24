@@ -1596,11 +1596,42 @@ func (s *GameService) FetchMetadataByName(name string) ([]vo.GameMetadataFromWeb
 
 // FetchMetadataByNameContext 同 FetchMetadataByName，ctx 取消时中断各来源的请求并返回 ctx 的错误。
 func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string) ([]vo.GameMetadataFromWebVO, error) {
-	var games []vo.GameMetadataFromWebVO
+	return s.FetchMetadataByNameFromSourcesContext(ctx, name, nil)
+}
+
+// FetchMetadataByNameFromSourcesContext 按名称搜索元数据；sources 非空时只搜索指定的已启用来源。
+func (s *GameService) FetchMetadataByNameFromSourcesContext(ctx context.Context, name string, sources []enums2.SourceType) ([]vo.GameMetadataFromWebVO, error) {
+	games := make([]vo.GameMetadataFromWebVO, 0)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 
 	searchSources := s.getConfiguredMetadataSearchSources(ctx)
+	if len(sources) > 0 {
+		wanted := make(map[enums2.SourceType]struct{}, len(sources))
+		wantedLabels := make([]string, 0, len(sources))
+		for _, src := range sources {
+			norm := gamehelper.NormalizeMetadataSourceType(src)
+			if norm == "" {
+				continue
+			}
+			if _, ok := wanted[norm]; !ok {
+				wanted[norm] = struct{}{}
+				wantedLabels = append(wantedLabels, string(norm))
+			}
+		}
+		if len(wanted) > 0 {
+			filtered := make([]metadataSearchSource, 0, len(searchSources))
+			for _, src := range searchSources {
+				if _, ok := wanted[gamehelper.NormalizeMetadataSourceType(src.source)]; ok {
+					filtered = append(filtered, src)
+				}
+			}
+			if len(filtered) == 0 {
+				return nil, fmt.Errorf("元数据源未启用或不受支持: %s", strings.Join(wantedLabels, ", "))
+			}
+			searchSources = filtered
+		}
+	}
 	// 这里暂不处理任何错误，直接尝试从多个来源并发获取数据，空就是网络问题或未找到，不管它
 	wg.Add(len(searchSources))
 	for _, searchSource := range searchSources {
@@ -1849,6 +1880,12 @@ func (s *GameService) UpdateGameFromRemoteBySource(gameID string, source enums2.
 // UpdateGameFromRemoteBySourceContext 同 UpdateGameFromRemoteBySource，ctx 在拉取完成前取消时不修改游戏。
 func (s *GameService) UpdateGameFromRemoteBySourceContext(ctx context.Context, gameID string, source enums2.SourceType) error {
 	_, err := s.updateGameMetadataFromRemoteBySource(ctx, gameID, source, true, nil, false)
+	return err
+}
+
+// UpdateGameFromRemoteBySourceWithFieldsContext 从指定已关联来源仅更新选定元数据字段。
+func (s *GameService) UpdateGameFromRemoteBySourceWithFieldsContext(ctx context.Context, gameID string, source enums2.SourceType, fields []enums2.MetadataUpdateField) error {
+	_, err := s.updateGameMetadataFromRemoteBySource(ctx, gameID, source, true, fields, false)
 	return err
 }
 

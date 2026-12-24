@@ -153,3 +153,52 @@ func TestAddGameFromWebMetadataSavesUserTags(t *testing.T) {
 		t.Fatalf("user tags: %q", names)
 	}
 }
+
+func TestEmptyListQueriesReturnNonNilSlices(t *testing.T) {
+	db := setupImportServiceTestDB(t)
+	ctx := context.Background()
+	cfg := &appconf.AppConfig{}
+
+	sessionSvc := NewSessionService()
+	sessionSvc.Init(ctx, db, cfg)
+	sessions, err := sessionSvc.GetPlaySessions("no-such-game")
+	if err != nil {
+		t.Fatalf("GetPlaySessions: %v", err)
+	}
+	if sessions == nil || len(sessions) != 0 {
+		t.Fatalf("expected non-nil empty sessions slice, got %#v", sessions)
+	}
+
+	tagSvc := NewTagService()
+	tagSvc.Init(ctx, db, cfg)
+	tags, err := tagSvc.GetTagsByGame("no-such-game")
+	if err != nil {
+		t.Fatalf("GetTagsByGame: %v", err)
+	}
+	if tags == nil || len(tags) != 0 {
+		t.Fatalf("expected non-nil empty tags slice, got %#v", tags)
+	}
+
+	catSvc := NewCategoryService()
+	catSvc.Init(ctx, db, cfg)
+	cats, err := catSvc.GetCategoriesByGame("no-such-game")
+	if err != nil {
+		t.Fatalf("GetCategoriesByGame: %v", err)
+	}
+	if cats == nil || len(cats) != 0 {
+		t.Fatalf("expected non-nil empty categories slice, got %#v", cats)
+	}
+}
+
+func TestFetchMetadataByNameFromSourcesRejectsDisabledSource(t *testing.T) {
+	db := setupImportServiceTestDB(t)
+	service := NewGameService()
+	service.Init(context.Background(), db, &appconf.AppConfig{
+		MetadataSources: []string{"bangumi"},
+	})
+
+	_, err := service.FetchMetadataByNameFromSourcesContext(context.Background(), "Clannad", []enums.SourceType{enums.VNDB})
+	if err == nil {
+		t.Fatal("expected error when requested metadata source is disabled")
+	}
+}

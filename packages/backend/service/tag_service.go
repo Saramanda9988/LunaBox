@@ -46,7 +46,7 @@ func (s *TagService) GetTagsByGame(gameID string) ([]models.GameTag, error) {
 	}
 	defer rows.Close()
 
-	var tags []models.GameTag
+	tags := make([]models.GameTag, 0)
 	for rows.Next() {
 		var t models.GameTag
 		if err := rows.Scan(&t.ID, &t.GameID, &t.Name, &t.Source, &t.Weight, &t.IsSpoiler, &t.CreatedAt, &t.UpdatedAt); err != nil {

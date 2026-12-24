@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -735,6 +736,12 @@ func toJSValue(rt *moejs.Runtime, v any) (moejs.Value, error) {
 	case string, bool, int, int32, int64, uint, uint32, uint64, float32, float64:
 		return rt.FromGo(val)
 	default:
+		// Go 的 nil 切片经 json.Marshal 会变成 null，违反插件 SDK 的数组契约；
+		// 统一转为空数组 []（[]byte 除外，json.RawMessage 已在上方处理）。
+		rv := reflect.ValueOf(v)
+		if rv.Kind() == reflect.Slice && rv.IsNil() && rv.Type().Elem().Kind() != reflect.Uint8 {
+			return rt.ParseJSON([]byte("[]"))
+		}
 		// 结构体与复杂 map 统一走 JSON 序列化，确保使用 snake_case 的 json tag
 		data, err := json.Marshal(v)
 		if err != nil {

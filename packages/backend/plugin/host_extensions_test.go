@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moejs"
+
 	"lunabox/backend/appconf"
 	"lunabox/backend/common/hooks"
 	"lunabox/backend/models"
@@ -521,5 +523,29 @@ func TestMergeJSONObject(t *testing.T) {
 	plan := dst["plan"].(map[string]any)
 	if plan["file"] != "a" || len(plan["args"].([]any)) != 1 || plan["args"].([]any)[0] != "y" || dst["keep"] != 1.0 || dst["cancel"] != true {
 		t.Fatalf("merge result: %#v", dst)
+	}
+}
+
+func TestToJSValueConvertsNilSlicesToEmptyArray(t *testing.T) {
+	rt := moejs.NewRuntime(moejs.Options{})
+	var nilSessions []models.PlaySession
+	val, err := toJSValue(rt, nilSessions)
+	if err != nil {
+		t.Fatalf("toJSValue(nil slice): %v", err)
+	}
+	raw, err := rt.AppendJSON(nil, val)
+	if err != nil {
+		t.Fatalf("AppendJSON: %v", err)
+	}
+	if string(raw) != "[]" {
+		t.Fatalf("nil slice serialized as %s, want []", raw)
+	}
+
+	undef, err := toJSValue(rt, nil)
+	if err != nil {
+		t.Fatalf("toJSValue(nil): %v", err)
+	}
+	if !undef.IsUndefined() {
+		t.Fatalf("nil interface expected undefined, got %v", undef)
 	}
 }

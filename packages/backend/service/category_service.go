@@ -106,7 +106,7 @@ func (s *CategoryService) GetCategories() ([]vo.CategoryVO, error) {
 	}
 	defer rows.Close()
 
-	var categories []vo.CategoryVO
+	categories := make([]vo.CategoryVO, 0)
 	for rows.Next() {
 		var c vo.CategoryVO
 		if err := rows.Scan(&c.ID, &c.Name, &c.Emoji, &c.IsSystem, &c.CreatedAt, &c.UpdatedAt, &c.GameCount); err != nil {
@@ -588,7 +588,7 @@ func (s *CategoryService) GetCategoriesByGame(gameID string) ([]vo.CategoryVO, e
 	}
 	defer rows.Close()
 
-	var categories []vo.CategoryVO
+	categories := make([]vo.CategoryVO, 0)
 	for rows.Next() {
 		var c vo.CategoryVO
 		if err := rows.Scan(&c.ID, &c.Name, &c.Emoji, &c.IsSystem, &c.CreatedAt, &c.UpdatedAt, &c.GameCount); err != nil {
