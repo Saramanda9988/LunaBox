@@ -80,7 +80,7 @@
   "hour": "h",
   "minute": "min",
   "second": "s",
-  "runtime": "Umeshu runtime",
+  "runtime": "Runtime",
   "noCover": "No cover",
   "adultCover": "Adult cover",
   "installed": "Component installed",

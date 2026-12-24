@@ -107,18 +107,13 @@ class SettingRow extends StatelessWidget {
       return content;
     }
 
-    return FTappable(
-      onPress: onPress,
-      builder: (context, variants, child) {
-        final active =
-            variants.contains(FTappableVariant.pressed) ||
-            variants.contains(FTappableVariant.hovered);
-        return ColoredBox(
-          color: active ? colors.muted : const Color(0x00000000),
-          child: child,
-        );
-      },
-      child: content,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPress,
+        child: content,
+      ),
     );
   }
 }

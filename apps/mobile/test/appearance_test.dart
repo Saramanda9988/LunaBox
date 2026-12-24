@@ -291,9 +291,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(savedLocale, AppLocale.system);
 
-    await tester.tap(find.text('Umeshu 运行环境'));
+    await tester.tap(find.text('运行环境'));
+    await tester.pumpAndSettle();
+    expect(find.text('Umeshu'), findsOneWidget);
+    await tester.tap(find.text('Umeshu'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Android 13'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(FHeaderAction));
     await tester.pumpAndSettle();
 

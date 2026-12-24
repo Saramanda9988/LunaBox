@@ -255,7 +255,7 @@ class StringsEn extends Strings {
   String get second => 's';
 
   @override
-  String get runtime => 'Umeshu runtime';
+  String get runtime => 'Runtime';
 
   @override
   String get noCover => 'No cover';

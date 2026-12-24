@@ -581,7 +581,7 @@ abstract class Strings {
   /// No description provided for @runtime.
   ///
   /// In zh, this message translates to:
-  /// **'Umeshu 运行环境'**
+  /// **'运行环境'**
   String get runtime;
 
   /// No description provided for @noCover.

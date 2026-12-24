@@ -252,7 +252,7 @@ class StringsZh extends Strings {
   String get second => '秒';
 
   @override
-  String get runtime => 'Umeshu 运行环境';
+  String get runtime => '运行环境';
 
   @override
   String get noCover => '暂无封面';

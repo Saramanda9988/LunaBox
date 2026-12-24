@@ -42,7 +42,7 @@ void main() {
     expect(find.text('0 秒'), findsOneWidget);
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
-    expect(find.text('Umeshu 运行环境'), findsOneWidget);
+    expect(find.text('运行环境'), findsOneWidget);
     expect(find.text('外观'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -450));
     await tester.pumpAndSettle();

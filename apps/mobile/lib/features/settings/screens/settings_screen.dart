@@ -9,7 +9,6 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../components/ui/ui.dart';
 import '../../../l10n/l10n.dart';
 import '../../../stores/stores.dart';
-import '../../launcher/launcher.dart';
 import '../../library/library.dart';
 import '../components/language_selection_sheet.dart';
 import '../components/setting_row.dart';
@@ -46,16 +45,6 @@ class _SettingsState extends ConsumerState<SettingsPage>
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(_permissionProvider);
     }
-  }
-
-  String? _runtimeStatusLabel(Strings t) {
-    final available = ref.watch(availableProvider);
-    final supported = available.asData?.value;
-    if (supported == null) return null;
-    if (!supported) return t.runtimeUnavailableShort;
-    final backend = ref.watch(backendProvider).asData?.value;
-    if (backend == null) return null;
-    return backend.readyForX86 && backend.readyForX64 ? t.ready : t.missing;
   }
 
   @override
@@ -96,7 +85,6 @@ class _SettingsState extends ConsumerState<SettingsPage>
               children: [
                 SettingRow(
                   title: t.runtime,
-                  value: _runtimeStatusLabel(t),
                   onPress: () => context.push('/settings/runtime'),
                 ),
                 SettingRow(

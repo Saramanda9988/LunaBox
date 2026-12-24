@@ -117,6 +117,25 @@ class _AppSheetRoute<T> extends PopupRoute<T> {
   }
 }
 
+class _SheetDragScope extends InheritedWidget {
+  const _SheetDragScope({
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+    required super.child,
+  });
+
+  final VoidCallback onDragStart;
+  final ValueChanged<double> onDragUpdate;
+  final ValueChanged<double> onDragEnd;
+
+  static _SheetDragScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SheetDragScope>();
+
+  @override
+  bool updateShouldNotify(_SheetDragScope old) => false;
+}
+
 class _AppSheetHost extends StatelessWidget {
   const _AppSheetHost({
     required this.maxHeightRatio,
@@ -144,20 +163,17 @@ class _AppSheetHost extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
-        child: LayoutBuilder(
-          builder: (context, constraints) => GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onVerticalDragStart: (_) {
-              final box = context.findRenderObject() as RenderBox?;
+        child: Builder(
+          builder: (sheetContext) => _SheetDragScope(
+            onDragStart: () {
+              final box = sheetContext.findRenderObject() as RenderBox?;
               if (box != null && box.hasSize) {
                 onHeightMeasured(box.size.height);
               }
               onDragStart();
             },
-            onVerticalDragUpdate: (details) =>
-                onDragUpdate(details.primaryDelta ?? 0),
-            onVerticalDragEnd: (details) =>
-                onDragEnd(details.primaryVelocity ?? 0),
+            onDragUpdate: onDragUpdate,
+            onDragEnd: onDragEnd,
             // Cache the sheet surface in a dedicated GPU layer so expand,
             // collapse, and drag translate without per-frame repaints.
             child: RepaintBoundary(child: child),
@@ -192,6 +208,59 @@ class SheetContainer extends StatelessWidget {
     final dark = colors.brightness == Brightness.dark;
     final trayColor = dark ? const Color(0xff161616) : const Color(0xfff4f4f5);
     final hairline = dark ? const Color(0x24ffffff) : const Color(0xffe4e4e7);
+    final dragScope = _SheetDragScope.maybeOf(context);
+
+    Widget header = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 34,
+            height: 3.5,
+            margin: EdgeInsets.only(bottom: title != null ? 10 : 12),
+            decoration: BoxDecoration(
+              color: dark ? const Color(0x38ffffff) : const Color(0x2e000000),
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
+        if (title != null || trailing != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 2, 12),
+            child: Row(
+              children: [
+                if (title case final label?)
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typo.display.sm.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.foreground,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                ?trailing,
+              ],
+            ),
+          ),
+      ],
+    );
+
+    if (dragScope != null) {
+      header = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) => dragScope.onDragStart(),
+        onVerticalDragUpdate: (d) =>
+            dragScope.onDragUpdate(d.primaryDelta ?? 0),
+        onVerticalDragEnd: (d) => dragScope.onDragEnd(d.primaryVelocity ?? 0),
+        child: header,
+      );
+    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -207,42 +276,7 @@ class SheetContainer extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 34,
-                  height: 3.5,
-                  margin: EdgeInsets.only(bottom: title != null ? 10 : 12),
-                  decoration: BoxDecoration(
-                    color: dark
-                        ? const Color(0x38ffffff)
-                        : const Color(0x2e000000),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              if (title != null || trailing != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 2, 2, 12),
-                  child: Row(
-                    children: [
-                      if (title case final label?)
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: typo.display.sm.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.foreground,
-                            ),
-                          ),
-                        )
-                      else
-                        const Spacer(),
-                      ?trailing,
-                    ],
-                  ),
-                ),
+              header,
               Flexible(child: child),
             ],
           ),
