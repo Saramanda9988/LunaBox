@@ -6,6 +6,8 @@
 
 </div>
 
+> The character appearing in the picture is Sakurakouji Luna from the game "Tsuki ni Yorisou Otome no Sahou"
+
 <p align="center">
   <a href="https://github.com/Saramanda9988/LunaBox/releases">
     <img src="https://img.shields.io/github/downloads/Saramanda9988/LunaBox/total?color=369eff&labelColor=black&logo=github&style=flat-square&label=Downloads" /></a>

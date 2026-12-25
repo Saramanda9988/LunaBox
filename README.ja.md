@@ -6,6 +6,8 @@
 
 </div>
 
+> 画像のキャラクターはゲーム『月に寄りそう乙女の作法』の桜小路ルナです。
+
 <p align="center">
   <a href="https://github.com/Saramanda9988/LunaBox/releases">
     <img src="https://img.shields.io/github/downloads/Saramanda9988/LunaBox/total?color=369eff&labelColor=black&logo=github&style=flat-square&label=Downloads" /></a>

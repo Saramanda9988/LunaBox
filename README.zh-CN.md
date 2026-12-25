@@ -6,6 +6,8 @@
 
 </div>
 
+> 图中角色为游戏《近月少女的礼仪》中的樱小路露娜
+
 <p align="center">
   <a href="https://github.com/Saramanda9988/LunaBox/releases">
     <img src="https://img.shields.io/github/downloads/Saramanda9988/LunaBox/total?color=369eff&labelColor=black&logo=github&style=flat-square&label=Downloads" /></a>
