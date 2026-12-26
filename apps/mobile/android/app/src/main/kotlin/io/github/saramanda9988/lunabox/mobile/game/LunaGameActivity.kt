@@ -39,6 +39,7 @@ import io.umeshu.runtime.SurfaceSnapshot
 import io.umeshu.runtime.TouchMode
 import io.umeshu.runtime.UmeshuHooks
 import io.umeshu.runtime.UmeshuSurfaceView
+import io.umeshu.runtime.UpscalerMode
 import io.umeshu.runtime.ui.UmeshuLaunchRequest
 import io.umeshu.runtime.ui.UmeshuSessionResult
 import io.umeshu.runtime.ui.UmeshuSessions
@@ -173,6 +174,23 @@ class LunaGameActivity : Activity() {
         }
         planning = null
         result.mapCatching { plan ->
+          requestedOrientation = when (plan.presentation.orientation) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> if (plan.display.virtualHeight > plan.display.virtualWidth) {
+              ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            } else {
+              ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+          }
+          surfaceView.setScalingMode(plan.presentation.scaling)
+          surfaceView.setUpscalerMode(plan.presentation.upscalerMode)
+          surfaceView.setTouchMode(plan.presentation.touchMode)
+          surfaceView.setFastForwardMode(plan.presentation.fastForwardMode)
+          surfaceView.setDamageOverlay(plan.env["UMESHU_DAMAGE_OVERLAY"] == "1")
+          val dedup = plan.env["UMESHU_VK_DEDUP"]?.lowercase()
+          surfaceView.setFrameDedupEnabled(dedup !in listOf("0", "off", "false"))
+
           fpsCap = plan.liveControls.initialTargetFps ?: 0
           sessionHandle = runtime.launch(title, dir, plan, surfaceView, hooks(currentId, title))
           if (request.showOverlay) {
@@ -309,8 +327,13 @@ class LunaGameActivity : Activity() {
         val next = modes[(surfaceView.snapshot.scalingMode.ordinal + 1) % modes.size]
         applyLivePatch(LiveSettingsPatch(scaling = next))
       },
+      onCycleUpscaler = {
+        val modes = UpscalerMode.entries
+        val next = modes[(surfaceView.snapshot.upscalerMode.ordinal + 1) % modes.size]
+        applyLivePatch(LiveSettingsPatch(upscaler = next))
+      },
       onCycleFpsCap = {
-        val caps = listOf(0, 30, 45, 60, 120)
+        val caps = listOf(0, 30, 45, 60, 90, 120)
         val idx = caps.indexOf(fpsCap)
         val next = caps[if (idx < 0) 0 else (idx + 1) % caps.size]
         sessionHandle?.updateLiveSettings(LiveSettingsPatch(frameRateCap = next))
@@ -324,6 +347,14 @@ class LunaGameActivity : Activity() {
         val modes = FastForwardMode.entries
         val next = modes[(surfaceView.snapshot.fastForwardMode.ordinal + 1) % modes.size]
         applyLivePatch(LiveSettingsPatch(fastForwardMode = next))
+      },
+      onToggleFrameDedup = {
+        val next = !surfaceView.snapshot.frameDedupEnabled
+        applyLivePatch(LiveSettingsPatch(frameDedup = next))
+      },
+      onToggleDamageOverlay = {
+        val next = !surfaceView.snapshot.damageOverlay
+        applyLivePatch(LiveSettingsPatch(damageOverlay = next))
       },
       onExitGame = { confirmStop() },
     )
@@ -363,8 +394,11 @@ class LunaGameActivity : Activity() {
       fastForwardActive = snap.fastForwardActive,
       touchMode = snap.touchMode,
       scaling = snap.scalingMode,
+      upscaler = snap.upscalerMode,
       fpsCap = fpsCap,
       ffMode = snap.fastForwardMode,
+      frameDedup = snap.frameDedupEnabled,
+      damageOverlay = snap.damageOverlay,
     )
   }
 

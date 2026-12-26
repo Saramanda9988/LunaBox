@@ -20,6 +20,7 @@ import android.widget.TextView
 import io.umeshu.runtime.FastForwardMode
 import io.umeshu.runtime.ScalingMode
 import io.umeshu.runtime.TouchMode
+import io.umeshu.runtime.UpscalerMode
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -43,8 +44,11 @@ class GameSidebarDrawer(
   private val onToggleFastForward: () -> Unit,
   private val onCycleTouchMode: () -> Unit,
   private val onCycleScaling: () -> Unit,
+  private val onCycleUpscaler: () -> Unit,
   private val onCycleFpsCap: () -> Unit,
   private val onCycleFastForwardMode: () -> Unit,
+  private val onToggleFrameDedup: () -> Unit,
+  private val onToggleDamageOverlay: () -> Unit,
   private val onExitGame: () -> Unit,
 ) : FrameLayout(context) {
 
@@ -80,8 +84,11 @@ class GameSidebarDrawer(
   // Live in-game settings rows.
   private lateinit var touchModeValue: TextView
   private lateinit var scalingValue: TextView
+  private lateinit var upscalerValue: TextView
   private lateinit var fpsCapValue: TextView
   private lateinit var ffModeValue: TextView
+  private lateinit var frameDedupValue: TextView
+  private lateinit var damageOverlayValue: TextView
 
   init {
     // 1. Compact top-left live performance HUD pill (visible when drawer is closed).
@@ -245,8 +252,11 @@ class GameSidebarDrawer(
     fastForwardActive: Boolean,
     touchMode: TouchMode,
     scaling: ScalingMode,
+    upscaler: UpscalerMode,
     fpsCap: Int,
     ffMode: FastForwardMode,
+    frameDedup: Boolean,
+    damageOverlay: Boolean,
   ) {
     styleToggleTile(mouseTile, if (mouseOpen) "虚拟鼠标 · 开" else "虚拟鼠标", mouseOpen)
     styleToggleTile(padTile, if (padOpen) "按键浮层 · 开" else "按键浮层", padOpen)
@@ -264,11 +274,18 @@ class GameSidebarDrawer(
       ScalingMode.INTEGER -> "整数倍"
       ScalingMode.STRETCH -> "拉伸铺满"
     }
+    upscalerValue.text = when (upscaler) {
+      UpscalerMode.OFF -> "关闭"
+      UpscalerMode.FSR1 -> "FSR 1.0 (2x)"
+      UpscalerMode.ANIME4K_FAST -> "Anime4K Fast"
+    }
     fpsCapValue.text = if (fpsCap == 0) "不限" else "$fpsCap FPS"
     ffModeValue.text = when (ffMode) {
       FastForwardMode.HOLD -> "按住"
       FastForwardMode.TOGGLE -> "切换"
     }
+    frameDedupValue.text = if (frameDedup) "开启" else "关闭"
+    damageOverlayValue.text = if (damageOverlay) "开启" else "关闭"
   }
 
   private fun buildEditBar(): LinearLayout = LinearLayout(context).apply {
@@ -480,11 +497,17 @@ class GameSidebarDrawer(
     }
     touchModeValue = settingRow(settingsCard, "触控模式", "直接点击") { onCycleTouchMode() }
     settingsCard.addView(hairline())
+    upscalerValue = settingRow(settingsCard, "超分辨率", "关闭") { onCycleUpscaler() }
+    settingsCard.addView(hairline())
     scalingValue = settingRow(settingsCard, "画面缩放", "等比适应") { onCycleScaling() }
     settingsCard.addView(hairline())
     fpsCapValue = settingRow(settingsCard, "帧率上限", "60 FPS") { onCycleFpsCap() }
     settingsCard.addView(hairline())
     ffModeValue = settingRow(settingsCard, "快进模式", "按住") { onCycleFastForwardMode() }
+    settingsCard.addView(hairline())
+    frameDedupValue = settingRow(settingsCard, "静态帧去重", "开启") { onToggleFrameDedup() }
+    settingsCard.addView(hairline())
+    damageOverlayValue = settingRow(settingsCard, "脏区调试层", "关闭") { onToggleDamageOverlay() }
     content.addView(settingsCard)
 
     // Exit button.
