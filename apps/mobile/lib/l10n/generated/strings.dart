@@ -974,6 +974,336 @@ abstract class Strings {
   /// **'关闭（弱内存序）'**
   String get fexTsoOff;
 
+  /// No description provided for @upscaler.
+  ///
+  /// In zh, this message translates to:
+  /// **'超分辨率'**
+  String get upscaler;
+
+  /// No description provided for @upscalerOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get upscalerOff;
+
+  /// No description provided for @upscalerFsr1.
+  ///
+  /// In zh, this message translates to:
+  /// **'FSR 1.0 (2x)'**
+  String get upscalerFsr1;
+
+  /// No description provided for @upscalerAnime4kFast.
+  ///
+  /// In zh, this message translates to:
+  /// **'Anime4K Fast (2x)'**
+  String get upscalerAnime4kFast;
+
+  /// No description provided for @windowMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口模式'**
+  String get windowMode;
+
+  /// No description provided for @windowFullscreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'全屏'**
+  String get windowFullscreen;
+
+  /// No description provided for @windowWindowed.
+  ///
+  /// In zh, this message translates to:
+  /// **'窗口化'**
+  String get windowWindowed;
+
+  /// No description provided for @orientation.
+  ///
+  /// In zh, this message translates to:
+  /// **'屏幕方向'**
+  String get orientation;
+
+  /// No description provided for @orientationLandscape.
+  ///
+  /// In zh, this message translates to:
+  /// **'横屏'**
+  String get orientationLandscape;
+
+  /// No description provided for @orientationPortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖屏'**
+  String get orientationPortrait;
+
+  /// No description provided for @virtualDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'虚拟桌面分辨率'**
+  String get virtualDesktop;
+
+  /// No description provided for @gameResolution.
+  ///
+  /// In zh, this message translates to:
+  /// **'游戏渲染分辨率'**
+  String get gameResolution;
+
+  /// No description provided for @resolutionHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空为自动，如 1920x1080'**
+  String get resolutionHint;
+
+  /// No description provided for @runtimeAndFonts.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行与字体'**
+  String get runtimeAndFonts;
+
+  /// No description provided for @audioDriver.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频驱动'**
+  String get audioDriver;
+
+  /// No description provided for @audioAaudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'AAudio'**
+  String get audioAaudio;
+
+  /// No description provided for @audioDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'禁用音频'**
+  String get audioDisabled;
+
+  /// No description provided for @fontSmoothing.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体平滑'**
+  String get fontSmoothing;
+
+  /// No description provided for @fontSmoothingGame.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随游戏默认'**
+  String get fontSmoothingGame;
+
+  /// No description provided for @fontSmoothingOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'强制开启'**
+  String get fontSmoothingOn;
+
+  /// No description provided for @fontSmoothingOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'强制关闭'**
+  String get fontSmoothingOff;
+
+  /// No description provided for @executableOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动程序覆盖'**
+  String get executableOverride;
+
+  /// No description provided for @executableHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空使用自动识别的主程序，如 bin/game.exe'**
+  String get executableHint;
+
+  /// No description provided for @customValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义…'**
+  String get customValue;
+
+  /// No description provided for @workingDir.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录'**
+  String get workingDir;
+
+  /// No description provided for @workingDirHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'相对游戏目录，留空为根目录 (.)'**
+  String get workingDirHint;
+
+  /// No description provided for @prefixId.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义 Wine 容器 ID'**
+  String get prefixId;
+
+  /// No description provided for @prefixIdHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空使用当前游戏独立容器'**
+  String get prefixIdHint;
+
+  /// No description provided for @extraArgs.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加启动参数'**
+  String get extraArgs;
+
+  /// No description provided for @extraArgsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一个参数'**
+  String get extraArgsHint;
+
+  /// No description provided for @discImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'镜像文件列表'**
+  String get discImages;
+
+  /// No description provided for @discImagesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一个镜像路径'**
+  String get discImagesHint;
+
+  /// No description provided for @dllOverrides.
+  ///
+  /// In zh, this message translates to:
+  /// **'DLL 覆盖 (WINEDLLOVERRIDES)'**
+  String get dllOverrides;
+
+  /// No description provided for @dllOverridesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一项，格式：dll名称=n,b'**
+  String get dllOverridesHint;
+
+  /// No description provided for @fontMap.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体替换映射'**
+  String get fontMap;
+
+  /// No description provided for @fontMapHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一项，如 MS Gothic=Noto Sans CJK JP'**
+  String get fontMapHint;
+
+  /// No description provided for @driverAndCompat.
+  ///
+  /// In zh, this message translates to:
+  /// **'驱动与翻译器'**
+  String get driverAndCompat;
+
+  /// No description provided for @turnipDriver.
+  ///
+  /// In zh, this message translates to:
+  /// **'Mesa Turnip 驱动'**
+  String get turnipDriver;
+
+  /// No description provided for @triStateOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启'**
+  String get triStateOn;
+
+  /// No description provided for @triStateOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get triStateOff;
+
+  /// No description provided for @turnipDebug.
+  ///
+  /// In zh, this message translates to:
+  /// **'Turnip 调试开关 (TU_DEBUG)'**
+  String get turnipDebug;
+
+  /// No description provided for @turnipDebugHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空默认 sysmem,noubwc'**
+  String get turnipDebugHint;
+
+  /// No description provided for @fexX87ReducedPrecision.
+  ///
+  /// In zh, this message translates to:
+  /// **'FEX x87 低精度模式'**
+  String get fexX87ReducedPrecision;
+
+  /// No description provided for @advancedSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级设置'**
+  String get advancedSettings;
+
+  /// No description provided for @graphicsAndDriver.
+  ///
+  /// In zh, this message translates to:
+  /// **'图形与驱动'**
+  String get graphicsAndDriver;
+
+  /// No description provided for @resolutionAndPaths.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率与路径'**
+  String get resolutionAndPaths;
+
+  /// No description provided for @done.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get done;
+
+  /// No description provided for @advancedOverrides.
+  ///
+  /// In zh, this message translates to:
+  /// **'覆盖与调试'**
+  String get advancedOverrides;
+
+  /// No description provided for @advancedOverridesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设置 {count} 项'**
+  String advancedOverridesCount(int count);
+
+  /// No description provided for @dxvkConfOverrides.
+  ///
+  /// In zh, this message translates to:
+  /// **'DXVK 配置覆盖'**
+  String get dxvkConfOverrides;
+
+  /// No description provided for @dxvkConfHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一项，如 dxvk.enableAsync=True'**
+  String get dxvkConfHint;
+
+  /// No description provided for @wineDebug.
+  ///
+  /// In zh, this message translates to:
+  /// **'WINEDEBUG 过滤'**
+  String get wineDebug;
+
+  /// No description provided for @wineDebugHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空默认 -all,err+all'**
+  String get wineDebugHint;
+
+  /// No description provided for @envOverrides.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义环境变量'**
+  String get envOverrides;
+
+  /// No description provided for @envOverridesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一项，格式：KEY=VALUE'**
+  String get envOverridesHint;
+
   /// No description provided for @redetectGame.
   ///
   /// In zh, this message translates to:

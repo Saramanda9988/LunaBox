@@ -64,10 +64,16 @@ class UmeshuLauncher implements GameLauncher {
         await games.saveFacts(game.id, facts, detected.primaryExecutable);
       }
       final options = GameLaunchOptions.fromSettingsJson(profile.settingsJson);
+      final effectivePrefixId =
+          GameLaunchOptions.normalizeOptionalString(options.prefixId) ??
+          game.id;
       final plan = await runtime.plan(
         factsJson: facts,
         settingsJson: options.toUmeshuSettingsJson(),
-        overridesJson: jsonEncode({'schema_version': 1, 'prefix_id': game.id}),
+        overridesJson: jsonEncode({
+          'schema_version': 1,
+          'prefix_id': effectivePrefixId,
+        }),
       );
       tracker.register(session, game.id);
       final request = UmeshuLaunchRequest(

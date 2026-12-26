@@ -460,6 +460,174 @@ class StringsEn extends Strings {
   String get fexTsoOff => 'Off (weak ordering)';
 
   @override
+  String get upscaler => 'Upscaler';
+
+  @override
+  String get upscalerOff => 'Off';
+
+  @override
+  String get upscalerFsr1 => 'FSR 1.0 (2x)';
+
+  @override
+  String get upscalerAnime4kFast => 'Anime4K Fast (2x)';
+
+  @override
+  String get windowMode => 'Window mode';
+
+  @override
+  String get windowFullscreen => 'Fullscreen';
+
+  @override
+  String get windowWindowed => 'Windowed';
+
+  @override
+  String get orientation => 'Screen orientation';
+
+  @override
+  String get orientationLandscape => 'Landscape';
+
+  @override
+  String get orientationPortrait => 'Portrait';
+
+  @override
+  String get virtualDesktop => 'Virtual desktop resolution';
+
+  @override
+  String get gameResolution => 'Game resolution';
+
+  @override
+  String get resolutionHint => 'Auto if empty, e.g. 1920x1080';
+
+  @override
+  String get runtimeAndFonts => 'Runtime & fonts';
+
+  @override
+  String get audioDriver => 'Audio driver';
+
+  @override
+  String get audioAaudio => 'AAudio';
+
+  @override
+  String get audioDisabled => 'Disabled';
+
+  @override
+  String get fontSmoothing => 'Font smoothing';
+
+  @override
+  String get fontSmoothingGame => 'Game default';
+
+  @override
+  String get fontSmoothingOn => 'Force on';
+
+  @override
+  String get fontSmoothingOff => 'Force off';
+
+  @override
+  String get executableOverride => 'Executable override';
+
+  @override
+  String get executableHint => 'Leave blank to use auto-detected executable';
+
+  @override
+  String get customValue => 'Custom…';
+
+  @override
+  String get workingDir => 'Working directory';
+
+  @override
+  String get workingDirHint => 'Relative to game folder (defaults to \'.\')';
+
+  @override
+  String get prefixId => 'Custom Wine prefix ID';
+
+  @override
+  String get prefixIdHint => 'Leave blank for per-game prefix';
+
+  @override
+  String get extraArgs => 'Extra arguments';
+
+  @override
+  String get extraArgsHint => 'One argument per line';
+
+  @override
+  String get discImages => 'Disc images';
+
+  @override
+  String get discImagesHint => 'One disc image path per line';
+
+  @override
+  String get dllOverrides => 'DLL overrides (WINEDLLOVERRIDES)';
+
+  @override
+  String get dllOverridesHint => 'One per line: name=n,b';
+
+  @override
+  String get fontMap => 'Font substitution map';
+
+  @override
+  String get fontMapHint => 'One per line, e.g. MS Gothic=Noto Sans CJK JP';
+
+  @override
+  String get driverAndCompat => 'Driver & translator';
+
+  @override
+  String get turnipDriver => 'Mesa Turnip driver';
+
+  @override
+  String get triStateOn => 'On';
+
+  @override
+  String get triStateOff => 'Off';
+
+  @override
+  String get turnipDebug => 'Turnip debug flags (TU_DEBUG)';
+
+  @override
+  String get turnipDebugHint =>
+      'Defaults to sysmem,noubwc when Turnip is active';
+
+  @override
+  String get fexX87ReducedPrecision => 'FEX x87 reduced precision';
+
+  @override
+  String get advancedSettings => 'Advanced settings';
+
+  @override
+  String get graphicsAndDriver => 'Graphics & driver';
+
+  @override
+  String get resolutionAndPaths => 'Resolution & paths';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get advancedOverrides => 'Overrides & debug';
+
+  @override
+  String advancedOverridesCount(int count) {
+    return '$count customized';
+  }
+
+  @override
+  String get dxvkConfOverrides => 'DXVK config overrides';
+
+  @override
+  String get dxvkConfHint => 'One per line, e.g. dxvk.enableAsync=True';
+
+  @override
+  String get wineDebug => 'WINEDEBUG filter';
+
+  @override
+  String get wineDebugHint => 'Defaults to -all,err+all';
+
+  @override
+  String get envOverrides => 'Environment overrides';
+
+  @override
+  String get envOverridesHint => 'One per line: KEY=VALUE';
+
+  @override
   String get redetectGame => 'Re-detect game';
 
   @override

@@ -451,6 +451,173 @@ class StringsZh extends Strings {
   String get fexTsoOff => '关闭（弱内存序）';
 
   @override
+  String get upscaler => '超分辨率';
+
+  @override
+  String get upscalerOff => '关闭';
+
+  @override
+  String get upscalerFsr1 => 'FSR 1.0 (2x)';
+
+  @override
+  String get upscalerAnime4kFast => 'Anime4K Fast (2x)';
+
+  @override
+  String get windowMode => '窗口模式';
+
+  @override
+  String get windowFullscreen => '全屏';
+
+  @override
+  String get windowWindowed => '窗口化';
+
+  @override
+  String get orientation => '屏幕方向';
+
+  @override
+  String get orientationLandscape => '横屏';
+
+  @override
+  String get orientationPortrait => '竖屏';
+
+  @override
+  String get virtualDesktop => '虚拟桌面分辨率';
+
+  @override
+  String get gameResolution => '游戏渲染分辨率';
+
+  @override
+  String get resolutionHint => '留空为自动，如 1920x1080';
+
+  @override
+  String get runtimeAndFonts => '运行与字体';
+
+  @override
+  String get audioDriver => '音频驱动';
+
+  @override
+  String get audioAaudio => 'AAudio';
+
+  @override
+  String get audioDisabled => '禁用音频';
+
+  @override
+  String get fontSmoothing => '字体平滑';
+
+  @override
+  String get fontSmoothingGame => '跟随游戏默认';
+
+  @override
+  String get fontSmoothingOn => '强制开启';
+
+  @override
+  String get fontSmoothingOff => '强制关闭';
+
+  @override
+  String get executableOverride => '启动程序覆盖';
+
+  @override
+  String get executableHint => '留空使用自动识别的主程序，如 bin/game.exe';
+
+  @override
+  String get customValue => '自定义…';
+
+  @override
+  String get workingDir => '工作目录';
+
+  @override
+  String get workingDirHint => '相对游戏目录，留空为根目录 (.)';
+
+  @override
+  String get prefixId => '自定义 Wine 容器 ID';
+
+  @override
+  String get prefixIdHint => '留空使用当前游戏独立容器';
+
+  @override
+  String get extraArgs => '附加启动参数';
+
+  @override
+  String get extraArgsHint => '每行一个参数';
+
+  @override
+  String get discImages => '镜像文件列表';
+
+  @override
+  String get discImagesHint => '每行一个镜像路径';
+
+  @override
+  String get dllOverrides => 'DLL 覆盖 (WINEDLLOVERRIDES)';
+
+  @override
+  String get dllOverridesHint => '每行一项，格式：dll名称=n,b';
+
+  @override
+  String get fontMap => '字体替换映射';
+
+  @override
+  String get fontMapHint => '每行一项，如 MS Gothic=Noto Sans CJK JP';
+
+  @override
+  String get driverAndCompat => '驱动与翻译器';
+
+  @override
+  String get turnipDriver => 'Mesa Turnip 驱动';
+
+  @override
+  String get triStateOn => '开启';
+
+  @override
+  String get triStateOff => '关闭';
+
+  @override
+  String get turnipDebug => 'Turnip 调试开关 (TU_DEBUG)';
+
+  @override
+  String get turnipDebugHint => '留空默认 sysmem,noubwc';
+
+  @override
+  String get fexX87ReducedPrecision => 'FEX x87 低精度模式';
+
+  @override
+  String get advancedSettings => '高级设置';
+
+  @override
+  String get graphicsAndDriver => '图形与驱动';
+
+  @override
+  String get resolutionAndPaths => '分辨率与路径';
+
+  @override
+  String get done => '完成';
+
+  @override
+  String get advancedOverrides => '覆盖与调试';
+
+  @override
+  String advancedOverridesCount(int count) {
+    return '已设置 $count 项';
+  }
+
+  @override
+  String get dxvkConfOverrides => 'DXVK 配置覆盖';
+
+  @override
+  String get dxvkConfHint => '每行一项，如 dxvk.enableAsync=True';
+
+  @override
+  String get wineDebug => 'WINEDEBUG 过滤';
+
+  @override
+  String get wineDebugHint => '留空默认 -all,err+all';
+
+  @override
+  String get envOverrides => '自定义环境变量';
+
+  @override
+  String get envOverridesHint => '每行一项，格式：KEY=VALUE';
+
+  @override
   String get redetectGame => '重新识别游戏';
 
   @override

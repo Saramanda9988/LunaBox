@@ -265,7 +265,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ImageViewer), findsNothing);
 
-      // Switch to 启动配置 tab -> unified panel without redundant hint or Save button.
+      // Switch to 启动配置 tab -> unified panel without removed controls or Save button.
       await tester.scrollUntilVisible(
         find.text('启动配置'),
         -200,
@@ -274,25 +274,41 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('启动配置'));
       await tester.pumpAndSettle();
-      expect(find.text('触控与悬浮控制栏'), findsOneWidget);
-      expect(find.textContaining('通用手势'), findsNothing);
+      expect(find.text('超分辨率'), findsOneWidget);
+      expect(find.text('高级设置'), findsOneWidget);
+      expect(find.text('游戏内悬浮控制栏'), findsNothing);
+      expect(find.text('快进键（Ctrl）模式'), findsNothing);
       expect(find.text('保存'), findsNothing);
 
-      // Toggle overlay switch -> auto-saves after debounce without clicking Save.
-      await tester.tap(find.text('游戏内悬浮控制栏'));
-      await tester.pump(const Duration(milliseconds: 200));
+      // Select FSR 1.0 upscaler -> auto-saves after debounce without clicking Save.
+      await tester.scrollUntilVisible(
+        find.text('关闭'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('关闭').first);
+      await tester.pumpAndSettle();
+      expect(find.text('FSR 1.0 (2x)'), findsOneWidget);
+      await tester.tap(find.text('FSR 1.0 (2x)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anime4K Fast (2x)'), findsNothing);
+      expect(find.text('FSR 1.0 (2x)'), findsOneWidget);
       expect((await games.profile(id)).settingsJson, isNull);
 
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 550));
       await tester.pumpAndSettle();
       final saved = await games.profile(id);
       expect(saved.settingsJson, isNotNull);
-      expect(
-        jsonDecode(saved.settingsJson!),
-        containsPair('show_overlay', false),
-      );
+      expect(jsonDecode(saved.settingsJson!), containsPair('upscaler', 'fsr1'));
 
       // Switch to 游玩数据 tab -> playtime summary & sessions render.
+      await tester.scrollUntilVisible(
+        find.text('游玩数据'),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('游玩数据'));
       await tester.pumpAndSettle();
       expect(find.text('总游玩时长'), findsOneWidget);

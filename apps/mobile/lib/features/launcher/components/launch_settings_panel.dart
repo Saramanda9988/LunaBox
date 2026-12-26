@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +11,10 @@ import '../../../l10n/l10n.dart';
 import '../../../stores/stores.dart';
 import '../../library/library.dart';
 import '../domain/launch_options.dart';
+import 'advanced_launch_settings_sheet.dart';
 
 const _autoValue = '__auto__';
+const _customValue = '__custom__';
 
 /// Reusable per-game launch settings editor that can render either inline
 /// inside a tab (with debounced auto-save) or inside a modal bottom sheet.
@@ -42,20 +45,38 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
   late final GamesRepository _gamesRepo = ref.read(gamesProvider);
   Timer? _debounceTimer;
   bool _dirty = false;
+  bool _suppressTextSync = false;
 
   bool loading = true;
   bool saving = false;
   bool resetting = false;
   bool redetecting = false;
 
+  // Detected executable metadata from GameFacts (for quick selection).
+  String? detectedPrimaryExecutable;
+  List<String> detectedExecutables = const [];
+  bool customExecutableSelected = false;
+
+  // Preserved compatibility options not shown directly on the main page.
   late bool showOverlay;
-  late String touchMode;
   late String fastForwardMode;
+
+  // Primary display & interaction options.
+  late String touchMode;
+  late String upscaler;
   late String scaling;
   late String frameRateCap;
-  late String graphicsOverride;
+  late String windowMode;
+  late String orientation;
+
+  // Runtime & fonts.
   late String textLocale;
-  late String fexTso;
+  late String audioDriver;
+  late String fontSmoothing;
+  final _executableCtrl = TextEditingController();
+
+  // Advanced settings edited in modal bottom sheet.
+  late AdvancedLaunchValues advanced;
   Map<String, Object?> extra = const {};
 
   bool get _busy => saving || resetting || redetecting;
@@ -83,6 +104,8 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
       }
       setState(() {
         loading = true;
+        detectedPrimaryExecutable = null;
+        detectedExecutables = const [];
         _applyOptions(const GameLaunchOptions());
       });
       _load();
@@ -101,6 +124,7 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
         ),
       );
     }
+    _executableCtrl.dispose();
     super.dispose();
   }
 
@@ -112,24 +136,100 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
     }
   }
 
-  void _applyOptions(GameLaunchOptions options) {
-    showOverlay = options.showOverlay;
-    touchMode = options.touchMode;
-    fastForwardMode = options.fastForwardMode;
-    scaling = options.scaling;
-    frameRateCap = options.frameRateCap?.toString() ?? _autoValue;
-    graphicsOverride = options.graphicsOverride;
-    textLocale = options.textLocale ?? _autoValue;
-    fexTso = options.fexTso;
-    extra = options.extra;
+  void _parseDetectedExecutables(String? factsJson) {
+    detectedPrimaryExecutable = null;
+    detectedExecutables = const [];
+    if (factsJson == null || factsJson.trim().isEmpty) return;
+    try {
+      final decoded = jsonDecode(factsJson);
+      if (decoded is! Map<String, Object?>) return;
+      final primary = GameLaunchOptions.normalizeOptionalString(
+        decoded['primary_executable'],
+      );
+      final candidates = <String>[];
+      void addUnique(String? value) {
+        final clean = GameLaunchOptions.normalizeOptionalString(value);
+        if (clean != null && !candidates.contains(clean)) {
+          candidates.add(clean);
+        }
+      }
+
+      addUnique(primary);
+      final rawList = decoded['executables'];
+      if (rawList is List) {
+        for (final entry in rawList) {
+          if (entry is Map) {
+            addUnique(entry['rel_path']?.toString());
+          } else if (entry is String) {
+            addUnique(entry);
+          }
+        }
+      }
+      detectedPrimaryExecutable = primary;
+      detectedExecutables = candidates;
+    } on FormatException {
+      // Ignore malformed cached facts.
+    }
   }
 
-  void _updateOption(VoidCallback mutate) {
-    setState(mutate);
+  void _syncExecutableSelectionFlag() {
+    final currentExec = GameLaunchOptions.normalizeOptionalString(
+      _executableCtrl.text,
+    );
+    customExecutableSelected =
+        currentExec != null && !detectedExecutables.contains(currentExec);
+  }
+
+  void _applyOptions(GameLaunchOptions options) {
+    _suppressTextSync = true;
+    try {
+      showOverlay = options.showOverlay;
+      fastForwardMode = options.fastForwardMode;
+      touchMode = options.touchMode;
+      upscaler = options.upscaler;
+      scaling = options.scaling;
+      frameRateCap = options.frameRateCap?.toString() ?? _autoValue;
+      windowMode = options.windowMode;
+      orientation = options.orientation;
+      textLocale = options.textLocale ?? _autoValue;
+      audioDriver = options.audioDriver;
+      fontSmoothing = options.fontSmoothing;
+      advanced = AdvancedLaunchValues.fromOptions(options);
+      extra = options.extra;
+
+      _executableCtrl.text = options.executable ?? '';
+      _syncExecutableSelectionFlag();
+    } finally {
+      _suppressTextSync = false;
+    }
+  }
+
+  void _scheduleAutoSave() {
     if (!widget.autoSave) return;
     _dirty = true;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(widget.debounceDuration, _flushAutoSave);
+  }
+
+  void _updateOption(VoidCallback mutate) {
+    setState(mutate);
+    _scheduleAutoSave();
+  }
+
+  void _onExecutableTextChanged() {
+    if (_suppressTextSync) return;
+    setState(() {});
+    _scheduleAutoSave();
+  }
+
+  Future<void> _openAdvancedSettings() async {
+    if (_busy) return;
+    final updated = await showAdvancedLaunchSettingsSheet(
+      context,
+      initial: advanced,
+    );
+    if (updated == null || !mounted) return;
+    _updateOption(() => advanced = updated);
   }
 
   Future<void> _flushAutoSave() async {
@@ -155,6 +255,7 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
       final profile = await _gamesRepo.profile(widget.game.id);
       if (!mounted) return;
       setState(() {
+        _parseDetectedExecutables(profile.factsJson);
         _applyOptions(GameLaunchOptions.fromSettingsJson(profile.settingsJson));
         loading = false;
       });
@@ -170,13 +271,33 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
     showOverlay: showOverlay,
     touchMode: touchMode,
     fastForwardMode: fastForwardMode,
+    upscaler: upscaler,
     scaling: scaling,
     frameRateCap: frameRateCap == _autoValue
         ? null
         : int.tryParse(frameRateCap),
-    graphicsOverride: graphicsOverride,
+    graphicsOverride: advanced.graphicsOverride,
+    windowMode: windowMode,
+    orientation: orientation,
+    virtualDesktop: advanced.virtualDesktop,
+    gameResolution: advanced.gameResolution,
+    executable: GameLaunchOptions.normalizeOptionalString(_executableCtrl.text),
+    workingDir: advanced.workingDir,
     textLocale: textLocale == _autoValue ? null : textLocale,
-    fexTso: fexTso,
+    audioDriver: audioDriver,
+    extraArgs: advanced.extraArgs,
+    dllOverrides: advanced.dllOverrides,
+    prefixId: advanced.prefixId,
+    discImages: advanced.discImages,
+    fontSmoothing: fontSmoothing,
+    fontMap: advanced.fontMap,
+    turnip: advanced.turnip,
+    turnipDebug: advanced.turnipDebug,
+    fexTso: advanced.fexTso,
+    fexX87ReducedPrecision: advanced.fexX87ReducedPrecision,
+    dxvkConfOverrides: advanced.dxvkConfOverrides,
+    wineDebug: advanced.wineDebug,
+    envOverrides: advanced.envOverrides,
     extra: extra,
   );
 
@@ -215,6 +336,10 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
         detected.primaryExecutable,
       );
       if (mounted) {
+        setState(() {
+          _parseDetectedExecutables(detected.rawJson);
+          _syncExecutableSelectionFlag();
+        });
         notify(
           context,
           t.redetectGameDone(detected.arch, detected.recommendedGraphics),
@@ -244,7 +369,10 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
     if (!confirmed || !mounted) return;
     _setBusyState(() => resetting = true);
     try {
-      await ref.read(runtimeProvider).resetPrefix(widget.game.id);
+      final effectivePrefixId =
+          GameLaunchOptions.normalizeOptionalString(advanced.prefixId) ??
+          widget.game.id;
+      await ref.read(runtimeProvider).resetPrefix(effectivePrefixId);
       if (mounted) {
         notify(context, t.resetPrefixDone);
       }
@@ -266,34 +394,69 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
     final dark = colors.brightness == Brightness.dark;
     final divider = dark ? const Color(0x1affffff) : const Color(0xffe4e4e7);
     final busy = _busy;
+    final advancedCount = _currentOptions().advancedSettingsCount;
 
     final unifiedSections = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InputAndOverlaySection(
+        _DisplayAndControlSection(
           busy: busy,
-          showOverlay: showOverlay,
           touchMode: touchMode,
-          fastForwardMode: fastForwardMode,
-          onShowOverlayChanged: (v) => _updateOption(() => showOverlay = v),
-          onTouchModeChanged: (v) => _updateOption(() => touchMode = v),
-          onFastForwardModeChanged: (v) =>
-              _updateOption(() => fastForwardMode = v),
-        ),
-        Container(height: 0.75, color: divider),
-        _DisplayAndCompatSection(
-          busy: busy,
+          upscaler: upscaler,
           scaling: scaling,
           frameRateCap: frameRateCap,
-          graphicsOverride: graphicsOverride,
-          textLocale: textLocale,
-          fexTso: fexTso,
+          windowMode: windowMode,
+          orientation: orientation,
+          onTouchModeChanged: (v) => _updateOption(() => touchMode = v),
+          onUpscalerChanged: (v) => _updateOption(() => upscaler = v),
           onScalingChanged: (v) => _updateOption(() => scaling = v),
           onFrameRateCapChanged: (v) => _updateOption(() => frameRateCap = v),
-          onGraphicsOverrideChanged: (v) =>
-              _updateOption(() => graphicsOverride = v),
+          onWindowModeChanged: (v) => _updateOption(() => windowMode = v),
+          onOrientationChanged: (v) => _updateOption(() => orientation = v),
+        ),
+        Container(height: 0.75, color: divider),
+        _RuntimeAndFontsSection(
+          busy: busy,
+          textLocale: textLocale,
+          audioDriver: audioDriver,
+          fontSmoothing: fontSmoothing,
+          detectedPrimaryExecutable: detectedPrimaryExecutable,
+          detectedExecutables: detectedExecutables,
+          customExecutableSelected: customExecutableSelected,
+          executableController: _executableCtrl,
           onTextLocaleChanged: (v) => _updateOption(() => textLocale = v),
-          onFexTsoChanged: (v) => _updateOption(() => fexTso = v),
+          onAudioDriverChanged: (v) => _updateOption(() => audioDriver = v),
+          onFontSmoothingChanged: (v) => _updateOption(() => fontSmoothing = v),
+          onExecutablePresetChanged: (value) {
+            _updateOption(() {
+              _suppressTextSync = true;
+              try {
+                if (value == _autoValue) {
+                  customExecutableSelected = false;
+                  _executableCtrl.text = '';
+                } else if (value == _customValue) {
+                  customExecutableSelected = true;
+                } else {
+                  customExecutableSelected = false;
+                  _executableCtrl.text = value;
+                }
+              } finally {
+                _suppressTextSync = false;
+              }
+            });
+          },
+          onExecutableTextChanged: _onExecutableTextChanged,
+        ),
+        Container(height: 0.75, color: divider),
+        _ActionRow(
+          icon: FLucideIcons.slidersHorizontal,
+          iconColor: colors.mutedForeground,
+          title: t.advancedSettings,
+          badge: advancedCount > 0
+              ? t.advancedOverridesCount(advancedCount)
+              : null,
+          loading: false,
+          onTap: busy ? null : _openAdvancedSettings,
         ),
         Container(height: 0.75, color: divider),
         _PrefixMaintenanceSection(
@@ -384,77 +547,60 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _InputAndOverlaySection extends StatelessWidget {
-  const _InputAndOverlaySection({
+class _DisplayAndControlSection extends StatelessWidget {
+  const _DisplayAndControlSection({
     required this.busy,
-    required this.showOverlay,
     required this.touchMode,
-    required this.fastForwardMode,
-    required this.onShowOverlayChanged,
+    required this.upscaler,
+    required this.scaling,
+    required this.frameRateCap,
+    required this.windowMode,
+    required this.orientation,
     required this.onTouchModeChanged,
-    required this.onFastForwardModeChanged,
+    required this.onUpscalerChanged,
+    required this.onScalingChanged,
+    required this.onFrameRateCapChanged,
+    required this.onWindowModeChanged,
+    required this.onOrientationChanged,
   });
 
   final bool busy;
-  final bool showOverlay;
   final String touchMode;
-  final String fastForwardMode;
-  final ValueChanged<bool> onShowOverlayChanged;
+  final String upscaler;
+  final String scaling;
+  final String frameRateCap;
+  final String windowMode;
+  final String orientation;
   final ValueChanged<String> onTouchModeChanged;
-  final ValueChanged<String> onFastForwardModeChanged;
+  final ValueChanged<String> onUpscalerChanged;
+  final ValueChanged<String> onScalingChanged;
+  final ValueChanged<String> onFrameRateCapChanged;
+  final ValueChanged<String> onWindowModeChanged;
+  final ValueChanged<String> onOrientationChanged;
 
   @override
   Widget build(BuildContext context) {
     final t = context.strings;
-    final colors = context.theme.colors;
-    final typo = context.theme.typography;
+    final fpsItems = <String, String>{
+      '${t.auto} (60 FPS)': _autoValue,
+      '30 FPS': '30',
+      '45 FPS': '45',
+      '60 FPS': '60',
+      '90 FPS': '90',
+      '120 FPS': '120',
+      t.fpsUnlimited: '0',
+    };
+    if (!fpsItems.containsValue(frameRateCap)) {
+      fpsItems['$frameRateCap FPS'] = frameRateCap;
+    }
 
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SectionHeader(t.inputAndOverlay),
+          _SectionHeader(t.displayAndCompat),
           const SizedBox(height: 12),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: busy ? null : () => onShowOverlayChanged(!showOverlay),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    FLucideIcons.panelTop,
-                    size: 18,
-                    color: colors.mutedForeground,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      t.showOverlay,
-                      style: typo.body.sm.copyWith(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w500,
-                        color: colors.foreground,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    height: 28,
-                    child: FittedBox(
-                      child: FSwitch(
-                        value: showOverlay,
-                        enabled: !busy,
-                        onChange: onShowOverlayChanged,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
           FSelect<String>(
             label: Text(t.touchMode),
             enabled: !busy,
@@ -468,58 +614,20 @@ class _InputAndOverlaySection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           FSelect<String>(
-            label: Text(t.fastForwardMode),
+            label: Text(t.upscaler),
             enabled: !busy,
             control: .lifted(
-              value: fastForwardMode,
+              value: upscaler,
               onChange: (value) {
-                if (value != null) onFastForwardModeChanged(value);
+                if (value != null) onUpscalerChanged(value);
               },
             ),
-            items: {t.ffHold: 'hold', t.ffToggle: 'toggle'},
+            items: {
+              t.upscalerOff: 'off',
+              t.upscalerFsr1: 'fsr1',
+              t.upscalerAnime4kFast: 'anime4k_fast',
+            },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DisplayAndCompatSection extends StatelessWidget {
-  const _DisplayAndCompatSection({
-    required this.busy,
-    required this.scaling,
-    required this.frameRateCap,
-    required this.graphicsOverride,
-    required this.textLocale,
-    required this.fexTso,
-    required this.onScalingChanged,
-    required this.onFrameRateCapChanged,
-    required this.onGraphicsOverrideChanged,
-    required this.onTextLocaleChanged,
-    required this.onFexTsoChanged,
-  });
-
-  final bool busy;
-  final String scaling;
-  final String frameRateCap;
-  final String graphicsOverride;
-  final String textLocale;
-  final String fexTso;
-  final ValueChanged<String> onScalingChanged;
-  final ValueChanged<String> onFrameRateCapChanged;
-  final ValueChanged<String> onGraphicsOverrideChanged;
-  final ValueChanged<String> onTextLocaleChanged;
-  final ValueChanged<String> onFexTsoChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.strings;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SectionHeader(t.displayAndCompat),
           const SizedBox(height: 12),
           FSelect<String>(
             label: Text(t.scalingMode),
@@ -546,32 +654,100 @@ class _DisplayAndCompatSection extends StatelessWidget {
                 if (value != null) onFrameRateCapChanged(value);
               },
             ),
-            items: {
-              '${t.auto} (60 FPS)': _autoValue,
-              '30 FPS': '30',
-              '45 FPS': '45',
-              '60 FPS': '60',
-              t.fpsUnlimited: '0',
-            },
+            items: fpsItems,
           ),
           const SizedBox(height: 12),
           FSelect<String>(
-            label: Text(t.graphicsPath),
+            label: Text(t.windowMode),
             enabled: !busy,
             control: .lifted(
-              value: graphicsOverride,
+              value: windowMode,
               onChange: (value) {
-                if (value != null) onGraphicsOverrideChanged(value);
+                if (value != null) onWindowModeChanged(value);
               },
             ),
             items: {
               t.auto: 'auto',
-              'DXVK (Vulkan)': 'dxvk',
-              'OpenGL (Zink / Vulkan)': 'opengl',
-              'cnc-ddraw': 'cnc_ddraw',
-              'GDI': 'gdi',
+              t.windowFullscreen: 'fullscreen',
+              t.windowWindowed: 'windowed',
             },
           ),
+          const SizedBox(height: 12),
+          FSelect<String>(
+            label: Text(t.orientation),
+            enabled: !busy,
+            control: .lifted(
+              value: orientation,
+              onChange: (value) {
+                if (value != null) onOrientationChanged(value);
+              },
+            ),
+            items: {
+              t.auto: 'auto',
+              t.orientationLandscape: 'landscape',
+              t.orientationPortrait: 'portrait',
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RuntimeAndFontsSection extends StatelessWidget {
+  const _RuntimeAndFontsSection({
+    required this.busy,
+    required this.textLocale,
+    required this.audioDriver,
+    required this.fontSmoothing,
+    required this.detectedPrimaryExecutable,
+    required this.detectedExecutables,
+    required this.customExecutableSelected,
+    required this.executableController,
+    required this.onTextLocaleChanged,
+    required this.onAudioDriverChanged,
+    required this.onFontSmoothingChanged,
+    required this.onExecutablePresetChanged,
+    required this.onExecutableTextChanged,
+  });
+
+  final bool busy;
+  final String textLocale;
+  final String audioDriver;
+  final String fontSmoothing;
+  final String? detectedPrimaryExecutable;
+  final List<String> detectedExecutables;
+  final bool customExecutableSelected;
+  final TextEditingController executableController;
+  final ValueChanged<String> onTextLocaleChanged;
+  final ValueChanged<String> onAudioDriverChanged;
+  final ValueChanged<String> onFontSmoothingChanged;
+  final ValueChanged<String> onExecutablePresetChanged;
+  final VoidCallback onExecutableTextChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.strings;
+    final currentExec = GameLaunchOptions.normalizeOptionalString(
+      executableController.text,
+    );
+    final hasCandidates = detectedExecutables.isNotEmpty;
+    final selectedExecValue = customExecutableSelected
+        ? _customValue
+        : (currentExec != null && detectedExecutables.contains(currentExec))
+        ? currentExec
+        : _autoValue;
+
+    final autoExecLabel = detectedPrimaryExecutable != null
+        ? '${t.auto} ($detectedPrimaryExecutable)'
+        : t.auto;
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionHeader(t.runtimeAndFonts),
           const SizedBox(height: 12),
           FSelect<String>(
             label: Text(t.textLocale),
@@ -592,16 +768,75 @@ class _DisplayAndCompatSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           FSelect<String>(
-            label: Text(t.fexTso),
+            label: Text(t.audioDriver),
             enabled: !busy,
             control: .lifted(
-              value: fexTso,
+              value: audioDriver,
               onChange: (value) {
-                if (value != null) onFexTsoChanged(value);
+                if (value != null) onAudioDriverChanged(value);
               },
             ),
-            items: {t.auto: 'auto', t.fexTsoOn: 'on', t.fexTsoOff: 'off'},
+            items: {
+              t.auto: 'auto',
+              t.audioAaudio: 'aaudio',
+              t.audioDisabled: 'disabled',
+            },
           ),
+          const SizedBox(height: 12),
+          FSelect<String>(
+            label: Text(t.fontSmoothing),
+            enabled: !busy,
+            control: .lifted(
+              value: fontSmoothing,
+              onChange: (value) {
+                if (value != null) onFontSmoothingChanged(value);
+              },
+            ),
+            items: {
+              t.fontSmoothingGame: 'game',
+              t.fontSmoothingOn: 'on',
+              t.fontSmoothingOff: 'off',
+            },
+          ),
+          const SizedBox(height: 12),
+          if (hasCandidates) ...[
+            FSelect<String>(
+              label: Text(t.executableOverride),
+              enabled: !busy,
+              control: .lifted(
+                value: selectedExecValue,
+                onChange: (value) {
+                  if (value != null) onExecutablePresetChanged(value);
+                },
+              ),
+              items: {
+                autoExecLabel: _autoValue,
+                for (final candidate in detectedExecutables)
+                  candidate: candidate,
+                t.customValue: _customValue,
+              },
+            ),
+            if (customExecutableSelected) ...[
+              const SizedBox(height: 8),
+              FTextField(
+                hint: t.executableHint,
+                enabled: !busy,
+                control: .managed(
+                  controller: executableController,
+                  onChange: (_) => onExecutableTextChanged(),
+                ),
+              ),
+            ],
+          ] else
+            FTextField(
+              label: Text(t.executableOverride),
+              hint: t.executableHint,
+              enabled: !busy,
+              control: .managed(
+                controller: executableController,
+                onChange: (_) => onExecutableTextChanged(),
+              ),
+            ),
         ],
       ),
     );
@@ -636,7 +871,7 @@ class _PrefixMaintenanceSection extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
           child: _SectionHeader(t.prefixMaintenance),
         ),
-        _MaintenanceRow(
+        _ActionRow(
           icon: FLucideIcons.refreshCw,
           iconColor: colors.mutedForeground,
           title: t.redetectGame,
@@ -647,7 +882,7 @@ class _PrefixMaintenanceSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(height: 0.75, color: dividerColor),
         ),
-        _MaintenanceRow(
+        _ActionRow(
           icon: FLucideIcons.rotateCcw,
           iconColor: colors.destructive,
           title: t.resetPrefix,
@@ -660,20 +895,22 @@ class _PrefixMaintenanceSection extends StatelessWidget {
   }
 }
 
-class _MaintenanceRow extends StatelessWidget {
-  const _MaintenanceRow({
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
     required this.icon,
     required this.iconColor,
     required this.title,
     required this.loading,
     required this.onTap,
     this.titleColor,
+    this.badge,
   });
 
   final IconData icon;
   final Color iconColor;
   final String title;
   final Color? titleColor;
+  final String? badge;
   final bool loading;
   final VoidCallback? onTap;
 
@@ -702,6 +939,16 @@ class _MaintenanceRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (badge != null) ...[
+                Text(
+                  badge!,
+                  style: typo.body.xs.copyWith(
+                    fontSize: 12,
+                    color: colors.primary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               if (loading)
                 const SizedBox(
                   width: 16,

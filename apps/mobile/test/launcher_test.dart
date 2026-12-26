@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
+import 'package:lunabox_mobile/components/ui/ui.dart';
 import 'package:lunabox_mobile/db/db.dart';
 import 'package:lunabox_mobile/features/launcher/launcher.dart';
 import 'package:lunabox_mobile/features/library/library.dart';
@@ -327,20 +328,30 @@ void main() {
       // Clear toast timers cleanly.
       await tester.pump(const Duration(seconds: 4));
 
-      // Scroll back up to Graphics backend and verify OpenGL (Zink / Vulkan) is selectable.
-      final graphicsLabel = find.text('Graphics backend');
+      // Open Advanced settings sheet and verify OpenGL (Zink / Vulkan) is selectable.
+      final advancedFinder = find.text('Advanced settings');
       await tester.scrollUntilVisible(
-        graphicsLabel,
+        advancedFinder,
         -200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
+      await tester.tap(advancedFinder);
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Auto').first);
+      expect(find.text('Graphics backend'), findsOneWidget);
+      final sheetAuto = find.descendant(
+        of: find.byType(SheetContainer).last,
+        matching: find.text('Auto'),
+      );
+      await tester.tap(sheetAuto.first);
       await tester.pumpAndSettle();
       expect(find.text('OpenGL (Zink / Vulkan)'), findsOneWidget);
 
       await tester.tap(find.text('OpenGL (Zink / Vulkan)'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Save'));
@@ -353,6 +364,193 @@ void main() {
       );
 
       // Clear toast timers cleanly.
+      await tester.pump(const Duration(seconds: 4));
+    },
+  );
+  test('all 27 Umeshu GameSettings fields round-trip cleanly and respect custom prefix_id', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final games = GamesRepository(db);
+    final id = (await games.importFolder('/AllSettings', 'All', 'a.exe'))!;
+    final game = (await games.watch(id).first)!;
+    final runtime = FakeRuntime();
+    final tracker = PlaytimeTracker(
+      SessionsRepository(db),
+      runtime.stream.stream,
+    );
+    addTearDown(() async {
+      await tracker.close();
+      await runtime.stream.close();
+      await db.close();
+    });
+    final launcher = UmeshuLauncher(games, tracker, runtime: runtime);
+
+    const full = GameLaunchOptions(
+      showOverlay: false,
+      executable: 'bin/sub.exe',
+      workingDir: 'bin',
+      textLocale: 'zh_cn_gbk',
+      extraArgs: ['--windowed', '-lang=zh'],
+      dllOverrides: {'d3d9': 'n,b', 'winmm': 'n'},
+      prefixId: 'shared-series',
+      discImages: ['disc1.iso'],
+      audioDriver: 'aaudio',
+      virtualDesktop: LaunchResolution(1920, 1080),
+      gameResolution: LaunchResolution(1280, 720),
+      windowMode: 'windowed',
+      scaling: 'stretch',
+      upscaler: 'anime4k_fast',
+      frameRateCap: 90,
+      graphicsOverride: 'dxvk',
+      orientation: 'portrait',
+      fontMap: {'MS Gothic': 'Noto Sans CJK JP'},
+      fontSmoothing: 'on',
+      touchMode: 'trackpad',
+      fastForwardMode: 'toggle',
+      turnip: 'on',
+      turnipDebug: 'sysmem,noubwc',
+      fexTso: 'off',
+      fexX87ReducedPrecision: 'on',
+      dxvkConfOverrides: {'dxvk.enableAsync': 'True'},
+      wineDebug: '-all,err+all,fixme-all',
+      envOverrides: {'UMESHU_DAMAGE_OVERLAY': '1'},
+    );
+
+    final profileJson = full.toProfileJson()!;
+    final umeshuJson = full.toUmeshuSettingsJson()!;
+    final decoded = jsonDecode(umeshuJson) as Map<String, dynamic>;
+    expect(decoded.containsKey('show_overlay'), isFalse);
+    expect(decoded['executable'], 'bin/sub.exe');
+    expect(decoded['working_dir'], 'bin');
+    expect(decoded['text_locale'], 'zh_cn_gbk');
+    expect(decoded['extra_args'], ['--windowed', '-lang=zh']);
+    expect(decoded['dll_overrides'], {'d3d9': 'n,b', 'winmm': 'n'});
+    expect(decoded['prefix_id'], 'shared-series');
+    expect(decoded['disc_images'], ['disc1.iso']);
+    expect(decoded['audio_driver'], 'aaudio');
+    expect(decoded['virtual_desktop'], {'width': 1920, 'height': 1080});
+    expect(decoded['game_resolution'], {'width': 1280, 'height': 720});
+    expect(decoded['window_mode'], 'windowed');
+    expect(decoded['scaling'], 'stretch');
+    expect(decoded['upscaler'], 'anime4k_fast');
+    expect(decoded['frame_rate_cap'], 90);
+    expect(decoded['graphics_override'], 'dxvk');
+    expect(decoded['orientation'], 'portrait');
+    expect(decoded['font_map'], {'MS Gothic': 'Noto Sans CJK JP'});
+    expect(decoded['font_smoothing'], 'on');
+    expect(decoded['touch_mode'], 'trackpad');
+    expect(decoded['fast_forward_mode'], 'toggle');
+    expect(decoded['turnip'], 'on');
+    expect(decoded['turnip_debug'], 'sysmem,noubwc');
+    expect(decoded['fex_tso'], 'off');
+    expect(decoded['fex_x87_reduced_precision'], 'on');
+    expect(decoded['dxvk_conf_overrides'], {'dxvk.enableAsync': 'True'});
+    expect(decoded['wine_debug'], '-all,err+all,fixme-all');
+    expect(decoded['env_overrides'], {'UMESHU_DAMAGE_OVERLAY': '1'});
+
+    final reparsed = GameLaunchOptions.fromSettingsJson(profileJson);
+    expect(reparsed.toProfileJson(), profileJson);
+    expect(reparsed.advancedSettingsCount, 16);
+    expect(
+      LaunchResolution.tryParse('2560×1440'),
+      const LaunchResolution(2560, 1440),
+    );
+    expect(LaunchResolution.tryParse('invalid'), isNull);
+
+    await games.saveSettings(id, profileJson);
+    final profile = await games.profile(id);
+    expect((await launcher.launch(game, profile)).state, LaunchState.finished);
+    expect(runtime.overrides, {
+      'schema_version': 1,
+      'prefix_id': 'shared-series',
+    });
+  });
+  testWidgets(
+    'launch settings sheet saves upscaler and collapsible advanced overrides',
+    (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final games = GamesRepository(db);
+      final id = (await games.importFolder(
+        '/UpscaleGame',
+        'UpscaleGame',
+        'game.exe',
+      ))!;
+      final game = (await games.byDirectory('/UpscaleGame'))!;
+      final runtime = FakeRuntime();
+      addTearDown(runtime.stream.close);
+      addTearDown(db.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            runtimeProvider.overrideWithValue(runtime),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              FLocalizations.delegate,
+              ...Strings.localizationsDelegates,
+            ],
+            supportedLocales: const [Locale('zh'), Locale('en')],
+            builder: (context, child) => FTheme(
+              data: lunaLightTheme,
+              child: FToaster(child: child!),
+            ),
+            home: LaunchSettingsSheet(game),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Select Anime4K Fast (2x) upscaler.
+      final upscalerLabel = find.text('Upscaler');
+      await tester.scrollUntilVisible(
+        upscalerLabel,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Off').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Anime4K Fast (2x)'));
+      await tester.pumpAndSettle();
+
+      // Open Advanced settings sheet and enter virtual desktop resolution.
+      final advancedHeader = find.text('Advanced settings');
+      await tester.scrollUntilVisible(
+        advancedHeader,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(advancedHeader);
+      await tester.pumpAndSettle();
+
+      final vdField = find.ancestor(
+        of: find.text('Virtual desktop resolution'),
+        matching: find.byType(FTextField),
+      );
+      await tester.scrollUntilVisible(
+        vdField,
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(vdField, '1920x1080');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final savedProfile = await games.profile(id);
+      final decoded =
+          jsonDecode(savedProfile.settingsJson!) as Map<String, dynamic>;
+      expect(decoded['upscaler'], 'anime4k_fast');
+      expect(decoded['virtual_desktop'], {'width': 1920, 'height': 1080});
+
       await tester.pump(const Duration(seconds: 4));
     },
   );
