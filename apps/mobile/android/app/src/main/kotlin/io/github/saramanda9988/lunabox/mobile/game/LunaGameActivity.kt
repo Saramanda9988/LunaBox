@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.InputDevice
@@ -569,6 +570,7 @@ class LunaGameActivity : Activity() {
   ) {
     if (sessionId != ownerId || sessionFinished) return
     sessionFinished = true
+    logExitDiagnostics(title, exitCode, abnormal, logDir, summary)
     val result = UmeshuSessionResult(ownerId, title, exitCode, abnormal, logDir?.path, summary)
     LunaGameSessionBus.emitExit(ownerId, result)
     if (isDestroyed) return
@@ -582,6 +584,51 @@ class LunaGameActivity : Activity() {
     )
     if (abnormal) Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
     finish()
+  }
+
+  private fun logExitDiagnostics(
+    title: String,
+    exitCode: Int?,
+    abnormal: Boolean,
+    logDir: File?,
+    summary: String,
+  ) {
+    val tag = "LunaGameExit"
+    Log.i(tag, "title=$title exitCode=$exitCode abnormal=$abnormal logDir=${logDir?.path} summary=$summary")
+    try {
+      if (logDir != null && logDir.isDirectory) {
+        for (name in listOf("stderr.log", "stdout.log")) {
+          val f = File(logDir, name)
+          if (f.isFile && f.length() > 0L) {
+            val all = f.readLines()
+            val lines = if (all.size <= 260) all else all.take(160) + listOf("... (${all.size - 240} lines omitted) ...") + all.takeLast(80)
+            Log.i(tag, "--- $name (${f.length()} bytes, ${all.size} lines) ---")
+            lines.forEach { Log.i(tag, it) }
+          }
+        }
+      }
+      val prefixesDir = File(filesDir, "umeshu/prefixes")
+      val cutoff = System.currentTimeMillis() - 10 * 60 * 1000L
+      val unityLogs = (prefixesDir.listFiles() ?: emptyArray())
+        .map { File(it, "drive_c/users") }
+        .filter { it.isDirectory }
+        .flatMap { usersDir ->
+          usersDir.walkTopDown()
+            .maxDepth(10)
+            .filter { it.isFile && (it.name == "Player.log" || it.name == "output_log.txt" || it.name == "error.log") && it.lastModified() >= cutoff }
+            .toList()
+        }
+        .sortedByDescending { it.lastModified() }
+        .take(2)
+      for (unityLog in unityLogs) {
+        val all = unityLog.readLines()
+        val lines = if (all.size <= 160) all else all.take(90) + listOf("... (${all.size - 150} lines omitted) ...") + all.takeLast(60)
+        Log.i(tag, "--- ${unityLog.name} (${unityLog.path}, ${all.size} lines) ---")
+        lines.forEach { Log.i(tag, it) }
+      }
+    } catch (t: Throwable) {
+      Log.w(tag, "Failed to collect exit diagnostics", t)
+    }
   }
 
   private fun confirmStop() {
