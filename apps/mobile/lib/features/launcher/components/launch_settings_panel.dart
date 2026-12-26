@@ -59,6 +59,8 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
 
   // Preserved compatibility options not shown directly on the main page.
   late bool showOverlay;
+  String? remoteServerUrl;
+  String? remoteGameId;
   late String fastForwardMode;
 
   // Primary display & interaction options.
@@ -186,6 +188,8 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
     _suppressTextSync = true;
     try {
       showOverlay = options.showOverlay;
+      remoteServerUrl = options.remoteServerUrl;
+      remoteGameId = options.remoteGameId;
       fastForwardMode = options.fastForwardMode;
       touchMode = options.touchMode;
       upscaler = options.upscaler;
@@ -271,6 +275,8 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
 
   GameLaunchOptions _currentOptions() => GameLaunchOptions(
     showOverlay: showOverlay,
+    remoteServerUrl: remoteServerUrl,
+    remoteGameId: remoteGameId,
     touchMode: touchMode,
     fastForwardMode: fastForwardMode,
     upscaler: upscaler,
@@ -479,7 +485,14 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
       variant: .outline,
       onPress: busy || loading
           ? null
-          : () => _updateOption(() => _applyOptions(const GameLaunchOptions())),
+          : () => _updateOption(
+              () => _applyOptions(
+                GameLaunchOptions(
+                  remoteServerUrl: remoteServerUrl,
+                  remoteGameId: remoteGameId,
+                ),
+              ),
+            ),
       child: Text(t.restoreDefaults),
     );
 

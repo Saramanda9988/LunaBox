@@ -602,6 +602,51 @@ class StringsEn extends Strings {
   String get windowsVersion => 'Windows version';
 
   @override
+  String get pcRemoteLibrary => 'PC remote library';
+
+  @override
+  String get pcRemoteUsbPreset => 'USB Type-C';
+
+  @override
+  String get pcRemoteLanPreset => 'LAN';
+
+  @override
+  String get pcRemoteServerHint =>
+      'e.g. http://127.0.0.1:17321 or http://192.168.x.x:17321';
+
+  @override
+  String get pcRemoteConnect => 'Connect';
+
+  @override
+  String get pcRemoteImport => 'Add to library';
+
+  @override
+  String get pcRemoteOpenDetail => 'Open';
+
+  @override
+  String pcRemoteImported(String name) {
+    return 'Added to library: $name';
+  }
+
+  @override
+  String get pcRemoteImporting => 'Importing…';
+
+  @override
+  String get pcRemoteClearCache => 'Clear cache';
+
+  @override
+  String get pcRemoteCacheCleared => 'Remote cache cleared';
+
+  @override
+  String pcRemoteCacheUsage(String physical, String virtual) {
+    return 'Local cache $physical (of $virtual)';
+  }
+
+  @override
+  String get pcRemoteEmptyHint =>
+      'Start the bridge on your PC, then tap Connect:\npython tools/pc_game_bridge.py --root \"<games_dir>\" --adb-reverse';
+
+  @override
   String get resolutionAndPaths => 'Resolution & paths';
 
   @override

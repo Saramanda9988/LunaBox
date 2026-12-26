@@ -53,8 +53,10 @@ class LaunchResolution {
 
 class GameLaunchOptions {
   const GameLaunchOptions({
-    // LunaBox-only overlay toggle
+    // LunaBox-only overlay & remote PC link
     this.showOverlay = true,
+    this.remoteServerUrl,
+    this.remoteGameId,
     // Input
     this.touchMode = 'direct',
     this.fastForwardMode = 'hold',
@@ -95,6 +97,8 @@ class GameLaunchOptions {
   static const _managedKeys = {
     'schema_version',
     'show_overlay',
+    'remote_server_url',
+    'remote_game_id',
     // Runtime
     'executable',
     'working_dir',
@@ -131,6 +135,8 @@ class GameLaunchOptions {
   };
 
   final bool showOverlay;
+  final String? remoteServerUrl;
+  final String? remoteGameId;
   // Input
   final String touchMode;
   final String fastForwardMode;
@@ -246,6 +252,8 @@ class GameLaunchOptions {
         showOverlay: decoded['show_overlay'] is bool
             ? decoded['show_overlay'] as bool
             : true,
+        remoteServerUrl: normalizeOptionalString(decoded['remote_server_url']),
+        remoteGameId: normalizeOptionalString(decoded['remote_game_id']),
         touchMode: readEnum('touch_mode', 'direct'),
         fastForwardMode: readEnum('fast_forward_mode', 'hold'),
         upscaler: readEnum('upscaler', 'off'),
@@ -385,20 +393,68 @@ class GameLaunchOptions {
     };
   }
 
+  bool get isRemotePc => normalizeOptionalString(remoteGameId) != null;
+
+  /// Returns a copy with additional `env_overrides` merged (used at launch time
+  /// to inject `LD_PRELOAD` / `UMESHU_REMOTE_*` without mutating stored config).
+  GameLaunchOptions withMergedEnvOverrides(Map<String, String> injected) =>
+      GameLaunchOptions(
+        showOverlay: showOverlay,
+        remoteServerUrl: remoteServerUrl,
+        remoteGameId: remoteGameId,
+        touchMode: touchMode,
+        fastForwardMode: fastForwardMode,
+        upscaler: upscaler,
+        scaling: scaling,
+        frameRateCap: frameRateCap,
+        graphicsOverride: graphicsOverride,
+        windowMode: windowMode,
+        orientation: orientation,
+        virtualDesktop: virtualDesktop,
+        gameResolution: gameResolution,
+        executable: executable,
+        workingDir: workingDir,
+        textLocale: textLocale,
+        windowsVersion: windowsVersion,
+        audioDriver: audioDriver,
+        extraArgs: extraArgs,
+        dllOverrides: dllOverrides,
+        prefixId: prefixId,
+        discImages: discImages,
+        fontSmoothing: fontSmoothing,
+        fontMap: fontMap,
+        turnip: turnip,
+        turnipDebug: turnipDebug,
+        fexTso: fexTso,
+        fexX87ReducedPrecision: fexX87ReducedPrecision,
+        dxvkConfOverrides: dxvkConfOverrides,
+        wineDebug: wineDebug,
+        envOverrides: {...injected, ...envOverrides},
+        extra: extra,
+      );
+
   /// Returns pure Umeshu `GameSettings` JSON (without LunaBox-only keys),
   /// or `null` when all Umeshu fields are at their defaults.
   String? toUmeshuSettingsJson() =>
       _hasUmeshuOverrides ? jsonEncode(_umeshuFields()) : null;
 
-  /// Returns the persisted profile JSON (including `show_overlay`),
-  /// or `null` when all options are at their defaults.
+  /// Returns the persisted profile JSON (including LunaBox-only keys such as
+  /// `show_overlay` and remote PC metadata), or `null` when all options are at
+  /// their defaults.
   String? toProfileJson() {
-    if (!_hasUmeshuOverrides && showOverlay) {
+    final cleanRemoteUrl = normalizeOptionalString(remoteServerUrl);
+    final cleanRemoteId = normalizeOptionalString(remoteGameId);
+    if (!_hasUmeshuOverrides &&
+        showOverlay &&
+        cleanRemoteUrl == null &&
+        cleanRemoteId == null) {
       return null;
     }
     return jsonEncode({
       ..._umeshuFields(),
       if (!showOverlay) 'show_overlay': false,
+      'remote_server_url': ?cleanRemoteUrl,
+      'remote_game_id': ?cleanRemoteId,
     });
   }
 }

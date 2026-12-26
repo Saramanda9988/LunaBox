@@ -1256,6 +1256,84 @@ abstract class Strings {
   /// **'Windows 版本'**
   String get windowsVersion;
 
+  /// No description provided for @pcRemoteLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'PC 远程游戏库'**
+  String get pcRemoteLibrary;
+
+  /// No description provided for @pcRemoteUsbPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'Type-C 直连'**
+  String get pcRemoteUsbPreset;
+
+  /// No description provided for @pcRemoteLanPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网'**
+  String get pcRemoteLanPreset;
+
+  /// No description provided for @pcRemoteServerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如 http://127.0.0.1:17321 或 http://192.168.x.x:17321'**
+  String get pcRemoteServerHint;
+
+  /// No description provided for @pcRemoteConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get pcRemoteConnect;
+
+  /// No description provided for @pcRemoteImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入库'**
+  String get pcRemoteImport;
+
+  /// No description provided for @pcRemoteOpenDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开详情'**
+  String get pcRemoteOpenDetail;
+
+  /// No description provided for @pcRemoteImported.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加到游戏库：{name}'**
+  String pcRemoteImported(String name);
+
+  /// No description provided for @pcRemoteImporting.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入中…'**
+  String get pcRemoteImporting;
+
+  /// No description provided for @pcRemoteClearCache.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理缓存'**
+  String get pcRemoteClearCache;
+
+  /// No description provided for @pcRemoteCacheCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程缓存已清理'**
+  String get pcRemoteCacheCleared;
+
+  /// No description provided for @pcRemoteCacheUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地缓存 {physical}（对应 {virtual}）'**
+  String pcRemoteCacheUsage(String physical, String virtual);
+
+  /// No description provided for @pcRemoteEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在电脑终端运行以下命令后点击连接：\npython tools/pc_game_bridge.py --root \"游戏目录\" --adb-reverse'**
+  String get pcRemoteEmptyHint;
+
   /// No description provided for @resolutionAndPaths.
   ///
   /// In zh, this message translates to:

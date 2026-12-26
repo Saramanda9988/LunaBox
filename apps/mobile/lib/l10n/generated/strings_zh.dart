@@ -592,6 +592,51 @@ class StringsZh extends Strings {
   String get windowsVersion => 'Windows 版本';
 
   @override
+  String get pcRemoteLibrary => 'PC 远程游戏库';
+
+  @override
+  String get pcRemoteUsbPreset => 'Type-C 直连';
+
+  @override
+  String get pcRemoteLanPreset => '局域网';
+
+  @override
+  String get pcRemoteServerHint =>
+      '如 http://127.0.0.1:17321 或 http://192.168.x.x:17321';
+
+  @override
+  String get pcRemoteConnect => '连接';
+
+  @override
+  String get pcRemoteImport => '导入库';
+
+  @override
+  String get pcRemoteOpenDetail => '打开详情';
+
+  @override
+  String pcRemoteImported(String name) {
+    return '已添加到游戏库：$name';
+  }
+
+  @override
+  String get pcRemoteImporting => '导入中…';
+
+  @override
+  String get pcRemoteClearCache => '清理缓存';
+
+  @override
+  String get pcRemoteCacheCleared => '远程缓存已清理';
+
+  @override
+  String pcRemoteCacheUsage(String physical, String virtual) {
+    return '本地缓存 $physical（对应 $virtual）';
+  }
+
+  @override
+  String get pcRemoteEmptyHint =>
+      '在电脑终端运行以下命令后点击连接：\npython tools/pc_game_bridge.py --root \"游戏目录\" --adb-reverse';
+
+  @override
   String get resolutionAndPaths => '分辨率与路径';
 
   @override

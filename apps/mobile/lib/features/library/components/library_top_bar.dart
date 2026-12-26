@@ -15,6 +15,7 @@ class LibraryTopBar extends StatelessWidget {
     required this.onImport,
     required this.onSortFieldChanged,
     required this.onSortDirectionChanged,
+    this.onOpenRemotePc,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class LibraryTopBar extends StatelessWidget {
   final LibrarySort sort;
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onImport;
+  final VoidCallback? onOpenRemotePc;
   final ValueChanged<LibrarySortField> onSortFieldChanged;
   final ValueChanged<LibrarySortDirection> onSortDirectionChanged;
 
@@ -55,6 +57,18 @@ class LibraryTopBar extends StatelessWidget {
               ),
             ),
           ),
+          if (onOpenRemotePc != null) ...[
+            const SizedBox(width: 8),
+            _CircleIconButton(
+              semanticsLabel: t.pcRemoteLibrary,
+              onPress: onOpenRemotePc,
+              child: Icon(
+                FLucideIcons.monitor,
+                size: 18,
+                color: colors.foreground,
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           _CircleIconButton(
             semanticsLabel: t.importFolder,

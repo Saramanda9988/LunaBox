@@ -8,6 +8,7 @@ import '../../../components/ui/ui.dart';
 import '../../../db/db.dart';
 import '../../../l10n/l10n.dart';
 import '../../../stores/stores.dart';
+import '../../remote_pc/remote_pc_sheet.dart';
 import '../components/game_actions_sheet.dart';
 import '../components/game_grid_card.dart';
 import '../components/import_mode_sheet.dart';
@@ -121,6 +122,7 @@ class _LibraryState extends ConsumerState<LibraryPage> {
                 importing: importing,
                 sort: sort,
                 onQueryChanged: (_) => setState(() {}),
+                onOpenRemotePc: () => showRemotePcLibrarySheet(context),
                 onImport: _import,
                 onSortFieldChanged: (field) {
                   ref.read(librarySortProvider.notifier).setField(field);

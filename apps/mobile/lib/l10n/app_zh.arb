@@ -193,6 +193,36 @@
   "advancedSettings": "高级设置",
   "graphicsAndDriver": "图形与驱动",
   "windowsVersion": "Windows 版本",
+  "pcRemoteLibrary": "PC 远程游戏库",
+  "pcRemoteUsbPreset": "Type-C 直连",
+  "pcRemoteLanPreset": "局域网",
+  "pcRemoteServerHint": "如 http://127.0.0.1:17321 或 http://192.168.x.x:17321",
+  "pcRemoteConnect": "连接",
+  "pcRemoteImport": "导入库",
+  "pcRemoteOpenDetail": "打开详情",
+  "pcRemoteImported": "已添加到游戏库：{name}",
+  "@pcRemoteImported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pcRemoteImporting": "导入中…",
+  "pcRemoteClearCache": "清理缓存",
+  "pcRemoteCacheCleared": "远程缓存已清理",
+  "pcRemoteCacheUsage": "本地缓存 {physical}（对应 {virtual}）",
+  "@pcRemoteCacheUsage": {
+    "placeholders": {
+      "physical": {
+        "type": "String"
+      },
+      "virtual": {
+        "type": "String"
+      }
+    }
+  },
+  "pcRemoteEmptyHint": "在电脑终端运行以下命令后点击连接：\npython tools/pc_game_bridge.py --root \"游戏目录\" --adb-reverse",
   "resolutionAndPaths": "分辨率与路径",
   "done": "完成",
   "advancedOverrides": "覆盖与调试",

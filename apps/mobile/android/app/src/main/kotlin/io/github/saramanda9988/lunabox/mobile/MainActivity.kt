@@ -14,6 +14,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import io.github.saramanda9988.lunabox.mobile.game.LunaGameActivity
 import io.github.saramanda9988.lunabox.mobile.game.LunaGameSessionBus
+import io.github.saramanda9988.lunabox.mobile.game.RemoteGameMirror
 import io.umeshu.runtime.ui.UmeshuLaunchRequest
 import org.json.JSONObject
 import java.io.File
@@ -102,6 +103,55 @@ class MainActivity : FlutterActivity() {
           result.error("internal_error", e.message ?: e.javaClass.simpleName, null)
         }
       }
+
+    MethodChannel(messenger, REMOTE_PC_CHANNEL)
+      .setMethodCallHandler { call, result ->
+        when (call.method) {
+          "prepareMirror" -> {
+            val serverUrl = call.argument<String>("serverUrl")
+            val gameId = call.argument<String>("gameId")
+            if (serverUrl.isNullOrBlank() || gameId.isNullOrBlank()) {
+              result.error("INVALID_ARGS", "Missing serverUrl or gameId", null)
+              return@setMethodCallHandler
+            }
+            ioExecutor.execute {
+              try {
+                val info = RemoteGameMirror.prepareMirror(applicationContext, serverUrl, gameId)
+                mainHandler.post { result.success(info.toString()) }
+              } catch (e: Exception) {
+                mainHandler.post {
+                  result.error("MIRROR_FAILED", e.message ?: e.javaClass.simpleName, null)
+                }
+              }
+            }
+          }
+          "cacheStats" -> {
+            ioExecutor.execute {
+              try {
+                val stats = RemoteGameMirror.cacheStats(applicationContext)
+                mainHandler.post { result.success(stats.toString()) }
+              } catch (e: Exception) {
+                mainHandler.post {
+                  result.error("CACHE_ERROR", e.message ?: e.javaClass.simpleName, null)
+                }
+              }
+            }
+          }
+          "clearCache" -> {
+            ioExecutor.execute {
+              try {
+                RemoteGameMirror.clearCache(applicationContext)
+                mainHandler.post { result.success(null) }
+              } catch (e: Exception) {
+                mainHandler.post {
+                  result.error("CACHE_ERROR", e.message ?: e.javaClass.simpleName, null)
+                }
+              }
+            }
+          }
+          else -> result.notImplemented()
+        }
+      }
   }
 
   @Suppress("DEPRECATION")
@@ -184,6 +234,7 @@ class MainActivity : FlutterActivity() {
     private const val MEDIA_CHANNEL = "io.github.saramanda9988.lunabox.mobile/media"
     private const val GAME_SESSION_CHANNEL = "io.github.saramanda9988.lunabox.mobile/game_session"
     private const val GAME_EVENTS_CHANNEL = "io.github.saramanda9988.lunabox.mobile/game_session_events"
+    private const val REMOTE_PC_CHANNEL = "io.github.saramanda9988.lunabox.mobile/remote_pc"
     private const val GAME_LAUNCH_REQUEST = 0x554E
   }
 }
