@@ -74,6 +74,7 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
   late String audioDriver;
   late String fontSmoothing;
   final _executableCtrl = TextEditingController();
+  final _scrollController = ScrollController();
 
   // Advanced settings edited in modal bottom sheet.
   late AdvancedLaunchValues advanced;
@@ -125,6 +126,7 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
       );
     }
     _executableCtrl.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -284,6 +286,9 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
     executable: GameLaunchOptions.normalizeOptionalString(_executableCtrl.text),
     workingDir: advanced.workingDir,
     textLocale: textLocale == _autoValue ? null : textLocale,
+    windowsVersion: advanced.windowsVersion == 'auto'
+        ? null
+        : advanced.windowsVersion,
     audioDriver: audioDriver,
     extraArgs: advanced.extraArgs,
     dllOverrides: advanced.dllOverrides,
@@ -501,7 +506,19 @@ class _LaunchSettingsPanelState extends ConsumerState<LaunchSettingsPanel> {
             child: SheetPanel(
               child: loading
                   ? const Center(child: LoadingIndicator())
-                  : SingleChildScrollView(child: unifiedSections),
+                  : KeyboardScrollReveal(
+                      controller: _scrollController,
+                      child: ListView(
+                        controller: _scrollController,
+                        padding: EdgeInsets.zero,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        children: [
+                          unifiedSections,
+                          const KeyboardBottomSpacer(),
+                        ],
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: 10),
@@ -640,6 +657,7 @@ class _DisplayAndControlSection extends StatelessWidget {
             ),
             items: {
               t.scaleFit: 'fit',
+              t.scaleFill: 'fill',
               t.scaleInteger: 'integer',
               t.scaleStretch: 'stretch',
             },

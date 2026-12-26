@@ -526,15 +526,17 @@ void main() {
       await tester.tap(advancedHeader);
       await tester.pumpAndSettle();
 
+      final sheetScroll = find
+          .descendant(
+            of: find.byType(SheetContainer).last,
+            matching: find.byType(Scrollable),
+          )
+          .first;
       final vdField = find.ancestor(
         of: find.text('Virtual desktop resolution'),
         matching: find.byType(FTextField),
       );
-      await tester.scrollUntilVisible(
-        vdField,
-        150,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await tester.scrollUntilVisible(vdField, 150, scrollable: sheetScroll);
       await tester.pumpAndSettle();
       await tester.enterText(vdField, '1920x1080');
       await tester.pumpAndSettle();
@@ -552,6 +554,51 @@ void main() {
       expect(decoded['virtual_desktop'], {'width': 1920, 'height': 1080});
 
       await tester.pump(const Duration(seconds: 4));
+    },
+  );
+  testWidgets(
+    'IgnoreKeyboardInsets stops descendant rebuilds while KeyboardBottomSpacer tracks IME height',
+    (tester) async {
+      var descendantBuilds = 0;
+      final inset = ValueNotifier<double>(0);
+      addTearDown(inset.dispose);
+
+      final child = Builder(
+        builder: (context) {
+          MediaQuery.viewInsetsOf(context);
+          descendantBuilds++;
+          return const SizedBox.shrink();
+        },
+      );
+
+      await tester.pumpWidget(
+        ValueListenableBuilder<double>(
+          valueListenable: inset,
+          builder: (_, bottom, _) => MediaQuery(
+            data: MediaQueryData(viewInsets: EdgeInsets.only(bottom: bottom)),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Column(
+                children: [
+                  IgnoreKeyboardInsets(child: child),
+                  const KeyboardBottomSpacer(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(descendantBuilds, 1);
+      expect(tester.getSize(find.byType(KeyboardBottomSpacer)).height, 0);
+
+      inset.value = 120;
+      await tester.pump();
+      inset.value = 320;
+      await tester.pump();
+
+      expect(descendantBuilds, 1);
+      expect(tester.getSize(find.byType(KeyboardBottomSpacer)).height, 320);
     },
   );
 }

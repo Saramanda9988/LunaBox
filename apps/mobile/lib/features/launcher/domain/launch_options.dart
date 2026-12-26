@@ -71,6 +71,7 @@ class GameLaunchOptions {
     this.executable,
     this.workingDir,
     this.textLocale,
+    this.windowsVersion,
     this.audioDriver = 'auto',
     this.extraArgs = const [],
     this.dllOverrides = const {},
@@ -98,6 +99,7 @@ class GameLaunchOptions {
     'executable',
     'working_dir',
     'text_locale',
+    'windows_version',
     'extra_args',
     'dll_overrides',
     'prefix_id',
@@ -145,6 +147,7 @@ class GameLaunchOptions {
   final String? executable;
   final String? workingDir;
   final String? textLocale;
+  final String? windowsVersion;
   final String audioDriver;
   final List<String> extraArgs;
   final Map<String, String> dllOverrides;
@@ -256,6 +259,7 @@ class GameLaunchOptions {
         executable: normalizeOptionalString(decoded['executable']),
         workingDir: normalizeOptionalString(decoded['working_dir']),
         textLocale: normalizeOptionalString(decoded['text_locale']),
+        windowsVersion: normalizeOptionalString(decoded['windows_version']),
         audioDriver: readEnum('audio_driver', 'auto'),
         extraArgs: _parseJsonStringList(decoded['extra_args']),
         dllOverrides: _parseJsonStringMap(decoded['dll_overrides']),
@@ -281,6 +285,10 @@ class GameLaunchOptions {
   int get advancedSettingsCount {
     var count = 0;
     if (graphicsOverride != 'auto') count++;
+    if (normalizeOptionalString(windowsVersion) != null &&
+        windowsVersion != 'auto') {
+      count++;
+    }
     if (turnip != 'auto') count++;
     if (fexTso != 'auto') count++;
     if (fexX87ReducedPrecision != 'auto') count++;
@@ -313,6 +321,8 @@ class GameLaunchOptions {
       normalizeOptionalString(executable) != null ||
       normalizeOptionalString(workingDir) != null ||
       normalizeOptionalString(textLocale) != null ||
+      (normalizeOptionalString(windowsVersion) != null &&
+          windowsVersion != 'auto') ||
       audioDriver != 'auto' ||
       extraArgs.isNotEmpty ||
       dllOverrides.isNotEmpty ||
@@ -333,6 +343,8 @@ class GameLaunchOptions {
     final cleanExec = normalizeOptionalString(executable);
     final cleanWorkDir = normalizeOptionalString(workingDir);
     final cleanLocale = normalizeOptionalString(textLocale);
+    final rawWinVer = normalizeOptionalString(windowsVersion);
+    final cleanWinVer = rawWinVer == 'auto' ? null : rawWinVer;
     final cleanPrefixId = normalizeOptionalString(prefixId);
     final cleanTurnipDebug = normalizeOptionalString(turnipDebug);
     final cleanWineDebug = normalizeOptionalString(wineDebug);
@@ -343,6 +355,7 @@ class GameLaunchOptions {
       'executable': ?cleanExec,
       'working_dir': ?cleanWorkDir,
       'text_locale': ?cleanLocale,
+      'windows_version': ?cleanWinVer,
       if (extraArgs.isNotEmpty) 'extra_args': extraArgs,
       if (dllOverrides.isNotEmpty) 'dll_overrides': dllOverrides,
       'prefix_id': ?cleanPrefixId,

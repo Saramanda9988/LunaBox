@@ -860,6 +860,12 @@ abstract class Strings {
   /// **'拉伸铺满'**
   String get scaleStretch;
 
+  /// No description provided for @scaleFill.
+  ///
+  /// In zh, this message translates to:
+  /// **'裁切铺满'**
+  String get scaleFill;
+
   /// No description provided for @frameRateCap.
   ///
   /// In zh, this message translates to:
@@ -1243,6 +1249,12 @@ abstract class Strings {
   /// In zh, this message translates to:
   /// **'图形与驱动'**
   String get graphicsAndDriver;
+
+  /// No description provided for @windowsVersion.
+  ///
+  /// In zh, this message translates to:
+  /// **'Windows 版本'**
+  String get windowsVersion;
 
   /// No description provided for @resolutionAndPaths.
   ///

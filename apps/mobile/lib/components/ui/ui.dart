@@ -3,6 +3,7 @@ export 'confirm_dialog.dart';
 export 'disclosure_icon.dart';
 export 'dropdown_menu.dart';
 export 'image_viewer.dart';
+export 'keyboard_insets.dart';
 export 'loading_indicator.dart';
 export 'segments.dart';
 export 'sheet_container.dart';

@@ -402,6 +402,9 @@ class StringsEn extends Strings {
   String get scaleStretch => 'Stretch';
 
   @override
+  String get scaleFill => 'Fill (crop)';
+
+  @override
   String get frameRateCap => 'Frame rate cap';
 
   @override
@@ -594,6 +597,9 @@ class StringsEn extends Strings {
 
   @override
   String get graphicsAndDriver => 'Graphics & driver';
+
+  @override
+  String get windowsVersion => 'Windows version';
 
   @override
   String get resolutionAndPaths => 'Resolution & paths';

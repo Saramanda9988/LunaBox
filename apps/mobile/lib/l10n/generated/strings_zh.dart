@@ -393,6 +393,9 @@ class StringsZh extends Strings {
   String get scaleStretch => '拉伸铺满';
 
   @override
+  String get scaleFill => '裁切铺满';
+
+  @override
   String get frameRateCap => '帧率上限';
 
   @override
@@ -584,6 +587,9 @@ class StringsZh extends Strings {
 
   @override
   String get graphicsAndDriver => '图形与驱动';
+
+  @override
+  String get windowsVersion => 'Windows 版本';
 
   @override
   String get resolutionAndPaths => '分辨率与路径';

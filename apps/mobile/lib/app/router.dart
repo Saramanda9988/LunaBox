@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../components/ui/ui.dart';
 import '../features/game_detail/game_detail.dart';
 import '../features/library/library.dart';
 import '../features/settings/settings.dart';
@@ -43,32 +44,35 @@ final appRouter = GoRouter(
           FLucideIcons.settings,
         ];
         final current = paths.indexOf(state.uri.path);
-        return FScaffold(
-          childPad: false,
-          footer: FBottomNavigationBar(
-            index: current < 0 ? 0 : current,
-            onChange: (index) => context.go(paths[index]),
-            children: [
-              for (var i = 0; i < paths.length; i++)
-                FBottomNavigationBarItem(
-                  icon: AnimatedContainer(
-                    duration: motionDuration(context),
-                    curve: Curves.easeOut,
-                    width: 52,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: context.theme.colors.primary.withValues(
-                        alpha: i == current ? .12 : 0,
+        return IgnoreKeyboardInsets(
+          child: FScaffold(
+            resizeToAvoidBottomInset: false,
+            childPad: false,
+            footer: FBottomNavigationBar(
+              index: current < 0 ? 0 : current,
+              onChange: (index) => context.go(paths[index]),
+              children: [
+                for (var i = 0; i < paths.length; i++)
+                  FBottomNavigationBarItem(
+                    icon: AnimatedContainer(
+                      duration: motionDuration(context),
+                      curve: Curves.easeOut,
+                      width: 52,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: context.theme.colors.primary.withValues(
+                          alpha: i == current ? .12 : 0,
+                        ),
+                        borderRadius: context.theme.style.borderRadius.pill,
                       ),
-                      borderRadius: context.theme.style.borderRadius.pill,
+                      child: Icon(icons[i], size: 21),
                     ),
-                    child: Icon(icons[i], size: 21),
+                    label: Text(labels[i]),
                   ),
-                  label: Text(labels[i]),
-                ),
-            ],
+              ],
+            ),
+            child: child,
           ),
-          child: child,
         );
       },
       routes: [

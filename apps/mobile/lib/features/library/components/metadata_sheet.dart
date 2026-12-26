@@ -101,12 +101,7 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
         onPress: () => Navigator.pop(context),
         child: const Icon(FLucideIcons.x),
       ),
-      padding: EdgeInsets.fromLTRB(
-        10,
-        10,
-        10,
-        12 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.72,
         child: Column(
@@ -193,10 +188,17 @@ class _MetadataState extends ConsumerState<MetadataSheet> {
                           }
                           return ListView.separated(
                             padding: EdgeInsets.zero,
-                            itemCount: matches.length,
-                            separatorBuilder: (_, _) =>
-                                Container(height: 0.75, color: dividerColor),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            itemCount: matches.length + 1,
+                            separatorBuilder: (_, index) =>
+                                index < matches.length - 1
+                                ? Container(height: 0.75, color: dividerColor)
+                                : const SizedBox.shrink(),
                             itemBuilder: (context, index) {
+                              if (index == matches.length) {
+                                return const KeyboardBottomSpacer();
+                              }
                               final match = matches[index];
                               return SheetOptionRow(
                                 item: SheetOptionItem(

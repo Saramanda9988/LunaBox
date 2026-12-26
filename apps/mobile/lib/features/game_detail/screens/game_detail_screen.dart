@@ -21,8 +21,15 @@ class DetailPage extends ConsumerStatefulWidget {
 }
 
 class _DetailState extends ConsumerState<DetailPage> {
+  final _scrollController = ScrollController();
   bool running = false;
   int _tab = 0;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   Future<void> _launch(Game game) async {
     setState(() => running = true);
@@ -75,82 +82,96 @@ class _DetailState extends ConsumerState<DetailPage> {
     final time = ref.watch(timeProvider(widget.id));
     final recent = ref.watch(recentProvider(widget.id));
 
-    return FScaffold(
-      childPad: false,
-      header: FHeader.nested(
-        titleAlignment: AlignmentDirectional.centerStart,
-        prefixes: [FHeaderAction.back(onPress: () => context.pop())],
-      ),
-      child: AsyncBody(ref.watch(gameProvider(widget.id)), (game) {
-        if (game == null) {
-          return Center(
-            child: Text(
-              t.missingGame,
-              style: typo.body.sm.copyWith(color: colors.mutedForeground),
-            ),
-          );
-        }
-        final supported = available.asData?.value == true;
-
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            GameHeroHeader(
-              game: game,
-              running: running,
-              canLaunch: supported,
-              unavailableReason: available.asData?.value == false
-                  ? t.unavailable
-                  : null,
-              errorText: available.hasError ? available.error.toString() : null,
-              onLaunch: () => _launch(game),
-              onChangeStatus: () => chooseStatus(context, ref, game),
-              onOpenMetadata: () => showAppSheet<void>(
-                context: context,
-                maxHeightRatio: 0.86,
-                builder: (_) => MetadataSheet(game),
+    return IgnoreKeyboardInsets(
+      child: FScaffold(
+        resizeToAvoidBottomInset: false,
+        childPad: false,
+        header: FHeader.nested(
+          titleAlignment: AlignmentDirectional.centerStart,
+          prefixes: [FHeaderAction.back(onPress: () => context.pop())],
+        ),
+        child: AsyncBody(ref.watch(gameProvider(widget.id)), (game) {
+          if (game == null) {
+            return Center(
+              child: Text(
+                t.missingGame,
+                style: typo.body.sm.copyWith(color: colors.mutedForeground),
               ),
-              onRemove: () => _remove(game),
-            ),
-            UnderlineTabs(
-              labels: [t.tabOverview, t.tabLaunchConfig, t.tabPlayData],
-              selected: _tab,
-              onChange: (index) => setState(() => _tab = index),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: switch (_tab) {
-                0 => GameOverviewTab(game: game),
-                1 =>
-                  supported
-                      ? LaunchSettingsPanel(game, autoSave: true)
-                      : SheetPanel(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Icon(
-                                FLucideIcons.cpu,
-                                size: 18,
-                                color: colors.mutedForeground,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  t.unavailable,
-                                  style: typo.body.sm.copyWith(
+            );
+          }
+          final supported = available.asData?.value == true;
+
+          return KeyboardScrollReveal(
+            controller: _scrollController,
+            child: ListView(
+              controller: _scrollController,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.only(bottom: 32),
+              children: [
+                GameHeroHeader(
+                  game: game,
+                  running: running,
+                  canLaunch: supported,
+                  unavailableReason: available.asData?.value == false
+                      ? t.unavailable
+                      : null,
+                  errorText: available.hasError
+                      ? available.error.toString()
+                      : null,
+                  onLaunch: () => _launch(game),
+                  onChangeStatus: () => chooseStatus(context, ref, game),
+                  onOpenMetadata: () => showAppSheet<void>(
+                    context: context,
+                    maxHeightRatio: 0.86,
+                    builder: (_) => MetadataSheet(game),
+                  ),
+                  onRemove: () => _remove(game),
+                ),
+                UnderlineTabs(
+                  labels: [t.tabOverview, t.tabLaunchConfig, t.tabPlayData],
+                  selected: _tab,
+                  onChange: (index) => setState(() => _tab = index),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: switch (_tab) {
+                    0 => GameOverviewTab(game: game),
+                    1 =>
+                      supported
+                          ? LaunchSettingsPanel(game, autoSave: true)
+                          : SheetPanel(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    FLucideIcons.cpu,
+                                    size: 18,
                                     color: colors.mutedForeground,
                                   ),
-                                ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      t.unavailable,
+                                      style: typo.body.sm.copyWith(
+                                        color: colors.mutedForeground,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                _ => PlayHistorySection(totalSeconds: time, sessions: recent),
-              },
+                            ),
+                    _ => PlayHistorySection(
+                      totalSeconds: time,
+                      sessions: recent,
+                    ),
+                  },
+                ),
+                const KeyboardBottomSpacer(),
+              ],
             ),
-          ],
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 }

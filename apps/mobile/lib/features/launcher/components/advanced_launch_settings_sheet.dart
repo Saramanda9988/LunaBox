@@ -8,6 +8,7 @@ import '../domain/launch_options.dart';
 class AdvancedLaunchValues {
   const AdvancedLaunchValues({
     this.graphicsOverride = 'auto',
+    this.windowsVersion = 'auto',
     this.turnip = 'auto',
     this.fexTso = 'auto',
     this.fexX87ReducedPrecision = 'auto',
@@ -28,6 +29,7 @@ class AdvancedLaunchValues {
   factory AdvancedLaunchValues.fromOptions(GameLaunchOptions options) =>
       AdvancedLaunchValues(
         graphicsOverride: options.graphicsOverride,
+        windowsVersion: options.windowsVersion ?? 'auto',
         turnip: options.turnip,
         fexTso: options.fexTso,
         fexX87ReducedPrecision: options.fexX87ReducedPrecision,
@@ -46,6 +48,7 @@ class AdvancedLaunchValues {
       );
 
   final String graphicsOverride;
+  final String windowsVersion;
   final String turnip;
   final String fexTso;
   final String fexX87ReducedPrecision;
@@ -84,7 +87,10 @@ class _AdvancedLaunchSettingsSheet extends StatefulWidget {
 
 class _AdvancedLaunchSettingsSheetState
     extends State<_AdvancedLaunchSettingsSheet> {
+  final _scrollController = ScrollController();
+
   late String graphicsOverride;
+  late String windowsVersion;
   late String turnip;
   late String fexTso;
   late String fexX87ReducedPrecision;
@@ -110,6 +116,7 @@ class _AdvancedLaunchSettingsSheetState
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _virtualDesktopCtrl.dispose();
     _gameResolutionCtrl.dispose();
     _workingDirCtrl.dispose();
@@ -127,6 +134,7 @@ class _AdvancedLaunchSettingsSheetState
 
   void _apply(AdvancedLaunchValues values) {
     graphicsOverride = values.graphicsOverride;
+    windowsVersion = values.windowsVersion;
     turnip = values.turnip;
     fexTso = values.fexTso;
     fexX87ReducedPrecision = values.fexX87ReducedPrecision;
@@ -156,6 +164,7 @@ class _AdvancedLaunchSettingsSheetState
 
   AdvancedLaunchValues _currentValues() => AdvancedLaunchValues(
     graphicsOverride: graphicsOverride,
+    windowsVersion: windowsVersion,
     turnip: turnip,
     fexTso: fexTso,
     fexX87ReducedPrecision: fexX87ReducedPrecision,
@@ -182,6 +191,184 @@ class _AdvancedLaunchSettingsSheetState
     final dark = colors.brightness == Brightness.dark;
     final divider = dark ? const Color(0x1affffff) : const Color(0xffe4e4e7);
 
+    // Build flat lazy list entries so offscreen FTextField controls are not
+    // eagerly laid out or repainted, and keep SheetContainer fixed-size during
+    // IME animations so zero full-sheet rebuilds or RepaintBoundary resizes
+    // occur when opening/closing the onscreen keyboard.
+    final items = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: _SheetSectionHeader(t.graphicsAndDriver),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: FSelect<String>(
+          label: Text(t.graphicsPath),
+          control: .lifted(
+            value: graphicsOverride,
+            onChange: (value) {
+              if (value != null) {
+                setState(() => graphicsOverride = value);
+              }
+            },
+          ),
+          items: {
+            t.auto: 'auto',
+            'DXVK (Vulkan)': 'dxvk',
+            'OpenGL (Zink / Vulkan)': 'opengl',
+            'cnc-ddraw': 'cnc_ddraw',
+            'GDI': 'gdi',
+          },
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: FSelect<String>(
+          label: Text(t.windowsVersion),
+          control: .lifted(
+            value: windowsVersion,
+            onChange: (value) {
+              if (value != null) {
+                setState(() => windowsVersion = value);
+              }
+            },
+          ),
+          items: {
+            t.auto: 'auto',
+            'Windows 10': 'win10',
+            'Windows 8.1': 'win81',
+            'Windows 7': 'win7',
+            'Windows XP': 'winxp',
+            'Windows 98': 'win98',
+          },
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: FSelect<String>(
+          label: Text(t.turnipDriver),
+          control: .lifted(
+            value: turnip,
+            onChange: (value) {
+              if (value != null) {
+                setState(() => turnip = value);
+              }
+            },
+          ),
+          items: {t.auto: 'auto', t.triStateOn: 'on', t.triStateOff: 'off'},
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: FSelect<String>(
+          label: Text(t.fexTso),
+          control: .lifted(
+            value: fexTso,
+            onChange: (value) {
+              if (value != null) {
+                setState(() => fexTso = value);
+              }
+            },
+          ),
+          items: {t.auto: 'auto', t.fexTsoOn: 'on', t.fexTsoOff: 'off'},
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: FSelect<String>(
+          label: Text(t.fexX87ReducedPrecision),
+          control: .lifted(
+            value: fexX87ReducedPrecision,
+            onChange: (value) {
+              if (value != null) {
+                setState(() => fexX87ReducedPrecision = value);
+              }
+            },
+          ),
+          items: {t.auto: 'auto', t.triStateOn: 'on', t.triStateOff: 'off'},
+        ),
+      ),
+      Container(height: 0.75, color: divider),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: _SheetSectionHeader(t.resolutionAndPaths),
+      ),
+      _AdvancedTextField(
+        label: t.virtualDesktop,
+        hint: t.resolutionHint,
+        controller: _virtualDesktopCtrl,
+      ),
+      _AdvancedTextField(
+        label: t.gameResolution,
+        hint: t.resolutionHint,
+        controller: _gameResolutionCtrl,
+      ),
+      _AdvancedTextField(
+        label: t.workingDir,
+        hint: t.workingDirHint,
+        controller: _workingDirCtrl,
+      ),
+      _AdvancedTextField(
+        label: t.prefixId,
+        hint: t.prefixIdHint,
+        controller: _prefixIdCtrl,
+        bottomPadding: 16,
+      ),
+      Container(height: 0.75, color: divider),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: _SheetSectionHeader(t.advancedOverrides),
+      ),
+      _AdvancedTextField(
+        label: t.turnipDebug,
+        hint: t.turnipDebugHint,
+        controller: _turnipDebugCtrl,
+      ),
+      _AdvancedTextField(
+        label: t.wineDebug,
+        hint: t.wineDebugHint,
+        controller: _wineDebugCtrl,
+      ),
+      _AdvancedTextField(
+        label: t.extraArgs,
+        hint: t.extraArgsHint,
+        controller: _extraArgsCtrl,
+        multiline: true,
+      ),
+      _AdvancedTextField(
+        label: t.discImages,
+        hint: t.discImagesHint,
+        controller: _discImagesCtrl,
+        multiline: true,
+      ),
+      _AdvancedTextField(
+        label: t.dllOverrides,
+        hint: t.dllOverridesHint,
+        controller: _dllOverridesCtrl,
+        multiline: true,
+      ),
+      _AdvancedTextField(
+        label: t.fontMap,
+        hint: t.fontMapHint,
+        controller: _fontMapCtrl,
+        multiline: true,
+      ),
+      _AdvancedTextField(
+        label: t.dxvkConfOverrides,
+        hint: t.dxvkConfHint,
+        controller: _dxvkConfCtrl,
+        multiline: true,
+      ),
+      _AdvancedTextField(
+        label: t.envOverrides,
+        hint: t.envOverridesHint,
+        controller: _envOverridesCtrl,
+        multiline: true,
+        bottomPadding: 16,
+      ),
+      const KeyboardBottomSpacer(),
+    ];
+
     return SheetContainer(
       title: t.advancedSettings,
       trailing: FButton.icon(
@@ -190,12 +377,7 @@ class _AdvancedLaunchSettingsSheetState
         onPress: () => Navigator.pop(context),
         child: const Icon(FLucideIcons.x),
       ),
-      padding: EdgeInsets.fromLTRB(
-        10,
-        10,
-        10,
-        12 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.76,
         child: Column(
@@ -203,190 +385,15 @@ class _AdvancedLaunchSettingsSheetState
           children: [
             Expanded(
               child: SheetPanel(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _SheetSectionHeader(t.graphicsAndDriver),
-                            const SizedBox(height: 12),
-                            FSelect<String>(
-                              label: Text(t.graphicsPath),
-                              control: .lifted(
-                                value: graphicsOverride,
-                                onChange: (value) {
-                                  if (value != null) {
-                                    setState(() => graphicsOverride = value);
-                                  }
-                                },
-                              ),
-                              items: {
-                                t.auto: 'auto',
-                                'DXVK (Vulkan)': 'dxvk',
-                                'OpenGL (Zink / Vulkan)': 'opengl',
-                                'cnc-ddraw': 'cnc_ddraw',
-                                'GDI': 'gdi',
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            FSelect<String>(
-                              label: Text(t.turnipDriver),
-                              control: .lifted(
-                                value: turnip,
-                                onChange: (value) {
-                                  if (value != null) {
-                                    setState(() => turnip = value);
-                                  }
-                                },
-                              ),
-                              items: {
-                                t.auto: 'auto',
-                                t.triStateOn: 'on',
-                                t.triStateOff: 'off',
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            FSelect<String>(
-                              label: Text(t.fexTso),
-                              control: .lifted(
-                                value: fexTso,
-                                onChange: (value) {
-                                  if (value != null) {
-                                    setState(() => fexTso = value);
-                                  }
-                                },
-                              ),
-                              items: {
-                                t.auto: 'auto',
-                                t.fexTsoOn: 'on',
-                                t.fexTsoOff: 'off',
-                              },
-                            ),
-                            const SizedBox(height: 12),
-                            FSelect<String>(
-                              label: Text(t.fexX87ReducedPrecision),
-                              control: .lifted(
-                                value: fexX87ReducedPrecision,
-                                onChange: (value) {
-                                  if (value != null) {
-                                    setState(
-                                      () => fexX87ReducedPrecision = value,
-                                    );
-                                  }
-                                },
-                              ),
-                              items: {
-                                t.auto: 'auto',
-                                t.triStateOn: 'on',
-                                t.triStateOff: 'off',
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(height: 0.75, color: divider),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _SheetSectionHeader(t.resolutionAndPaths),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.virtualDesktop,
-                              hint: t.resolutionHint,
-                              controller: _virtualDesktopCtrl,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.gameResolution,
-                              hint: t.resolutionHint,
-                              controller: _gameResolutionCtrl,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.workingDir,
-                              hint: t.workingDirHint,
-                              controller: _workingDirCtrl,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.prefixId,
-                              hint: t.prefixIdHint,
-                              controller: _prefixIdCtrl,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(height: 0.75, color: divider),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _SheetSectionHeader(t.advancedOverrides),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.turnipDebug,
-                              hint: t.turnipDebugHint,
-                              controller: _turnipDebugCtrl,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.wineDebug,
-                              hint: t.wineDebugHint,
-                              controller: _wineDebugCtrl,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.extraArgs,
-                              hint: t.extraArgsHint,
-                              controller: _extraArgsCtrl,
-                              multiline: true,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.discImages,
-                              hint: t.discImagesHint,
-                              controller: _discImagesCtrl,
-                              multiline: true,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.dllOverrides,
-                              hint: t.dllOverridesHint,
-                              controller: _dllOverridesCtrl,
-                              multiline: true,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.fontMap,
-                              hint: t.fontMapHint,
-                              controller: _fontMapCtrl,
-                              multiline: true,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.dxvkConfOverrides,
-                              hint: t.dxvkConfHint,
-                              controller: _dxvkConfCtrl,
-                              multiline: true,
-                            ),
-                            const SizedBox(height: 12),
-                            _AdvancedTextField(
-                              label: t.envOverrides,
-                              hint: t.envOverridesHint,
-                              controller: _envOverridesCtrl,
-                              multiline: true,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                child: KeyboardScrollReveal(
+                  controller: _scrollController,
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: EdgeInsets.zero,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemCount: items.length,
+                    itemBuilder: (_, index) => items[index],
                   ),
                 ),
               ),
@@ -443,22 +450,28 @@ class _AdvancedTextField extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.multiline = false,
+    this.bottomPadding = 12,
   });
 
   final String label;
   final String hint;
   final TextEditingController controller;
   final bool multiline;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
-    return FTextField(
-      label: Text(label),
-      hint: hint,
-      minLines: multiline ? 2 : 1,
-      maxLines: multiline ? 4 : 1,
-      keyboardType: multiline ? TextInputType.multiline : TextInputType.text,
-      control: .managed(controller: controller),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
+      child: FTextField(
+        label: Text(label),
+        hint: hint,
+        minLines: multiline ? 2 : 1,
+        maxLines: multiline ? 4 : 1,
+        textInputAction: multiline ? .newline : .done,
+        keyboardType: multiline ? TextInputType.multiline : TextInputType.text,
+        control: .managed(controller: controller),
+      ),
     );
   }
 }

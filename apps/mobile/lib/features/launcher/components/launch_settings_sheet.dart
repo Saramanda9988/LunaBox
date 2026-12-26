@@ -28,12 +28,7 @@ class _LaunchSettingsSheetState extends State<LaunchSettingsSheet> {
         onPress: _busy ? null : () => Navigator.pop(context),
         child: const Icon(FLucideIcons.x),
       ),
-      padding: EdgeInsets.fromLTRB(
-        10,
-        10,
-        10,
-        12 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.78,
         child: LaunchSettingsPanel(

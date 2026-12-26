@@ -108,44 +108,53 @@ class _LibraryState extends ConsumerState<LibraryPage> {
         const <String, DateTime>{};
     final search = query.text.trim().toLowerCase();
 
-    return FScaffold(
-      childPad: false,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            LibraryTopBar(
-              query: query,
-              importing: importing,
-              sort: sort,
-              onQueryChanged: (_) => setState(() {}),
-              onImport: _import,
-              onSortFieldChanged: (field) {
-                ref.read(librarySortProvider.notifier).setField(field);
-                _scrollToTop();
-              },
-              onSortDirectionChanged: (direction) {
-                ref.read(librarySortProvider.notifier).setDirection(direction);
-                _scrollToTop();
-              },
-            ),
-            Expanded(
-              child: CustomScrollView(
-                controller: scrollController,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  if (library.asData case final data?)
-                    _results(data.value, search, sort, lastPlayed)
-                  else
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: AsyncBody(library, (_) => const SizedBox.shrink()),
-                    ),
-                ],
+    return IgnoreKeyboardInsets(
+      child: FScaffold(
+        resizeToAvoidBottomInset: false,
+        childPad: false,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LibraryTopBar(
+                query: query,
+                importing: importing,
+                sort: sort,
+                onQueryChanged: (_) => setState(() {}),
+                onImport: _import,
+                onSortFieldChanged: (field) {
+                  ref.read(librarySortProvider.notifier).setField(field);
+                  _scrollToTop();
+                },
+                onSortDirectionChanged: (direction) {
+                  ref
+                      .read(librarySortProvider.notifier)
+                      .setDirection(direction);
+                  _scrollToTop();
+                },
               ),
-            ),
-          ],
+              Expanded(
+                child: CustomScrollView(
+                  controller: scrollController,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    if (library.asData case final data?)
+                      _results(data.value, search, sort, lastPlayed)
+                    else
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: AsyncBody(
+                          library,
+                          (_) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    const SliverToBoxAdapter(child: KeyboardBottomSpacer()),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

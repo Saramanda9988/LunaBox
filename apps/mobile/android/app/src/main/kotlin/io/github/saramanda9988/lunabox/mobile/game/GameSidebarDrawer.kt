@@ -273,6 +273,7 @@ class GameSidebarDrawer(
       ScalingMode.FIT -> "等比适应"
       ScalingMode.INTEGER -> "整数倍"
       ScalingMode.STRETCH -> "拉伸铺满"
+      ScalingMode.FILL -> "裁切铺满"
     }
     upscalerValue.text = when (upscaler) {
       UpscalerMode.OFF -> "关闭"
