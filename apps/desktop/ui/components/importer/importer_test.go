@@ -216,7 +216,7 @@ type fakeImport struct {
 	samePath   string
 }
 
-func (f *fakeImport) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, name string, _ enums.SourceType) (vo.BatchImportMetadataMatchResult, error) {
+func (f *fakeImport) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, name string, _ enums.SourceType, executable ...string) (vo.BatchImportMetadataMatchResult, error) {
 	f.matchCtx = ctx
 	return f.match(name)
 }
@@ -561,7 +561,7 @@ type fakeMetadataGame struct {
 	results []vo.GameMetadataFromWebVO
 }
 
-func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ string) ([]vo.GameMetadataFromWebVO, error) {
+func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
 	f.ctx = ctx
 	if f.during != nil {
 		f.during()
@@ -708,5 +708,68 @@ func TestAddGameManualFullForm(t *testing.T) {
 	slices.Sort(user)
 	if !slices.Equal(user, []string{"新标签", "纯爱"}) {
 		t.Fatalf("user tags %q", user)
+	}
+}
+
+func TestRematchReusesAndConfirms(t *testing.T) {
+	h := newHarness(t)
+	g := models.Game{ID: "ab", Path: "test.exe", Name: "Old", SourceType: enums.Local}
+	if err := h.env.Svc.Game.AddGameFromWebMetadata(vo.GameMetadataFromWebVO{Game: g, Source: enums.Local}); err != nil {
+		t.Fatal(err)
+	}
+	hits := []vo.GameMetadataFromWebVO{meta(enums.VNDB, "First", "v1"), meta(enums.VNDB, "Second", "v2")}
+	fake := &fakeMetadataGame{GameService: h.env.Svc.Game, results: hits}
+	h.env.Svc.Game = fake
+	var m Rematch
+	m.Open(h.env, g)
+	h.run(func(h *harness, c *ui.Context, th *theme.Theme) { m.View(c, th, h.env, func() { h.completed++ }) })
+	m.query = "New"
+	h.click(t, locales.CommonSearch())
+	h.expect(t, "First", "Second")
+	h.click(t, locales.CommonCancel())
+	fake.ctx = nil
+	m.Open(h.env, g)
+	h.frames(3)
+	h.expect(t, "First", "Second")
+	if fake.ctx != nil || m.query != "New" {
+		t.Fatal("repeated lookup")
+	}
+	h.click(t, "Second")
+	if h.completed != 0 {
+		t.Fatal("saved before confirmation")
+	}
+	h.click(t, locales.CommonConfirm())
+	saved, err := fake.GetGameByID(g.ID)
+	if err != nil || saved.SourceID != "v2" || saved.Path != g.Path || h.completed != 1 {
+		t.Fatalf("%v %+v %v", err, saved, h.tt.Texts())
+	}
+}
+
+func TestImportKeepsOtherCandidatesForRematch(t *testing.T) {
+	e := &env.Env{}
+	f := newFlow(e)
+	f.Candidates = []Candidate{{SelectedExe: "title.exe", SearchName: "title"}}
+	hits := []vo.GameMetadataFromWebVO{meta(enums.VNDB, "One", "v1"), meta(enums.VNDB, "Two", "v2")}
+	m := matcher{f: f}
+	m.apply(0, vo.BatchImportMetadataMatchResult{Candidates: hits}, nil)
+	f.applyImportResult([]int{0}, service.ImportResult{Success: 1})
+	var r Rematch
+	r.Open(e, models.Game{Path: "title.exe", Name: "Local"})
+	if len(r.results) != 2 || r.query != "title" {
+		t.Fatal(r.results)
+	}
+	r.Open(e, models.Game{Path: "other.exe", Name: "Local"})
+	if len(r.results) != 0 {
+		t.Fatal("wrong game")
+	}
+}
+
+func TestBatchSearchFailureIsNotEmpty(t *testing.T) {
+	f := flowWith(&fakeImport{match: func(string) (vo.BatchImportMetadataMatchResult, error) {
+		return vo.BatchImportMetadataMatchResult{SourceErrors: []vo.BatchImportMetadataSourceError{{Source: enums.VNDB, Error: "EOF"}}}, nil
+	}}, "Sky")
+	runMatch(t, f, matchSettings{all: []enums.SourceType{enums.VNDB}})
+	if c := f.Candidates[0]; c.MatchStatus != MatchError || c.MatchError != "EOF" {
+		t.Fatal(c)
 	}
 }

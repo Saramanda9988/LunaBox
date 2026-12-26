@@ -859,7 +859,7 @@ func (r *remoteGame) UpdateGameFromRemoteWithStrategyContext(_ context.Context, 
 	return nil
 }
 
-func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string) ([]vo.GameMetadataFromWebVO, error) {
+func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
 	r.ctx = ctx
 	if r.during != nil {
 		r.during()

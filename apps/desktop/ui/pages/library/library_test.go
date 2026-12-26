@@ -122,3 +122,18 @@ func TestReflectsLiveConfigChanges(t *testing.T) {
 		t.Fatalf("landscape card width %.1f did not grow past portrait width %.1f", l.grid.CardW, portraitW)
 	}
 }
+
+func TestRematchRightClick(t *testing.T) {
+	_, _, tt := newTestPage(t, 3)
+	if err := tt.RightClick("Summer Pockets"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("重新匹配元数据"); err != nil {
+		t.Fatalf("%v %v", err, tt.Texts())
+	}
+	tt.Frame()
+	if !tt.HasText("搜索") {
+		t.Fatal(tt.Texts())
+	}
+}

@@ -29,23 +29,23 @@ type AddGame struct {
 	open bool
 	step string // type、local、results、id、remote、manual
 	// remote 对应 importMode === "remote"：没有可执行文件，状态是“想玩”。
-	remote    bool
-	exe       string // executablePath
-	name      string // gameName
-	results   []vo.GameMetadataFromWebVO
-	resultsUI SearchResults
-	leadBase  enums.SourceType // 组合卡片上选的基底；为空时用默认的（见 StrategyLead）
+	remote       bool
+	exe          string // executablePath
+	name         string // gameName
+	results      []vo.GameMetadataFromWebVO
+	resultsUI    SearchResults
+	leadBase     enums.SourceType // 组合卡片上选的基底；为空时用默认的（见 StrategyLead）
 	loading      bool
 	checkingExe  bool
 	exeCheckSeq  int
 	pastedExe    string
 	hasPastedExe bool
 	search       env.Request // 进行中的按名称或 ID 获取元数据，可以取消
-	searchBy  string      // 进行中的是 "name" 还是 "id"：对应的按钮显示加载并可以点击取消
-	manualID  string
-	source    enums.SourceType // manualSource
-	form      manualForm       // 手动填写的字段
-	gen       int
+	searchBy     string      // 进行中的是 "name" 还是 "id"：对应的按钮显示加载并可以点击取消
+	manualID     string
+	source       enums.SourceType // manualSource
+	form         manualForm       // 手动填写的字段
+	gen          int
 }
 
 // NewAddGame 创建弹窗（关闭状态）。
@@ -221,9 +221,13 @@ func (a *AddGame) searchByName(c *ui.Context) {
 	}
 	a.cancelExeCheck()
 	a.loading, a.searchBy = true, "name"
+	exe := a.exe
+	if a.remote {
+		exe = ""
+	}
 	svc, name, gen, ctx := a.env.Svc.Game, a.name, a.gen, a.search.Start()
 	a.env.Async(func() func() {
-		results, err := svc.FetchMetadataByNameContext(ctx, name)
+		results, err := svc.FetchMetadataByNameContext(ctx, name, exe)
 		return func() {
 			if gen != a.gen || !a.search.Finish(ctx) {
 				return
@@ -285,6 +289,7 @@ func (a *AddGame) save(c *ui.Context, meta vo.GameMetadataFromWebVO, onAdded fun
 				a.env.Toast(c, env.Error(locales.AddGameModalToastSaveGameFailed()))
 				return
 			}
+			remember(a.env, meta.Game.Path, a.name, a.results)
 			if onAdded != nil {
 				onAdded()
 			}
@@ -295,6 +300,10 @@ func (a *AddGame) save(c *ui.Context, meta vo.GameMetadataFromWebVO, onAdded fun
 
 // selectResult 对应 handleSelectMetadataResult：每个来源只能留一个结果，否则提示先移除重复的。
 func (a *AddGame) selectResult(c *ui.Context, selected vo.GameMetadataFromWebVO, onAdded func()) {
+	if selected.Alternative {
+		a.saveFromMetadata(c, selected, []vo.GameMetadataFromWebVO{selected}, onAdded)
+		return
+	}
 	seen := map[enums.SourceType]bool{}
 	for _, item := range a.results {
 		if seen[item.Source] {
@@ -601,7 +610,7 @@ func (a *AddGame) leadResult(c *ui.Context, onAdded func()) *LeadResult {
 func StrategyLead(cfg *appconf.AppConfig, results []vo.GameMetadataFromWebVO, base *enums.SourceType, preferred []enums.SourceType,
 	onSelect func(composed vo.GameMetadataFromWebVO)) *LeadResult {
 	strategy := cfg.Strategy()
-	if !strategy.Enabled {
+	if !strategy.Enabled || len(results) > 0 && results[0].Alternative {
 		return nil
 	}
 	var order []enums.SourceType // 候选里的来源，按出现的顺序

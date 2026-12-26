@@ -686,6 +686,8 @@
   "gameEdit_or": "or",
   "gameEdit_searchMetadataByCurrentName": "Search again using the current game title (update source links only)",
   "gameEdit_searchMetadataAndUpdateByCurrentName": "Search again using the current game title (update metadata)",
+  "library_rematchHint": "Search by title, VNDB ID or URL. Select a result and confirm.",
+  "library_rematch": "Rematch metadata",
   "gameEdit_metadataSearchTitle": "Choose metadata source again",
   "gameEdit_metadataSearchEmpty": "No matching metadata found",
   "gameEdit_metadataSearchApplySuccess": "Metadata source and game details updated",

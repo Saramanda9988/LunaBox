@@ -1087,3 +1087,30 @@ func TestGameService_CompleteWorkflow(t *testing.T) {
 		}
 	})
 }
+
+func TestRematchGame(t *testing.T) {
+	db, done := setupTestDB(t)
+	defer done()
+	svc := service.NewGameService()
+	svc.Init(context.Background(), db, &appconf.AppConfig{})
+	g := createTestGame()
+	if err := addGameViaMetadata(svc, g); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"v12", "v13"} {
+		item := vo.GameMetadataFromWebVO{Source: enums.VNDB, Game: models.Game{Name: "Chosen", SourceID: id, Path: "bad"}}
+		if err := svc.RematchGame(g.ID, item); err != nil {
+			t.Fatal(err)
+		}
+		game, err := svc.GetGameByID(g.ID)
+		if err != nil || game.Path != g.Path || game.Name != "Chosen" || game.SourceID != id || len(game.MetadataSources) != 1 || game.MetadataSources[0].SourceID != id {
+			t.Fatalf("%+v %v", game, err)
+		}
+	}
+	if _, err := db.Exec("UPDATE games SET metadata_locked=true"); err != nil {
+		t.Fatal(err)
+	}
+	if svc.RematchGame(g.ID, vo.GameMetadataFromWebVO{Source: enums.VNDB, Game: models.Game{Name: "Locked", SourceID: "v14"}}) == nil {
+		t.Fatal("locked game changed")
+	}
+}
