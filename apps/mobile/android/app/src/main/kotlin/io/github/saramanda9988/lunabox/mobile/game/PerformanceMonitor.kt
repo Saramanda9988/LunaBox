@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -170,12 +169,14 @@ class PerformanceMonitor(
     val usedGb = (memInfo.totalMem - memInfo.availMem).coerceAtLeast(0L) / (1024.0 * 1024.0 * 1024.0)
 
     val appRssMb = run {
-      val selfKb = runCatching {
-        val dbg = Debug.MemoryInfo()
-        Debug.getMemoryInfo(dbg)
-        dbg.totalPss
-      }.getOrDefault(0)
-      val wineKb = if (gamePid != null && gamePid > 0) readProcessRssKb(gamePid) else 0
+      // Read VmRSS from /proc/<pid>/status instead of Debug.getMemoryInfo(),
+      // which walks every VMA in /proc/self/smaps + memtrack IPC at 1 Hz.
+      val selfKb = readProcessRssKb(Process.myPid())
+      val wineKb = if (gamePid != null && gamePid > 0 && gamePid != Process.myPid()) {
+        readProcessRssKb(gamePid)
+      } else {
+        0
+      }
       ((selfKb + wineKb) / 1024).coerceAtLeast(0)
     }
 
@@ -214,14 +215,15 @@ class PerformanceMonitor(
   }.getOrDefault(0L)
 
   private fun readProcessRssKb(pid: Int): Int = runCatching {
-    val lines = File("/proc/$pid/status").readLines()
-    for (line in lines) {
-      if (line.startsWith("VmRSS:")) {
-        val kb = line.substringAfter("VmRSS:").trim().substringBefore(' ').toIntOrNull()
-        if (kb != null) return@runCatching kb
+    File("/proc/$pid/status").bufferedReader().useLines { lines ->
+      for (line in lines) {
+        if (line.startsWith("VmRSS:")) {
+          val kb = line.substringAfter("VmRSS:").trim().substringBefore(' ').toIntOrNull()
+          if (kb != null) return@useLines kb
+        }
       }
+      0
     }
-    0
   }.getOrDefault(0)
 
   companion object {
