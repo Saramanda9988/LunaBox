@@ -1651,8 +1651,6 @@
   "native_missingPathNone": "沒有發現啟動路徑失效的遊戲",
   "native_missingPathFound": "{count} 個遊戲的啟動路徑已不存在，已全部選取",
   "native_missingPathUnavailable": "{count} 個遊戲所在的磁碟無法使用，已略過",
-  "native_missingPathFilter": "只顯示啟動路徑失效的遊戲（{count} 個）",
-  "native_missingPathFilterExit": "顯示全部遊戲",
   "native_metadataStrategy_title": "進階組合策略",
   "native_metadataStrategy_description": "以必選資料來源為基底識別遊戲，再為個別欄位指定其他來源。指定的來源沒有找到這個遊戲、或者這一項為空時，使用基底的資料。",
   "native_metadataStrategy_enable": "刮削時使用組合策略",

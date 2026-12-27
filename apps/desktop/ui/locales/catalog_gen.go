@@ -24637,36 +24637,6 @@ func (msgs Messages) NativeMissingPathUnavailable(count string) string {
 	return Catalog.Format(msgs.locale, "native_missingPathUnavailable", map[string]any{"count": count})
 }
 
-// NativeMissingPathFilter says "只显示启动路径失效的游戏（{count} 个）"
-// in the language the app shows.
-//
-// extra:native.missingPathFilter
-func NativeMissingPathFilter(count string) string {
-	return In(i18n.Locale()).NativeMissingPathFilter(count)
-}
-
-// NativeMissingPathFilter says "只显示启动路径失效的游戏（{count} 个）"
-// in the language of msgs.
-//
-// extra:native.missingPathFilter
-func (msgs Messages) NativeMissingPathFilter(count string) string {
-	return Catalog.Format(msgs.locale, "native_missingPathFilter", map[string]any{"count": count})
-}
-
-// NativeMissingPathFilterExit says "显示全部游戏"
-// in the language the app shows.
-//
-// extra:native.missingPathFilterExit
-func NativeMissingPathFilterExit() string { return In(i18n.Locale()).NativeMissingPathFilterExit() }
-
-// NativeMissingPathFilterExit says "显示全部游戏"
-// in the language of msgs.
-//
-// extra:native.missingPathFilterExit
-func (msgs Messages) NativeMissingPathFilterExit() string {
-	return Catalog.Format(msgs.locale, "native_missingPathFilterExit", nil)
-}
-
 // NativeMetadataStrategyTitle says "高级组合策略"
 // in the language the app shows.
 //

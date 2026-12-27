@@ -1834,8 +1834,6 @@
   "native_missingPathNone": "起動パスが存在しないゲームはありません",
   "native_missingPathFound": "{count} 件のゲームの起動パスが存在しません。すべて選択しました",
   "native_missingPathUnavailable": "ドライブが利用できない {count} 件のゲームをスキップしました",
-  "native_missingPathFilter": "起動パスが存在しないゲームのみ表示中（{count} 件）",
-  "native_missingPathFilterExit": "すべてのゲームを表示",
   "native_metadataStrategy_title": "高度な組み合わせ戦略",
   "native_metadataStrategy_description": "必須データソースを基準にゲームを識別し、個別の項目に別のソースを指定します。指定したソースでゲームが見つからないか項目が空のときは、基準のデータを使います。",
   "native_metadataStrategy_enable": "取得時に組み合わせ戦略を使う",

@@ -1651,8 +1651,6 @@
   "native_missingPathNone": "No games with a missing launch path",
   "native_missingPathFound": "{count} games have a missing launch path and are now selected",
   "native_missingPathUnavailable": "Skipped {count} games on drives that are not available",
-  "native_missingPathFilter": "Showing only games with a missing launch path ({count})",
-  "native_missingPathFilterExit": "Show all games",
   "native_metadataStrategy_title": "Advanced metadata mix",
   "native_metadataStrategy_description": "Games are identified with the required source as the base, and you can pick other sources for individual fields. When the chosen source cannot find the game or the field is empty, the base data is used.",
   "native_metadataStrategy_enable": "Use metadata mix when scraping",
