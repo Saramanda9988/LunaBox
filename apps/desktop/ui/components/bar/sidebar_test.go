@@ -500,3 +500,73 @@ func TestSidebarNoDividerWithoutMainPlugins(t *testing.T) {
 		t.Fatalf("unexpected pixel below plugins nav without main plugins: %+v", px)
 	}
 }
+
+func TestSidebarCollapsedHoverTooltips(t *testing.T) {
+	s := NewSidebar(false, 0)
+	e := &env.Env{
+		Svc: &api.Services{Plugin: &stubSidebarPluginService{slots: makeSidebarPluginSlots(4)}},
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+			SideBar(c, theme.New(false, 1), SideBarProps{State: &s, Router: ui.NewRouter(env.PathHome), Env: e})
+		})
+	}, 1280, 720)
+	tt.Frame()
+
+	// 收起态：悬停插件图标 300ms 后在侧边栏右侧弹出 Tooltip。
+	p0, ok := tt.Find("Plugin 00")
+	if !ok {
+		t.Fatal("Plugin 00 not found")
+	}
+	tt.Move(p0.X+p0.W/2, p0.Y+p0.H/2)
+	tt.Frame()
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("Plugin 00") {
+		t.Fatalf("expected hover tooltip for Plugin 00 when collapsed, texts=%q", tt.Texts())
+	}
+	// 检查右侧 Tooltip 的底色像素出现在侧边栏右边缘之外。
+	tipBg := theme.New(false, 1).TooltipBg
+	img := tt.Image()
+	foundTipPx := false
+	for x := int(s.Width()) + 8; x < int(s.Width())+60; x++ {
+		px := img.RGBAAt(x, int(p0.Y+p0.H/2))
+		if px.R == tipBg.R && px.G == tipBg.G && px.B == tipBg.B {
+			foundTipPx = true
+			break
+		}
+	}
+	if !foundTipPx {
+		t.Fatalf("expected tooltip background %+v to the right of collapsed sidebar (width=%.0f)", tipBg, s.Width())
+	}
+
+	// 收起态：悬停底部设置图标也在右侧显示 Tooltip。
+	st, ok := tt.Find(locales.SettingsTitle())
+	if !ok {
+		t.Fatal("settings button not found")
+	}
+	tt.Move(st.X+st.W/2, st.Y+st.H/2)
+	tt.Frame()
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText(locales.SettingsTitle()) {
+		t.Fatalf("expected hover tooltip for settings when collapsed, texts=%q", tt.Texts())
+	}
+
+	// 展开态：导航项已显示文字，悬停插件项不再额外弹出 Tooltip（不出现 TooltipBg）。
+	s.SetOpen(true)
+	tt.Move(0, 0)
+	tt.Frame()
+	p0Open, _ := tt.Find("Plugin 00")
+	tt.Move(p0Open.X+p0Open.W/2, p0Open.Y+p0Open.H/2)
+	tt.Frame()
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	img = tt.Image()
+	for x := int(s.Width()) + 8; x < int(s.Width())+60; x++ {
+		px := img.RGBAAt(x, int(p0Open.Y+p0Open.H/2))
+		if px.R == tipBg.R && px.G == tipBg.G && px.B == tipBg.B {
+			t.Fatalf("unexpected tooltip shown for expanded nav item at x=%d", x)
+		}
+	}
+}

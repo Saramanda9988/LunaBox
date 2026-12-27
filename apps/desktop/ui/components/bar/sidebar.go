@@ -189,7 +189,7 @@ func SideBar(c *ui.Context, t *theme.Theme, p SideBarProps) {
 			}
 			ui.Column(c.Key("nav-main")).Shrink(0).Padding(navPadTop, navPadX, navPadBottom, navPadX).Gap(8).Children(func() {
 				for _, item := range navItems {
-					navLink(c, t, p.Router, item, reveal, nil)
+					navLink(c, t, p.Router, item, reveal, !s.Open, nil)
 				}
 			})
 			if len(pluginSlots) > 0 {
@@ -373,12 +373,12 @@ func sidebarPluginNav(c *ui.Context, t *theme.Theme, p SideBarProps, slots []plu
 				path:  env.PluginPagePath(slot.PluginID, slot.ID),
 				label: func() string { return title },
 				icon:  icon,
-			}, reveal, revealItem)
+			}, reveal, !p.State.Open, revealItem)
 		}
 	})
 }
 
-func navLink(c *ui.Context, t *theme.Theme, r *ui.Router, item navItem, reveal float32, onSelect func(ui.Rect)) {
+func navLink(c *ui.Context, t *theme.Theme, r *ui.Router, item navItem, reveal float32, showTooltip bool, onSelect func(ui.Rect)) {
 	on := active(r, item.path)
 	label := item.label()
 	link := ui.ButtonBase(c.Key(item.path)).Padding(8).Radius(t.ControlRadius(12)).AlignItems(ui.Center).
@@ -408,6 +408,20 @@ func navLink(c *ui.Context, t *theme.Theme, r *ui.Router, item navItem, reveal f
 			components.Text(c, label, theme.TextBase, theme.WeightNormal, color).NoWrap().Shrink(0)
 		})
 	})
+	if showTooltip && label != "" {
+		better.TooltipRight(c, t, link, label)
+	}
+}
+
+func sidebarTooltip(c *ui.Context, t *theme.Theme, open bool, anchor ui.Element, content string) {
+	if content == "" {
+		return
+	}
+	if open {
+		better.Tooltip(c, t, anchor, content)
+	} else {
+		better.TooltipRight(c, t, anchor, content)
+	}
 }
 
 func sidebarFooter(c *ui.Context, t *theme.Theme, p SideBarProps, opacity float32) {
@@ -426,19 +440,26 @@ func sidebarFooter(c *ui.Context, t *theme.Theme, p SideBarProps, opacity float3
 						continue
 					}
 					s := slot
+					title := s.Title
+					if title == "" {
+						title = s.ID
+					}
 					path := env.PluginPagePath(s.PluginID, s.ID)
 					icon := assets.SafeIcon(s.Icon, "puzzle")
 					pb := better.IconButton(c, t, "plugin-nav-"+s.PluginID+"-"+s.ID, icon, 10, active(p.Router, path), true)
-					pb.Label(s.Title).OnClick(func() { p.Router.Push(path) })
+					pb.Label(title).OnClick(func() { p.Router.Push(path) })
+					sidebarTooltip(c, t, p.State.Open, pb, title)
 				}
 			}
 			cloudSyncButton(c, t, p)
 
 			dl := better.IconButton(c, t, "downloads", "download", 10, active(p.Router, env.PathDownloads), true)
 			dl.Label(locales.DownloadsTitle()).OnClick(func() { p.Router.Push(env.PathDownloads) })
+			sidebarTooltip(c, t, p.State.Open, dl, locales.DownloadsTitle())
 
 			st := better.IconButton(c, t, "settings", "cog", 10, active(p.Router, env.PathSettings), true)
 			st.Label(locales.SettingsTitle()).OnClick(func() { p.Router.Push(env.PathSettings) })
+			sidebarTooltip(c, t, p.State.Open, st, locales.SettingsTitle())
 		})
 	})
 }
@@ -487,6 +508,7 @@ func cloudSyncButton(c *ui.Context, t *theme.Theme, p SideBarProps) {
 		}
 	})
 	if !syncOn {
+		sidebarTooltip(c, t, p.State.Open, btn, locales.SideBarCloudSync())
 		return
 	}
 	show := btn.AnimateWith("panel", theme.Bool(btn.Hovered()), 200*time.Millisecond, theme.EaseTailwind)
