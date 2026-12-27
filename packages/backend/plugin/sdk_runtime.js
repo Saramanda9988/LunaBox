@@ -257,6 +257,7 @@ export const Row = __makeFactory('Row');
 export const Box = __makeFactory('Box');
 export const Stack = __makeFactory('Stack');
 export const ScrollArea = __makeFactory('ScrollArea');
+export const Marquee = __makeFactory('Marquee');
 export const Grid = __makeFactory('Grid');
 export const Text = __makeFactory('Text');
 export const Markdown = __makeFactory('Markdown');

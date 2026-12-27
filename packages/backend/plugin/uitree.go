@@ -48,6 +48,7 @@ var AllowedComponentTypes = map[string]struct{}{
 	"Box":         {},
 	"Stack":       {},
 	"ScrollArea":  {},
+	"Marquee":     {},
 	"Grid":        {},
 	"Text":        {},
 	"Markdown":    {},

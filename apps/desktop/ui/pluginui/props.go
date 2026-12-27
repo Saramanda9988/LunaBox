@@ -2,6 +2,7 @@ package pluginui
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -568,6 +569,124 @@ func propBool(p map[string]any, key string) bool {
 	}
 	b, _ := p[key].(bool)
 	return b
+}
+
+func propBoolDefault(p map[string]any, key string, def bool) bool {
+	if p == nil {
+		return def
+	}
+	v, ok := p[key]
+	if !ok || v == nil {
+		return def
+	}
+	if b, ok := v.(bool); ok {
+		return b
+	}
+	return def
+}
+
+// propPercent 解析 Tailwind/CSS 风格的百分比字符串（如 "50%"、"100%"）。
+func propPercent(p map[string]any, key string) (float32, bool) {
+	if p == nil {
+		return 0, false
+	}
+	s, ok := p[key].(string)
+	if !ok {
+		return 0, false
+	}
+	s = strings.TrimSpace(s)
+	if !strings.HasSuffix(s, "%") {
+		return 0, false
+	}
+	numStr := strings.TrimSpace(strings.TrimSuffix(s, "%"))
+	if numStr == "" {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(numStr, 32)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, false
+	}
+	return float32(v), true
+}
+
+func mapAlign(v string) (ui.Align, bool) {
+	switch v {
+	case "start":
+		return ui.Start, true
+	case "center":
+		return ui.Center, true
+	case "end":
+		return ui.End, true
+	case "stretch":
+		return ui.Stretch, true
+	case "baseline":
+		return ui.Baseline, true
+	default:
+		return 0, false
+	}
+}
+
+func mapJustify(v string) (ui.Align, bool) {
+	switch v {
+	case "start":
+		return ui.Start, true
+	case "center":
+		return ui.Center, true
+	case "end":
+		return ui.End, true
+	case "between", "space-between":
+		return ui.SpaceBetween, true
+	case "around", "space-around":
+		return ui.SpaceAround, true
+	case "evenly", "space-evenly":
+		return ui.SpaceEvenly, true
+	default:
+		return 0, false
+	}
+}
+
+func resolvePaddingValues(p map[string]any) (top, right, bottom, left float32, ok bool) {
+	if p == nil {
+		return 0, 0, 0, 0, false
+	}
+	_, hasT := p["paddingTop"]
+	_, hasR := p["paddingRight"]
+	_, hasB := p["paddingBottom"]
+	_, hasL := p["paddingLeft"]
+	if hasT || hasR || hasB || hasL {
+		base := propSpacing(p, "padding")
+		px := propSpacing(p, "paddingX")
+		py := propSpacing(p, "paddingY")
+		if px == 0 {
+			px = base
+		}
+		if py == 0 {
+			py = base
+		}
+		pt, pr, pb, pl := py, px, py, px
+		if hasT {
+			pt = propSpacing(p, "paddingTop")
+		}
+		if hasR {
+			pr = propSpacing(p, "paddingRight")
+		}
+		if hasB {
+			pb = propSpacing(p, "paddingBottom")
+		}
+		if hasL {
+			pl = propSpacing(p, "paddingLeft")
+		}
+		return pt, pr, pb, pl, true
+	}
+	px := propSpacing(p, "paddingX")
+	py := propSpacing(p, "paddingY")
+	if px > 0 || py > 0 {
+		return py, px, py, px, true
+	}
+	if pad := propSpacing(p, "padding"); pad > 0 {
+		return pad, pad, pad, pad, true
+	}
+	return 0, 0, 0, 0, false
 }
 
 func eventID(n *plugin.UINode, names ...string) string {

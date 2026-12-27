@@ -97,7 +97,7 @@
     "Column": {
       "category": "components",
       "propsType": "ColumnProps",
-      "note": "Stack children vertically. Use gap and padding for spacing.",
+      "note": "Stack children vertically. Use gap, padding and onLayout for responsive layout.",
       "demos": [
         "basic"
       ]
@@ -105,7 +105,7 @@
     "Row": {
       "category": "components",
       "propsType": "RowProps",
-      "note": "Lay out children horizontally. Enable wrap to flow onto another line.",
+      "note": "Lay out children horizontally. Enable wrap to flow onto another line, or use onLayout to read measured bounds.",
       "demos": [
         "basic"
       ]
@@ -121,9 +121,15 @@
     "ScrollArea": {
       "category": "components",
       "propsType": "ScrollAreaProps",
+      "note": "Scroll vertically by default, or pass horizontal / direction=\"horizontal\" / direction=\"both\". onViewportChange reports viewportWidth, contentWidth, overflowX and overflowY.",
       "demos": [
         "library"
       ]
+    },
+    "Marquee": {
+      "category": "components",
+      "propsType": "MarqueeProps",
+      "note": "Native 60fps seamless horizontal marquee. Auto-scrolls only when content overflows its container by default (auto: true), pauses smoothly on hover (pauseOnHover: true), and aligns statically with idleJustify when not overflowing."
     },
     "Grid": {
       "category": "components",
@@ -387,11 +393,27 @@
     },
     "AlignToken": {
       "category": "tokens",
-      "signature": "export type AlignToken = 'start' | 'center' | 'end' | 'stretch'"
+      "signature": "export type AlignToken = 'start' | 'center' | 'end' | 'stretch' | 'baseline'"
     },
     "JustifyToken": {
       "category": "tokens",
-      "signature": "export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between'"
+      "signature": "export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly'"
+    },
+    "OverflowToken": {
+      "category": "tokens",
+      "signature": "export type OverflowToken = 'visible' | 'hidden' | 'clip' | 'clip-x' | 'clip-y'"
+    },
+    "ScrollDirection": {
+      "category": "types",
+      "signature": "export type ScrollDirection = 'vertical' | 'horizontal' | 'both'"
+    },
+    "PercentValue": {
+      "category": "types",
+      "signature": "export type PercentValue = `${number}%`"
+    },
+    "SizeValue": {
+      "category": "types",
+      "signature": "export type SizeValue = number | 'full' | PercentValue"
     },
     "TextSizeToken": {
       "category": "tokens",
@@ -520,6 +542,31 @@
         {
           "name": "duration",
           "optional": true,
+          "type": "number"
+        }
+      ]
+    },
+    "LayoutEvent": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "x",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "width",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "optional": false,
           "type": "number"
         }
       ]
@@ -688,6 +735,11 @@
           "type": "boolean"
         },
         {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
           "name": "position",
           "optional": true,
           "type": "'absolute'"
@@ -750,12 +802,17 @@
         {
           "name": "width",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
         },
         {
           "name": "height",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "grow",
@@ -775,22 +832,22 @@
         {
           "name": "minWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "minHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "wrap",
@@ -826,6 +883,11 @@
           "name": "autoFocus",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
         },
         {
           "name": "onEnter",
@@ -1029,6 +1091,11 @@
           "type": "boolean"
         },
         {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
           "name": "position",
           "optional": true,
           "type": "'absolute'"
@@ -1091,12 +1158,17 @@
         {
           "name": "width",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
         },
         {
           "name": "height",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "grow",
@@ -1116,22 +1188,22 @@
         {
           "name": "minWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "minHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "wrap",
@@ -1167,6 +1239,11 @@
           "name": "autoFocus",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
         },
         {
           "name": "onEnter",
@@ -1370,6 +1447,11 @@
           "type": "boolean"
         },
         {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
           "name": "position",
           "optional": true,
           "type": "'absolute'"
@@ -1432,12 +1514,17 @@
         {
           "name": "width",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
         },
         {
           "name": "height",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "grow",
@@ -1457,22 +1544,22 @@
         {
           "name": "minWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "minHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "wrap",
@@ -1508,6 +1595,11 @@
           "name": "autoFocus",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
         },
         {
           "name": "onEnter",
@@ -1711,6 +1803,11 @@
           "type": "boolean"
         },
         {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
           "name": "position",
           "optional": true,
           "type": "'absolute'"
@@ -1773,12 +1870,17 @@
         {
           "name": "width",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
         },
         {
           "name": "height",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "grow",
@@ -1798,22 +1900,22 @@
         {
           "name": "minWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "minHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "wrap",
@@ -1849,6 +1951,11 @@
           "name": "autoFocus",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
         },
         {
           "name": "onEnter",
@@ -2091,6 +2198,11 @@
           "type": "boolean"
         },
         {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
           "name": "position",
           "optional": true,
           "type": "'absolute'"
@@ -2153,12 +2265,17 @@
         {
           "name": "width",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
         },
         {
           "name": "height",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "grow",
@@ -2178,22 +2295,22 @@
         {
           "name": "minWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "minHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "wrap",
@@ -2229,6 +2346,11 @@
           "name": "autoFocus",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
         },
         {
           "name": "onEnter",
@@ -2276,6 +2398,11 @@
           "type": "number"
         },
         {
+          "name": "scrollLeft",
+          "optional": false,
+          "type": "number"
+        },
+        {
           "name": "viewportHeight",
           "optional": false,
           "type": "number"
@@ -2286,9 +2413,39 @@
           "type": "number"
         },
         {
+          "name": "contentWidth",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "contentHeight",
+          "optional": false,
+          "type": "number"
+        },
+        {
           "name": "maxScroll",
           "optional": false,
           "type": "number"
+        },
+        {
+          "name": "maxScrollX",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "maxScrollY",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "overflowX",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "overflowY",
+          "optional": false,
+          "type": "boolean"
         }
       ]
     },
@@ -2296,7 +2453,52 @@
       "category": "types",
       "fields": [
         {
+          "name": "direction",
+          "optional": true,
+          "type": "ScrollDirection"
+        },
+        {
+          "name": "horizontal",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showScrollbars",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
           "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
           "optional": true,
           "type": "SpacingToken"
         },
@@ -2306,12 +2508,52 @@
           "type": "SpacingToken"
         },
         {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
           "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "grow",
           "optional": true,
           "type": "number"
         },
         {
-          "name": "grow",
+          "name": "shrink",
           "optional": true,
           "type": "number"
         },
@@ -2331,9 +2573,439 @@
           "type": "(ev: ScrollViewportEvent) => void"
         },
         {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
+        },
+        {
           "name": "onReachBottom",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "onReachEnd",
+          "optional": true,
+          "type": "() => void"
+        }
+      ]
+    },
+    "MarqueeOverflowEvent": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "overflow",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "containerWidth",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "contentWidth",
+          "optional": false,
+          "type": "number"
+        }
+      ]
+    },
+    "MarqueeProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "speed",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "duration",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "direction",
+          "optional": true,
+          "type": "'left' | 'right'"
+        },
+        {
+          "name": "repeatGap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "auto",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "pauseOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "paused",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "idleJustify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "onOverflowChange",
+          "optional": true,
+          "type": "(ev: MarqueeOverflowEvent) => void"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "SpacingToken | 'auto'"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "boolean | number"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
         }
       ]
     },
@@ -3324,11 +3996,6 @@
           "type": "string"
         },
         {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
           "name": "fit",
           "optional": true,
           "type": "'cover' | 'contain'"
@@ -3382,6 +4049,21 @@
           "name": "onError",
           "optional": true,
           "type": "(info: { src: string; }) => void"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "gap",
@@ -3534,9 +4216,9 @@
           "type": "RadiusToken"
         },
         {
-          "name": "clip",
+          "name": "overflow",
           "optional": true,
-          "type": "boolean"
+          "type": "OverflowToken"
         },
         {
           "name": "position",
@@ -3554,17 +4236,7 @@
           "type": "number"
         },
         {
-          "name": "right",
-          "optional": true,
-          "type": "number"
-        },
-        {
           "name": "bottom",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "left",
           "optional": true,
           "type": "number"
         },
@@ -3601,12 +4273,17 @@
         {
           "name": "width",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
         },
         {
           "name": "height",
           "optional": true,
-          "type": "number | 'full'"
+          "type": "SizeValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
         },
         {
           "name": "grow",
@@ -3626,22 +4303,22 @@
         {
           "name": "minWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxWidth",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "minHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "maxHeight",
           "optional": true,
-          "type": "number"
+          "type": "number | PercentValue"
         },
         {
           "name": "wrap",
@@ -3677,6 +4354,11 @@
           "name": "autoFocus",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
         },
         {
           "name": "onEnter",

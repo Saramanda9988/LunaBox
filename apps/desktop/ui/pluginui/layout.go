@@ -2,6 +2,7 @@ package pluginui
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/egoist/mygo/ui"
 
@@ -13,6 +14,13 @@ type panDragState struct {
 	active bool
 	lastX  float32
 	lastY  float32
+}
+
+type layoutReportState struct {
+	emitted    bool
+	askedFrame bool
+	lastW      int
+	lastH      int
 }
 
 func (m *Manager) hasOpenDescendantMenu(inst *Instance, n *plugin.UINode, fallbackKey string) bool {
@@ -83,11 +91,11 @@ func (m *Manager) renderContainerChildren(c *ui.Context, t *theme.Theme, inst *I
 	}
 }
 
-func (m *Manager) applyLayoutProps(el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance) {
-	m.applyLayoutPropsWithHover(el, t, p, events, inst, false)
+func (m *Manager) applyLayoutProps(c *ui.Context, el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance) {
+	m.applyLayoutPropsWithHover(c, el, t, p, events, inst, false)
 }
 
-func (m *Manager) applyLayoutPropsWithHover(el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance, parentHovered bool) {
+func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance, parentHovered bool) {
 	if gap := propSpacing(p, "gap"); gap > 0 {
 		el.Gap(gap)
 	}
@@ -180,14 +188,28 @@ func (m *Manager) applyLayoutPropsWithHover(el ui.Element, t *theme.Theme, p map
 		baseRot = deg
 	}
 
+	overflow := propStr(p, "overflow")
 	if rad := propRadius(p, "radius"); rad > 0 {
 		el.Radius(rad)
-		if clipVal, hasClip := p["clip"]; !hasClip || clipVal != false {
-			el.Clip()
+		if overflow == "" {
+			if clipVal, hasClip := p["clip"]; !hasClip || clipVal != false {
+				el.Clip()
+			}
 		}
 	}
-	if propBool(p, "clip") {
+	switch overflow {
+	case "hidden", "clip":
 		el.Clip()
+	case "clip-x":
+		el.ClipX()
+	case "clip-y":
+		el.ClipY()
+	case "visible":
+		// 显式关闭裁剪（含 radius 默认裁剪）
+	default:
+		if propBool(p, "clip") {
+			el.Clip()
+		}
 	}
 
 	if propStr(p, "position") == "absolute" {
@@ -216,67 +238,16 @@ func (m *Manager) applyLayoutPropsWithHover(el ui.Element, t *theme.Theme, p map
 		el.PassThrough()
 	}
 
-	switch propStr(p, "align") {
-	case "start":
-		el.AlignItems(ui.Start)
-	case "center":
-		el.AlignItems(ui.Center)
-	case "end":
-		el.AlignItems(ui.End)
-	case "stretch":
-		el.AlignItems(ui.Stretch)
+	if a, ok := mapAlign(propStr(p, "align")); ok {
+		el.AlignItems(a)
 	}
-	switch propStr(p, "alignSelf") {
-	case "start":
-		el.AlignSelf(ui.Start)
-	case "center":
-		el.AlignSelf(ui.Center)
-	case "end":
-		el.AlignSelf(ui.End)
-	case "stretch":
-		el.AlignSelf(ui.Stretch)
+	if a, ok := mapAlign(propStr(p, "alignSelf")); ok {
+		el.AlignSelf(a)
 	}
-	switch propStr(p, "justify") {
-	case "start":
-		el.Justify(ui.Start)
-	case "center":
-		el.Justify(ui.Center)
-	case "end":
-		el.Justify(ui.End)
-	case "between", "space-between":
-		el.Justify(ui.SpaceBetween)
+	if j, ok := mapJustify(propStr(p, "justify")); ok {
+		el.Justify(j)
 	}
-	if w := propFloat(p, "width"); w > 0 {
-		el.Width(w)
-	} else if propStr(p, "width") == "full" {
-		el.FillWidth()
-	}
-	if h := propFloat(p, "height"); h > 0 {
-		el.Height(h)
-	} else if propStr(p, "height") == "full" {
-		el.FillHeight()
-	}
-	if g := propFloat(p, "grow"); g > 0 {
-		el.Grow(g)
-	}
-	if _, hasShrink := p["shrink"]; hasShrink {
-		el.Shrink(propFloat(p, "shrink"))
-	}
-	if _, hasBasis := p["basis"]; hasBasis {
-		el.Basis(propFloat(p, "basis"))
-	}
-	if mw := propFloat(p, "minWidth"); mw > 0 || p["minWidth"] != nil {
-		el.MinWidth(mw)
-	}
-	if mxw := propFloat(p, "maxWidth"); mxw > 0 {
-		el.MaxWidth(mxw)
-	}
-	if mh := propFloat(p, "minHeight"); mh > 0 || p["minHeight"] != nil {
-		el.MinHeight(mh)
-	}
-	if mxh := propFloat(p, "maxHeight"); mxh > 0 {
-		el.MaxHeight(mxh)
-	}
+	applySizeProps(el, p)
 	if propBool(p, "wrap") {
 		el.Wrap()
 	}
@@ -369,48 +340,101 @@ func (m *Manager) applyLayoutPropsWithHover(el ui.Element, t *theme.Theme, p map
 			return false
 		})
 	}
+	m.reportElementLayout(c, el, inst, events)
 }
 
-func applyPaddingProps(el ui.Element, p map[string]any) {
+// reportElementLayout 在元素变换前布局盒（LayoutBounds）首次测量完成或整数宽高变化时触发 onLayout。
+// 忽略仅由滚动引起的 x/y 位移与悬停视觉变换，避免逐帧派发事件。
+func (m *Manager) reportElementLayout(c *ui.Context, el ui.Element, inst *Instance, events map[string]string) {
+	if len(events) == 0 {
+		return
+	}
+	layoutID := events["layout"]
+	if layoutID == "" {
+		layoutID = events["Layout"]
+	}
+	if layoutID == "" {
+		return
+	}
+	st := ui.Local(el, "layout-state", func() layoutReportState { return layoutReportState{} })
+	lb := el.LayoutBounds()
+	if lb.W <= 0 && lb.H <= 0 {
+		if !st.emitted && !st.askedFrame && c != nil {
+			st.askedFrame = true
+			c.Invalidate()
+		}
+		return
+	}
+	w := int(math.Round(float64(lb.W)))
+	h := int(math.Round(float64(lb.H)))
+	if !st.emitted || w != st.lastW || h != st.lastH {
+		st.emitted = true
+		st.lastW = w
+		st.lastH = h
+		m.dispatch(inst, layoutID, map[string]any{
+			"x":      lb.X,
+			"y":      lb.Y,
+			"width":  lb.W,
+			"height": lb.H,
+		})
+	}
+}
+
+func applySizeProps(el ui.Element, p map[string]any) {
 	if p == nil {
 		return
 	}
-	_, hasT := p["paddingTop"]
-	_, hasR := p["paddingRight"]
-	_, hasB := p["paddingBottom"]
-	_, hasL := p["paddingLeft"]
-	if hasT || hasR || hasB || hasL {
-		base := propSpacing(p, "padding")
-		px := propSpacing(p, "paddingX")
-		py := propSpacing(p, "paddingY")
-		if px == 0 {
-			px = base
-		}
-		if py == 0 {
-			py = base
-		}
-		pt, pr, pb, pl := py, px, py, px
-		if hasT {
-			pt = propSpacing(p, "paddingTop")
-		}
-		if hasR {
-			pr = propSpacing(p, "paddingRight")
-		}
-		if hasB {
-			pb = propSpacing(p, "paddingBottom")
-		}
-		if hasL {
-			pl = propSpacing(p, "paddingLeft")
-		}
-		el.Padding(pt, pr, pb, pl)
-		return
+	if w := propFloat(p, "width"); w > 0 {
+		el.Width(w)
+	} else if propStr(p, "width") == "full" {
+		el.FillWidth()
+	} else if pct, ok := propPercent(p, "width"); ok && pct > 0 {
+		el.WidthPercent(pct)
 	}
-	px := propSpacing(p, "paddingX")
-	py := propSpacing(p, "paddingY")
-	if px > 0 || py > 0 {
-		el.Padding(py, px)
-	} else if pad := propSpacing(p, "padding"); pad > 0 {
-		el.Padding(pad)
+	if h := propFloat(p, "height"); h > 0 {
+		el.Height(h)
+	} else if propStr(p, "height") == "full" {
+		el.FillHeight()
+	} else if pct, ok := propPercent(p, "height"); ok && pct > 0 {
+		el.HeightPercent(pct)
+	}
+	if ar := propFloat(p, "aspectRatio"); ar > 0 {
+		el.AspectRatio(ar)
+	}
+	if g := propFloat(p, "grow"); g > 0 {
+		el.Grow(g)
+	}
+	if _, hasShrink := p["shrink"]; hasShrink {
+		el.Shrink(propFloat(p, "shrink"))
+	}
+	if _, hasBasis := p["basis"]; hasBasis {
+		el.Basis(propFloat(p, "basis"))
+	}
+	if pct, ok := propPercent(p, "minWidth"); ok {
+		el.MinWidthPercent(pct)
+	} else if mw := propFloat(p, "minWidth"); mw > 0 || p["minWidth"] != nil {
+		el.MinWidth(mw)
+	}
+	if pct, ok := propPercent(p, "maxWidth"); ok && pct > 0 {
+		el.MaxWidthPercent(pct)
+	} else if mxw := propFloat(p, "maxWidth"); mxw > 0 {
+		el.MaxWidth(mxw)
+	}
+	if pct, ok := propPercent(p, "minHeight"); ok {
+		el.MinHeightPercent(pct)
+	} else if mh := propFloat(p, "minHeight"); mh > 0 || p["minHeight"] != nil {
+		el.MinHeight(mh)
+	}
+	if pct, ok := propPercent(p, "maxHeight"); ok && pct > 0 {
+		el.MaxHeightPercent(pct)
+	} else if mxh := propFloat(p, "maxHeight"); mxh > 0 {
+		el.MaxHeight(mxh)
+	}
+}
+
+func applyPaddingProps(el ui.Element, p map[string]any) {
+	if pt, pr, pb, pl, ok := resolvePaddingValues(p); ok {
+		el.Padding(pt, pr, pb, pl)
 	}
 }
 

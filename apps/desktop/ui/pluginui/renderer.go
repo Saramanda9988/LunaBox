@@ -144,13 +144,13 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	switch n.Type {
 	case "Column":
 		el := ui.Column(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
 	case "Row":
 		el := ui.Row(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
@@ -163,18 +163,20 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 			return m.renderSpringPressBox(c, t, inst, key, p, n.Events, n.Children, natives, parentHovered)
 		}
 		el := ui.Box(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
 	case "Stack":
 		el := ui.Box(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
 	case "ScrollArea":
 		return m.renderScrollArea(c, t, inst, key, n, natives)
+	case "Marquee":
+		return m.renderMarquee(c, t, inst, key, n, natives, parentHovered)
 	case "Grid":
 		return m.renderGrid(c, t, inst, key, n, natives)
 	case "Text":

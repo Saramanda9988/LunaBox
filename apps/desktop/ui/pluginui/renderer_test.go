@@ -1,6 +1,7 @@
 package pluginui
 
 import (
+	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
@@ -853,5 +854,319 @@ func TestScrollAreaViewportChangeAndLazyImageLoading(t *testing.T) {
 	}
 	if mgr.getCachedBitmap(bottomImg) == nil {
 		t.Fatalf("expected bottom image to load once scrolled into viewport")
+	}
+}
+
+func TestLayoutOnLayoutPercentAspectRatioAndOverflow(t *testing.T) {
+	stub := &formStub{}
+	mgr := New(&env.Env{MainWidth: 400, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("layout-box", "demo", plugin.SlotSidebarPage, "layout", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "Box",
+		Key:  "panel",
+		Props: map[string]any{
+			"width":       "50%",
+			"aspectRatio": 2.0,
+			"overflow":    "clip-x",
+			"hover":       map[string]any{"scale": 1.12},
+		},
+		Events: map[string]string{
+			"layout": "h-layout",
+		},
+		Children: []*plugin.UINode{
+			{Type: "Text", Key: "lbl", Props: map[string]any{"text": "hi"}},
+		},
+	}
+
+	th := theme.New(false, 1)
+	containerW := float32(400)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(containerW, 300).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 400, 300)
+	tt.Frame()
+	tt.Frame()
+
+	if len(stub.events) != 1 || stub.events[0].HandlerID != "h-layout" {
+		t.Fatalf("expected 1 initial layout event, got %+v", stub.events)
+	}
+	payload, ok := stub.events[0].Payload.(map[string]any)
+	if !ok {
+		t.Fatalf("expected map payload, got %T", stub.events[0].Payload)
+	}
+	w, _ := payload["width"].(float32)
+	h, _ := payload["height"].(float32)
+	if w < 199 || w > 201 || h < 99 || h > 101 {
+		t.Fatalf("expected 50%% width=200 and aspectRatio=2 height=100, got width=%v height=%v", w, h)
+	}
+
+	// 悬停触发 scale 视觉变换，不应误触发 onLayout（基于变换前 LayoutBounds）
+	tt.Move(50, 50)
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if len(stub.events) != 1 {
+		t.Fatalf("expected hover transform not to re-fire onLayout, got %d events: %+v", len(stub.events), stub.events)
+	}
+
+	// 容器宽度变化后应触发新的 onLayout
+	containerW = 280
+	tt.Frame()
+	tt.Frame()
+	if len(stub.events) != 2 {
+		t.Fatalf("expected 2nd layout event after resize, got %+v", stub.events)
+	}
+	payload2 := stub.events[1].Payload.(map[string]any)
+	w2, _ := payload2["width"].(float32)
+	h2, _ := payload2["height"].(float32)
+	if w2 < 139 || w2 > 141 || h2 < 69 || h2 > 71 {
+		t.Fatalf("expected resized width=140 height=70, got width=%v height=%v", w2, h2)
+	}
+}
+
+func TestHorizontalScrollAreaOverflowAndReachEnd(t *testing.T) {
+	makeCards := func(n int) []*plugin.UINode {
+		out := make([]*plugin.UINode, 0, n)
+		for i := 0; i < n; i++ {
+			out = append(out, &plugin.UINode{
+				Type:  "Box",
+				Key:   fmt.Sprintf("card-%d", i),
+				Props: map[string]any{"width": 100.0, "height": 80.0, "shrink": 0.0},
+			})
+		}
+		return out
+	}
+
+	stub := &formStub{}
+	mgr := New(&env.Env{MainWidth: 300, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("hscroll", "demo", plugin.SlotSidebarPage, "hs", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "ScrollArea",
+		Key:  "h-sc",
+		Props: map[string]any{
+			"horizontal":     true,
+			"showScrollbars": false,
+			"gap":            10.0,
+			"height":         100.0,
+			"viewportStep":   50.0,
+		},
+		Events: map[string]string{
+			"viewportChange": "h-vp",
+			"reachEnd":       "h-end",
+			"layout":         "h-layout",
+		},
+		Children: makeCards(6),
+	}
+
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(300, 120).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 300, 120)
+	tt.Frame()
+	tt.Frame()
+
+	var lastVP map[string]any
+	var sawLayout bool
+	for _, ev := range stub.events {
+		if ev.HandlerID == "h-vp" {
+			lastVP, _ = ev.Payload.(map[string]any)
+		}
+		if ev.HandlerID == "h-layout" {
+			sawLayout = true
+		}
+	}
+	if !sawLayout {
+		t.Fatalf("expected ScrollArea onLayout to fire")
+	}
+	if lastVP == nil {
+		t.Fatalf("expected initial horizontal viewportChange event, got %+v", stub.events)
+	}
+	if ovX, _ := lastVP["overflowX"].(bool); !ovX {
+		t.Fatalf("expected overflowX=true for 650px cards in 300px viewport, got %+v", lastVP)
+	}
+	if ovY, _ := lastVP["overflowY"].(bool); ovY {
+		t.Fatalf("expected overflowY=false, got %+v", lastVP)
+	}
+	if cw, _ := lastVP["contentWidth"].(float32); cw < 640 {
+		t.Fatalf("expected contentWidth >= 640, got %v", cw)
+	}
+
+	// 横向滚动到最右端，触发 onReachEnd 与更新后的 scrollLeft
+	tt.Scroll(150, 50, 600, 0)
+	tt.Frame()
+	tt.Frame()
+
+	var sawEnd bool
+	for _, ev := range stub.events {
+		if ev.HandlerID == "h-vp" {
+			lastVP, _ = ev.Payload.(map[string]any)
+		}
+		if ev.HandlerID == "h-end" {
+			sawEnd = true
+		}
+	}
+	if !sawEnd {
+		t.Fatalf("expected onReachEnd after scrolling to horizontal end, events=%+v", stub.events)
+	}
+	if sl, _ := lastVP["scrollLeft"].(float32); sl <= 0 {
+		t.Fatalf("expected scrollLeft > 0 after horizontal scroll, got %+v", lastVP)
+	}
+
+	// 减少卡片数量至不再溢出：应自动触发新的 viewportChange 且 overflowX=false
+	inst.Tree.Children = makeCards(2)
+	inst.Version++
+	tt.Frame()
+	tt.Frame()
+	for _, ev := range stub.events {
+		if ev.HandlerID == "h-vp" {
+			lastVP, _ = ev.Payload.(map[string]any)
+		}
+	}
+	if ovX, _ := lastVP["overflowX"].(bool); ovX {
+		t.Fatalf("expected overflowX=false after shrinking to 2 cards, got %+v", lastVP)
+	}
+}
+
+func TestMarqueeAutoOverflowPauseAndResize(t *testing.T) {
+	stub := &formStub{}
+	mgr := New(&env.Env{MainWidth: 500, Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+	inst := newInstance("marquee", "demo", plugin.SlotSidebarPage, "mq", "")
+	inst.Version = 1
+	inst.Tree = &plugin.UINode{
+		Type: "Marquee",
+		Key:  "mq-rail",
+		Props: map[string]any{
+			"gap":          10.0,
+			"repeatGap":    20.0,
+			"speed":        100.0,
+			"auto":         true,
+			"pauseOnHover": true,
+			"idleJustify":  "center",
+		},
+		Events: map[string]string{
+			"overflowChange": "h-ov",
+		},
+		Children: []*plugin.UINode{
+			{Type: "Box", Key: "g1", Props: map[string]any{"width": 100.0, "height": 60.0, "shrink": 0.0, "label": "card-g1"}, Events: map[string]string{"press": "h-g1"}},
+			{Type: "Box", Key: "g2", Props: map[string]any{"width": 100.0, "height": 60.0, "shrink": 0.0, "label": "card-g2"}},
+			{Type: "Box", Key: "g3", Props: map[string]any{"width": 100.0, "height": 60.0, "shrink": 0.0}},
+		},
+	}
+
+	th := theme.New(false, 1)
+	containerW := float32(500)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Box(c).Size(containerW, 100).Children(func() {
+			mgr.RenderInstance(c, th, inst)
+		})
+	}, 500, 100)
+	tt.Frame()
+	tt.Frame()
+	tt.Frame()
+
+	// 1. 宽度 500 > 内容 320：不溢出，静止居中
+	var lastOV map[string]any
+	for _, ev := range stub.events {
+		if ev.HandlerID == "h-ov" {
+			lastOV, _ = ev.Payload.(map[string]any)
+		}
+	}
+	if lastOV == nil {
+		t.Fatalf("expected initial overflowChange event, got %+v", stub.events)
+	}
+	if ov, _ := lastOV["overflow"].(bool); ov {
+		t.Fatalf("expected overflow=false when containerW=500 > contentW=320, got %+v", lastOV)
+	}
+	cardBefore, ok := tt.Find("card-g1")
+	if !ok {
+		t.Fatalf("expected to find card-g1 in static marquee")
+	}
+	firstCardX := cardBefore.X
+	if firstCardX < 80 || firstCardX > 100 {
+		t.Fatalf("expected centered static card around x=90, got %+v", cardBefore)
+	}
+	tt.Advance(200 * time.Millisecond)
+	tt.Frame()
+	if cur, ok := tt.Find("card-g1"); !ok || cur.X != firstCardX {
+		t.Fatalf("expected static marquee not to move, was %v now %+v (ok=%v)", firstCardX, cur, ok)
+	}
+
+	// 2. 窗口变窄至 240（< 320）：先把指针移出容器外避免触发 pauseOnHover，自动切换为溢出循环滚动并触发 overflowChange(true)
+	tt.Move(480, 95)
+	containerW = 240
+	tt.Frame()
+	tt.Frame()
+	for _, ev := range stub.events {
+		if ev.HandlerID == "h-ov" {
+			lastOV, _ = ev.Payload.(map[string]any)
+		}
+	}
+	if ov, _ := lastOV["overflow"].(bool); !ov {
+		t.Fatalf("expected overflow=true when containerW=240 < contentW=320, got %+v", lastOV)
+	}
+
+	startRect, ok := tt.Find("card-g2")
+	if !ok {
+		t.Fatalf("expected card-g2 to be present in scrolling marquee")
+	}
+	xStart := startRect.X
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	movedRect, ok := tt.Find("card-g2")
+	if !ok {
+		t.Fatalf("expected card-g2 after advancing marquee")
+	}
+	if movedRect.X >= xStart-5 {
+		t.Fatalf("expected marquee to scroll left after advancing time: start=%v moved=%v", xStart, movedRect.X)
+	}
+
+	// 3. 鼠标悬停时原地平滑暂停，不跳回起点
+	tt.Move(60, 30)
+	tt.Frame()
+	pausedRect, _ := tt.Find("card-g2")
+	xPaused := pausedRect.X
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	afterHoverRect, _ := tt.Find("card-g2")
+	if afterHoverRect.X != xPaused {
+		t.Fatalf("expected hover to pause marquee in place: paused=%v after=%v", xPaused, afterHoverRect.X)
+	}
+
+	// 点击悬停中的卡片应正常触发 onPress
+	g1Paused, ok := tt.Find("card-g1")
+	if !ok || g1Paused.W <= 0 {
+		t.Fatalf("expected clipped visible card-g1 during hover pause, got %+v", g1Paused)
+	}
+	tt.ClickAt(g1Paused.X+10, g1Paused.Y+10)
+	tt.Frame()
+	var sawCardPress bool
+	for _, ev := range stub.events {
+		if ev.HandlerID == "h-g1" {
+			sawCardPress = true
+		}
+	}
+	if !sawCardPress {
+		t.Fatalf("expected clicking card inside marquee to dispatch onPress, events=%+v", stub.events)
+	}
+
+	// 4. 移开鼠标后从暂停位置继续向左滚动
+	tt.Move(480, 95)
+	tt.Frame()
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	tt.Advance(80 * time.Millisecond)
+	tt.Frame()
+	resumedRect, _ := tt.Find("card-g2")
+	if resumedRect.X >= xPaused-5 {
+		t.Fatalf("expected marquee to resume scrolling left from %v, got %v", xPaused, resumedRect.X)
 	}
 }

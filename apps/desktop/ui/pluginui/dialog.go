@@ -31,7 +31,7 @@ func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *
 					if sb.Overflowing() {
 						body.Padding(0, t.Gutter(), 0, 0)
 					}
-					m.applyLayoutProps(body, t, n.Props, n.Events, inst)
+					m.applyLayoutProps(c, body, t, n.Props, n.Events, inst)
 					body.Children(func() { m.renderContainerChildren(c, t, inst, body, n, key, natives) })
 				})
 			})

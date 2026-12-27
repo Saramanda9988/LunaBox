@@ -74,8 +74,12 @@ export interface PluginManifest {
 export type SpacingToken = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
 export type RadiusToken = 'sm' | 'md' | 'lg' | 'full' | number;
 export type SurfaceToken = 'glass' | 'glass-card' | 'panel' | 'card' | 'chip' | 'subtle';
-export type AlignToken = 'start' | 'center' | 'end' | 'stretch';
-export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between';
+export type AlignToken = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly';
+export type OverflowToken = 'visible' | 'hidden' | 'clip' | 'clip-x' | 'clip-y';
+export type ScrollDirection = 'vertical' | 'horizontal' | 'both';
+export type PercentValue = `${number}%`;
+export type SizeValue = number | 'full' | PercentValue;
 export type TextSizeToken = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | number;
 export type FontWeightToken = 'normal' | 'medium' | 'semibold' | 'bold';
 export type ToneToken =
@@ -204,7 +208,19 @@ export interface HoverStyle {
   duration?: number;
 }
 
-/** 容器类组件（Column / Row / Box / Stack）通用的布局、定位、背景、边框与交互属性 */
+/** 容器布局盒变化事件（对齐 React Native onLayout；使用变换前布局盒，仅在整数宽高变化时触发） */
+export interface LayoutEvent {
+  /** 容器相对窗口的左偏移（DIP） */
+  x: number;
+  /** 容器相对窗口的上偏移（DIP） */
+  y: number;
+  /** 容器实际布局宽度（DIP） */
+  width: number;
+  /** 容器实际布局高度（DIP） */
+  height: number;
+}
+
+/** 容器类组件（Column / Row / Box / Stack / Marquee）通用的布局、定位、背景、边框与交互属性 */
 export interface LayoutProps {
   gap?: SpacingToken;
   padding?: SpacingToken;
@@ -242,6 +258,8 @@ export interface LayoutProps {
   rotate?: number;
   radius?: RadiusToken;
   clip?: boolean;
+  /** 溢出裁剪方式（对齐 Tailwind overflow-visible / overflow-hidden / overflow-x-hidden / overflow-y-hidden；设置后优先于 clip） */
+  overflow?: OverflowToken;
   position?: 'absolute';
   inset?: number;
   top?: number;
@@ -255,15 +273,17 @@ export interface LayoutProps {
   align?: AlignToken;
   alignSelf?: AlignToken;
   justify?: JustifyToken;
-  width?: number | 'full';
-  height?: number | 'full';
+  width?: SizeValue;
+  height?: SizeValue;
+  /** 宽高比 width / height（对齐 React Native aspectRatio / Tailwind aspect-*） */
+  aspectRatio?: number;
   grow?: number;
   shrink?: number;
   basis?: number;
-  minWidth?: number;
-  maxWidth?: number;
-  minHeight?: number;
-  maxHeight?: number;
+  minWidth?: number | PercentValue;
+  maxWidth?: number | PercentValue;
+  minHeight?: number | PercentValue;
+  maxHeight?: number | PercentValue;
   wrap?: boolean;
   /** 独立悬浮窗中拖动窗口区域 */
   dragWindow?: boolean;
@@ -276,6 +296,8 @@ export interface LayoutProps {
   disabled?: boolean;
   /** 首次显示时获取键盘焦点，保留滚动位置。 */
   autoFocus?: boolean;
+  /** 容器布局盒首次测量完成或整数宽高变化时触发（对齐 React Native onLayout） */
+  onLayout?: (ev: LayoutEvent) => void;
   /** 快捷键仅在容器及其子元素具有焦点时生效。 */
   onEnter?: () => void;
   onEscape?: () => void;
@@ -313,24 +335,98 @@ export interface BoxProps extends LayoutProps {
 export interface ScrollViewportEvent {
   /** 当前纵向滚动偏移（DIP） */
   scrollTop: number;
+  /** 当前横向滚动偏移（DIP） */
+  scrollLeft: number;
   /** 可见视口高度（DIP） */
   viewportHeight: number;
   /** 可见视口宽度（DIP） */
   viewportWidth: number;
-  /** 最大可滚动距离（DIP） */
+  /** 内容总宽度（DIP，viewportWidth + maxScrollX） */
+  contentWidth: number;
+  /** 内容总高度（DIP，viewportHeight + maxScrollY） */
+  contentHeight: number;
+  /** 纵向最大可滚动距离（DIP，兼容旧字段，等价于 maxScrollY） */
   maxScroll: number;
+  /** 横向最大可滚动距离（DIP） */
+  maxScrollX: number;
+  /** 纵向最大可滚动距离（DIP） */
+  maxScrollY: number;
+  /** 内容是否横向溢出视口（maxScrollX > 1） */
+  overflowX: boolean;
+  /** 内容是否纵向溢出视口（maxScrollY > 1） */
+  overflowY: boolean;
 }
 
 export interface ScrollAreaProps {
+  /** 滚动方向：vertical（默认）、horizontal（横向 Row）、both（双向） */
+  direction?: ScrollDirection;
+  /** React Native 风格简写：true 等价于 direction="horizontal" */
+  horizontal?: boolean;
+  /** 是否显示滚动条（默认 true；false 时仍可通过滚轮/触控板滚动） */
+  showScrollbars?: boolean;
   padding?: SpacingToken;
+  paddingX?: SpacingToken;
+  paddingY?: SpacingToken;
+  paddingTop?: SpacingToken;
+  paddingRight?: SpacingToken;
+  paddingBottom?: SpacingToken;
+  paddingLeft?: SpacingToken;
   gap?: SpacingToken;
-  height?: number;
+  /** 内容区交叉轴对齐 */
+  align?: AlignToken;
+  /** 内容区主轴对齐（horizontal 模式下设为 'center' 可在未溢出时居中、溢出时自然横滑） */
+  justify?: JustifyToken;
+  width?: SizeValue;
+  height?: SizeValue;
+  minWidth?: number | PercentValue;
+  maxWidth?: number | PercentValue;
+  minHeight?: number | PercentValue;
+  maxHeight?: number | PercentValue;
   grow?: number;
+  shrink?: number;
   autoScrollBottom?: boolean;
-  /** onViewportChange 的纵向滚动步长节流阈值（DIP，默认 48；视口尺寸变化或到达顶/底时始终立即触发） */
+  /** onViewportChange 的滚动步长节流阈值（DIP，默认 48；视口尺寸、溢出状态变化或到达边界时始终立即触发） */
   viewportStep?: number;
   onViewportChange?: (ev: ScrollViewportEvent) => void;
+  onLayout?: (ev: LayoutEvent) => void;
   onReachBottom?: () => void;
+  /** 横向滚动接近右端时触发（horizontal / both 模式） */
+  onReachEnd?: () => void;
+}
+
+export interface MarqueeOverflowEvent {
+  /** 内容宽度是否超出容器宽度 */
+  overflow: boolean;
+  /** 容器可用内容宽度（DIP） */
+  containerWidth: number;
+  /** 单份内容自然宽度（DIP） */
+  contentWidth: number;
+}
+
+/**
+ * 原生 60fps 溢出感知无缝循环滚动容器：
+ * 默认 auto=true，内容未超出容器宽度时按 idleJustify 静态排布，超出后自动无缝循环滚动；
+ * 默认 pauseOnHover=true，悬停时原地平滑暂停，移开继续滚动，无需 JS 定时器。
+ */
+export interface MarqueeProps extends LayoutProps {
+  /** 滚动速度（DIP / 秒，默认 48）；与 duration 二选一，未设 duration 时按此等速滚动 */
+  speed?: number;
+  /** 完整滚动一轮的固定时长（毫秒）；设置后优先于 speed */
+  duration?: number;
+  /** 滚动方向：left（默认，向左滚）或 right（向右滚） */
+  direction?: 'left' | 'right';
+  /** 首尾衔接两份副本之间的间距（默认取 gap，未设时为 24） */
+  repeatGap?: SpacingToken;
+  /** 仅在内容超出容器宽度时自动循环滚动（默认 true）；设为 false 时始终滚动 */
+  auto?: boolean;
+  /** 鼠标悬停时平滑暂停滚动（默认 true） */
+  pauseOnHover?: boolean;
+  /** 手动暂停滚动（默认 false） */
+  paused?: boolean;
+  /** 未溢出（静态展示）时的水平对齐方式（默认 'start'，如 'center' 可实现放得下时居中） */
+  idleJustify?: JustifyToken;
+  /** 溢出状态或测量宽度变化时触发 */
+  onOverflowChange?: (ev: MarqueeOverflowEvent) => void;
 }
 
 export interface VirtualListProps<T = any> {
@@ -603,7 +699,6 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   src?: string;
   /** 主图加载中或加载失败时的回退图（避免切换闪烁） */
   fallbackSrc?: string;
-  aspectRatio?: number;
   fit?: 'cover' | 'contain';
   /** 绕图片中心顺时针旋转的角度，范围为 -360 至 360。布局尺寸保持原值。 */
   rotate?: number;

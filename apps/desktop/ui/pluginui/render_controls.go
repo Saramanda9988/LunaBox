@@ -71,19 +71,32 @@ func (m *Manager) pressNode(inst *Instance, n *plugin.UINode, pressID string) {
 }
 
 type scrollViewportState struct {
-	emitted      bool
-	askedFrame   bool
-	scrollBucket int
-	lastY        float32
-	lastW        int
-	lastH        int
+	emitted       bool
+	askedFrame    bool
+	scrollBucketX int
+	scrollBucketY int
+	lastX         float32
+	lastY         float32
+	lastW         int
+	lastH         int
+	lastMaxX      int
+	lastMaxY      int
+	lastOverflowX bool
+	lastOverflowY bool
 }
 
 func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
 	p := n.Props
 	sb := m.getScrollBar(inst, key)
-	h := propFloat(p, "height")
-	autoBottom := propBool(p, "autoScrollBottom")
+	dir := propStr(p, "direction")
+	if dir == "" && propBool(p, "horizontal") {
+		dir = "horizontal"
+	}
+	isHorizontal := dir == "horizontal"
+	isBoth := dir == "both"
+	isVertical := !isHorizontal && !isBoth
+
+	autoBottom := !isHorizontal && propBool(p, "autoScrollBottom")
 	if autoBottom {
 		st := m.getScrollAuto(inst, key)
 		curY, curMaxY := sb.State.Y, sb.State.MaxY
@@ -103,38 +116,152 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 		st.lastVersion = inst.Version
 		st.lastMaxY = curMaxY
 	}
-	sc := ui.Scroll(c.Key(key)).TrackScroll(&sb.State)
-	sc.FillWidth()
+
+	var sc ui.Element
+	switch {
+	case isHorizontal:
+		sc = ui.ScrollHorizontal(c.Key(key))
+	case isBoth:
+		sc = ui.ScrollBoth(c.Key(key))
+	default:
+		sc = ui.Scroll(c.Key(key))
+	}
+	sc.TrackScroll(&sb.State)
+	if !propBoolDefault(p, "showScrollbars", true) {
+		sc.Scrollbars(false)
+	}
+
+	if w := propFloat(p, "width"); w > 0 {
+		sc.Width(w)
+	} else if pct, ok := propPercent(p, "width"); ok && pct > 0 {
+		sc.WidthPercent(pct)
+	} else {
+		sc.FillWidth()
+	}
+	if pct, ok := propPercent(p, "minWidth"); ok {
+		sc.MinWidthPercent(pct)
+	} else if mw := propFloat(p, "minWidth"); mw > 0 || p["minWidth"] != nil {
+		sc.MinWidth(mw)
+	} else {
+		sc.MinWidth(0)
+	}
+	if pct, ok := propPercent(p, "maxWidth"); ok && pct > 0 {
+		sc.MaxWidthPercent(pct)
+	} else if mxw := propFloat(p, "maxWidth"); mxw > 0 {
+		sc.MaxWidth(mxw)
+	}
+	if _, hasShrink := p["shrink"]; hasShrink {
+		sc.Shrink(propFloat(p, "shrink"))
+	}
+
+	h := propFloat(p, "height")
 	if h > 0 {
 		sc.Height(h)
+	} else if propStr(p, "height") == "full" {
+		sc.FillHeight()
+	} else if pct, ok := propPercent(p, "height"); ok && pct > 0 {
+		sc.HeightPercent(pct)
 	} else if g := propFloat(p, "grow"); g > 0 {
 		sc.Grow(g).Basis(0).MinHeight(0)
-	} else {
+	} else if !isHorizontal {
 		sc.Fill()
 	}
+	if pct, ok := propPercent(p, "minHeight"); ok {
+		sc.MinHeightPercent(pct)
+	} else if mh := propFloat(p, "minHeight"); mh > 0 || p["minHeight"] != nil {
+		sc.MinHeight(mh)
+	}
+	if pct, ok := propPercent(p, "maxHeight"); ok && pct > 0 {
+		sc.MaxHeightPercent(pct)
+	} else if mxh := propFloat(p, "maxHeight"); mxh > 0 {
+		sc.MaxHeight(mxh)
+	}
 	applyPaddingProps(sc, p)
+	_, padR, _, padL, _ := resolvePaddingValues(p)
 
-	bounds := sc.Bounds()
+	bounds := sc.LayoutBounds()
 	prevViewport := m.viewport
-	if bounds.H > 0 {
-		overscan := max(float32(240), bounds.H*0.5)
-		nextTop := bounds.Y - overscan
-		nextBottom := bounds.Y + bounds.H + overscan
-		if prevViewport.active && !prevViewport.measuring {
-			nextTop = max(nextTop, prevViewport.top)
-			nextBottom = min(nextBottom, prevViewport.bottom)
+	if bounds.W > 0 || bounds.H > 0 {
+		nextVP := activeViewport{active: true}
+		if bounds.H > 0 {
+			overscanY := max(float32(240), bounds.H*0.5)
+			nextTop := bounds.Y - overscanY
+			nextBottom := bounds.Y + bounds.H + overscanY
+			if prevViewport.active && !prevViewport.measuring && prevViewport.hasY {
+				nextTop = max(nextTop, prevViewport.top)
+				nextBottom = min(nextBottom, prevViewport.bottom)
+			}
+			nextVP.hasY = true
+			nextVP.top = nextTop
+			nextVP.bottom = nextBottom
 		}
-		m.viewport = activeViewport{active: true, top: nextTop, bottom: nextBottom}
+		if (isHorizontal || isBoth) && bounds.W > 0 {
+			overscanX := max(float32(240), bounds.W*0.5)
+			nextLeft := bounds.X - overscanX
+			nextRight := bounds.X + bounds.W + overscanX
+			if prevViewport.active && !prevViewport.measuring && prevViewport.hasX {
+				nextLeft = max(nextLeft, prevViewport.left)
+				nextRight = min(nextRight, prevViewport.right)
+			}
+			nextVP.hasX = true
+			nextVP.left = nextLeft
+			nextVP.right = nextRight
+		} else if prevViewport.active && !prevViewport.measuring && prevViewport.hasX {
+			nextVP.hasX = true
+			nextVP.left = prevViewport.left
+			nextVP.right = prevViewport.right
+		}
+		m.viewport = nextVP
 	} else {
 		m.viewport = activeViewport{active: true, measuring: true}
 	}
+
 	sc.Children(func() {
 		defer func() { m.viewport = prevViewport }()
-		ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
-			for i, child := range n.Children {
-				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+		switch {
+		case isHorizontal:
+			row := ui.Row(c).Gap(propSpacing(p, "gap"))
+			if a, ok := mapAlign(propStr(p, "align")); ok {
+				row.AlignItems(a)
 			}
-		})
+			if j, ok := mapJustify(propStr(p, "justify")); ok {
+				row.Justify(j)
+				if innerW := bounds.W - padL - padR; innerW > 0 {
+					row.MinWidth(innerW)
+				}
+			}
+			row.Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
+			})
+		case isBoth:
+			inner := ui.Column(c).Gap(propSpacing(p, "gap"))
+			if a, ok := mapAlign(propStr(p, "align")); ok {
+				inner.AlignItems(a)
+			}
+			if j, ok := mapJustify(propStr(p, "justify")); ok {
+				inner.Justify(j)
+			}
+			inner.Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
+			})
+		default:
+			col := ui.Column(c).FillWidth().Gap(propSpacing(p, "gap"))
+			if a, ok := mapAlign(propStr(p, "align")); ok {
+				col.AlignItems(a)
+			}
+			if j, ok := mapJustify(propStr(p, "justify")); ok {
+				col.Justify(j)
+			}
+			col.Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
+			})
+		}
 	})
 
 	if vpHandler := eventID(n, "viewportChange", "ViewportChange"); vpHandler != "" {
@@ -152,35 +279,74 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 			if step < 1 {
 				step = 1
 			}
+			maxX := max(float32(0), sb.State.MaxX)
+			maxY := max(float32(0), sb.State.MaxY)
+			curX := sb.State.X
+			if curX < 0 {
+				curX = 0
+			}
+			if curX > maxX {
+				curX = maxX
+			}
 			curY := sb.State.Y
 			if curY < 0 {
 				curY = 0
 			}
-			if sb.State.MaxY >= 0 && curY > sb.State.MaxY {
-				curY = sb.State.MaxY
+			if curY > maxY {
+				curY = maxY
 			}
-			bucket := int(math.Floor(float64(curY / step)))
+			bucketX := int(math.Floor(float64(curX / step)))
+			bucketY := int(math.Floor(float64(curY / step)))
 			w := int(math.Round(float64(bounds.W)))
 			vh := int(math.Round(float64(bounds.H)))
+			maxXI := int(math.Round(float64(maxX)))
+			maxYI := int(math.Round(float64(maxY)))
+			overflowX := maxX > 1
+			overflowY := maxY > 1
 			atTopEdge := curY <= 0.5 && vpState.lastY > 0.5
-			atBottomEdge := sb.State.MaxY > 0 && curY >= sb.State.MaxY-1 && vpState.lastY < sb.State.MaxY-1
-			if !vpState.emitted || bucket != vpState.scrollBucket || w != vpState.lastW || vh != vpState.lastH || atTopEdge || atBottomEdge {
+			atBottomEdge := maxY > 0 && curY >= maxY-1 && vpState.lastY < maxY-1
+			atLeftEdge := curX <= 0.5 && vpState.lastX > 0.5
+			atRightEdge := maxX > 0 && curX >= maxX-1 && vpState.lastX < maxX-1
+			if !vpState.emitted ||
+				bucketY != vpState.scrollBucketY ||
+				bucketX != vpState.scrollBucketX ||
+				w != vpState.lastW ||
+				vh != vpState.lastH ||
+				maxXI != vpState.lastMaxX ||
+				maxYI != vpState.lastMaxY ||
+				overflowX != vpState.lastOverflowX ||
+				overflowY != vpState.lastOverflowY ||
+				atTopEdge || atBottomEdge || atLeftEdge || atRightEdge {
 				vpState.emitted = true
-				vpState.scrollBucket = bucket
+				vpState.scrollBucketX = bucketX
+				vpState.scrollBucketY = bucketY
+				vpState.lastX = curX
 				vpState.lastY = curY
 				vpState.lastW = w
 				vpState.lastH = vh
+				vpState.lastMaxX = maxXI
+				vpState.lastMaxY = maxYI
+				vpState.lastOverflowX = overflowX
+				vpState.lastOverflowY = overflowY
 				m.dispatch(inst, vpHandler, map[string]any{
 					"scrollTop":      curY,
+					"scrollLeft":     curX,
 					"viewportHeight": bounds.H,
 					"viewportWidth":  bounds.W,
-					"maxScroll":      sb.State.MaxY,
+					"contentWidth":   bounds.W + maxX,
+					"contentHeight":  bounds.H + maxY,
+					"maxScroll":      maxY,
+					"maxScrollX":     maxX,
+					"maxScrollY":     maxY,
+					"overflowX":      overflowX,
+					"overflowY":      overflowY,
 				})
 			}
 		}
 	}
 
-	if reachHandler := eventID(n, "reachBottom", "ReachBottom"); reachHandler != "" {
+	if (isVertical || isBoth) && eventID(n, "reachBottom", "ReachBottom") != "" {
+		reachHandler := eventID(n, "reachBottom", "ReachBottom")
 		if sb.State.MaxY > 0 && sb.State.Y >= sb.State.MaxY-24 {
 			lastMax := ui.Local(sc, "reach-max", func() float32 { return -1 })
 			if *lastMax != sb.State.MaxY {
@@ -189,6 +355,18 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 			}
 		}
 	}
+	if (isHorizontal || isBoth) && eventID(n, "reachEnd", "ReachEnd") != "" {
+		reachEnd := eventID(n, "reachEnd", "ReachEnd")
+		if sb.State.MaxX > 0 && sb.State.X >= sb.State.MaxX-24 {
+			lastMaxX := ui.Local(sc, "reach-max-x", func() float32 { return -1 })
+			if *lastMaxX != sb.State.MaxX {
+				*lastMaxX = sb.State.MaxX
+				m.dispatch(inst, reachEnd, nil)
+			}
+		}
+	}
+
+	m.reportElementLayout(c, sc, inst, n.Events)
 	return sc
 }
 

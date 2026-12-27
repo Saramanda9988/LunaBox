@@ -104,13 +104,17 @@ type HostCallbacks struct {
 	OnMainWindowCmd   func(action string)
 }
 
-// activeViewport 记录当前正在渲染的 ScrollArea 视口纵坐标范围（含缓冲），
+// activeViewport 记录当前正在渲染的 ScrollArea 视口坐标范围（含缓冲），
 // 用于让视口外的图片跳过磁盘/网络解码，直到滚动靠近视口再按需加载。
 type activeViewport struct {
 	active    bool
 	measuring bool
+	hasY      bool
 	top       float32
 	bottom    float32
+	hasX      bool
+	left      float32
+	right     float32
 }
 
 // Manager 持有所有插件 UI 实例、独立子窗口与图片缓存，随 ui.App 存活。

@@ -2,6 +2,7 @@ package pluginui
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -376,7 +377,7 @@ func (m *Manager) renderSpringPressBox(
 	parentHovered bool,
 ) ui.Element {
 	btn := ui.ButtonBase(c.Key(key)).FocusRing(false).Cursor(ui.CursorPointer)
-	m.applyLayoutPropsWithHover(btn, t, p, events, inst, parentHovered)
+	m.applyLayoutPropsWithHover(c, btn, t, p, events, inst, parentHovered)
 	if events["press"] == "" {
 		btn.OnClick(func() {})
 	}
@@ -485,19 +486,20 @@ func (m *Manager) renderImageWithHover(
 	isAbsolute := propStr(p, "position") == "absolute"
 	box := ui.Box(c.Key(key))
 
-	// 在 ScrollArea 内时自动懒加载：完全位于视口（含上下缓冲）之外的图片不触发磁盘/网络解码，
+	// 在 ScrollArea 内时自动懒加载：完全位于视口（含缓冲）之外的图片不触发磁盘/网络解码，
 	// 仅读取已命中内存缓存的位图，滚近视口后再按需加载。
 	deferLoad := false
 	if m.viewport.active && !hideWhenEmpty && !propBool(p, "eager") {
 		bb := box.Bounds()
-		if m.viewport.measuring || bb.H <= 0 {
+		if m.viewport.measuring || (bb.W <= 0 && bb.H <= 0) {
 			deferLoad = true
 			asked := ui.Local(box, "lazy-measured", func() bool { return false })
 			if !*asked {
 				*asked = true
 				c.Invalidate()
 			}
-		} else if bb.Y+bb.H < m.viewport.top || bb.Y > m.viewport.bottom {
+		} else if (m.viewport.hasY && (bb.Y+bb.H < m.viewport.top || bb.Y > m.viewport.bottom)) ||
+			(m.viewport.hasX && (bb.X+bb.W < m.viewport.left || bb.X > m.viewport.right)) {
 			deferLoad = true
 		}
 	}
@@ -583,20 +585,27 @@ func (m *Manager) renderImageWithHover(
 			imgLayoutEvents[k] = v
 		}
 	}
-	m.applyLayoutPropsWithHover(box, t, p, imgLayoutEvents, inst, parentHovered)
+	m.applyLayoutPropsWithHover(c, box, t, p, imgLayoutEvents, inst, parentHovered)
 
 	if !isAbsolute {
+		_, hasWPct := propPercent(p, "width")
+		_, hasHPct := propPercent(p, "height")
+		ar := propFloat(p, "aspectRatio")
 		if w > 0 {
 			box.Width(w)
-		} else if propStr(p, "width") == "full" || !naturalFit {
+		} else if !hasWPct && (propStr(p, "width") == "full" || !naturalFit) {
 			box.FillWidth()
 		}
 		if h > 0 {
 			box.Height(h)
 		} else if propStr(p, "height") == "full" {
 			box.FillHeight()
-		} else if ar := propFloat(p, "aspectRatio"); ar > 0 && w > 0 {
-			box.Height(w / ar)
+		} else if hasHPct {
+			// 已由 applySizeProps 设定 HeightPercent
+		} else if ar > 0 {
+			if w > 0 {
+				box.Height(w / ar)
+			}
 		} else if !naturalFit {
 			box.Height(160)
 		}
@@ -718,4 +727,184 @@ func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key, code, lang
 			}
 		})
 	})
+}
+
+type marqueeState struct {
+	offset        float32
+	lastTick      time.Time
+	wasRunning    bool
+	askedFrame    bool
+	emittedOV     bool
+	lastOverflow  bool
+	lastContainer int
+	lastContent   int
+	measuredW     float32
+}
+
+// renderMarquee 提供原生 60fps 溢出感知无缝循环滚动容器：
+// 默认 auto=true，内容未超出容器宽度时静态排布（支持 idleJustify 对齐），超出后自动无缝循环滚动；
+// 默认 pauseOnHover=true，悬停时原地平滑暂停且不回跳，所有时间推进基于帧时钟 c.Now()。
+func (m *Manager) renderMarquee(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots, parentHovered bool) ui.Element {
+	p := n.Props
+	wrap := ui.Row(c.Key(key))
+	if p["width"] == nil && propFloat(p, "grow") <= 0 {
+		wrap.FillWidth()
+	}
+	if p["minWidth"] == nil {
+		wrap.MinWidth(0)
+	}
+	m.applyLayoutPropsWithHover(c, wrap, t, p, n.Events, inst, parentHovered)
+	// gap 属于内部条目行，不作用在外层包装器上。
+	wrap.Gap(0)
+	if propStr(p, "overflow") == "" {
+		if clipVal, hasClip := p["clip"]; !hasClip || clipVal != false {
+			wrap.ClipX()
+		}
+	}
+
+	gap := propSpacing(p, "gap")
+	repeatGap := propSpacing(p, "repeatGap")
+	if p == nil || p["repeatGap"] == nil {
+		if gap > 0 {
+			repeatGap = gap
+		} else {
+			repeatGap = 24
+		}
+	}
+	auto := propBoolDefault(p, "auto", true)
+	pauseOnHover := propBoolDefault(p, "pauseOnHover", true)
+	pausedProp := propBool(p, "paused")
+	dirRight := propStr(p, "direction") == "right"
+	speed := propFloat(p, "speed")
+	if speed <= 0 {
+		speed = 48
+	}
+	durationMs := propFloat(p, "duration")
+	idleJustify := ui.Start
+	if j, ok := mapJustify(propStr(p, "idleJustify")); ok {
+		idleJustify = j
+	} else if j, ok := mapJustify(propStr(p, "justify")); ok {
+		idleJustify = j
+	}
+	itemAlign, hasItemAlign := mapAlign(propStr(p, "align"))
+
+	st := ui.Local(wrap, "marquee-state", func() marqueeState { return marqueeState{} })
+	if len(n.Children) == 0 {
+		st.measuredW = 0
+	}
+
+	_, padR, _, padL, _ := resolvePaddingValues(p)
+	wrapLB := wrap.LayoutBounds()
+	containerW := max(float32(0), wrapLB.W-padL-padR)
+	contentW := st.measuredW
+
+	if (wrapLB.W <= 0 || (len(n.Children) > 0 && contentW <= 0)) && !st.askedFrame {
+		st.askedFrame = true
+		c.Invalidate()
+	}
+
+	measured := wrapLB.W > 0 && (len(n.Children) == 0 || contentW > 0)
+	overflow := measured && contentW > containerW+1
+
+	if ovID := eventID(n, "overflowChange", "OverflowChange"); ovID != "" && measured {
+		cw := int(math.Round(float64(containerW)))
+		ctw := int(math.Round(float64(contentW)))
+		if !st.emittedOV || overflow != st.lastOverflow || cw != st.lastContainer || ctw != st.lastContent {
+			st.emittedOV = true
+			st.lastOverflow = overflow
+			st.lastContainer = cw
+			st.lastContent = ctw
+			m.dispatch(inst, ovID, map[string]any{
+				"overflow":       overflow,
+				"containerWidth": containerW,
+				"contentWidth":   contentW,
+			})
+		}
+	}
+
+	cycle := contentW + repeatGap
+	shouldScroll := measured && len(n.Children) > 0 && cycle > 0 && (!auto || overflow)
+	isPaused := pausedProp || (pauseOnHover && wrap.Hovered())
+
+	var translateX float32
+	copies := 1
+	if !shouldScroll {
+		st.offset = 0
+		st.wasRunning = false
+		wrap.Justify(idleJustify)
+	} else {
+		wrap.Justify(ui.Start)
+		now := c.Now()
+		if !isPaused {
+			if st.wasRunning && !st.lastTick.IsZero() {
+				dt := float32(now.Sub(st.lastTick).Seconds())
+				if dt < 0 {
+					dt = 0
+				} else if dt > 0.1 {
+					dt = 0.1
+				}
+				pxPerSec := speed
+				if durationMs > 0 {
+					pxPerSec = cycle / (durationMs / 1000)
+				}
+				st.offset = float32(math.Mod(float64(st.offset+dt*pxPerSec), float64(cycle)))
+			}
+			st.lastTick = now
+			st.wasRunning = true
+			_ = wrap.Loop("marquee-drive", time.Second, ui.Linear)
+		} else {
+			st.wasRunning = false
+			st.lastTick = now
+		}
+		if dirRight {
+			translateX = -(cycle - st.offset)
+		} else {
+			translateX = -st.offset
+		}
+		copies = max(2, int(math.Ceil(float64(containerW)/float64(cycle)))+1)
+		if copies > 16 {
+			copies = 16
+		}
+	}
+
+	renderCopy := func(copyKey string) ui.Element {
+		row := ui.Row(c.Key(copyKey)).Gap(gap).Shrink(0)
+		if hasItemAlign {
+			row.AlignItems(itemAlign)
+		}
+		row.Children(func() {
+			for i, child := range n.Children {
+				m.renderNodeWithHover(c, t, inst, child, fmt.Sprintf("%s-%d", copyKey, i), natives, parentHovered)
+			}
+		})
+		return row
+	}
+
+	wrap.Children(func() {
+		track := ui.Row(c.Key(key + "-track")).Shrink(0)
+		if hasItemAlign {
+			track.AlignItems(itemAlign)
+		}
+		if shouldScroll {
+			track.Translate(translateX, 0)
+		}
+		track.Children(func() {
+			first := renderCopy(key + "-a")
+			if fw := first.LayoutBounds().W; fw > 0 {
+				prevW := st.measuredW
+				st.measuredW = fw
+				if prevW == 0 || (math.Abs(float64(fw-prevW)) > 0.5 && (fw > containerW+1) != overflow) {
+					c.Invalidate()
+				}
+			}
+			for copyIdx := 1; copyIdx < copies; copyIdx++ {
+				if repeatGap > 0 {
+					ui.Box(c.Key(fmt.Sprintf("%s-sp-%d", key, copyIdx))).Width(repeatGap).Shrink(0)
+				}
+				renderCopy(fmt.Sprintf("%s-copy-%d", key, copyIdx))
+			}
+		})
+	})
+
+	return wrap
 }
