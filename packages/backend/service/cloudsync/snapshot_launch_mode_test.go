@@ -49,6 +49,9 @@ func TestBuildLocalStateOmitsLaunchModeAndOldJSONStillDecodes(t *testing.T) {
 	if strings.Contains(string(raw), `"launch_mode"`) {
 		t.Fatalf("cloud snapshot still contains launch_mode: %s", raw)
 	}
+	if strings.Contains(string(raw), `"local_exists"`) {
+		t.Fatalf("cloud snapshot still contains local_exists: %s", raw)
+	}
 
 	var oldSnapshot Snapshot
 	if err := json.Unmarshal([]byte(`{"schema_version":1,"games":[{"id":"old-game","name":"Old Game","launch_mode":"steam"}]}`), &oldSnapshot); err != nil {
@@ -97,21 +100,23 @@ func TestApplyMergedSnapshotPreservesExistingLaunchModeAndDefaultsNewGame(t *tes
 	}
 
 	var launchMode, path, steamLaunchID, steamLaunchKind string
+	var existingLocalExists bool
 	if err := db.QueryRow(`
-		SELECT launch_mode, path, steam_launch_id, steam_launch_kind
+		SELECT launch_mode, path, steam_launch_id, steam_launch_kind, local_exists
 		FROM games WHERE id = 'existing'
-	`).Scan(&launchMode, &path, &steamLaunchID, &steamLaunchKind); err != nil {
+	`).Scan(&launchMode, &path, &steamLaunchID, &steamLaunchKind, &existingLocalExists); err != nil {
 		t.Fatalf("query existing game: %v", err)
 	}
-	if launchMode != "steam" || path != "/local/game" || steamLaunchID != "123456" || steamLaunchKind != "native" {
-		t.Fatalf("existing local launch fields changed: mode=%q path=%q id=%q kind=%q", launchMode, path, steamLaunchID, steamLaunchKind)
+	if launchMode != "steam" || path != "/local/game" || steamLaunchID != "123456" || steamLaunchKind != "native" || !existingLocalExists {
+		t.Fatalf("existing local launch fields changed: mode=%q path=%q id=%q kind=%q local_exists=%v", launchMode, path, steamLaunchID, steamLaunchKind, existingLocalExists)
 	}
 
-	if err := db.QueryRow(`SELECT launch_mode FROM games WHERE id = 'new-game'`).Scan(&launchMode); err != nil {
+	var newLocalExists bool
+	if err := db.QueryRow(`SELECT launch_mode, local_exists FROM games WHERE id = 'new-game'`).Scan(&launchMode, &newLocalExists); err != nil {
 		t.Fatalf("query new game: %v", err)
 	}
-	if launchMode != "normal" {
-		t.Fatalf("new synced game launch_mode = %q, want normal", launchMode)
+	if launchMode != "normal" || newLocalExists {
+		t.Fatalf("new synced game launch_mode=%q local_exists=%v, want normal/false", launchMode, newLocalExists)
 	}
 }
 

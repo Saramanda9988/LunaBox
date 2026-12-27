@@ -285,6 +285,7 @@ func (s *GameService) addGameWithTags(game models.Game, tags []metadata.TagItem,
 	if strings.TrimSpace(game.GameDirectory) == "" {
 		game.GameDirectory = gamehelper.DefaultGameDirectory(game.Path)
 	}
+	game.LocalExists = gamehelper.InitialLocalExists(game)
 	if gamehelper.IsDownloadableCoverURL(game.CoverURL) && strings.TrimSpace(game.CoverSourceURL) == "" {
 		game.CoverSourceURL = strings.TrimSpace(game.CoverURL)
 	}
@@ -303,8 +304,8 @@ func (s *GameService) addGameWithTags(game models.Game, tags []metadata.TagItem,
 		id, name, aliases, cover_url, cover_source_url, company, summary, rating, release_date, path, game_directory,
 		save_path, process_name, launch_mode, steam_launch_id, steam_launch_kind, steam_user_id, steam_launch_options,
 		status, source_type, cached_at, source_id, created_at, updated_at,
-		use_locale_emulator, use_magpie, is_nsfw, metadata_locked, wine_runner, wine_args, wine_prefix
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		use_locale_emulator, use_magpie, is_nsfw, metadata_locked, local_exists, wine_runner, wine_args, wine_prefix
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	err := dbutils.WithDuckDBWriteLock(s.db, func() error {
 		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
@@ -343,6 +344,7 @@ func (s *GameService) addGameWithTags(game models.Game, tags []metadata.TagItem,
 				game.UseMagpie,
 				game.IsNSFW,
 				game.MetadataLocked,
+				game.LocalExists,
 				game.WineRunner,
 				game.WineArgs,
 				game.WinePrefix,
@@ -746,18 +748,131 @@ func (s *GameService) GetGames(req vo.GameListRequest) (vo.GameListResponse, err
 	return resp, nil
 }
 
-// FindGamesWithMissingPath 检查库中每个游戏的启动路径是否还存在（如改了文件夹名后重新入库，留下的旧条目）。
-// 所在磁盘不可用的游戏单独列出，不算作失效。
+const gameLocalExistsChangedEvent = "game:local-exists-changed"
+
+// FindGamesWithMissingPath 检查库中每个游戏的启动路径是否还存在（如改了文件夹名后重新入库，留下的旧条目），
+// 同时将所有可判定游戏的 local_exists 写回本地数据库（不改动 updated_at，不影响云同步）。
+// 所在磁盘不可用的游戏单独列出，不算作失效，也不修改其 local_exists。
 func (s *GameService) FindGamesWithMissingPath() (vo.MissingPathScanResult, error) {
 	games, err := s.listAllGamesInternal()
 	if err != nil {
 		applog.LogErrorf(s.ctx, "FindGamesWithMissingPath: failed to list games: %v", err)
 		return vo.MissingPathScanResult{}, err
 	}
-	result := gamehelper.CheckGamePaths(s.ctx, games)
-	applog.LogInfof(s.ctx, "FindGamesWithMissingPath: checked %d, missing %d, volume unavailable %d",
-		result.Checked, len(result.Missing), len(result.Unavailable))
+	result, existsByID := gamehelper.CheckGamePathsDetailed(s.ctx, games)
+	changed := make(map[string]bool)
+	for _, g := range games {
+		if exists, ok := existsByID[g.ID]; ok && exists != g.LocalExists {
+			changed[g.ID] = exists
+		}
+	}
+	if len(changed) > 0 {
+		if err := s.batchUpdateLocalExists(changed); err != nil {
+			applog.LogErrorf(s.ctx, "FindGamesWithMissingPath: failed to persist local_exists: %v", err)
+			return vo.MissingPathScanResult{}, err
+		}
+		s.emitLocalExistsChanged()
+	}
+	applog.LogInfof(s.ctx, "FindGamesWithMissingPath: checked %d, missing %d, volume unavailable %d, local_exists updated %d",
+		result.Checked, len(result.Missing), len(result.Unavailable), len(changed))
 	return result, nil
+}
+
+// CheckGameLocalExists 检查单个游戏的本地启动路径是否存在，若与数据库记录不同则写回 local_exists（不改动 updated_at）。
+// 所在磁盘或挂载点不可用时保留原值并返回 changed=false。
+func (s *GameService) CheckGameLocalExists(gameID string) (bool, bool, error) {
+	game, err := s.GetGameByID(gameID)
+	if err != nil {
+		return false, false, err
+	}
+	var desired bool
+	switch gamehelper.CheckGamePath(game) {
+	case gamehelper.LocalPathExists:
+		desired = true
+	case gamehelper.LocalPathMissing, gamehelper.LocalPathUnconfigured:
+		desired = false
+	default:
+		return game.LocalExists, false, nil
+	}
+	if desired == game.LocalExists {
+		return desired, false, nil
+	}
+	changed, err := s.SetGameLocalExists(gameID, desired)
+	if err != nil {
+		return game.LocalExists, false, err
+	}
+	return desired, changed, nil
+}
+
+// SetGameLocalExists 更新单个游戏的设备本地路径存在状态（不改动 updated_at，不触发云同步覆盖）。
+//
+//wails:ignore
+func (s *GameService) SetGameLocalExists(gameID string, exists bool) (bool, error) {
+	gameID = strings.TrimSpace(gameID)
+	if gameID == "" {
+		return false, nil
+	}
+	var changed bool
+	err := dbutils.WithDuckDBWriteLock(s.db, func() error {
+		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
+			res, execErr := s.db.ExecContext(
+				s.ctx,
+				`UPDATE games SET local_exists = ? WHERE id = ? AND COALESCE(local_exists, TRUE) IS DISTINCT FROM ?`,
+				exists, gameID, exists,
+			)
+			if execErr != nil {
+				return fmt.Errorf("update local_exists for game %s: %w", gameID, execErr)
+			}
+			if n, err := res.RowsAffected(); err == nil && n > 0 {
+				changed = true
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return false, err
+	}
+	if changed {
+		s.emitLocalExistsChanged()
+	}
+	return changed, nil
+}
+
+func (s *GameService) batchUpdateLocalExists(updates map[string]bool) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	return dbutils.WithDuckDBWriteLock(s.db, func() error {
+		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
+			tx, err := s.db.BeginTx(s.ctx, nil)
+			if err != nil {
+				return fmt.Errorf("begin local_exists update tx: %w", err)
+			}
+			defer tx.Rollback()
+
+			stmt, err := tx.PrepareContext(s.ctx, `UPDATE games SET local_exists = ? WHERE id = ?`)
+			if err != nil {
+				return fmt.Errorf("prepare local_exists update: %w", err)
+			}
+			defer stmt.Close()
+
+			for id, exists := range updates {
+				if _, err := stmt.ExecContext(s.ctx, exists, id); err != nil {
+					return fmt.Errorf("update local_exists for game %s: %w", id, err)
+				}
+			}
+			if err := tx.Commit(); err != nil {
+				return fmt.Errorf("commit local_exists update tx: %w", err)
+			}
+			return nil
+		})
+	})
+}
+
+func (s *GameService) emitLocalExistsChanged() {
+	if s.ctx != nil && s.emitEvent != nil {
+		s.emitEvent(gameLocalExistsChangedEvent)
+	}
 }
 
 // ListAllGames 返回库中全部游戏（自动分页取完）
@@ -820,7 +935,8 @@ func (s *GameService) GetGameByID(id string) (models.Game, error) {
 		COALESCE(g.use_locale_emulator, FALSE) as use_locale_emulator,
 		COALESCE(g.use_magpie, FALSE) as use_magpie,
 		COALESCE(g.is_nsfw, FALSE) as is_nsfw,
-		COALESCE(g.metadata_locked, FALSE) as metadata_locked
+		COALESCE(g.metadata_locked, FALSE) as metadata_locked,
+		COALESCE(g.local_exists, TRUE) as local_exists
 	FROM games g
 	LEFT JOIN (
 		SELECT game_id, MAX(start_time) as last_played_at
@@ -869,6 +985,7 @@ func (s *GameService) GetGameByID(id string) (models.Game, error) {
 		&game.UseMagpie,
 		&game.IsNSFW,
 		&game.MetadataLocked,
+		&game.LocalExists,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -1040,6 +1157,18 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 	if strings.TrimSpace(game.GameDirectory) == "" {
 		game.GameDirectory = gamehelper.DefaultGameDirectory(game.Path)
 	}
+	nextLocalExists := previousGame.LocalExists
+	if strings.TrimSpace(game.Path) != strings.TrimSpace(previousGame.Path) ||
+		game.LaunchMode != previousGame.LaunchMode ||
+		strings.TrimSpace(game.SteamLaunchID) != strings.TrimSpace(previousGame.SteamLaunchID) {
+		switch gamehelper.CheckGamePath(game) {
+		case gamehelper.LocalPathExists:
+			nextLocalExists = true
+		case gamehelper.LocalPathMissing, gamehelper.LocalPathUnconfigured:
+			nextLocalExists = false
+		}
+	}
+	game.LocalExists = nextLocalExists
 	if gamehelper.IsDownloadableCoverURL(game.CoverURL) {
 		game.CoverSourceURL = strings.TrimSpace(game.CoverURL)
 	}
@@ -1072,7 +1201,8 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 		use_locale_emulator = ?,
 		use_magpie = ?,
 		is_nsfw = ?,
-		metadata_locked = ?
+		metadata_locked = ?,
+		local_exists = ?
 	WHERE id = ?`
 
 	result, err := s.db.ExecContext(s.ctx, query,
@@ -1105,6 +1235,7 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 		game.UseMagpie,
 		game.IsNSFW,
 		game.MetadataLocked,
+		game.LocalExists,
 		game.ID,
 	)
 
@@ -2431,9 +2562,19 @@ func (s *GameService) getGameStatusSyncSnapshot(gameID string) (models.Game, err
 	var snapshot models.Game
 	var sourceType string
 	var status string
+	var launchMode string
 
 	err := s.db.QueryRowContext(s.ctx, `
-		SELECT id, name, COALESCE(status, 'not_started'), COALESCE(source_type, ''), COALESCE(source_id, '')
+		SELECT
+			id,
+			name,
+			COALESCE(status, 'not_started'),
+			COALESCE(source_type, ''),
+			COALESCE(source_id, ''),
+			COALESCE(path, ''),
+			COALESCE(launch_mode, 'normal'),
+			COALESCE(steam_launch_id, ''),
+			COALESCE(local_exists, TRUE)
 		FROM games
 		WHERE id = ?
 	`, gameID).Scan(
@@ -2442,6 +2583,10 @@ func (s *GameService) getGameStatusSyncSnapshot(gameID string) (models.Game, err
 		&status,
 		&sourceType,
 		&snapshot.SourceID,
+		&snapshot.Path,
+		&launchMode,
+		&snapshot.SteamLaunchID,
+		&snapshot.LocalExists,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.Game{}, fmt.Errorf("game not found with id: %s", gameID)
@@ -2452,6 +2597,7 @@ func (s *GameService) getGameStatusSyncSnapshot(gameID string) (models.Game, err
 
 	snapshot.Status = enums2.GameStatus(status)
 	snapshot.SourceType = enums2.SourceType(sourceType)
+	snapshot.LaunchMode = enums2.NormalizeLaunchMode(enums2.LaunchMode(launchMode))
 	return snapshot, nil
 }
 

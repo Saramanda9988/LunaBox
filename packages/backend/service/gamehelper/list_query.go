@@ -333,7 +333,8 @@ func QueryGameList(ctx context.Context, db *sql.DB, req vo.GameListRequest, scop
 			COALESCE(g.use_locale_emulator, FALSE) AS use_locale_emulator,
 			COALESCE(g.use_magpie, FALSE) AS use_magpie,
 			COALESCE(g.is_nsfw, FALSE) AS is_nsfw,
-			COALESCE(g.metadata_locked, FALSE) AS metadata_locked
+			COALESCE(g.metadata_locked, FALSE) AS metadata_locked,
+			COALESCE(g.local_exists, TRUE) AS local_exists
 		FROM games g
 		%s
 		LEFT JOIN (
@@ -409,6 +410,7 @@ func scanGameListRow(scanner gameScanner) (models.Game, error) {
 		&game.UseMagpie,
 		&game.IsNSFW,
 		&game.MetadataLocked,
+		&game.LocalExists,
 	)
 	if err != nil {
 		return game, fmt.Errorf("scan game list row: %w", err)

@@ -125,12 +125,27 @@ func GameCard(c *ui.Context, t *theme.Theme, p GameCardProps) {
 		// 玻璃模式：data-glass:bg-white/8 data-glass:dark:bg-black/12。原版还有 backdrop-blur-24（暗色 12）与 backdrop-saturate，
 		// 这里没有照搬：一屏几十张卡片各自在 GPU 上模糊一次，滚动时开销太大，背景图本身已经模糊过。
 		ui.Column(c).Padding(pad...).Background(t.IfGlass(t.CardBg, theme.White.Alpha(0.08), theme.Black.Alpha(0.12))).Children(func() {
-			components.HighlightText(c, t, g.Name, p.Highlight, theme.FontStep{Size: 14, Line: 17.5}, theme.WeightBold, t.TextStrong)
+			localMissing := !g.LocalExists
+			titleColor, companyColor := t.TextStrong, t.TextMuted
+			if localMissing {
+				// 仿 Steam 游戏库：保持封面纯净，通过底部文字区变淡 + 极简图标表现本地未安装。
+				titleColor, companyColor = t.TextMuted, t.TextFaint
+			}
+			components.HighlightText(c, t, g.Name, p.Highlight, theme.FontStep{Size: 14, Line: 17.5}, theme.WeightBold, titleColor)
 			company := g.Company
 			if company == "" {
 				company = "Unknown Developer"
 			}
-			components.HighlightText(c, t, company, p.Highlight, theme.FontStep{Size: 12, Line: 15}, theme.WeightNormal, t.TextMuted)
+			if localMissing {
+				ui.Row(c.Key("meta-row")).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						components.HighlightText(c, t, company, p.Highlight, theme.FontStep{Size: 12, Line: 15}, theme.WeightNormal, companyColor)
+					})
+					components.Icon(c.Key("local-missing-icon"), "link-off", 14, t.TextMuted).Shrink(0)
+				})
+			} else {
+				components.HighlightText(c, t, company, p.Highlight, theme.FontStep{Size: 12, Line: 15}, theme.WeightNormal, companyColor)
+			}
 		})
 		if p.Batch && selected {
 			// ring-2 ring-inset ring-neutral-500 dark:ring-neutral-400。CSS 的内阴影画在子元素下面，会被封面与信息区的

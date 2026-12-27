@@ -853,6 +853,17 @@ func migration176(tx *sql.Tx) error {
 	return nil
 }
 
+// migration177 adds a device-local flag recording whether the game's launch path exists locally.
+func migration177(tx *sql.Tx) error {
+	if _, err := tx.Exec(`
+		ALTER TABLE games
+		ADD COLUMN IF NOT EXISTS local_exists BOOLEAN DEFAULT TRUE
+	`); err != nil {
+		return fmt.Errorf("failed to add local_exists column to games: %w", err)
+	}
+	return nil
+}
+
 // 所有迁移按版本号顺序排列
 var migrations = []Migration{
 	{
@@ -994,6 +1005,11 @@ var migrations = []Migration{
 		Version:     176,
 		Description: "Add secondary sorting preferences to game filter presets",
 		Up:          migration176,
+	},
+	{
+		Version:     177,
+		Description: "Add device-local path existence flag to games",
+		Up:          migration177,
 	},
 	// {
 	// 	Version:     114,

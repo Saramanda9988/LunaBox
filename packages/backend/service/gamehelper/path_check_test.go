@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"lunabox/backend/common/enums"
 	"lunabox/backend/models"
 )
 
@@ -79,5 +80,51 @@ func TestVolumeRoot(t *testing.T) {
 		if got := volumeRoot(in); got != want {
 			t.Errorf("volumeRoot(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestCheckGamePathsDetailedAndSingle(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "game.exe")
+	if err := os.WriteFile(exe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	games := []models.Game{
+		{ID: "ok", Path: exe},
+		{ID: "missing", Path: filepath.Join(dir, "deleted.exe")},
+		{ID: "empty", Path: ""},
+		{ID: "steam", LaunchMode: enums.LaunchModeSteam, SteamLaunchID: "12345"},
+		{ID: "url", Path: "steam://rungameid/1"},
+	}
+
+	res, exists := CheckGamePathsDetailed(context.Background(), games)
+	if res.Checked != 2 || len(res.Missing) != 1 || res.Missing[0].GameID != "missing" {
+		t.Fatalf("unexpected scan result: %+v", res)
+	}
+	want := map[string]bool{
+		"ok":      true,
+		"missing": false,
+		"empty":   false,
+		"steam":   true,
+		"url":     true,
+	}
+	for id, wantExists := range want {
+		got, ok := exists[id]
+		if !ok || got != wantExists {
+			t.Errorf("exists[%q] = (%v, %v), want (%v, true)", id, got, ok, wantExists)
+		}
+	}
+
+	if got := CheckGamePath(games[0]); got != LocalPathExists {
+		t.Errorf("CheckGamePath(ok) = %v, want LocalPathExists", got)
+	}
+	if got := CheckGamePath(games[1]); got != LocalPathMissing {
+		t.Errorf("CheckGamePath(missing) = %v, want LocalPathMissing", got)
+	}
+	if got := CheckGamePath(games[2]); got != LocalPathUnconfigured {
+		t.Errorf("CheckGamePath(empty) = %v, want LocalPathUnconfigured", got)
+	}
+	if got := CheckGamePath(games[3]); got != LocalPathExists {
+		t.Errorf("CheckGamePath(steam) = %v, want LocalPathExists", got)
 	}
 }

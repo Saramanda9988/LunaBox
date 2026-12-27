@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"lunabox/backend/appconf"
 	"lunabox/backend/applog"
 	"lunabox/backend/common/hooks"
@@ -353,6 +354,13 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 		game.SteamLaunchID = steamStatus.LaunchID
 		game.SteamLaunchKind = steamStatus.LaunchKind
 		game.SteamUserID = steamStatus.UserID
+		if !game.LocalExists {
+			if _, syncErr := s.gameService.SetGameLocalExists(gameID, true); syncErr != nil {
+				applog.LogWarningf(s.ctx, "failed to mark Steam game %s local_exists=true: %v", gameID, syncErr)
+			} else {
+				game.LocalExists = true
+			}
+		}
 	}
 
 	// 如果未配置路径或配置的是文件夹，则在首次启动时要求用户选择可执行文件并写回游戏路径
@@ -369,6 +377,11 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 	if requiresPath {
 		resolvedPath, resolvedProcessName, cancelled, err := s.resolveExecutablePath(gameID, path, processName)
 		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) && gamehelper.CheckGamePath(game) == gamehelper.LocalPathMissing {
+				if _, syncErr := s.gameService.SetGameLocalExists(gameID, false); syncErr != nil {
+					applog.LogWarningf(s.ctx, "failed to mark game %s local_exists=false: %v", gameID, syncErr)
+				}
+			}
 			applog.LogErrorf(s.ctx, "failed to resolve executable path: %v", err)
 			return false, fmt.Errorf("failed to resolve executable path: %w", err)
 		}
@@ -377,6 +390,13 @@ func (s *StartService) startGame(gameID string, options launcherpkg.LaunchOption
 			return false, nil
 		}
 		path = resolvedPath
+		if !game.LocalExists {
+			if _, syncErr := s.gameService.SetGameLocalExists(gameID, true); syncErr != nil {
+				applog.LogWarningf(s.ctx, "failed to mark game %s local_exists=true: %v", gameID, syncErr)
+			} else {
+				game.LocalExists = true
+			}
+		}
 		if strings.TrimSpace(resolvedProcessName) != "" {
 			processName = resolvedProcessName
 		}

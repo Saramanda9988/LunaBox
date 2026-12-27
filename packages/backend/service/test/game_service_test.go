@@ -1087,3 +1087,95 @@ func TestGameService_CompleteWorkflow(t *testing.T) {
 		}
 	})
 }
+
+func TestGameService_LocalExistsTracking(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	ctx := context.Background()
+	gameService := service.NewGameService()
+	gameService.Init(ctx, db, &appconf.AppConfig{})
+
+	dir := t.TempDir()
+	exePath := filepath.Join(dir, "game.exe")
+	if err := os.WriteFile(exePath, []byte("exe"), 0o644); err != nil {
+		t.Fatalf("create exe: %v", err)
+	}
+
+	game := models.Game{
+		ID:         "local-exists-1",
+		Name:       "本地状态测试",
+		Path:       exePath,
+		SourceType: enums.Local,
+	}
+	if err := gameService.AddGameFromWebMetadata(vo.GameMetadataFromWebVO{Game: game, Source: enums.Local}); err != nil {
+		t.Fatalf("add game: %v", err)
+	}
+
+	saved, err := gameService.GetGameByID(game.ID)
+	if err != nil {
+		t.Fatalf("get game: %v", err)
+	}
+	if !saved.LocalExists {
+		t.Fatalf("expected initial local_exists = true")
+	}
+	origUpdatedAt := saved.UpdatedAt
+
+	// 删除本地文件后，CheckGameLocalExists 更新 local_exists=false 且不修改 updated_at。
+	if err := os.Remove(exePath); err != nil {
+		t.Fatalf("remove exe: %v", err)
+	}
+	exists, changed, err := gameService.CheckGameLocalExists(game.ID)
+	if err != nil {
+		t.Fatalf("CheckGameLocalExists: %v", err)
+	}
+	if exists || !changed {
+		t.Fatalf("CheckGameLocalExists after delete = (%v, %v), want (false, true)", exists, changed)
+	}
+	afterDelete, err := gameService.GetGameByID(game.ID)
+	if err != nil {
+		t.Fatalf("get after delete: %v", err)
+	}
+	if afterDelete.LocalExists {
+		t.Fatalf("expected persisted local_exists = false")
+	}
+	if !afterDelete.UpdatedAt.Equal(origUpdatedAt) {
+		t.Fatalf("local_exists check must not bump updated_at: got %v want %v", afterDelete.UpdatedAt, origUpdatedAt)
+	}
+
+	// 编辑不相关字段时，不覆盖 local_exists。
+	afterDelete.Name = "重命名后"
+	if err := gameService.UpdateGame(afterDelete); err != nil {
+		t.Fatalf("UpdateGame unrelated field: %v", err)
+	}
+	afterRename, err := gameService.GetGameByID(game.ID)
+	if err != nil {
+		t.Fatalf("get after rename: %v", err)
+	}
+	if afterRename.LocalExists {
+		t.Fatalf("unrelated UpdateGame must preserve local_exists=false")
+	}
+
+	// 恢复文件后，FindGamesWithMissingPath 将 local_exists 更新回 true 且不修改 updated_at。
+	if err := os.WriteFile(exePath, []byte("exe"), 0o644); err != nil {
+		t.Fatalf("restore exe: %v", err)
+	}
+	renameUpdatedAt := afterRename.UpdatedAt
+	scanRes, err := gameService.FindGamesWithMissingPath()
+	if err != nil {
+		t.Fatalf("FindGamesWithMissingPath: %v", err)
+	}
+	if len(scanRes.Missing) != 0 {
+		t.Fatalf("expected 0 missing after restore, got %+v", scanRes.Missing)
+	}
+	afterScan, err := gameService.GetGameByID(game.ID)
+	if err != nil {
+		t.Fatalf("get after scan: %v", err)
+	}
+	if !afterScan.LocalExists {
+		t.Fatalf("expected local_exists = true after scan")
+	}
+	if !afterScan.UpdatedAt.Equal(renameUpdatedAt) {
+		t.Fatalf("FindGamesWithMissingPath must not bump updated_at: got %v want %v", afterScan.UpdatedAt, renameUpdatedAt)
+	}
+}

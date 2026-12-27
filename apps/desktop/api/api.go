@@ -85,6 +85,7 @@ type GameService interface {
 	DeleteGames(ids []string) error
 	BatchUpdateStatus(ids []string, status string) error
 	FindGamesWithMissingPath() (vo.MissingPathScanResult, error)
+	CheckGameLocalExists(gameID string) (bool, bool, error)
 	UpdateGameProcessName(gameID string, processName string) error
 	GetRunningProcesses() ([]processutils.ProcessInfo, error)
 

@@ -51,6 +51,7 @@ func (l *Page) scanMissingPaths(c *ui.Context) {
 				l.env.Toast(c, env.Info(locales.NativeMissingPathUnavailable(strconv.Itoa(n))))
 			}
 			if len(result.Missing) == 0 {
+				l.Reload()
 				l.env.Toast(c, env.Info(locales.NativeMissingPathNone()))
 				return
 			}

@@ -96,7 +96,8 @@ func (s *HomeService) GetHomePageData() (vo.HomePageData, error) {
 			COALESCE(g.use_locale_emulator, FALSE) as use_locale_emulator,
 			COALESCE(g.use_magpie, FALSE) as use_magpie,
 			COALESCE(g.is_nsfw, FALSE) as is_nsfw,
-			COALESCE(g.metadata_locked, FALSE) as metadata_locked
+			COALESCE(g.metadata_locked, FALSE) as metadata_locked,
+			COALESCE(g.local_exists, TRUE) as local_exists
 		FROM games g
 		JOIN session_rollup rollup ON rollup.game_id = g.id
 		JOIN latest_sessions latest ON latest.game_id = g.id AND latest.row_num = 1
@@ -158,6 +159,7 @@ func (s *HomeService) GetHomePageData() (vo.HomePageData, error) {
 			&game.UseMagpie,
 			&game.IsNSFW,
 			&game.MetadataLocked,
+			&game.LocalExists,
 		); err != nil {
 			return data, fmt.Errorf("scan recent played game: %w", err)
 		}

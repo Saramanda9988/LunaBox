@@ -433,6 +433,62 @@ func TestPluginLaunchModeAndToolbarSlot(t *testing.T) {
 	tp.Leave()
 }
 
+func TestOpenRefreshesLocalExists(t *testing.T) {
+	svc := hosttest.NewServices(t)
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "game.exe")
+	if err := os.WriteFile(exe, []byte("exe"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hosttest.AddGame(t, svc, models.Game{ID: "g-local", Name: "Local Check", Path: exe})
+
+	var libraryReloads int
+	e := &env.Env{
+		Backend:   envtest.NewBackend(0),
+		Svc:       svc.API(),
+		Router:    ui.NewRouter(env.GamePath("g-local")),
+		Covers:    covers.New(),
+		Theme:     theme.New(true, 1.5),
+		MainWidth: 960,
+	}
+	p := New(e, Links{LibraryChanged: func() { libraryReloads++ }})
+	tt := ui.NewTester(p.View, 1280, 800)
+
+	// 文件存在时打开：LocalExists 为 true，未发生变化不触发重复刷新。
+	p.Open("g-local", time.Now())
+	for range 3 {
+		tt.Frame()
+	}
+	if p.game == nil || !p.game.LocalExists {
+		t.Fatalf("expected LocalExists=true while file exists, got %+v", p.game)
+	}
+	if libraryReloads != 0 {
+		t.Fatalf("expected 0 library reloads when unchanged, got %d", libraryReloads)
+	}
+
+	// 删除本地文件后再次打开：自动检测并写回 LocalExists=false，同时通知库刷新。
+	if err := os.Remove(exe); err != nil {
+		t.Fatal(err)
+	}
+	p.Open("g-local", time.Now())
+	for range 3 {
+		tt.Frame()
+	}
+	if p.game == nil || p.game.LocalExists {
+		t.Fatalf("expected LocalExists=false after file removed, got %+v", p.game)
+	}
+	if libraryReloads != 1 {
+		t.Fatalf("expected 1 library reload after local_exists changed, got %d", libraryReloads)
+	}
+	saved, err := svc.API().Game.GetGameByID("g-local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.LocalExists {
+		t.Fatalf("expected persisted LocalExists=false in DB")
+	}
+}
+
 // DESKTOP_MYGO_PNG=<目录> 时把 Tester 渲染的详情页（图表、游玩记录、窄屏状态菜单）存成图片，用于目测。
 func TestScreenshotDump(t *testing.T) {
 	dir := os.Getenv("DESKTOP_MYGO_PNG")

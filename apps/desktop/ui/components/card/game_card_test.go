@@ -1,6 +1,8 @@
 package card
 
 import (
+	"image"
+	"image/color"
 	"testing"
 	"time"
 
@@ -95,5 +97,51 @@ func TestGameCardClickAndTouch(t *testing.T) {
 	tt.Frame()
 	if toggles != 1 || details != 2 {
 		t.Fatalf("batch click: toggles=%d details=%d, want 1/2", toggles, details)
+	}
+}
+
+func TestGameCardLocalMissingDimsFooterWithoutTouchingCover(t *testing.T) {
+	// 纯红封面，断言 LocalExists=false 时封面完全不受影响，改为底部信息区弱化并显示右侧小图标。
+	rgba := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for y := 0; y < 64; y++ {
+		for x := 0; x < 64; x++ {
+			rgba.SetRGBA(x, y, color.RGBA{R: 220, G: 40, B: 40, A: 255})
+		}
+	}
+	cover := ui.NewBitmap(rgba)
+
+	render := func(localExists bool) *image.RGBA {
+		game := &models.Game{ID: "g1", Name: "Cover Test", Company: "Studio", LocalExists: localExists}
+		tt := ui.NewTester(func(c *ui.Context) {
+			th := theme.New(true, 1)
+			ui.Box(c).Padding(20).Children(func() {
+				GameCard(c, th, GameCardProps{Game: game, Width: 160, Cover: cover})
+			})
+		}, 240, 280)
+		tt.Frame()
+		return tt.Image()
+	}
+
+	normalImg := render(true)
+	missingImg := render(false)
+
+	// 封面中心与右下角均保持原色
+	for _, pt := range [][2]int{{100, 100}, {161, 193}} {
+		if got, want := missingImg.RGBAAt(pt[0], pt[1]), normalImg.RGBAAt(pt[0], pt[1]); got != want {
+			t.Fatalf("cover pixel (%d,%d) changed: got %v want %v", pt[0], pt[1], got, want)
+		}
+	}
+
+	// 底部信息区（y=[212..256]）在 LocalExists=false 时应因文字变淡与右侧图标而有像素差异
+	footerDiffs := 0
+	for y := 212; y < 256; y++ {
+		for x := 22; x < 178; x++ {
+			if missingImg.RGBAAt(x, y) != normalImg.RGBAAt(x, y) {
+				footerDiffs++
+			}
+		}
+	}
+	if footerDiffs == 0 {
+		t.Fatalf("expected footer area to differ between LocalExists=true and LocalExists=false")
 	}
 }
