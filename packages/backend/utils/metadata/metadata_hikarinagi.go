@@ -48,6 +48,7 @@ func NewHikarinagiInfoGetter(options ...GetterOption) *HikarinagiInfoGetter {
 
 var _ Getter = (*HikarinagiInfoGetter)(nil)
 var _ ListSearcher = (*HikarinagiInfoGetter)(nil)
+var _ CandidateListGetter = (*HikarinagiInfoGetter)(nil)
 
 var hikarinagiTokenCache struct {
 	clientID     string
@@ -232,6 +233,63 @@ func (h HikarinagiInfoGetter) SearchMetadataList(name string, accessToken string
 	if err != nil {
 		return nil, err
 	}
+	return hikarinagiSearchListItems(hits), nil
+}
+
+func (h HikarinagiInfoGetter) FetchMetadataCandidatesWithList(name string, accessToken string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("Hikarinagi search keyword is empty")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	hits, err := h.searchGalgameHits(keyword, accessToken, listLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := hikarinagiSearchListItems(hits)
+	if len(hits) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(hits), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for i := 0; i < top; i++ {
+		names := []string{hits[i].Title}
+		if hits[i].Subtitle != nil {
+			names = append(names, *hits[i].Subtitle)
+		}
+		candidateNames[i] = names
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[int64]struct{}, len(indexes))
+	for _, index := range indexes {
+		hit := hits[index]
+		if _, exists := seenIDs[hit.ID]; exists {
+			continue
+		}
+		result, fetchErr := h.FetchMetadata(strconv.FormatInt(hit.ID, 10), accessToken)
+		if fetchErr != nil {
+			continue
+		}
+		if result.Game.Company == "" && hit.Developer != nil {
+			result.Game.Company = strings.TrimSpace(*hit.Developer)
+		}
+		if result.Game.CoverURL == "" && hit.Cover != nil {
+			result.Game.CoverURL = strings.TrimSpace(hit.Cover.URL)
+		}
+		seenIDs[hit.ID] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func hikarinagiSearchListItems(hits []hikarinagiSearchHit) []SearchListItem {
 	items := make([]SearchListItem, 0, len(hits))
 	seen := make(map[int64]struct{}, len(hits))
 	for _, hit := range hits {
@@ -264,7 +322,7 @@ func (h HikarinagiInfoGetter) SearchMetadataList(name string, accessToken string
 			CoverURL: coverURL,
 		})
 	}
-	return items, nil
+	return items
 }
 
 func (h HikarinagiInfoGetter) searchGalgameHits(keyword string, accessToken string, limit int) ([]hikarinagiSearchHit, error) {

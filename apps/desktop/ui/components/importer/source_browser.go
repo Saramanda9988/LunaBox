@@ -29,6 +29,7 @@ const (
 
 // SourceBrowser 是单数据源“浏览全部搜索结果 + 手动输入 ID”的可复用面板状态，
 // 供添加游戏弹窗与详情页重新搜索弹窗共用。
+// 会话内缓存首次搜索继承的结果与手动搜索过的结果，切换数据源直接读取缓存，不自动重复请求。
 type SourceBrowser struct {
 	source   enums.SourceType
 	query    string
@@ -36,13 +37,13 @@ type SourceBrowser struct {
 
 	items    []vo.MetadataSearchListItem
 	searched bool
+	cache    map[string][]vo.MetadataSearchListItem
 
 	searching bool
 	searchReq env.Request
 
-	resolving   bool
-	resolveMode string // "candidate" | "direct"
-	resolveReq  env.Request
+	resolving  bool
+	resolveReq env.Request
 
 	scroll components.ScrollBar
 	gen    int
@@ -51,22 +52,15 @@ type SourceBrowser struct {
 // SourceBrowserProps 是 SourceBrowser.View 的属性。
 type SourceBrowserProps struct {
 	Env *env.Env
+	// Candidates 是上一页当前的候选卡片列表，用于在列表里标记“已在候选”并防重复点击。
+	Candidates []vo.GameMetadataFromWebVO
 	// Disabled 在外部正在保存或应用结果时禁用交互。
 	Disabled bool
-	// DirectBusy 在外部正在执行“直接导入 / 直接应用”时让主按钮显示加载态。
-	DirectBusy bool
-	// OnCancelDirect 非空且 DirectBusy 为真时，主按钮可点击取消。
-	OnCancelDirect func()
-	// DirectLabel 是右侧主操作按钮文字（如“直接导入”或“直接应用”）。
-	DirectLabel string
-	// DirectIcon 是右侧主操作按钮图标（默认 "check"）。
-	DirectIcon string
 	// TopOffset 用于按窗口高度计算结果列表高度（传 env.TopbarHeight 或 panel.TopOffset）。
 	TopOffset float32
 
 	OnBack         func()
 	OnAddCandidate func(meta vo.GameMetadataFromWebVO)
-	OnDirectApply  func(meta vo.GameMetadataFromWebVO)
 }
 
 // EnabledSourceOptions 返回启用的元数据来源下拉选项与规范化后的当前选中来源。
@@ -134,6 +128,23 @@ func UpsertMetadataCandidate(results []vo.GameMetadataFromWebVO, item vo.GameMet
 	return out
 }
 
+func hasCandidate(candidates []vo.GameMetadataFromWebVO, source enums.SourceType, sourceID string) bool {
+	id := strings.TrimSpace(sourceID)
+	if source == "" || id == "" {
+		return false
+	}
+	for _, item := range candidates {
+		if item.Source == source && strings.EqualFold(strings.TrimSpace(item.Game.SourceID), id) {
+			return true
+		}
+	}
+	return false
+}
+
+func sourceCacheKey(source enums.SourceType, query string) string {
+	return string(source) + "\x00" + strings.TrimSpace(query)
+}
+
 // Source 返回当前选中的数据源。
 func (b *SourceBrowser) Source() enums.SourceType { return b.source }
 
@@ -149,32 +160,59 @@ func (b *SourceBrowser) Cancel() {
 		b.searching = false
 	}
 	if b.resolveReq.Cancel() {
-		b.resolving, b.resolveMode = false, ""
+		b.resolving = false
 	}
 }
 
-// Reset 取消进行中的请求并清空面板状态。
+// Reset 取消进行中的请求并清空面板状态与缓存（新一轮按名称搜索或关闭弹窗时调用）。
 func (b *SourceBrowser) Reset() {
 	b.Cancel()
 	*b = SourceBrowser{gen: b.gen + 1}
 }
 
-// Open 初始化面板并按需自动发起一次搜索（有可用来源与非空名称时）。
-func (b *SourceBrowser) Open(c *ui.Context, e *env.Env, source enums.SourceType, query string) {
-	b.Cancel()
-	b.gen++
-	b.source = source
-	b.query = strings.TrimSpace(query)
-	b.manualID = ""
-	b.items = nil
-	b.searched = false
-	b.scroll.State.Y = 0
-	if b.source != "" && b.source != enums.Local && b.query != "" {
-		b.Search(c, e)
+// Seed 写入首次按名称搜索继承下来的各数据源结果列表，供打开与切换数据源时直接读取。
+func (b *SourceBrowser) Seed(query string, lists map[enums.SourceType][]vo.MetadataSearchListItem) {
+	keyword := strings.TrimSpace(query)
+	if keyword == "" || len(lists) == 0 {
+		return
+	}
+	if b.cache == nil {
+		b.cache = make(map[string][]vo.MetadataSearchListItem, len(lists))
+	}
+	for src, items := range lists {
+		if src == "" || src == enums.Local {
+			continue
+		}
+		b.cache[sourceCacheKey(src, keyword)] = dedupeSearchListItems(items)
 	}
 }
 
-// Search 按当前选中的数据源与关键词拉取该源的全部候选列表。
+// Open 打开面板：只读取已继承/已缓存的列表，不自动发起网络请求。
+func (b *SourceBrowser) Open(source enums.SourceType, query string) {
+	b.Cancel()
+	b.gen++
+	b.source = source
+	if strings.TrimSpace(b.query) == "" {
+		b.query = strings.TrimSpace(query)
+	}
+	b.manualID = ""
+	b.scroll.State.Y = 0
+	b.syncFromCache()
+}
+
+func (b *SourceBrowser) syncFromCache() {
+	if b.cache != nil {
+		if cached, ok := b.cache[sourceCacheKey(b.source, b.query)]; ok {
+			b.items = cached
+			b.searched = true
+			return
+		}
+	}
+	b.items = nil
+	b.searched = false
+}
+
+// Search 按当前选中的数据源与关键词发起一次列表搜索，并将结果写入会话缓存。
 func (b *SourceBrowser) Search(c *ui.Context, e *env.Env) {
 	keyword := strings.TrimSpace(b.query)
 	if e == nil || e.Svc == nil || e.Svc.Game == nil || keyword == "" || b.source == "" || b.source == enums.Local {
@@ -199,8 +237,13 @@ func (b *SourceBrowser) Search(c *ui.Context, e *env.Env) {
 				e.Toast(c, env.Error(locales.NativeBrowseSearchResultsToastSearchFailed()))
 				return
 			}
+			deduped := dedupeSearchListItems(items)
+			if b.cache == nil {
+				b.cache = make(map[string][]vo.MetadataSearchListItem)
+			}
+			b.cache[sourceCacheKey(source, keyword)] = deduped
 			b.searched = true
-			b.items = dedupeSearchListItems(items)
+			b.items = deduped
 		}
 	})
 }
@@ -213,11 +256,11 @@ func (b *SourceBrowser) cancelSearch() {
 
 func (b *SourceBrowser) cancelResolve() {
 	if b.resolveReq.Cancel() {
-		b.resolving, b.resolveMode = false, ""
+		b.resolving = false
 	}
 }
 
-func (b *SourceBrowser) switchSource(c *ui.Context, e *env.Env, next enums.SourceType) {
+func (b *SourceBrowser) switchSource(next enums.SourceType) {
 	if next == b.source {
 		return
 	}
@@ -225,12 +268,8 @@ func (b *SourceBrowser) switchSource(c *ui.Context, e *env.Env, next enums.Sourc
 	b.cancelResolve()
 	b.source = next
 	b.manualID = ""
-	b.items = nil
-	b.searched = false
 	b.scroll.State.Y = 0
-	if next != "" && next != enums.Local && strings.TrimSpace(b.query) != "" {
-		b.Search(c, e)
-	}
+	b.syncFromCache()
 }
 
 func (b *SourceBrowser) findCachedFull(source enums.SourceType, id string) (vo.GameMetadataFromWebVO, bool) {
@@ -245,7 +284,7 @@ func (b *SourceBrowser) findCachedFull(source enums.SourceType, id string) (vo.G
 	return vo.GameMetadataFromWebVO{}, false
 }
 
-func (b *SourceBrowser) resolve(c *ui.Context, e *env.Env, mode string, onResolved func(vo.GameMetadataFromWebVO)) {
+func (b *SourceBrowser) resolve(c *ui.Context, e *env.Env, onResolved func(vo.GameMetadataFromWebVO)) {
 	id := strings.TrimSpace(b.manualID)
 	if e == nil || e.Svc == nil || e.Svc.Game == nil || id == "" || b.source == "" || b.source == enums.Local || b.resolving {
 		return
@@ -257,7 +296,7 @@ func (b *SourceBrowser) resolve(c *ui.Context, e *env.Env, mode string, onResolv
 		return
 	}
 
-	b.resolving, b.resolveMode = true, mode
+	b.resolving = true
 	svc, source, gen, ctx := e.Svc.Game, b.source, b.gen, b.resolveReq.Start()
 	e.Async(func() func() {
 		meta, err := svc.FetchMetadataFromWebContext(ctx, vo.MetadataRequest{Source: source, ID: id})
@@ -265,7 +304,7 @@ func (b *SourceBrowser) resolve(c *ui.Context, e *env.Env, mode string, onResolv
 			if gen != b.gen || !b.resolveReq.Finish(ctx) {
 				return
 			}
-			b.resolving, b.resolveMode = false, ""
+			b.resolving = false
 			if err != nil {
 				log.Printf("source browser: fetch %s/%s: %v", source, id, err)
 				e.Toast(c, env.Error(locales.AddGameModalToastFetchMetaByIdFailed()))
@@ -306,7 +345,10 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 		cfg = p.Env.Config()
 	}
 	opts, source := EnabledSourceOptions(cfg, b.source)
-	b.source = source
+	if source != b.source {
+		b.source = source
+		b.syncFromCache()
+	}
 
 	_, winH := c.Size()
 	tableH := clampBrowseTableHeight(winH - t.TopOffset(p.TopOffset) - 340)
@@ -322,7 +364,7 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 					Options:  opts,
 					Disabled: busy,
 					OnChange: func(v string) {
-						b.switchSource(c, p.Env, enums.SourceType(v))
+						b.switchSource(enums.SourceType(v))
 					},
 				})
 			})
@@ -351,8 +393,8 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 			better.Button(c, t, "search", searchBtn)
 		})
 
-		// 中间结果列表卡片（类 vnite 的 GameList 表格：名称、发售日期、开发商、ID），外层高度固定、内部滚动
-		b.resultsTable(c, t, tableH, busy)
+		// 中间结果列表卡片（外层高度固定、内部滚动）
+		b.resultsTable(c, t, tableH, p.Candidates, busy)
 
 		// 下方游戏 ID 输入框：点击列表行自动填入，也支持直接手填/粘贴
 		ui.Column(c.Key("id-section")).Gap(6).Children(func() {
@@ -364,12 +406,12 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 			})
 		})
 
-		// 底部栏：左侧返回，右侧“加入候选”与“直接导入 / 直接应用”
-		b.footer(c, t, p, noSource, busy)
+		// 底部栏：左侧返回候选卡片页，右侧“加入候选”
+		b.footer(c, t, p, noSource)
 	})
 }
 
-func (b *SourceBrowser) resultsTable(c *ui.Context, t *theme.Theme, tableH float32, busy bool) {
+func (b *SourceBrowser) resultsTable(c *ui.Context, t *theme.Theme, tableH float32, candidates []vo.GameMetadataFromWebVO, busy bool) {
 	border := t.Pick(theme.Brand200, theme.Brand700)
 	headerBg := t.Pick(theme.Brand100.Alpha(0.75), theme.Brand900.Alpha(0.55))
 	bodyBg := t.Pick(theme.Brand50.Alpha(0.45), theme.Brand800.Alpha(0.35))
@@ -405,7 +447,8 @@ func (b *SourceBrowser) resultsTable(c *ui.Context, t *theme.Theme, tableH float
 						ui.Column(c).FillWidth().Padding(0, gutter, 0, 0).Children(func() {
 							selectedID := strings.TrimSpace(b.manualID)
 							for i, item := range b.items {
-								b.resultRow(c, t, item, i == len(b.items)-1, selectedID, busy)
+								inCand := hasCandidate(candidates, item.Source, item.SourceID)
+								b.resultRow(c, t, item, i == len(b.items)-1, selectedID, inCand, busy)
 							}
 						})
 					})
@@ -425,7 +468,7 @@ func (b *SourceBrowser) resultsTable(c *ui.Context, t *theme.Theme, tableH float
 	})
 }
 
-func (b *SourceBrowser) resultRow(c *ui.Context, t *theme.Theme, item vo.MetadataSearchListItem, last bool, selectedID string, busy bool) {
+func (b *SourceBrowser) resultRow(c *ui.Context, t *theme.Theme, item vo.MetadataSearchListItem, last bool, selectedID string, inCandidates bool, busy bool) {
 	selected := selectedID != "" && strings.EqualFold(selectedID, strings.TrimSpace(item.SourceID))
 	rowKey := string(item.Source) + ":" + item.SourceID
 	btn := ui.ButtonBase(c.Key(rowKey)).FillWidth().Padding(10, 14).Gap(12).AlignItems(ui.Center).Justify(ui.Start).
@@ -468,7 +511,17 @@ func (b *SourceBrowser) resultRow(c *ui.Context, t *theme.Theme, item vo.Metadat
 				Background(t.Pick(theme.Sky500, theme.Sky400)).PassThrough()
 		}
 		ui.Column(c.Key("name")).Grow(5).Basis(0).MinWidth(0).Gap(2).Children(func() {
-			components.Text(c, item.Name, theme.TextSM, theme.WeightMedium, titleColor).SingleLine()
+			ui.Row(c.Key("title-row")).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+				components.Text(c, item.Name, theme.TextSM, theme.WeightMedium, titleColor).SingleLine().Shrink(1).MinWidth(0)
+				if inCandidates {
+					ui.Row(c.Key("in-cand")).Gap(3).Padding(1, 6).Radius(999).AlignItems(ui.Center).Shrink(0).
+						Background(t.Pick(theme.Success100, theme.Success900.Alpha(0.5))).Children(func() {
+						fg := t.Pick(theme.Success700, theme.Success300)
+						components.Icon(c, "check", 12, fg)
+						components.Text(c, locales.NativeBrowseSearchResultsInCandidates(), theme.TextXS, theme.WeightMedium, fg).NoWrap()
+					})
+				}
+			})
 			if item.SubName != "" {
 				components.Text(c, item.SubName, theme.TextXS, theme.WeightNormal, muted).SingleLine()
 			}
@@ -479,19 +532,9 @@ func (b *SourceBrowser) resultRow(c *ui.Context, t *theme.Theme, item vo.Metadat
 	})
 }
 
-func (b *SourceBrowser) footer(c *ui.Context, t *theme.Theme, p SourceBrowserProps, noSource bool, busy bool) {
+func (b *SourceBrowser) footer(c *ui.Context, t *theme.Theme, p SourceBrowserProps, noSource bool) {
 	hasID := strings.TrimSpace(b.manualID) != ""
-	candLoading := b.resolving && b.resolveMode == "candidate"
-	directLoading := (b.resolving && b.resolveMode == "direct") || p.DirectBusy
-
-	directLabel := p.DirectLabel
-	if directLabel == "" {
-		directLabel = locales.CommonConfirm()
-	}
-	directIcon := p.DirectIcon
-	if directIcon == "" {
-		directIcon = "check"
-	}
+	inCand := hasID && hasCandidate(p.Candidates, b.source, b.manualID)
 
 	ui.Row(c.Key("footer")).Padding(14, 0, 0, 0).AlignItems(ui.Center).Justify(ui.SpaceBetween).
 		BorderWidth(t.HL, 0, 0, 0).BorderColor(t.Pick(theme.Brand200, theme.Brand700)).Children(func() {
@@ -514,51 +557,29 @@ func (b *SourceBrowser) footer(c *ui.Context, t *theme.Theme, p SourceBrowserPro
 			components.Text(c, "←"+locales.AddGameModalGoBack(), theme.TextSM, theme.WeightNormal, fg).NoWrap()
 		})
 
-		ui.Row(c.Key("actions")).Gap(12).AlignItems(ui.Center).Children(func() {
-			addProps := better.ButtonProps{
-				Variant:  better.ButtonSecondary,
-				Icon:     "plus",
-				Label:    locales.NativeBrowseSearchResultsAddToCandidates(),
-				Disabled: !hasID || noSource || p.Disabled || (b.resolving && !candLoading),
-				Loading:  candLoading,
-				OnClick: func() {
-					b.resolve(c, p.Env, "candidate", func(meta vo.GameMetadataFromWebVO) {
-						if p.OnAddCandidate != nil {
-							p.OnAddCandidate(meta)
-						}
-					})
-				},
-			}
-			if candLoading && b.resolveReq.Active() {
-				addProps.OnCancel = b.cancelResolve
-				addProps.CancelLabel = locales.NativeClickToCancel()
-			}
-			better.Button(c, t, "add-candidate", addProps)
-
-			directProps := better.ButtonProps{
-				Variant:  better.ButtonPrimary,
-				Icon:     directIcon,
-				Label:    directLabel,
-				Disabled: !hasID || noSource || (p.Disabled && !p.DirectBusy) || (b.resolving && !directLoading),
-				Loading:  directLoading,
-				OnClick: func() {
-					b.resolve(c, p.Env, "direct", func(meta vo.GameMetadataFromWebVO) {
-						if p.OnDirectApply != nil {
-							p.OnDirectApply(meta)
-						}
-					})
-				},
-			}
-			switch {
-			case b.resolving && b.resolveMode == "direct" && b.resolveReq.Active():
-				directProps.OnCancel = b.cancelResolve
-				directProps.CancelLabel = locales.NativeClickToCancel()
-			case p.DirectBusy && p.OnCancelDirect != nil:
-				directProps.OnCancel = p.OnCancelDirect
-				directProps.CancelLabel = locales.NativeClickToCancel()
-			}
-			better.Button(c, t, "direct-apply", directProps)
-		})
+		btnIcon, btnLabel := "plus", locales.NativeBrowseSearchResultsAddToCandidates()
+		if inCand {
+			btnIcon, btnLabel = "check", locales.NativeBrowseSearchResultsInCandidates()
+		}
+		addProps := better.ButtonProps{
+			Variant:  better.ButtonPrimary,
+			Icon:     btnIcon,
+			Label:    btnLabel,
+			Disabled: !hasID || noSource || p.Disabled || inCand,
+			Loading:  b.resolving,
+			OnClick: func() {
+				b.resolve(c, p.Env, func(meta vo.GameMetadataFromWebVO) {
+					if p.OnAddCandidate != nil {
+						p.OnAddCandidate(meta)
+					}
+				})
+			},
+		}
+		if b.resolving && b.resolveReq.Active() {
+			addProps.OnCancel = b.cancelResolve
+			addProps.CancelLabel = locales.NativeClickToCancel()
+		}
+		better.Button(c, t, "add-candidate", addProps)
 	})
 }
 

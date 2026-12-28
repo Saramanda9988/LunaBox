@@ -413,6 +413,24 @@ func (s *HikarinagiService) searchMetadataList(ctx context.Context, name string,
 	return getter.SearchMetadataList(name, refreshedToken, limit)
 }
 
+func (s *HikarinagiService) fetchMetadataCandidatesWithList(ctx context.Context, name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+	getter := metadata.NewHikarinagiInfoGetter(gamehelper.MetadataGetterOptionsContext(ctx, s.config)...)
+	token, err := s.getValidAccessToken(ctx)
+	if err != nil {
+		return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
+	}
+
+	results, listItems, err := getter.FetchMetadataCandidatesWithList(name, token, listLimit)
+	if err == nil || !metadata.IsHikarinagiUnauthorizedError(err) {
+		return results, listItems, err
+	}
+	refreshedToken, refreshErr := s.refreshAccessToken(ctx)
+	if refreshErr != nil {
+		return nil, nil, refreshErr
+	}
+	return getter.FetchMetadataCandidatesWithList(name, refreshedToken, listLimit)
+}
+
 func (s *HikarinagiService) syncGameStatus(ctx context.Context, game models.Game) error {
 	if !s.isGameEligibleForStatusPush(game) {
 		return nil

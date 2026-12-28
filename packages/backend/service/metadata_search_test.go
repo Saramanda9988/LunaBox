@@ -73,6 +73,16 @@ func TestSearchMetadataListBySourceContextExternalPluginSource(t *testing.T) {
 	if _, err := gs.SearchMetadataListBySourceContext(context.Background(), src, "   ", 20); err == nil {
 		t.Fatal("expected error for empty keyword")
 	}
+
+	// 首次并发搜索同时返回候选卡片和各源完整列表。
+	gs.config.MetadataSources = []string{string(src)}
+	combined, err := gs.FetchMetadataByNameWithListsContext(context.Background(), "Alpha")
+	if err != nil {
+		t.Fatalf("FetchMetadataByNameWithListsContext failed: %v", err)
+	}
+	if len(combined.Candidates) != 2 || len(combined.SourceLists[src]) != 2 {
+		t.Fatalf("unexpected combined result: candidates=%d list=%d", len(combined.Candidates), len(combined.SourceLists[src]))
+	}
 }
 
 func TestFetchImportMetadataSourceReturnsEverySameNameCandidate(t *testing.T) {

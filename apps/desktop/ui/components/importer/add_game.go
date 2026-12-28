@@ -217,13 +217,12 @@ func (a *AddGame) back(step string) {
 	a.step = step
 }
 
-// openBrowse 打开单源“浏览全部结果 / ID 查找”面板，按当前游戏名称自动搜索。
-func (a *AddGame) openBrowse(c *ui.Context) {
+// openBrowse 打开单源“浏览全部结果 / ID 查找”面板，直接继承首次搜索结果与会话缓存。
+func (a *AddGame) openBrowse() {
 	a.cancelSearch()
-	preferred := PreferredBrowseSource(a.env.Config(), a.results, a.source)
-	a.source = preferred
+	preferred := PreferredBrowseSource(a.env.Config(), a.results, a.browser.Source())
 	a.step = "id"
-	a.browser.Open(c, a.env, preferred, a.name)
+	a.browser.Open(preferred, a.name)
 }
 
 // searchByName 对应 handleSearchByName：按名称获取各来源的元数据，进入结果。可以用 cancelSearch 取消。
@@ -233,13 +232,9 @@ func (a *AddGame) searchByName(c *ui.Context) {
 	}
 	a.cancelExeCheck()
 	a.loading, a.searchBy = true, "name"
-	exe := a.exe
-	if a.remote {
-		exe = ""
-	}
 	svc, name, gen, ctx := a.env.Svc.Game, a.name, a.gen, a.search.Start()
 	a.env.Async(func() func() {
-		results, err := svc.FetchMetadataByNameContext(ctx, name, exe)
+		res, err := svc.FetchMetadataByNameWithListsContext(ctx, name)
 		return func() {
 			if gen != a.gen || !a.search.Finish(ctx) {
 				return
@@ -250,7 +245,9 @@ func (a *AddGame) searchByName(c *ui.Context) {
 				a.env.Toast(c, env.Error(locales.AddGameModalToastFetchMetaFailed()))
 				return
 			}
-			a.results, a.leadBase = results, ""
+			a.results, a.leadBase = res.Candidates, ""
+			a.browser.Reset()
+			a.browser.Seed(name, res.SourceLists)
 			a.resultsUI.Reset()
 			a.step = "results"
 		}
@@ -391,7 +388,7 @@ func (a *AddGame) View(c *ui.Context, t *theme.Theme, onAdded func()) {
 			case "results":
 				a.resultsStep(c, t, onAdded)
 			case "id":
-				a.idStep(c, t, onAdded)
+				a.idStep(c, t)
 			case "manual":
 				a.manualStep(c, t, onAdded)
 			}
@@ -745,7 +742,7 @@ func (a *AddGame) resultsStep(c *ui.Context, t *theme.Theme, onAdded func()) {
 					components.Text(c, locales.AddGameModalNoneOfAbove(), theme.TextSM, theme.WeightNormal, t.Pick(theme.Brand500, theme.Brand400)).NoWrap()
 					linkButton(c, t, "fill", locales.AddGameModalFillManually(), false, a.toManual)
 					linkButton(c, t, "by-id", locales.NativeBrowseAllSearchResults(), true, func() {
-						a.openBrowse(c)
+						a.openBrowse()
 					})
 				})
 			})
@@ -766,30 +763,22 @@ func linkButton(c *ui.Context, t *theme.Theme, key, label string, accent bool, o
 	btn.OnClick(onClick).Children(func() { components.Text(c, label, theme.TextSM, theme.WeightNormal, fg).NoWrap() })
 }
 
-// idStep 是拓展后的“浏览全部结果 / ID 查找”步骤（类 vnite 单源列表搜索 + 手动填 ID）。
-func (a *AddGame) idStep(c *ui.Context, t *theme.Theme, onAdded func()) {
+// idStep 是拓展后的“浏览全部结果 / ID 查找”步骤（单源列表浏览 + 手动填 ID，加入候选后留在当前页方便连选多个源，
+// 点返回回到候选卡片页复用多源关联与高级组合策略）。
+func (a *AddGame) idStep(c *ui.Context, t *theme.Theme) {
 	a.browser.View(c, t, SourceBrowserProps{
-		Env:         a.env,
-		Disabled:    a.loading,
-		DirectBusy:  a.loading,
-		DirectLabel: locales.NativeBrowseSearchResultsDirectImport(),
-		DirectIcon:  "import",
-		TopOffset:   env.TopbarHeight,
+		Env:        a.env,
+		Candidates: a.results,
+		Disabled:   a.loading,
+		TopOffset:  env.TopbarHeight,
 		OnBack: func() {
-			a.source = a.browser.Source()
 			a.step = "results"
 		},
 		OnAddCandidate: func(meta vo.GameMetadataFromWebVO) {
-			a.source = a.browser.Source()
 			a.results = UpsertMetadataCandidate(a.results, meta)
 			a.leadBase = ""
 			a.resultsUI.Reset()
-			a.step = "results"
 			a.env.Toast(c, env.Success(locales.NativeBrowseSearchResultsToastAddedCandidate()))
-		},
-		OnDirectApply: func(meta vo.GameMetadataFromWebVO) {
-			a.source = a.browser.Source()
-			a.saveFromMetadata(c, meta, []vo.GameMetadataFromWebVO{meta}, onAdded)
 		},
 	})
 }

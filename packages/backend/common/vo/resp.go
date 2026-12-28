@@ -46,6 +46,14 @@ type MetadataSearchListItem struct {
 	Full        *GameMetadataFromWebVO `json:"full,omitempty"`
 }
 
+// MetadataNameSearchResult 是按名称并发搜索全部启用来源的完整结果：
+// Candidates 为各来源选出的候选卡片详情；SourceLists 保留各源在本次搜索中返回的完整轻量列表，
+// 供“浏览全部结果”直接继承而无需重复请求。
+type MetadataNameSearchResult struct {
+	Candidates  []GameMetadataFromWebVO                       `json:"candidates"`
+	SourceLists map[enums.SourceType][]MetadataSearchListItem `json:"source_lists,omitempty"`
+}
+
 type BatchImportMetadataSourceError struct {
 	Source      enums.SourceType `json:"source"`
 	Error       string           `json:"error"`

@@ -299,3 +299,32 @@ func TestTouchGalSearchMetadataListSkipsDetailFetch(t *testing.T) {
 		t.Fatalf("unexpected touchgal items: %+v", items)
 	}
 }
+
+func TestFetchMetadataCandidatesWithListReusesSingleSearchRequest(t *testing.T) {
+	withNoMetadataRateLimit(t)
+	requests := 0
+	client := &http.Client{Transport: metadataRoundTripperFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		return mockHTTPResponse(req, http.StatusOK, "application/json", `{
+			"results": [
+				{"id": "v1", "title": "First Title", "titles": [{"lang": "zh-Hans", "title": "第一作", "main": true}], "released": "2020-01-01", "developers": [{"name": "Dev1"}]},
+				{"id": "v2", "title": "Second Title", "titles": [{"lang": "zh-Hans", "title": "第二作", "main": true}], "released": "2021-01-01", "developers": [{"name": "Dev2"}]},
+				{"id": "v3", "title": "Third Title", "released": "2022-01-01"}
+			]
+		}`), nil
+	})}
+
+	candidates, listItems, err := NewVNDBInfoGetterWithLanguage("zh-CN", WithHTTPClient(client)).FetchMetadataCandidatesWithList("不存在精确同名", "", 25)
+	if err != nil {
+		t.Fatalf("FetchMetadataCandidatesWithList failed: %v", err)
+	}
+	if requests != 1 {
+		t.Fatalf("expected 1 HTTP request, got %d", requests)
+	}
+	if len(candidates) != 1 || candidates[0].Game.SourceID != "v1" {
+		t.Fatalf("unexpected candidates: %+v", candidates)
+	}
+	if len(listItems) != 3 || listItems[2].SourceID != "v3" || listItems[0].Full == nil {
+		t.Fatalf("unexpected listItems: %+v", listItems)
+	}
+}

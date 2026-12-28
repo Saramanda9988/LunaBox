@@ -36,6 +36,7 @@ func NewBangumiInfoGetter(options ...GetterOption) *BangumiInfoGetter {
 
 var _ Getter = (*BangumiInfoGetter)(nil)
 var _ ListSearcher = (*BangumiInfoGetter)(nil)
+var _ CandidateListGetter = (*BangumiInfoGetter)(nil)
 
 const bangumiIDQueryAPIURL = "https://api.bgm.tv/v0/subjects"
 
@@ -183,6 +184,41 @@ func (b BangumiInfoGetter) SearchMetadataList(name string, token string, limit i
 	if err != nil {
 		return nil, err
 	}
+	return b.searchListItemsFromSubjects(gameCandidates), nil
+}
+
+func (b BangumiInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("bangumi search keyword is empty")
+	}
+	limit := clampSearchListLimit(listLimit)
+	gameCandidates, err := b.searchSubjects(keyword, token, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := b.searchListItemsFromSubjects(gameCandidates)
+	if len(gameCandidates) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(gameCandidates), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for i := 0; i < top; i++ {
+		candidateNames[i] = []string{gameCandidates[i].NameCN, gameCandidates[i].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+	results := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		results = append(results, b.metadataResultFromResponse(gameCandidates[index]))
+	}
+	return results, listItems, nil
+}
+
+func (b BangumiInfoGetter) searchListItemsFromSubjects(gameCandidates []bangumiResponse) []SearchListItem {
 	items := make([]SearchListItem, 0, len(gameCandidates))
 	seen := make(map[int]struct{}, len(gameCandidates))
 	for _, subject := range gameCandidates {
@@ -205,7 +241,7 @@ func (b BangumiInfoGetter) SearchMetadataList(name string, token string, limit i
 			Full:        &res,
 		})
 	}
-	return items, nil
+	return items
 }
 
 func (b BangumiInfoGetter) searchSubjects(name string, token string, limit int) ([]bangumiResponse, error) {

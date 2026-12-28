@@ -1840,8 +1840,7 @@
   "native_browseSearchResultsIdle": "Search by game name to browse all results, or enter a game ID below",
   "native_browseSearchResultsColName": "Name",
   "native_browseSearchResultsAddToCandidates": "Add to candidates",
-  "native_browseSearchResultsDirectImport": "Import directly",
-  "native_browseSearchResultsDirectApply": "Apply directly",
+  "native_browseSearchResultsInCandidates": "In candidates",
   "native_browseSearchResultsToastSearchFailed": "Failed to search results. Please check your network or source configuration",
   "native_browseSearchResultsToastAddedCandidate": "Added to candidates"
 }

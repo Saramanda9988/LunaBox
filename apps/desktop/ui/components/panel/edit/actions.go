@@ -371,7 +371,7 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 		pending[source] = p.id
 	}
 	clear(s.sourceSaves)
-	name, path := strings.TrimSpace(e.g.Name), e.g.Path
+	name := strings.TrimSpace(e.g.Name)
 	s.searching, s.searchingMode = true, mode
 	ctx := s.search.Start()
 	e.p.Env.Async(func() func() {
@@ -381,10 +381,10 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 				saveErr = err
 			}
 		}
-		var results []vo.GameMetadataFromWebVO
+		var searchRes vo.MetadataNameSearchResult
 		var err error
 		if saveErr == nil {
-			results, err = svc.Game.FetchMetadataByNameContext(ctx, name, path)
+			searchRes, err = svc.Game.FetchMetadataByNameWithListsContext(ctx, name)
 		}
 		return func() {
 			if s.gameID != id {
@@ -403,10 +403,11 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 			case err != nil:
 				e.toast(c, env.Error(locales.GameEditMetadataSearchFailed(err.Error())))
 			default:
-				s.results, s.leadBase = results, ""
+				s.results, s.leadBase = searchRes.Candidates, ""
 				s.searchMode = mode
 				s.browseOpen = false
-				s.browser.Cancel()
+				s.browser.Reset()
+				s.browser.Seed(name, searchRes.SourceLists)
 				s.resultsUI.Reset()
 				s.searchOpen = true
 				s.drawerOpen = false

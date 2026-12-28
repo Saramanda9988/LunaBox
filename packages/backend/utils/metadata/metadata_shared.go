@@ -58,6 +58,13 @@ type ListSearcher interface {
 	SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error)
 }
 
+// CandidateListGetter 可选实现：在一次名称搜索请求中同时返回候选卡片详情与完整轻量列表，
+// 供“浏览全部结果”直接继承首次搜索结果而无需重复请求。
+// 若搜索成功但无命中，返回 (nil, []SearchListItem{}, nil)；仅在搜索本身失败时返回 error。
+type CandidateListGetter interface {
+	FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error)
+}
+
 // BatchGetter 可选实现：数据源支持按 ID 批量拉取详情时使用。
 type BatchGetter interface {
 	FetchMetadataBatch(ids []string, token string) (map[string]MetadataResult, error)

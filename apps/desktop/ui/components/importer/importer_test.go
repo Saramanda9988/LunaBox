@@ -559,6 +559,7 @@ type fakeMetadataGame struct {
 	during      func()
 	ctx         context.Context
 	results     []vo.GameMetadataFromWebVO
+	sourceLists map[enums.SourceType][]vo.MetadataSearchListItem
 	listCalls   []struct{ source enums.SourceType; name string }
 	listResults map[enums.SourceType][]vo.MetadataSearchListItem
 	fetchCalls  []vo.MetadataRequest
@@ -571,6 +572,20 @@ func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ str
 		f.during()
 	}
 	return f.results, nil
+}
+
+func (f *fakeMetadataGame) FetchMetadataByNameWithListsContext(ctx context.Context, _ string) (vo.MetadataNameSearchResult, error) {
+	f.ctx = ctx
+	if f.during != nil {
+		f.during()
+	}
+	if ctx.Err() != nil {
+		return vo.MetadataNameSearchResult{}, ctx.Err()
+	}
+	return vo.MetadataNameSearchResult{
+		Candidates:  f.results,
+		SourceLists: f.sourceLists,
+	}, nil
 }
 
 func (f *fakeMetadataGame) SearchMetadataListBySourceContext(ctx context.Context, source enums.SourceType, name string, _ int) ([]vo.MetadataSearchListItem, error) {
@@ -746,22 +761,29 @@ func TestBatchSearchFailureIsNotEmpty(t *testing.T) {
 	}
 }
 
-// 浏览全部搜索结果面板：从候选页进入时自动按首选未命中来源搜索，切换来源自动重新搜索，
-// 点击列表行自动回填 ID；有 Full 缓存时“加入候选”直接复用不二次请求，否则按 ID 拉取并替换同源卡片；
-// “直接导入”可直接落库（本地与远程游戏均走同一个面板）。
+// 浏览全部搜索结果面板：
+// 1) 直接继承首次搜索的各源列表，打开与切换已继承数据源零额外请求；
+// 2) 切到无缓存的数据源（如月幕gal）不自动请求，手动点“搜索”后才请求并缓存，再次切回零请求；
+// 3) 已在候选卡片里的条目显示“已在候选”，点“加入候选”留在当前页方便连选多个源，点返回回到候选页复用多源关联与组合策略。
 func TestAddGameBrowseAllSearchResults(t *testing.T) {
 	var a *AddGame
 	h := newHarness(t)
 	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB), string(enums.Ymgal)}
 	bgmFull := meta(enums.Bangumi, "千恋＊万花", "160559")
+	vndbFull := meta(enums.VNDB, "冲破万里晴空之上", "v14231")
 	fake := &fakeMetadataGame{
 		GameService: h.env.Svc.Game,
-		results:     []vo.GameMetadataFromWebVO{meta(enums.VNDB, "冲破万里晴空之上", "v14231")},
-		listResults: map[enums.SourceType][]vo.MetadataSearchListItem{
+		results:     []vo.GameMetadataFromWebVO{vndbFull},
+		sourceLists: map[enums.SourceType][]vo.MetadataSearchListItem{
 			enums.Bangumi: {
 				{Source: enums.Bangumi, SourceID: "160559", Name: "千恋＊万花", SubName: "Senren * Banka", Company: "ゆずソフト", ReleaseDate: "2016-07-29", Full: &bgmFull},
 				{Source: enums.Bangumi, SourceID: "160560", Name: "千恋＊万花 体验版", Company: "ゆずソフト", ReleaseDate: "2016-06-01"},
 			},
+			enums.VNDB: {
+				{Source: enums.VNDB, SourceID: "v14231", Name: "冲破万里晴空之上", Company: "Chuablesoft", ReleaseDate: "2014-09-26", Full: &vndbFull},
+			},
+		},
+		listResults: map[enums.SourceType][]vo.MetadataSearchListItem{
 			enums.Ymgal: {
 				{Source: enums.Ymgal, SourceID: "15832", Name: "千恋万花", Company: "柚子社", ReleaseDate: "2016-07-29"},
 			},
@@ -774,51 +796,77 @@ func TestAddGameBrowseAllSearchResults(t *testing.T) {
 	a.Open()
 	h.frames(2)
 
-	// 远程游戏按名称搜索，仅命中 VNDB。
+	// 远程游戏按名称搜索，首次搜索卡片命中 VNDB，同时继承 Bangumi 与 VNDB 的列表。
 	h.click(t, locales.AddGameModalRemoteGame())
 	a.name = "千恋"
 	h.frames(1)
 	h.click(t, locales.AddGameModalSearchMeta())
 	h.expect(t, "冲破万里晴空之上", locales.NativeBrowseAllSearchResults())
 
-	// 点击“浏览全部结果”：自动选中尚未命中的 Bangumi 并自动发起列表搜索。
+	// 点击“浏览全部结果”：自动选中尚未命中的 Bangumi，直接展示继承列表（零额外请求）。
 	h.click(t, locales.NativeBrowseAllSearchResults())
-	if a.step != "id" || a.browser.Source() != enums.Bangumi {
-		t.Fatalf("step %q, source %q", a.step, a.browser.Source())
-	}
-	if len(fake.listCalls) != 1 || fake.listCalls[0].source != enums.Bangumi || fake.listCalls[0].name != "千恋" {
-		t.Fatalf("listCalls %+v", fake.listCalls)
+	if a.step != "id" || a.browser.Source() != enums.Bangumi || len(fake.listCalls) != 0 {
+		t.Fatalf("open browse: step %q, source %q, listCalls %d", a.step, a.browser.Source(), len(fake.listCalls))
 	}
 	h.expect(t, "千恋＊万花", "千恋＊万花 体验版", "160559", "ゆずソフト")
 
-	// 点选列表行自动回填 ID；因为有 Full 缓存，“加入候选”不发 FetchMetadataFromWebContext，直接合并进候选页。
+	// 点选 Bangumi 条目并“加入候选”：命中 Full 缓存不发详情请求，且留在当前页显示“已在候选”。
 	h.click(t, "千恋＊万花")
 	if a.browser.ManualID() != "160559" {
 		t.Fatalf("manualID = %q", a.browser.ManualID())
 	}
 	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
-	if a.step != "results" || len(a.results) != 2 || len(fake.fetchCalls) != 0 {
-		t.Fatalf("after add candidate: step %q, results %d, fetchCalls %d", a.step, len(a.results), len(fake.fetchCalls))
+	if a.step != "id" || len(a.results) != 2 || len(fake.fetchCalls) != 0 {
+		t.Fatalf("after add Bangumi: step %q, results %d, fetchCalls %d", a.step, len(a.results), len(fake.fetchCalls))
 	}
-	h.expect(t, "冲破万里晴空之上", "千恋＊万花")
+	h.expect(t, locales.NativeBrowseSearchResultsInCandidates())
 
-	// 再次进入浏览全部结果，切到月幕gal（自动触发搜索），选中无 Full 缓存的条目后直接导入。
-	h.click(t, locales.NativeBrowseAllSearchResults())
-	h.click(t, "Bangumi") // 打开数据源下拉
+	// 切到 VNDB：直接展示继承结果（零请求）且已有条目带“已在候选”。
+	h.click(t, "Bangumi")
+	h.click(t, SourceLabel(enums.VNDB))
+	if len(fake.listCalls) != 0 {
+		t.Fatalf("switching to inherited source triggered network search: %+v", fake.listCalls)
+	}
+	h.expect(t, "冲破万里晴空之上", locales.NativeBrowseSearchResultsInCandidates())
+
+	// 切到未缓存的月幕gal：不自动搜索（显示 idle），手动点“搜索”后才搜一次并缓存。
+	h.click(t, "VNDB")
 	h.click(t, SourceLabel(enums.Ymgal))
-	if a.browser.Source() != enums.Ymgal || a.browser.ManualID() != "" {
-		t.Fatalf("after switch source: source %q, manualID %q", a.browser.Source(), a.browser.ManualID())
+	if len(fake.listCalls) != 0 {
+		t.Fatalf("switching to uncached source must not auto-search: %+v", fake.listCalls)
+	}
+	h.expect(t, locales.NativeBrowseSearchResultsIdle())
+	h.click(t, locales.CommonSearch())
+	if len(fake.listCalls) != 1 || fake.listCalls[0].source != enums.Ymgal {
+		t.Fatalf("manual search listCalls = %+v", fake.listCalls)
 	}
 	h.expect(t, "千恋万花", "15832")
-	h.click(t, "千恋万花")
-	h.click(t, locales.NativeBrowseSearchResultsDirectImport())
-	if len(fake.fetchCalls) != 1 || fake.fetchCalls[0].Source != enums.Ymgal || fake.fetchCalls[0].ID != "15832" {
-		t.Fatalf("fetchCalls %+v", fake.fetchCalls)
+
+	// 再切走又切回月幕gal：命中缓存，不再重搜。
+	h.click(t, SourceLabel(enums.Ymgal))
+	h.click(t, SourceLabel(enums.VNDB))
+	h.click(t, SourceLabel(enums.VNDB))
+	h.click(t, SourceLabel(enums.Ymgal))
+	if len(fake.listCalls) != 1 {
+		t.Fatalf("switching back to cached source re-searched: %+v", fake.listCalls)
 	}
+
+	// 选中月幕gal 并加入候选（留在当前页），再点“←返回”回到卡片页看到全部 3 个来源并点击导入。
+	h.click(t, "千恋万花")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if a.step != "id" || len(a.results) != 3 || len(fake.fetchCalls) != 1 || fake.fetchCalls[0].Source != enums.Ymgal {
+		t.Fatalf("after add Ymgal: step %q, results %d, fetchCalls %+v", a.step, len(a.results), fake.fetchCalls)
+	}
+	h.click(t, locales.AddGameModalGoBack())
+	if a.step != "results" {
+		t.Fatalf("expected back to results, got %q", a.step)
+	}
+	h.expect(t, "冲破万里晴空之上", "千恋＊万花", "Fetched 15832")
+	h.click(t, "千恋＊万花")
 	if h.completed != 1 || a.IsOpen() {
 		t.Fatalf("completed %d, open %v", h.completed, a.IsOpen())
 	}
-	if names := h.gameNames(t); !slices.Equal(names, []string{"Fetched 15832"}) {
+	if names := h.gameNames(t); !slices.Equal(names, []string{"千恋＊万花"}) {
 		t.Fatalf("saved games = %q", names)
 	}
 }

@@ -33,6 +33,7 @@ func NewTouchGalInfoGetter(options ...GetterOption) *TouchGalInfoGetter {
 
 var _ Getter = (*TouchGalInfoGetter)(nil)
 var _ ListSearcher = (*TouchGalInfoGetter)(nil)
+var _ CandidateListGetter = (*TouchGalInfoGetter)(nil)
 
 const (
 	touchGalAPIBaseURL   = "https://developer.touchgal.com/api/v1"
@@ -243,6 +244,60 @@ func (t TouchGalInfoGetter) SearchMetadataList(name string, token string, limit 
 	if err != nil {
 		return nil, err
 	}
+	return touchGalSearchListItems(rawItems, limit), nil
+}
+
+func (t TouchGalInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("TouchGAL search keyword is empty")
+	}
+	token = resolveTouchGalAPIToken(token)
+	if token == "" {
+		return nil, nil, errors.New("TouchGAL API requires Bearer token")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	rawItems, err := t.searchItems(keyword, token, listLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := touchGalSearchListItems(rawItems, listLimit)
+	if len(rawItems) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(rawItems), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for index := 0; index < top; index++ {
+		candidateNames[index] = []string{rawItems[index].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[string]struct{}, len(indexes))
+	for _, index := range indexes {
+		id := strings.TrimSpace(rawItems[index].UniqueID)
+		if id == "" {
+			continue
+		}
+		if _, exists := seenIDs[id]; exists {
+			continue
+		}
+		result, fetchErr := t.FetchMetadata(id, token)
+		if fetchErr != nil {
+			continue
+		}
+		seenIDs[id] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func touchGalSearchListItems(rawItems []touchGalSearchItem, limit int) []SearchListItem {
 	items := make([]SearchListItem, 0, min(len(rawItems), limit))
 	seen := make(map[string]struct{}, len(rawItems))
 	for _, entry := range rawItems {
@@ -274,7 +329,7 @@ func (t TouchGalInfoGetter) SearchMetadataList(name string, token string, limit 
 			break
 		}
 	}
-	return items, nil
+	return items
 }
 
 func (t TouchGalInfoGetter) searchItems(keyword string, token string, limit int) ([]touchGalSearchItem, error) {

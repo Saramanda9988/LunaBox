@@ -61,9 +61,10 @@ type CoverImageDownloadItem struct {
 }
 
 type metadataSearchSource struct {
-	source                enums2.SourceType
-	fetchByName           func(string) (metadata.MetadataResult, error)
-	fetchCandidatesByName func(string) ([]metadata.MetadataResult, error)
+	source                  enums2.SourceType
+	fetchByName             func(string) (metadata.MetadataResult, error)
+	fetchCandidatesByName   func(string) ([]metadata.MetadataResult, error)
+	fetchCandidatesWithList func(string, int) ([]metadata.MetadataResult, []metadata.SearchListItem, error)
 }
 
 func (s metadataSearchSource) fetchCandidates(name string) ([]metadata.MetadataResult, error) {
@@ -1742,6 +1743,69 @@ func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name strin
 	return s.FetchMetadataByNameFromSourcesContext(ctx, name, nil)
 }
 
+// FetchMetadataByNameWithListsContext 按名称并发搜索全部启用来源，在一次搜索请求中同时返回
+// 候选卡片详情与各来源接口返回的完整轻量列表，供“浏览全部结果”直接继承避免重复请求。
+func (s *GameService) FetchMetadataByNameWithListsContext(ctx context.Context, name string) (vo.MetadataNameSearchResult, error) {
+	const defaultBrowseListLimit = 25
+
+	out := vo.MetadataNameSearchResult{
+		Candidates:  make([]vo.GameMetadataFromWebVO, 0),
+		SourceLists: make(map[enums2.SourceType][]vo.MetadataSearchListItem),
+	}
+	searchSources := s.getConfiguredMetadataSearchSources(ctx)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+
+	wg.Add(len(searchSources))
+	for _, searchSource := range searchSources {
+		src := searchSource
+		go func() {
+			defer wg.Done()
+			queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
+			var results []metadata.MetadataResult
+			var listItems []metadata.SearchListItem
+			var hasList bool
+
+			if src.fetchCandidatesWithList != nil {
+				var err error
+				results, listItems, err = src.fetchCandidatesWithList(queryName, defaultBrowseListLimit)
+				if err == nil {
+					hasList = true
+				}
+			} else {
+				results, _ = src.fetchCandidates(queryName)
+			}
+
+			var convertedList []vo.MetadataSearchListItem
+			if hasList {
+				convertedList = s.convertSearchListItems(ctx, src.source, listItems)
+			}
+
+			processed := make([]vo.GameMetadataFromWebVO, 0, len(results))
+			for _, result := range results {
+				result = s.runMetadataAfterFetchHook(ctx, src.source, result)
+				if gamehelper.IsEmptyGame(result.Game) {
+					continue
+				}
+				processed = append(processed, vo.GameMetadataFromWebVO{Source: src.source, Game: result.Game, Tags: result.Tags})
+			}
+
+			mu.Lock()
+			if hasList {
+				out.SourceLists[src.source] = convertedList
+			}
+			out.Candidates = append(out.Candidates, processed...)
+			mu.Unlock()
+		}()
+	}
+
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return vo.MetadataNameSearchResult{}, err
+	}
+	return out, nil
+}
+
 // FetchMetadataByNameFromSourcesContext 按名称搜索元数据；sources 非空时只搜索指定的已启用来源。
 func (s *GameService) FetchMetadataByNameFromSourcesContext(ctx context.Context, name string, sources []enums2.SourceType) ([]vo.GameMetadataFromWebVO, error) {
 	searchSources := s.getConfiguredMetadataSearchSources(ctx)
@@ -1844,6 +1908,10 @@ func (s *GameService) SearchMetadataListBySourceContext(ctx context.Context, sou
 		return nil, err
 	}
 
+	return s.convertSearchListItems(ctx, source, rawItems), nil
+}
+
+func (s *GameService) convertSearchListItems(ctx context.Context, source enums2.SourceType, rawItems []metadata.SearchListItem) []vo.MetadataSearchListItem {
 	out := make([]vo.MetadataSearchListItem, 0, len(rawItems))
 	for _, item := range rawItems {
 		entry := vo.MetadataSearchListItem{
@@ -1883,7 +1951,7 @@ func (s *GameService) SearchMetadataListBySourceContext(ctx context.Context, sou
 		}
 		out = append(out, entry)
 	}
-	return out, nil
+	return out
 }
 
 func (s *GameService) searchMetadataListRaw(ctx context.Context, source enums2.SourceType, name string, limit int) ([]metadata.SearchListItem, error) {
@@ -3051,6 +3119,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return s.bangumiService.fetchMetadataCandidatesByName(ctx, name)
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return s.bangumiService.fetchMetadataCandidatesWithList(ctx, name, listLimit)
+				},
 			})
 		case enums2.VNDB:
 			getter := metadata.NewVNDBInfoGetterWithLanguage(language, getterOptions...)
@@ -3061,6 +3132,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, vndbToken)
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, vndbToken, listLimit)
 				},
 			})
 		case enums2.Ymgal:
@@ -3084,6 +3158,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
+				},
 			})
 		case enums2.DLsite:
 			getter := metadata.NewDLsiteInfoGetter(getterOptions...)
@@ -3094,6 +3171,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
 				},
 			})
 		case enums2.ErogameScape:
@@ -3106,6 +3186,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
+				},
 			})
 		case enums2.TouchGal:
 			getter := metadata.NewTouchGalInfoGetter(getterOptions...)
@@ -3116,6 +3199,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
 				},
 			})
 		case enums2.Hikarinagi:
@@ -3130,6 +3216,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return s.hikarinagiService.fetchMetadataCandidatesByName(ctx, name)
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return s.hikarinagiService.fetchMetadataCandidatesWithList(ctx, name, listLimit)
+				},
 			})
 		case enums2.Kungal:
 			if s.kungalService == nil {
@@ -3142,6 +3231,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return s.kungalService.fetchMetadataCandidatesByName(ctx, name)
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return s.kungalService.fetchMetadataCandidatesWithList(ctx, name, listLimit)
 				},
 			})
 		default:
@@ -3168,6 +3260,38 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 							return nil, err
 						}
 						return extSource.SearchContext(ctx, name, language, 5)
+					},
+					fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+						if err := metadata.AcquireExternalRateLimit(ctx, srcType); err != nil {
+							return nil, nil, err
+						}
+						if listLimit <= 0 {
+							listLimit = 25
+						}
+						results, err := extSource.SearchContext(ctx, name, language, listLimit)
+						if err != nil {
+							return nil, nil, err
+						}
+						listItems := make([]metadata.SearchListItem, 0, len(results))
+						for _, res := range results {
+							if gamehelper.IsEmptyGame(res.Game) || strings.TrimSpace(res.Game.SourceID) == "" {
+								continue
+							}
+							r := res
+							listItems = append(listItems, metadata.SearchListItem{
+								Source:      srcType,
+								SourceID:    strings.TrimSpace(res.Game.SourceID),
+								Name:        strings.TrimSpace(res.Game.Name),
+								Company:     strings.TrimSpace(res.Game.Company),
+								ReleaseDate: strings.TrimSpace(res.Game.ReleaseDate),
+								CoverURL:    strings.TrimSpace(res.Game.CoverURL),
+								Full:        &r,
+							})
+						}
+						if len(results) > 5 {
+							results = results[:5]
+						}
+						return results, listItems, nil
 					},
 				})
 			}

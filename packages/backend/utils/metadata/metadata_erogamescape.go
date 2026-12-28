@@ -47,6 +47,7 @@ func newErogameScapeInfoGetterWithBaseURL(baseURL string, options ...GetterOptio
 
 var _ Getter = (*ErogameScapeInfoGetter)(nil)
 var _ ListSearcher = (*ErogameScapeInfoGetter)(nil)
+var _ CandidateListGetter = (*ErogameScapeInfoGetter)(nil)
 
 const DefaultErogameScapeBaseURL = "https://erogamescape.org/~ap2/ero/toukei_kaiseki"
 
@@ -152,6 +153,62 @@ func (e ErogameScapeInfoGetter) SearchMetadataList(name string, token string, li
 	if err != nil {
 		return nil, err
 	}
+	return erogamescapeSearchListItems(rawItems, limit), nil
+}
+
+func (e ErogameScapeInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("erogamescape search name is empty")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	rawItems, err := e.searchByName(keyword)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := erogamescapeSearchListItems(rawItems, listLimit)
+	if len(rawItems) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(rawItems), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for index := 0; index < top; index++ {
+		candidateNames[index] = []string{rawItems[index].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		best := pickBestErogameScapeSearchItem(rawItems[:top], keyword)
+		for index := 0; index < top; index++ {
+			if rawItems[index].ID == best.ID {
+				indexes = []int{index}
+				break
+			}
+		}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[string]struct{}, len(indexes))
+	for _, index := range indexes {
+		id := rawItems[index].ID
+		if id == "" {
+			continue
+		}
+		if _, exists := seenIDs[id]; exists {
+			continue
+		}
+		result, fetchErr := e.FetchMetadata(id, "")
+		if fetchErr != nil {
+			continue
+		}
+		seenIDs[id] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func erogamescapeSearchListItems(rawItems []erogamescapeSearchItem, limit int) []SearchListItem {
 	items := make([]SearchListItem, 0, min(len(rawItems), limit))
 	seen := make(map[string]struct{}, len(rawItems))
 	for _, item := range rawItems {
@@ -173,7 +230,7 @@ func (e ErogameScapeInfoGetter) SearchMetadataList(name string, token string, li
 			break
 		}
 	}
-	return items, nil
+	return items
 }
 
 func NormalizeErogameScapeID(raw string) (string, bool) {

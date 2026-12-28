@@ -27439,36 +27439,20 @@ func (msgs Messages) NativeBrowseSearchResultsAddToCandidates() string {
 	return Catalog.Format(msgs.locale, "native_browseSearchResultsAddToCandidates", nil)
 }
 
-// NativeBrowseSearchResultsDirectImport says "直接导入"
+// NativeBrowseSearchResultsInCandidates says "已在候选"
 // in the language the app shows.
 //
-// 添加游戏时单数据源浏览全部结果面板直接导入选中条目的按钮
-func NativeBrowseSearchResultsDirectImport() string {
-	return In(i18n.Locale()).NativeBrowseSearchResultsDirectImport()
+// 单数据源浏览全部结果面板中标记某条目已存在于候选卡片的徽章与状态文字
+func NativeBrowseSearchResultsInCandidates() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsInCandidates()
 }
 
-// NativeBrowseSearchResultsDirectImport says "直接导入"
+// NativeBrowseSearchResultsInCandidates says "已在候选"
 // in the language of msgs.
 //
-// 添加游戏时单数据源浏览全部结果面板直接导入选中条目的按钮
-func (msgs Messages) NativeBrowseSearchResultsDirectImport() string {
-	return Catalog.Format(msgs.locale, "native_browseSearchResultsDirectImport", nil)
-}
-
-// NativeBrowseSearchResultsDirectApply says "直接应用"
-// in the language the app shows.
-//
-// 详情页重新搜索时单数据源浏览全部结果面板直接应用选中条目的按钮
-func NativeBrowseSearchResultsDirectApply() string {
-	return In(i18n.Locale()).NativeBrowseSearchResultsDirectApply()
-}
-
-// NativeBrowseSearchResultsDirectApply says "直接应用"
-// in the language of msgs.
-//
-// 详情页重新搜索时单数据源浏览全部结果面板直接应用选中条目的按钮
-func (msgs Messages) NativeBrowseSearchResultsDirectApply() string {
-	return Catalog.Format(msgs.locale, "native_browseSearchResultsDirectApply", nil)
+// 单数据源浏览全部结果面板中标记某条目已存在于候选卡片的徽章与状态文字
+func (msgs Messages) NativeBrowseSearchResultsInCandidates() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsInCandidates", nil)
 }
 
 // NativeBrowseSearchResultsToastSearchFailed says "搜索结果失败，请检查网络或数据源配置"

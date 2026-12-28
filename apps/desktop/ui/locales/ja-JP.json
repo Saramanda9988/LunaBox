@@ -2023,8 +2023,7 @@
   "native_browseSearchResultsIdle": "ゲーム名で全結果を検索するか、下にゲーム ID を直接入力してください",
   "native_browseSearchResultsColName": "タイトル",
   "native_browseSearchResultsAddToCandidates": "候補に追加",
-  "native_browseSearchResultsDirectImport": "直接インポート",
-  "native_browseSearchResultsDirectApply": "直接適用",
+  "native_browseSearchResultsInCandidates": "候補済み",
   "native_browseSearchResultsToastSearchFailed": "検索に失敗しました。ネットワークまたはデータソース設定を確認してください",
   "native_browseSearchResultsToastAddedCandidate": "候補リストに追加しました"
 }

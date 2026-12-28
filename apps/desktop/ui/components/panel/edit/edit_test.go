@@ -767,7 +767,8 @@ func TestSearchModalEmpty(t *testing.T) {
 	}
 }
 
-// 详情页重新搜索弹窗支持“浏览全部结果”：点选条目可加入/替换候选卡片，也可直接应用到当前游戏。
+// 详情页重新搜索弹窗支持“浏览全部结果”：继承首次搜索结果、标记“已在候选”、加入候选后留在当前页，
+// 返回卡片页后统一选择并应用来源。
 func TestSearchModalBrowseAllResults(t *testing.T) {
 	h := newHarness(t, testGame())
 	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB)}
@@ -789,16 +790,25 @@ func TestSearchModalBrowseAllResults(t *testing.T) {
 	h.state.results = []vo.GameMetadataFromWebVO{
 		{Source: enums.Bangumi, Game: models.Game{Name: "千恋＊万花", SourceID: "160559"}},
 	}
+	h.state.browser.Seed(h.game.Name, fake.listResults)
 	h.state.searchMode, h.state.searchOpen = searchSourceRelations, true
 	h.frames(2)
 
-	// 点击“浏览全部结果”：自动选中尚未命中的 VNDB 并列出结果。
+	// 点击“浏览全部结果”：自动选中尚未命中的 VNDB，直接展示继承列表（零额外请求）。
 	h.click(t, locales.NativeBrowseAllSearchResults())
 	if !h.state.browseOpen || h.state.browser.Source() != enums.VNDB {
 		t.Fatalf("browseOpen %v, source %q", h.state.browseOpen, h.state.browser.Source())
 	}
 	h.expectTexts(t, "Senren * Banka (Correct)", "v19073")
 	h.click(t, "Senren * Banka (Correct)")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if !h.state.browseOpen || len(h.state.results) != 2 {
+		t.Fatalf("after add candidate should stay in browse: browseOpen %v, results %+v", h.state.browseOpen, h.state.results)
+	}
+	h.expectTexts(t, locales.NativeBrowseSearchResultsInCandidates())
+
+	// 选中另一行（v14231），此时上面一行 v19073 显示“已在候选”徽章，底部按钮为“+ 加入候选”。
+	h.click(t, "冲破万里晴空之上")
 	if dir := os.Getenv("DESKTOP_MYGO_PNG"); dir != "" {
 		f, err := os.Create(filepath.Join(dir, "browse-all-results-dark.png"))
 		if err != nil {
@@ -810,22 +820,19 @@ func TestSearchModalBrowseAllResults(t *testing.T) {
 		}
 		f.Close()
 	}
-	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
-	if h.state.browseOpen || len(h.state.results) != 2 {
-		t.Fatalf("after add candidate: browseOpen %v, results %+v", h.state.browseOpen, h.state.results)
+
+	// 返回候选卡片页，选择 VNDB 卡片应用关联。
+	h.click(t, locales.AddGameModalGoBack())
+	if h.state.browseOpen {
+		t.Fatal("expected back to candidate cards")
 	}
 	h.expectTexts(t, "Senren * Banka (Correct)", "千恋＊万花")
-
-	// 再次打开并手动输入新 ID，点击“直接应用”直接更新关联来源并关闭弹窗。
-	h.click(t, locales.NativeBrowseAllSearchResults())
-	h.state.browser.SetManualID("v99999")
-	h.frames(1)
-	h.click(t, locales.NativeBrowseSearchResultsDirectApply())
-	if h.state.searchOpen || h.state.browseOpen {
-		t.Fatalf("modal should close after direct apply: open=%v browse=%v", h.state.searchOpen, h.state.browseOpen)
+	h.click(t, "Senren * Banka (Correct)")
+	if h.state.searchOpen {
+		t.Fatal("modal should close after selecting candidate card")
 	}
-	if h.game.SourceType != enums.VNDB || h.game.SourceID != "v99999" {
-		t.Fatalf("game default source = %q %q", h.game.SourceType, h.game.SourceID)
+	if h.game.SourceType != enums.VNDB || h.game.SourceID != "v19073" || !configured(&h.game, enums.Bangumi) {
+		t.Fatalf("game default source = %q %q, sources = %+v", h.game.SourceType, h.game.SourceID, h.game.MetadataSources)
 	}
 }
 
@@ -970,6 +977,20 @@ func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string, e
 		r.during()
 	}
 	return searchResults(), nil
+}
+
+func (r *remoteGame) FetchMetadataByNameWithListsContext(ctx context.Context, _ string) (vo.MetadataNameSearchResult, error) {
+	r.ctx = ctx
+	if r.during != nil {
+		r.during()
+	}
+	if ctx.Err() != nil {
+		return vo.MetadataNameSearchResult{}, ctx.Err()
+	}
+	return vo.MetadataNameSearchResult{
+		Candidates:  searchResults(),
+		SourceLists: r.listResults,
+	}, nil
 }
 
 func (r *remoteGame) UpdateGameFromRemoteWithFieldsContext(ctx context.Context, _ string, _ []enums.MetadataUpdateField) error {

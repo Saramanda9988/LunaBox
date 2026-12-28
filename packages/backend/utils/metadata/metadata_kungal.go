@@ -48,6 +48,7 @@ func NewKungalInfoGetter(options ...GetterOption) *KungalInfoGetter {
 var _ Getter = (*KungalInfoGetter)(nil)
 var _ CandidateGetter = (*KungalInfoGetter)(nil)
 var _ ListSearcher = (*KungalInfoGetter)(nil)
+var _ CandidateListGetter = (*KungalInfoGetter)(nil)
 
 type kungalLocalizedTitle struct {
 	Value string `json:"value"`
@@ -217,6 +218,41 @@ func (k KungalInfoGetter) SearchMetadataList(name string, accessToken string, li
 	if err != nil {
 		return nil, err
 	}
+	return k.searchListItemsFromWorks(works), nil
+}
+
+func (k KungalInfoGetter) FetchMetadataCandidatesWithList(name string, accessToken string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("Kungal search keyword is empty")
+	}
+	limit := clampSearchListLimit(listLimit)
+	works, err := k.searchWorks(keyword, accessToken, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := k.searchListItemsFromWorks(works)
+	if len(works) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(works), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for i := 0; i < top; i++ {
+		candidateNames[i] = kungalWorkNames(works[i])
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+	results := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		results = append(results, k.convertToMetadataResult(works[index]))
+	}
+	return results, listItems, nil
+}
+
+func (k KungalInfoGetter) searchListItemsFromWorks(works []kungalWork) []SearchListItem {
 	items := make([]SearchListItem, 0, len(works))
 	seen := make(map[string]struct{}, len(works))
 	for _, work := range works {
@@ -240,7 +276,7 @@ func (k KungalInfoGetter) SearchMetadataList(name string, accessToken string, li
 			Full:        &res,
 		})
 	}
-	return items, nil
+	return items
 }
 
 func (k KungalInfoGetter) searchWorks(keyword string, accessToken string, limit int) ([]kungalWork, error) {

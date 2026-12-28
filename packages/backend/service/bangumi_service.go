@@ -389,6 +389,27 @@ func (s *BangumiService) searchMetadataList(ctx context.Context, name string, li
 	return getter.SearchMetadataList(name, refreshedToken, limit)
 }
 
+func (s *BangumiService) fetchMetadataCandidatesWithList(ctx context.Context, name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+	getter := metadata.NewBangumiInfoGetter(gamehelper.MetadataGetterOptionsContext(ctx, s.config)...)
+
+	token, err := s.getValidAccessToken(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	results, listItems, err := getter.FetchMetadataCandidatesWithList(name, token, listLimit)
+	if err == nil || !metadata.IsBangumiUnauthorizedError(err) {
+		return results, listItems, err
+	}
+
+	refreshedToken, refreshErr := s.refreshAccessToken(ctx)
+	if refreshErr != nil {
+		return nil, nil, refreshErr
+	}
+
+	return getter.FetchMetadataCandidatesWithList(name, refreshedToken, listLimit)
+}
+
 func (s *BangumiService) syncGameStatus(ctx context.Context, game models.Game) error {
 	if !s.isGameEligibleForStatusPush(game) {
 		return nil

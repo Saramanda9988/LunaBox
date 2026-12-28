@@ -144,27 +144,20 @@ func (e *editor) searchModal(c *ui.Context) {
 		})
 }
 
-func (e *editor) openBrowseSearch(c *ui.Context) {
+func (e *editor) openBrowseSearch() {
 	s := e.s
 	preferred := importer.PreferredBrowseSource(e.config(), s.results, s.browser.Source())
 	s.browseOpen = true
-	s.browser.Open(c, e.p.Env, preferred, e.g.Name)
+	s.browser.Open(preferred, e.g.Name)
 }
 
 func (e *editor) browseSearchStep(c *ui.Context) {
 	t, s := e.t, e.s
-	var onCancelDirect func()
-	if s.applying && s.apply.Active() {
-		onCancelDirect = s.cancelApply
-	}
 	s.browser.View(c, t, importer.SourceBrowserProps{
-		Env:            e.p.Env,
-		Disabled:       s.applying,
-		DirectBusy:     s.applying,
-		OnCancelDirect: onCancelDirect,
-		DirectLabel:    locales.NativeBrowseSearchResultsDirectApply(),
-		DirectIcon:     "check",
-		TopOffset:      panel.TopOffset,
+		Env:        e.p.Env,
+		Candidates: s.results,
+		Disabled:   s.applying,
+		TopOffset:  panel.TopOffset,
 		OnBack: func() {
 			s.browseOpen = false
 		},
@@ -172,11 +165,7 @@ func (e *editor) browseSearchStep(c *ui.Context) {
 			s.results = importer.UpsertMetadataCandidate(s.results, meta)
 			s.leadBase = ""
 			s.resultsUI.Reset()
-			s.browseOpen = false
 			e.toast(c, env.Success(locales.NativeBrowseSearchResultsToastAddedCandidate()))
-		},
-		OnDirectApply: func(meta vo.GameMetadataFromWebVO) {
-			e.applySearchResult(c, meta, []vo.GameMetadataFromWebVO{meta}, false)
 		},
 	})
 }
@@ -247,7 +236,7 @@ func (e *editor) searchResultsStep(c *ui.Context, closeModal func()) {
 							if browse.Hovered() {
 								fg = t.Pick(theme.Neutral800, theme.Neutral300)
 							}
-							browse.OnClick(func() { e.openBrowseSearch(c) })
+							browse.OnClick(func() { e.openBrowseSearch() })
 						}
 						browse.Children(func() {
 							components.Text(c, locales.NativeBrowseAllSearchResults(), theme.TextSM, theme.WeightNormal, fg).NoWrap()
