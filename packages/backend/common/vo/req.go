@@ -65,6 +65,9 @@ type GameListRequest struct {
 	SecondarySortOrder    enums.SortOrder      `json:"secondary_sort_order"`
 	// IDs 非空时只返回这些游戏（与其他条件同时生效），用于“检查失效路径”后只显示扫描结果。
 	IDs []string `json:"ids,omitempty"`
+	// Installed 非空时按是否设置了启动路径筛选：true 只要已安装（有启动路径），false 只要未安装。
+	// 只看数据库里的路径，不检查文件是否存在（那是“检查失效路径”的工作）。
+	Installed *bool `json:"installed,omitempty"`
 }
 
 type SaveGameFilterPresetRequest struct {

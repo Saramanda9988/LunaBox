@@ -25,6 +25,7 @@ func TestFiltersRestorePersisted(t *testing.T) {
 	f.SecondarySortBy, f.SecondarySortOrder = string(enums.GameListSortByRating), enums.SortOrderDesc
 	f.Status, f.StatusInverted = enums.StatusPlaying, true
 	f.Source = enums.VNDB
+	f.Installed = InstalledFilterNotInstalled
 	f.Tags = []string{"ADV"}
 	f.persist()
 
@@ -41,6 +42,9 @@ func TestFiltersRestorePersisted(t *testing.T) {
 	}
 	if g.Status != enums.StatusPlaying || !g.StatusInverted || g.Source != enums.VNDB || g.SourceInverted {
 		t.Errorf("status = %s %v, source = %s %v", g.Status, g.StatusInverted, g.Source, g.SourceInverted)
+	}
+	if g.Installed != InstalledFilterNotInstalled {
+		t.Errorf("installed = %q", g.Installed)
 	}
 	if len(g.Tags) != 0 {
 		t.Errorf("tags restored: %q", g.Tags)
@@ -61,12 +65,39 @@ func TestFiltersRestoreIgnoresInvalid(t *testing.T) {
 		SortBy: "bogus", SortOrder: "sideways",
 		SecondarySortBy: string(enums.GameListSortByCreatedAt), // 与主排序相同
 		Status:          "nope", StatusInverted: true,
-		Source: "nowhere",
+		Source:    "nowhere",
+		Installed: "maybe",
 	})
 	f := gameFilters()
 	f.Restore(s, "library", GameSortOptions())
 	def := gameFilters()
 	if want := def.snapshot(); f.snapshot() != want {
 		t.Errorf("restored %+v, want defaults %+v", f.snapshot(), want)
+	}
+}
+
+// 安装状态筛选转成 GameListRequest.Installed，并计入筛选数量与查询键。
+func TestFiltersInstalledRequest(t *testing.T) {
+	f := gameFilters()
+	if req := f.GameListRequest(); req.Installed != nil {
+		t.Fatalf("installed = %v without filter", *req.Installed)
+	}
+	key := f.Key()
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{InstalledFilterInstalled, true}, {InstalledFilterNotInstalled, false}} {
+		f.Installed = tc.value
+		req := f.GameListRequest()
+		if req.Installed == nil || *req.Installed != tc.want {
+			t.Errorf("%s: installed = %v, want %v", tc.value, req.Installed, tc.want)
+		}
+		if f.Key() == key || !f.HasActiveFilters() || f.ActiveFilterCount() != 1 {
+			t.Errorf("%s: key %q, active %v, count %d", tc.value, f.Key(), f.HasActiveFilters(), f.ActiveFilterCount())
+		}
+	}
+	f.ClearConditions()
+	if f.Installed != "" {
+		t.Errorf("installed not cleared: %q", f.Installed)
 	}
 }

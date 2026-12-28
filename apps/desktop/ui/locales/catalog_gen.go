@@ -1411,6 +1411,62 @@ func (msgs Messages) FilterBarNoMetadataSource() string {
 	return Catalog.Format(msgs.locale, "filterBar_noMetadataSource", nil)
 }
 
+// FilterBarInstallation says "安装状态"
+// in the language the app shows.
+//
+// filterBar.installation
+func FilterBarInstallation() string { return In(i18n.Locale()).FilterBarInstallation() }
+
+// FilterBarInstallation says "安装状态"
+// in the language of msgs.
+//
+// filterBar.installation
+func (msgs Messages) FilterBarInstallation() string {
+	return Catalog.Format(msgs.locale, "filterBar_installation", nil)
+}
+
+// FilterBarAllInstallStates says "全部"
+// in the language the app shows.
+//
+// filterBar.allInstallStates
+func FilterBarAllInstallStates() string { return In(i18n.Locale()).FilterBarAllInstallStates() }
+
+// FilterBarAllInstallStates says "全部"
+// in the language of msgs.
+//
+// filterBar.allInstallStates
+func (msgs Messages) FilterBarAllInstallStates() string {
+	return Catalog.Format(msgs.locale, "filterBar_allInstallStates", nil)
+}
+
+// FilterBarInstalled says "已安装"
+// in the language the app shows.
+//
+// filterBar.installed
+func FilterBarInstalled() string { return In(i18n.Locale()).FilterBarInstalled() }
+
+// FilterBarInstalled says "已安装"
+// in the language of msgs.
+//
+// filterBar.installed
+func (msgs Messages) FilterBarInstalled() string {
+	return Catalog.Format(msgs.locale, "filterBar_installed", nil)
+}
+
+// FilterBarNotInstalled says "未安装"
+// in the language the app shows.
+//
+// filterBar.notInstalled
+func FilterBarNotInstalled() string { return In(i18n.Locale()).FilterBarNotInstalled() }
+
+// FilterBarNotInstalled says "未安装"
+// in the language of msgs.
+//
+// filterBar.notInstalled
+func (msgs Messages) FilterBarNotInstalled() string {
+	return Catalog.Format(msgs.locale, "filterBar_notInstalled", nil)
+}
+
 // FilterBarInvert says "反选"
 // in the language the app shows.
 //

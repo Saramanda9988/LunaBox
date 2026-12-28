@@ -38,6 +38,7 @@ type Filters struct {
 	StatusInverted bool
 	Source         enums.SourceType
 	SourceInverted bool
+	Installed      string // 安装状态筛选，取值见 InstalledOptions
 	Tags           []string
 	TagsInverted   bool
 	TagInput       string
@@ -84,6 +85,10 @@ func (f *Filters) GameListRequest() vo.GameListRequest {
 		s := f.Source
 		req.MetadataSource, req.ExcludeMetadataSource = &s, f.SourceInverted
 	}
+	if f.Installed != "" {
+		installed := f.Installed == InstalledFilterInstalled
+		req.Installed = &installed
+	}
 	if f.SecondarySortBy != "" {
 		req.SecondarySortBy, req.SecondarySortOrder = enums.GameListSortBy(f.SecondarySortBy), f.SecondarySortOrder
 	}
@@ -93,8 +98,9 @@ func (f *Filters) GameListRequest() vo.GameListRequest {
 // Key 是查询条件的标识（queryKey），条件不变时请求结果可以复用。
 func (f *Filters) Key() string {
 	r := f.GameListRequest()
-	return fmt.Sprintf("%s|%v|%v|%s|%s|%s|%s|%v|%v|%v|%v", r.SearchQuery, r.Tags, r.ExcludeTags, r.SortBy, r.SortOrder,
-		r.SecondarySortBy, r.SecondarySortOrder, deref(r.Status), r.ExcludeStatus, deref(r.MetadataSource), r.ExcludeMetadataSource)
+	return fmt.Sprintf("%s|%v|%v|%s|%s|%s|%s|%v|%v|%v|%v|%v", r.SearchQuery, r.Tags, r.ExcludeTags, r.SortBy, r.SortOrder,
+		r.SecondarySortBy, r.SecondarySortOrder, deref(r.Status), r.ExcludeStatus, deref(r.MetadataSource), r.ExcludeMetadataSource,
+		deref(r.Installed))
 }
 
 func deref[T any](p *T) any {
@@ -106,7 +112,7 @@ func deref[T any](p *T) any {
 
 // HasActiveFilters 对应 hasActiveGameFilters：有搜索词或任一筛选时，空列表显示“没有匹配的游戏”。
 func (f *Filters) HasActiveFilters() bool {
-	return strings.TrimSpace(f.Debounced) != "" || len(f.Tags) > 0 || f.Status != "" || f.Source != ""
+	return strings.TrimSpace(f.Debounced) != "" || len(f.Tags) > 0 || f.Status != "" || f.Source != "" || f.Installed != ""
 }
 
 // ActiveFilterCount 是“筛选”按钮上的数量（activeFilterCount）。
@@ -116,6 +122,9 @@ func (f *Filters) ActiveFilterCount() int {
 		n++
 	}
 	if f.Source != "" {
+		n++
+	}
+	if f.Installed != "" {
 		n++
 	}
 	if len(f.Tags) > 0 || f.TagInput != "" {
@@ -179,6 +188,7 @@ func (f *Filters) ClearConditions() {
 	f.Search, f.Debounced = "", ""
 	f.Status, f.StatusInverted = "", false
 	f.Source, f.SourceInverted = "", false
+	f.Installed = ""
 	f.Tags, f.TagsInverted, f.TagInput, f.TagSuggestions = nil, false, "", nil
 }
 
