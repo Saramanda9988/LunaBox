@@ -405,6 +405,8 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 			default:
 				s.results, s.leadBase = results, ""
 				s.searchMode = mode
+				s.browseOpen = false
+				s.browser.Cancel()
 				s.resultsUI.Reset()
 				s.searchOpen = true
 				s.drawerOpen = false
@@ -431,6 +433,10 @@ func (s *State) cancelApply() {
 // 选中的来源设为默认（“更新元数据”时先从它更新游戏信息）。composed 是选中了组合结果（result 是组合后的结果，
 // 来源是基底）：按高级组合策略从各来源更新全部字段。
 func (e *editor) selectSearchResult(c *ui.Context, result vo.GameMetadataFromWebVO, composed bool) {
+	e.applySearchResult(c, result, e.s.results, composed)
+}
+
+func (e *editor) applySearchResult(c *ui.Context, result vo.GameMetadataFromWebVO, associated []vo.GameMetadataFromWebVO, composed bool) {
 	s, svc, old := e.s, e.p.Env.Svc, e.g
 	if strings.TrimSpace(result.Game.SourceID) == "" || s.applying {
 		return
@@ -441,7 +447,7 @@ func (e *editor) selectSearchResult(c *ui.Context, result vo.GameMetadataFromWeb
 	}
 	var links []link
 	seen := map[enums.SourceType]bool{}
-	items := s.results
+	items := associated
 	if result.Alternative {
 		items = []vo.GameMetadataFromWebVO{result}
 	}
@@ -507,6 +513,8 @@ func (e *editor) selectSearchResult(c *ui.Context, result vo.GameMetadataFromWeb
 			} else {
 				e.p.OnSaved()
 			}
+			s.browseOpen = false
+			s.browser.Cancel()
 			s.searchOpen = false
 			if mode == searchUpdateMetadata {
 				e.toast(c, env.Success(locales.GameEditMetadataSearchApplySuccess()))

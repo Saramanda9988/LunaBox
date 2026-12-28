@@ -509,6 +509,17 @@ func (s *KungalService) fetchMetadataCandidatesByName(ctx context.Context, name 
 	return results, err
 }
 
+func (s *KungalService) searchMetadataList(ctx context.Context, name string, limit int) ([]metadata.SearchListItem, error) {
+	getter := metadata.NewKungalInfoGetter(gamehelper.MetadataGetterOptionsContext(ctx, s.config)...)
+	var items []metadata.SearchListItem
+	err := s.withOptionalAccessToken(ctx, func(token string) error {
+		var searchErr error
+		items, searchErr = getter.SearchMetadataList(name, token, limit)
+		return searchErr
+	})
+	return items, err
+}
+
 func (s *KungalService) isGameEligibleForStatusPush(game models.Game) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

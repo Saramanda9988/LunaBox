@@ -91,6 +91,8 @@ type State struct {
 	applying   bool             // isApplyingMetadataResult
 	apply      env.Request      // 应用搜索结果时从远端更新的请求，可以取消
 	resultsUI  importer.SearchResults
+	browseOpen bool
+	browser    importer.SourceBrowser
 
 	deleteOpen bool
 
@@ -104,6 +106,7 @@ func (s *State) init(g *models.Game) {
 	}
 	// 搜索结果属于原来的游戏，换游戏时不再需要；更新与应用结果照常在后台完成（不能再取消）。
 	s.search.Cancel()
+	s.browser.Reset()
 	*s = State{
 		gameID:          g.ID,
 		rating:          gamefield.FormatRating(g.Rating),

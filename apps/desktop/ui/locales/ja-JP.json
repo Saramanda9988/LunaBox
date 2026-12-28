@@ -2016,5 +2016,15 @@
   "native_plugins_cloudProviderUnavailable": "クラウドストレージプラグインが無効またはアンインストールされています（{id}）",
   "native_plugins_cloudTestSuccess": "{name} に接続しました",
   "native_plugins_cloudTestFailed": "{name} への接続に失敗しました：{error}",
-  "native_addGameInvalidExecutablePath": "起動プログラムが見つかりません。有効なファイルのパスか確認してください"
+  "native_addGameInvalidExecutablePath": "起動プログラムが見つかりません。有効なファイルのパスか確認してください",
+  "native_browseAllSearchResults": "すべての検索結果を見る",
+  "native_browseSearchResultsPlaceholder": "ゲーム名を入力してこのデータソースの全結果を検索",
+  "native_browseSearchResultsEmpty": "一致する結果が見つかりません。キーワードやデータソースを変更するか、ID を直接入力してください",
+  "native_browseSearchResultsIdle": "ゲーム名で全結果を検索するか、下にゲーム ID を直接入力してください",
+  "native_browseSearchResultsColName": "タイトル",
+  "native_browseSearchResultsAddToCandidates": "候補に追加",
+  "native_browseSearchResultsDirectImport": "直接インポート",
+  "native_browseSearchResultsDirectApply": "直接適用",
+  "native_browseSearchResultsToastSearchFailed": "検索に失敗しました。ネットワークまたはデータソース設定を確認してください",
+  "native_browseSearchResultsToastAddedCandidate": "候補リストに追加しました"
 }

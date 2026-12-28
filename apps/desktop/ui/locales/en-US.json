@@ -1833,5 +1833,15 @@
   "native_plugins_cloudProviderUnavailable": "Cloud storage plugin is disabled or uninstalled ({id})",
   "native_plugins_cloudTestSuccess": "{name} connection succeeded",
   "native_plugins_cloudTestFailed": "{name} connection failed: {error}",
-  "native_addGameInvalidExecutablePath": "Launch executable not found. Please check that the path points to a valid file"
+  "native_addGameInvalidExecutablePath": "Launch executable not found. Please check that the path points to a valid file",
+  "native_browseAllSearchResults": "Browse all results",
+  "native_browseSearchResultsPlaceholder": "Enter a game name to search all results from this source",
+  "native_browseSearchResultsEmpty": "No matching results found. Try another keyword, switch source, or enter an ID directly",
+  "native_browseSearchResultsIdle": "Search by game name to browse all results, or enter a game ID below",
+  "native_browseSearchResultsColName": "Name",
+  "native_browseSearchResultsAddToCandidates": "Add to candidates",
+  "native_browseSearchResultsDirectImport": "Import directly",
+  "native_browseSearchResultsDirectApply": "Apply directly",
+  "native_browseSearchResultsToastSearchFailed": "Failed to search results. Please check your network or source configuration",
+  "native_browseSearchResultsToastAddedCandidate": "Added to candidates"
 }

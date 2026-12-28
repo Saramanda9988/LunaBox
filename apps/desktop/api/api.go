@@ -105,6 +105,7 @@ type GameService interface {
 
 	// 按名称或 ID 获取元数据、从远程更新游戏都会请求网络，界面用 ctx 取消（*Context 版本）。
 	FetchMetadataByNameContext(ctx context.Context, name string, executable ...string) ([]vo.GameMetadataFromWebVO, error)
+	SearchMetadataListBySourceContext(ctx context.Context, source enums.SourceType, name string, limit int) ([]vo.MetadataSearchListItem, error)
 	FetchMetadataFromWebContext(ctx context.Context, req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error)
 	AddGameFromWebMetadata(meta vo.GameMetadataFromWebVO) error
 	SelectCoverImageWithTempID() (string, error)

@@ -1,12 +1,79 @@
 package service
 
 import (
+	"context"
+	"lunabox/backend/appconf"
 	"lunabox/backend/common/enums"
 	"lunabox/backend/common/vo"
 	"lunabox/backend/models"
 	"lunabox/backend/utils/metadata"
 	"testing"
 )
+
+type stubExternalSearchSource struct {
+	source  enums.SourceType
+	results []metadata.MetadataResult
+	limit   int
+}
+
+func (s *stubExternalSearchSource) FetchMetadata(string, string) (metadata.MetadataResult, error) {
+	return metadata.MetadataResult{}, nil
+}
+func (s *stubExternalSearchSource) FetchMetadataByName(string, string) (metadata.MetadataResult, error) {
+	return metadata.MetadataResult{}, nil
+}
+func (s *stubExternalSearchSource) FetchMetadataCandidatesByName(string, string) ([]metadata.MetadataResult, error) {
+	return s.results, nil
+}
+func (s *stubExternalSearchSource) FetchMetadataBatch([]string, string) (map[string]metadata.MetadataResult, error) {
+	return nil, nil
+}
+func (s *stubExternalSearchSource) Meta() metadata.ExternalSourceMeta {
+	return metadata.ExternalSourceMeta{Source: s.source, PerSecond: 100}
+}
+func (s *stubExternalSearchSource) NormalizeID(input string) (string, bool) { return input, true }
+func (s *stubExternalSearchSource) Link(string) string                      { return "" }
+func (s *stubExternalSearchSource) FetchContext(context.Context, string, string) (metadata.MetadataResult, error) {
+	return metadata.MetadataResult{}, nil
+}
+func (s *stubExternalSearchSource) SearchContext(_ context.Context, _ string, _ string, limit int) ([]metadata.MetadataResult, error) {
+	s.limit = limit
+	return s.results, nil
+}
+func (s *stubExternalSearchSource) FetchBatchContext(context.Context, []string, string) (map[string]metadata.MetadataResult, error) {
+	return nil, nil
+}
+
+func TestSearchMetadataListBySourceContextExternalPluginSource(t *testing.T) {
+	src := enums.SourceType("plugin:demo/catalog")
+	stub := &stubExternalSearchSource{
+		source: src,
+		results: []metadata.MetadataResult{
+			{Game: models.Game{Name: "Alpha", SourceID: "a1", Company: "DevA", ReleaseDate: "2024-01-01"}},
+			{Game: models.Game{Name: "Beta", SourceID: "b2", Company: "DevB", ReleaseDate: "2025-02-02"}},
+		},
+	}
+	dispose := metadata.RegisterExternal(src, stub)
+	t.Cleanup(dispose)
+
+	gs := &GameService{ctx: context.Background(), config: &appconf.AppConfig{Language: "zh-CN"}}
+	items, err := gs.SearchMetadataListBySourceContext(context.Background(), src, "Alpha", 20)
+	if err != nil {
+		t.Fatalf("SearchMetadataListBySourceContext failed: %v", err)
+	}
+	if stub.limit != 20 || len(items) != 2 {
+		t.Fatalf("limit=%d items=%+v", stub.limit, items)
+	}
+	if items[0].Source != src || items[0].SourceID != "a1" || items[0].Name != "Alpha" || items[0].Full == nil || items[0].Full.Game.Name != "Alpha" {
+		t.Fatalf("unexpected first item: %+v", items[0])
+	}
+	if _, err := gs.SearchMetadataListBySourceContext(context.Background(), enums.Local, "Alpha", 20); err == nil {
+		t.Fatal("expected error for local source")
+	}
+	if _, err := gs.SearchMetadataListBySourceContext(context.Background(), src, "   ", 20); err == nil {
+		t.Fatal("expected error for empty keyword")
+	}
+}
 
 func TestFetchImportMetadataSourceReturnsEverySameNameCandidate(t *testing.T) {
 	source := metadataSearchSource{

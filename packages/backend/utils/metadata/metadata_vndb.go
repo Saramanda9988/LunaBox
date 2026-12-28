@@ -47,6 +47,7 @@ func NewVNDBInfoGetterWithLanguage(language string, options ...GetterOption) *VN
 
 var _ Getter = (*VNDBInfoGetter)(nil)
 var _ BatchGetter = (*VNDBInfoGetter)(nil)
+var _ ListSearcher = (*VNDBInfoGetter)(nil)
 
 const vndbAPIURL = "https://api.vndb.org/kana/vn"
 const vndbSearchSort = "searchrank"
@@ -183,6 +184,46 @@ func (v VNDBInfoGetter) FetchMetadataCandidatesByName(name string, token string)
 		})
 	}
 	return metadataResults, nil
+}
+
+func (v VNDBInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("VNDB search keyword is empty")
+	}
+	limit = clampSearchListLimit(limit)
+	results, err := v.queryVNDBResults([]interface{}{"search", "=", keyword}, vndbSearchSort, limit)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]SearchListItem, 0, len(results))
+	seen := make(map[string]struct{}, len(results))
+	for _, result := range results {
+		id := strings.TrimSpace(result.ID)
+		if id == "" {
+			continue
+		}
+		key := strings.ToLower(id)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		res := MetadataResult{
+			Game: v.convertResultToGame(result),
+			Tags: extractVNDBTags(result.Tags, v.tagLimit),
+		}
+		items = append(items, SearchListItem{
+			Source:      enums.VNDB,
+			SourceID:    res.Game.SourceID,
+			Name:        res.Game.Name,
+			SubName:     distinctSubName(res.Game.Name, result.Title),
+			Company:     res.Game.Company,
+			ReleaseDate: res.Game.ReleaseDate,
+			CoverURL:    res.Game.CoverURL,
+			Full:        &res,
+		})
+	}
+	return items, nil
 }
 
 func (v VNDBInfoGetter) queryVNDB(filters []interface{}, sort string) (MetadataResult, error) {

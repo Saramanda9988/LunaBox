@@ -1823,6 +1823,146 @@ func (s *GameService) searchTitles(ctx context.Context, name string, searchSourc
 	return r, nil
 }
 
+// SearchMetadataListBySourceContext 按单个数据源返回接口的轻量候选列表（不逐条拉详情，不截断成单条）。
+// 仅在必要时（Bangumi/VNDB/Kungal/插件源）携带 Full 完整元数据以便选中时复用。
+func (s *GameService) SearchMetadataListBySourceContext(ctx context.Context, source enums2.SourceType, name string, limit int) ([]vo.MetadataSearchListItem, error) {
+	source = gamehelper.NormalizeMetadataSourceType(source)
+	keyword := strings.TrimSpace(name)
+	if source == "" || source == enums2.Local {
+		return nil, fmt.Errorf("unsupported source type: %s", source)
+	}
+	if keyword == "" {
+		return nil, errors.New("search keyword is empty")
+	}
+
+	queryName := s.runMetadataBeforeSearchHook(ctx, keyword, source)
+	rawItems, err := s.searchMetadataListRaw(ctx, source, queryName, limit)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	out := make([]vo.MetadataSearchListItem, 0, len(rawItems))
+	for _, item := range rawItems {
+		entry := vo.MetadataSearchListItem{
+			Source:      source,
+			SourceID:    strings.TrimSpace(item.SourceID),
+			Name:        strings.TrimSpace(item.Name),
+			SubName:     strings.TrimSpace(item.SubName),
+			Company:     strings.TrimSpace(item.Company),
+			ReleaseDate: strings.TrimSpace(item.ReleaseDate),
+			CoverURL:    strings.TrimSpace(item.CoverURL),
+		}
+		if entry.SourceID == "" || entry.Name == "" {
+			continue
+		}
+		if item.Full != nil {
+			processed := s.runMetadataAfterFetchHook(ctx, source, *item.Full)
+			if !gamehelper.IsEmptyGame(processed.Game) {
+				full := vo.GameMetadataFromWebVO{
+					Source: source,
+					Game:   processed.Game,
+					Tags:   processed.Tags,
+				}
+				entry.Full = &full
+				if strings.TrimSpace(processed.Game.Name) != "" {
+					entry.Name = strings.TrimSpace(processed.Game.Name)
+				}
+				if strings.TrimSpace(processed.Game.Company) != "" {
+					entry.Company = strings.TrimSpace(processed.Game.Company)
+				}
+				if strings.TrimSpace(processed.Game.ReleaseDate) != "" {
+					entry.ReleaseDate = strings.TrimSpace(processed.Game.ReleaseDate)
+				}
+				if strings.TrimSpace(processed.Game.CoverURL) != "" {
+					entry.CoverURL = strings.TrimSpace(processed.Game.CoverURL)
+				}
+			}
+		}
+		out = append(out, entry)
+	}
+	return out, nil
+}
+
+func (s *GameService) searchMetadataListRaw(ctx context.Context, source enums2.SourceType, name string, limit int) ([]metadata.SearchListItem, error) {
+	getterOptions := gamehelper.MetadataGetterOptionsContext(ctx, s.config)
+	vndbToken := ""
+	language := ""
+	if s.config != nil {
+		vndbToken = s.config.VNDBAccessToken
+		language = s.config.Language
+	}
+
+	switch source {
+	case enums2.Bangumi:
+		if s.bangumiService == nil {
+			return nil, fmt.Errorf("Bangumi 服务未初始化")
+		}
+		return s.bangumiService.searchMetadataList(ctx, name, limit)
+	case enums2.VNDB:
+		getter := metadata.NewVNDBInfoGetterWithLanguage(language, getterOptions...)
+		return getter.SearchMetadataList(name, vndbToken, limit)
+	case enums2.Ymgal:
+		getter := metadata.NewYmgalInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.Steam:
+		getter := metadata.NewSteamInfoGetterWithLanguage(language, getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.DLsite:
+		getter := metadata.NewDLsiteInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.ErogameScape:
+		getter := metadata.NewErogameScapeInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.TouchGal:
+		getter := metadata.NewTouchGalInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.Hikarinagi:
+		if s.hikarinagiService == nil {
+			return nil, fmt.Errorf("Hikarinagi 服务未初始化")
+		}
+		return s.hikarinagiService.searchMetadataList(ctx, name, limit)
+	case enums2.Kungal:
+		if s.kungalService == nil {
+			return nil, fmt.Errorf("鲲 Galgame 服务未初始化")
+		}
+		return s.kungalService.searchMetadataList(ctx, name, limit)
+	default:
+		if ext, ok := metadata.LookupExternal(source); ok {
+			if err := metadata.AcquireExternalRateLimit(ctx, source); err != nil {
+				return nil, err
+			}
+			if limit <= 0 {
+				limit = 25
+			}
+			results, err := ext.SearchContext(ctx, name, language, limit)
+			if err != nil {
+				return nil, err
+			}
+			items := make([]metadata.SearchListItem, 0, len(results))
+			for _, res := range results {
+				if gamehelper.IsEmptyGame(res.Game) || strings.TrimSpace(res.Game.SourceID) == "" {
+					continue
+				}
+				r := res
+				items = append(items, metadata.SearchListItem{
+					Source:      source,
+					SourceID:    strings.TrimSpace(res.Game.SourceID),
+					Name:        strings.TrimSpace(res.Game.Name),
+					Company:     strings.TrimSpace(res.Game.Company),
+					ReleaseDate: strings.TrimSpace(res.Game.ReleaseDate),
+					CoverURL:    strings.TrimSpace(res.Game.CoverURL),
+					Full:        &r,
+				})
+			}
+			return items, nil
+		}
+		return nil, fmt.Errorf("unsupported source type: %s", source)
+	}
+}
+
 func (s *GameService) FetchMetadata(req vo.MetadataRequest) (models.Game, error) {
 	result, err := s.FetchMetadataFromWeb(req)
 	if err != nil {

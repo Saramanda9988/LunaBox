@@ -34,6 +34,7 @@ func NewDLsiteInfoGetter(options ...GetterOption) *DLsiteInfoGetter {
 }
 
 var _ Getter = (*DLsiteInfoGetter)(nil)
+var _ ListSearcher = (*DLsiteInfoGetter)(nil)
 
 const (
 	dlsiteManiaxWorkURL = "https://www.dlsite.com/maniax/work/=/product_id/%s.html"
@@ -44,8 +45,10 @@ const (
 var dlsiteIDRegex = regexp.MustCompile(`(?i)\b(RJ|RE|VJ)\d{4,}\b`)
 
 type dlsiteSearchItem struct {
-	ID   string
-	Name string
+	ID       string
+	Name     string
+	Company  string
+	CoverURL string
 }
 
 func (d DLsiteInfoGetter) FetchMetadata(id string, token string) (MetadataResult, error) {
@@ -130,6 +133,41 @@ func (d DLsiteInfoGetter) FetchMetadataCandidatesByName(name string, token strin
 	return nil, errors.New("no results found")
 }
 
+func (d DLsiteInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("dlsite search name is empty")
+	}
+	limit = clampSearchListLimit(limit)
+
+	rawItems, err := d.searchByName(keyword)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]SearchListItem, 0, min(len(rawItems), limit))
+	seen := make(map[string]struct{}, len(rawItems))
+	for _, item := range rawItems {
+		if item.ID == "" || item.Name == "" {
+			continue
+		}
+		if _, ok := seen[item.ID]; ok {
+			continue
+		}
+		seen[item.ID] = struct{}{}
+		items = append(items, SearchListItem{
+			Source:   enums.DLsite,
+			SourceID: item.ID,
+			Name:     item.Name,
+			Company:  item.Company,
+			CoverURL: item.CoverURL,
+		})
+		if len(items) >= limit {
+			break
+		}
+	}
+	return items, nil
+}
+
 func NormalizeDLsiteID(raw string) (string, bool) {
 	match := dlsiteIDRegex.FindString(strings.TrimSpace(raw))
 	if match == "" {
@@ -175,7 +213,23 @@ func (d DLsiteInfoGetter) searchByName(keyword string) ([]dlsiteSearchItem, erro
 			return
 		}
 
-		items = append(items, dlsiteSearchItem{ID: normalizedID, Name: name})
+		company := cleanMetadataText(selection.Find(".maker_name a").First().Text())
+		coverURL := ""
+		if img := selection.Find("img").First(); img.Length() > 0 {
+			for _, candidate := range []string{img.AttrOr("data-src", ""), img.AttrOr("src", "")} {
+				if normalized := normalizeSourceURL(candidate, "https://www.dlsite.com"); normalized != "" {
+					coverURL = normalized
+					break
+				}
+			}
+		}
+
+		items = append(items, dlsiteSearchItem{
+			ID:       normalizedID,
+			Name:     name,
+			Company:  company,
+			CoverURL: coverURL,
+		})
 	})
 
 	return items, nil

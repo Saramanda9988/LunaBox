@@ -1833,5 +1833,15 @@
   "native_plugins_cloudProviderUnavailable": "雲端儲存外掛未啟用或已解除安裝（{id}）",
   "native_plugins_cloudTestSuccess": "{name} 連線成功",
   "native_plugins_cloudTestFailed": "{name} 連線失敗：{error}",
-  "native_addGameInvalidExecutablePath": "找不到該啟動程式，請檢查路徑是否為有效檔案"
+  "native_addGameInvalidExecutablePath": "找不到該啟動程式，請檢查路徑是否為有效檔案",
+  "native_browseAllSearchResults": "瀏覽全部結果",
+  "native_browseSearchResultsPlaceholder": "輸入遊戲名稱搜尋該資料來源的全部結果",
+  "native_browseSearchResultsEmpty": "找不到符合的結果，可嘗試更換關鍵字、切換資料來源或直接輸入 ID",
+  "native_browseSearchResultsIdle": "輸入遊戲名稱搜尋全部結果，或在下方直接輸入遊戲 ID",
+  "native_browseSearchResultsColName": "名稱",
+  "native_browseSearchResultsAddToCandidates": "加入候選",
+  "native_browseSearchResultsDirectImport": "直接匯入",
+  "native_browseSearchResultsDirectApply": "直接套用",
+  "native_browseSearchResultsToastSearchFailed": "搜尋結果失敗，請檢查網路或資料來源設定",
+  "native_browseSearchResultsToastAddedCandidate": "已加入候選列表"
 }

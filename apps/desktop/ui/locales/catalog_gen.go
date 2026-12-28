@@ -27344,3 +27344,161 @@ func NativeAddGameInvalidExecutablePath() string {
 func (msgs Messages) NativeAddGameInvalidExecutablePath() string {
 	return Catalog.Format(msgs.locale, "native_addGameInvalidExecutablePath", nil)
 }
+
+// NativeBrowseAllSearchResults says "浏览全部结果"
+// in the language the app shows.
+//
+// 元数据搜索候选页底部进入单数据源全部结果与 ID
+// 查找面板的按钮
+func NativeBrowseAllSearchResults() string { return In(i18n.Locale()).NativeBrowseAllSearchResults() }
+
+// NativeBrowseAllSearchResults says "浏览全部结果"
+// in the language of msgs.
+//
+// 元数据搜索候选页底部进入单数据源全部结果与 ID
+// 查找面板的按钮
+func (msgs Messages) NativeBrowseAllSearchResults() string {
+	return Catalog.Format(msgs.locale, "native_browseAllSearchResults", nil)
+}
+
+// NativeBrowseSearchResultsPlaceholder says "输入游戏名称搜索该数据源的全部结果"
+// in the language the app shows.
+//
+// 单数据源浏览全部结果面板的关键词输入框占位符
+func NativeBrowseSearchResultsPlaceholder() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsPlaceholder()
+}
+
+// NativeBrowseSearchResultsPlaceholder says "输入游戏名称搜索该数据源的全部结果"
+// in the language of msgs.
+//
+// 单数据源浏览全部结果面板的关键词输入框占位符
+func (msgs Messages) NativeBrowseSearchResultsPlaceholder() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsPlaceholder", nil)
+}
+
+// NativeBrowseSearchResultsEmpty says "未找到匹配结果，可尝试更换关键词、切换数据源或直接输入 ID"
+// in the language the app shows.
+//
+// 单数据源浏览全部结果列表为空时的提示
+func NativeBrowseSearchResultsEmpty() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsEmpty()
+}
+
+// NativeBrowseSearchResultsEmpty says "未找到匹配结果，可尝试更换关键词、切换数据源或直接输入 ID"
+// in the language of msgs.
+//
+// 单数据源浏览全部结果列表为空时的提示
+func (msgs Messages) NativeBrowseSearchResultsEmpty() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsEmpty", nil)
+}
+
+// NativeBrowseSearchResultsIdle says "输入游戏名称搜索全部结果，或在下方直接输入游戏 ID"
+// in the language the app shows.
+//
+// 单数据源浏览全部结果尚未发起搜索时的提示
+func NativeBrowseSearchResultsIdle() string { return In(i18n.Locale()).NativeBrowseSearchResultsIdle() }
+
+// NativeBrowseSearchResultsIdle says "输入游戏名称搜索全部结果，或在下方直接输入游戏 ID"
+// in the language of msgs.
+//
+// 单数据源浏览全部结果尚未发起搜索时的提示
+func (msgs Messages) NativeBrowseSearchResultsIdle() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsIdle", nil)
+}
+
+// NativeBrowseSearchResultsColName says "名称"
+// in the language the app shows.
+//
+// 单数据源浏览全部结果列表的名称列标题
+func NativeBrowseSearchResultsColName() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsColName()
+}
+
+// NativeBrowseSearchResultsColName says "名称"
+// in the language of msgs.
+//
+// 单数据源浏览全部结果列表的名称列标题
+func (msgs Messages) NativeBrowseSearchResultsColName() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsColName", nil)
+}
+
+// NativeBrowseSearchResultsAddToCandidates says "加入候选"
+// in the language the app shows.
+//
+// 单数据源浏览全部结果面板将选中条目加入候选卡片的按钮
+func NativeBrowseSearchResultsAddToCandidates() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsAddToCandidates()
+}
+
+// NativeBrowseSearchResultsAddToCandidates says "加入候选"
+// in the language of msgs.
+//
+// 单数据源浏览全部结果面板将选中条目加入候选卡片的按钮
+func (msgs Messages) NativeBrowseSearchResultsAddToCandidates() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsAddToCandidates", nil)
+}
+
+// NativeBrowseSearchResultsDirectImport says "直接导入"
+// in the language the app shows.
+//
+// 添加游戏时单数据源浏览全部结果面板直接导入选中条目的按钮
+func NativeBrowseSearchResultsDirectImport() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsDirectImport()
+}
+
+// NativeBrowseSearchResultsDirectImport says "直接导入"
+// in the language of msgs.
+//
+// 添加游戏时单数据源浏览全部结果面板直接导入选中条目的按钮
+func (msgs Messages) NativeBrowseSearchResultsDirectImport() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsDirectImport", nil)
+}
+
+// NativeBrowseSearchResultsDirectApply says "直接应用"
+// in the language the app shows.
+//
+// 详情页重新搜索时单数据源浏览全部结果面板直接应用选中条目的按钮
+func NativeBrowseSearchResultsDirectApply() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsDirectApply()
+}
+
+// NativeBrowseSearchResultsDirectApply says "直接应用"
+// in the language of msgs.
+//
+// 详情页重新搜索时单数据源浏览全部结果面板直接应用选中条目的按钮
+func (msgs Messages) NativeBrowseSearchResultsDirectApply() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsDirectApply", nil)
+}
+
+// NativeBrowseSearchResultsToastSearchFailed says "搜索结果失败，请检查网络或数据源配置"
+// in the language the app shows.
+//
+// 单数据源搜索列表失败时的提示
+func NativeBrowseSearchResultsToastSearchFailed() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsToastSearchFailed()
+}
+
+// NativeBrowseSearchResultsToastSearchFailed says "搜索结果失败，请检查网络或数据源配置"
+// in the language of msgs.
+//
+// 单数据源搜索列表失败时的提示
+func (msgs Messages) NativeBrowseSearchResultsToastSearchFailed() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsToastSearchFailed", nil)
+}
+
+// NativeBrowseSearchResultsToastAddedCandidate says "已加入候选列表"
+// in the language the app shows.
+//
+// 将单数据源结果加入候选卡片后的成功提示
+func NativeBrowseSearchResultsToastAddedCandidate() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsToastAddedCandidate()
+}
+
+// NativeBrowseSearchResultsToastAddedCandidate says "已加入候选列表"
+// in the language of msgs.
+//
+// 将单数据源结果加入候选卡片后的成功提示
+func (msgs Messages) NativeBrowseSearchResultsToastAddedCandidate() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsToastAddedCandidate", nil)
+}
