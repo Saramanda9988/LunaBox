@@ -1862,6 +1862,43 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
+export interface PromptOptions extends ConfirmOptions {
+  placeholder?: string;
+  default?: string;
+  password?: boolean;
+}
+
+export interface FileDialogFilter {
+  name: string;
+  /** 扩展名支持 png、.png 和 *.png 三种格式 */
+  extensions: string[];
+}
+
+export interface OpenDirectoryOptions {
+  title?: string;
+  directory?: string;
+  showHiddenFiles?: boolean;
+}
+
+export interface OpenFileOptions extends OpenDirectoryOptions {
+  filters?: FileDialogFilter[];
+}
+
+export interface SaveFileOptions extends OpenFileOptions {
+  filename?: string;
+}
+
+export interface NotificationOptions {
+  id?: string;
+  title: string;
+  subtitle?: string;
+  body?: string;
+  group?: string;
+  /** 本地 PNG 或 JPEG 文件，相对地址以插件目录为起点 */
+  image?: string;
+  silent?: boolean;
+}
+
 export interface SelectOptions extends ConfirmOptions {
   options: Array<{ value: string; label: string; description?: string; icon?: string }>;
   /** 默认选中的 value */
@@ -1992,6 +2029,8 @@ export interface Context {
     fromPath(req: { path: string; exePath?: string; name?: string; source?: string; sourceId?: string; metadata?: MetadataResult; categoryIds?: string[] }): Promise<unknown>;
   };
   theme: {
+    isDark(): boolean;
+    onChange(fn: (ev: { dark: boolean }) => void): Disposer;
     extend(tokens: ThemeTokens): Disposer;
     registerFont(def: { family: string; file: string; target?: 'ui' | 'mono' }): Disposer;
     registerDecoration(def: DecorationOptions): Disposer;
@@ -2039,12 +2078,19 @@ export interface Context {
     slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer;
     toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void;
     navigate(path: string, params?: Record<string, unknown>): void;
+    getRoute(): string;
+    onNavigate(fn: (route: string) => void): Disposer;
     openDrawer(id: string, props?: Record<string, unknown>): void;
     closeDrawer(): void;
     /** 确认对话框：确认为 true，取消（或插件卸载）为 false。主窗口隐藏时会先显示主窗口 */
     confirm(opts: ConfirmOptions): Promise<boolean>;
     /** 单选对话框：返回选中项的 value，取消为 null */
     select(opts: SelectOptions): Promise<string | null>;
+    /** 确认时返回输入的原文，允许空字符串。取消或卸载时返回 null */
+    prompt(opts?: PromptOptions): Promise<string | null>;
+    openFile(opts?: OpenFileOptions): Promise<string | null>;
+    openDirectory(opts?: OpenDirectoryOptions): Promise<string | null>;
+    saveFile(opts?: SaveFileOptions): Promise<string | null>;
   };
   html: {
     parse(html: string): HTMLSelection;
@@ -2052,6 +2098,13 @@ export interface Context {
   shell: {
     openURL(url: string): Promise<void>;
     openPath(path: string): Promise<void>;
+  };
+  clipboard: {
+    readText(): Promise<string>;
+    writeText(text: string): Promise<void>;
+  };
+  notifications: {
+    send(opts: NotificationOptions): Promise<void>;
   };
   audio: {
     play(src: string, opts?: { volume?: number } | number): void;

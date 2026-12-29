@@ -106,6 +106,9 @@ type App struct {
 	mainOuterW        int
 	mainOuterH        int
 	lastPluginWinSize plugin.MainWindowSize
+	lastPluginDarkSet bool
+	lastPluginDark    bool
+	lastPluginRoute   string
 
 	showHUD bool
 	hudOn   atomic.Bool
@@ -357,6 +360,16 @@ func (a *App) View(c *ui.Context) {
 	// 画在根元素的底色之上、所有子元素之下；还没算好时先露出底色。
 	cfg := a.env.Config()
 	hideTopBar := a.prepareRoute(c, cfg)
+	if a.env.Svc != nil && a.env.Svc.Plugin != nil {
+		if !a.lastPluginDarkSet || a.lastPluginDark != t.Dark {
+			a.lastPluginDarkSet, a.lastPluginDark = true, t.Dark
+			a.env.Svc.Plugin.UpdateHostTheme(t.Dark)
+		}
+		if a.lastPluginRoute != a.route.location {
+			a.lastPluginRoute = a.route.location
+			a.env.Svc.Plugin.UpdateHostRoute(a.route.location)
+		}
+	}
 	hideWindowButtons := runtime.GOOS == "darwin"
 	t.TopbarHidden = hideTopBar
 	if hideTopBar && !hideWindowButtons {

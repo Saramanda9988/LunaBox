@@ -400,6 +400,16 @@ type pagePluginService struct {
 	mounts    int
 	pageProps map[string]any
 	unmounted []string
+	themes    []bool
+	routes    []string
+}
+
+func (s *pagePluginService) UpdateHostTheme(dark bool) {
+	s.themes = append(s.themes, dark)
+}
+
+func (s *pagePluginService) UpdateHostRoute(route string) {
+	s.routes = append(s.routes, route)
 }
 
 func (s *pagePluginService) ListMarket(context.Context, plugin.MarketQuery) (*plugin.MarketPage, error) {
@@ -458,6 +468,23 @@ func newPagePluginApp(t *testing.T, hidden bool) (*App, *ui.Tester, *pagePluginS
 	tt := ui.NewTester(a.View, 1280, 800)
 	tt.SetDark(true)
 	return a, tt, plugins, svc.Plugin.UI()
+}
+
+func TestPluginThemeAndRouteReports(t *testing.T) {
+	// newPagePluginApp 首帧使用浅色，随后切换到深色。
+	a, tt, plugins, _ := newPagePluginApp(t, false)
+	tt.Frame()
+	tt.SetDark(true)
+	tt.Frame()
+	a.router.Push(env.GamePath("0"))
+	tt.Frame()
+	tt.Frame()
+	if !slices.Equal(plugins.themes, []bool{false, true}) {
+		t.Errorf("theme reports = %v", plugins.themes)
+	}
+	if !slices.Equal(plugins.routes, []string{env.PathLibrary, env.GamePath("0")}) {
+		t.Errorf("route reports = %v", plugins.routes)
+	}
 }
 
 func TestGameDetailWaitsForPluginHeroBeforeFirstPaint(t *testing.T) {

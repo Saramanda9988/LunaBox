@@ -7,6 +7,7 @@ import (
 
 	"lunabox/backend/plugin"
 	"lunabox/desktop/ui/components"
+	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/theme"
@@ -39,7 +40,7 @@ func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *
 	})
 }
 
-// pendingDialog 是插件通过 ctx.ui.confirm / ctx.ui.select 请求、等待用户作答的对话框。
+// pendingDialog 是插件通过 ctx.ui.confirm、select 或 prompt 请求、等待用户作答的对话框。
 type pendingDialog struct {
 	pluginID string
 	id       string
@@ -121,8 +122,16 @@ func (m *Manager) DialogView(c *ui.Context, t *theme.Theme, topOffset float32) {
 					components.TextMargin(c, m.pluginName(d.pluginID), theme.TextXS, theme.WeightNormal, t.TextFaint, 8, 0, 0, 0)
 				})
 			})
-			if d.spec.Kind == "select" {
+			switch d.spec.Kind {
+			case "select":
 				m.dialogOptions(c, t, d)
+			case "prompt":
+				in := better.Input(c, t, key+"-input", &d.selected, better.InputProps{
+					Placeholder: d.spec.Placeholder, Password: d.spec.Password,
+				}).Margin(20, 0, 0, 0)
+				if in.Submitted() {
+					m.answerDialog(d, d.selected)
+				}
 			}
 			ui.Row(c).Margin(32, 0, 0, 0).Gap(12).Justify(ui.End).Children(func() {
 				cancelText := d.spec.CancelText
@@ -140,11 +149,13 @@ func (m *Manager) DialogView(c *ui.Context, t *theme.Theme, topOffset float32) {
 					btn.Opacity(0.5)
 				}
 				btn.OnClick(func() {
-					switch {
-					case d.spec.Kind == "select" && d.selected != "":
-						m.answerDialog(d, d.selected)
-					case d.spec.Kind != "select":
+					if !canConfirm {
+						return
+					}
+					if d.spec.Kind == "confirm" {
 						m.answerDialog(d, true)
+					} else {
+						m.answerDialog(d, d.selected)
 					}
 				})
 			})

@@ -61,6 +61,8 @@ type PluginService interface {
 	CheckActionWhen(pluginID, slotName, regID string, payload any) bool
 	NotifyWindowEvent(pluginID, windowID, event string, payload map[string]any)
 	UpdateMainWindowSize(size plugin.MainWindowSize)
+	UpdateHostTheme(dark bool)
+	UpdateHostRoute(route string)
 	// ResolveDialog 把用户对插件对话框的回答交还插件；result 为 nil 表示取消。
 	ResolveDialog(pluginID, dialogID string, result any)
 

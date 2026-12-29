@@ -23,6 +23,12 @@ func (p *Plugin) resolvePluginAssetPath(raw string) string {
 func (p *Plugin) buildThemeAPI() map[string]any {
 	seq := 0
 	return map[string]any{
+		"isDark": p.safeNative("theme.isDark", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+			return p.rt.FromGo(p.manager.IsDarkTheme())
+		}),
+		"onChange": p.onHostChange("theme.onChange", func(emit func(any)) func() {
+			return p.manager.SubscribeThemeMode(func(dark bool) { emit(map[string]any{"dark": dark}) })
+		}),
 		"extend": p.safeNative("theme.extend", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			arg := moejs.Arg(args, 0)
 			if !arg.IsObject() {

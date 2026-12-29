@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -37,10 +38,29 @@ func NewPluginBridge(mgr *plugin.Manager) *PluginBridge {
 	}
 	if mgr != nil {
 		mgr.SetAudioPlayer(ap)
+		mgr.SetClipboard(mygo.Clipboard)
+		mgr.SetNotifications(mygoNotifications{})
 		b.unsubDev = mgr.SubscribeDevDirs(b.syncDevWatchers)
 		b.syncDevWatchers(mgr.DevPaths())
 	}
 	return b
+}
+
+type mygoNotifications struct{}
+
+func (mygoNotifications) Send(spec plugin.NotificationSpec) error {
+	opts := mygo.NotificationOptions{
+		ID: spec.ID, Title: spec.Title, Subtitle: spec.Subtitle, Body: spec.Body,
+		Group: spec.Group, Silent: spec.Silent,
+	}
+	if spec.ImagePath != "" {
+		image, err := os.ReadFile(spec.ImagePath)
+		if err != nil {
+			return err
+		}
+		opts.Image = image
+	}
+	return mygo.NewNotification(opts).Show()
 }
 
 // Close 停止所有开发目录文件监听与插件音频播放。
@@ -215,6 +235,12 @@ func (b *PluginBridge) NotifyWindowEvent(pid, wid, ev string, payload map[string
 }
 func (b *PluginBridge) UpdateMainWindowSize(size plugin.MainWindowSize) {
 	b.mgr.UpdateMainWindowSize(size)
+}
+func (b *PluginBridge) UpdateHostTheme(dark bool) {
+	b.mgr.UpdateHostTheme(dark)
+}
+func (b *PluginBridge) UpdateHostRoute(route string) {
+	b.mgr.UpdateHostRoute(route)
 }
 func (b *PluginBridge) ResolveDialog(pid, did string, result any) {
 	var raw json.RawMessage

@@ -805,7 +805,9 @@ func (p *Plugin) buildContextObject(rt *moejs.Runtime) (moejs.Value, error) {
 			"plugin": p.Dir,
 			"data":   p.DataDir,
 		},
-		"effect": p.buildEffectFunc(),
+		"clipboard":     p.buildClipboardAPI(),
+		"notifications": p.buildNotificationsAPI(),
+		"effect":        p.buildEffectFunc(),
 	}
 	return rt.FromGo(ctxMap)
 }

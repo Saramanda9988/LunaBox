@@ -13361,6 +13361,181 @@
         }
       ]
     },
+    "PromptOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "placeholder",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "default",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "password",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "message",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "cancelText",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "danger",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "FileDialogFilter": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "extensions",
+          "optional": false,
+          "type": "string[]"
+        }
+      ]
+    },
+    "OpenDirectoryOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "directory",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "showHiddenFiles",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "OpenFileOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "filters",
+          "optional": true,
+          "type": "FileDialogFilter[]"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "directory",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "showHiddenFiles",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "SaveFileOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "filename",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "filters",
+          "optional": true,
+          "type": "FileDialogFilter[]"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "directory",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "showHiddenFiles",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "NotificationOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "subtitle",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "body",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "group",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "image",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "silent",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
     "SelectOptions": {
       "category": "types",
       "fields": [
@@ -13467,7 +13642,7 @@
         {
           "name": "theme",
           "optional": false,
-          "type": "{ extend(tokens: ThemeTokens): Disposer; registerFont(def: { family: string; file: string; target?: 'ui' | 'mono'; }): Disposer; registerDecoration(def: DecorationOptions): Disposer; }"
+          "type": "{ isDark(): boolean; onChange(fn: (ev: { dark: boolean; }) => void): Disposer; extend(tokens: ThemeTokens): Disposer; registerFont(def: { family: string; file: string; target?: 'ui' | 'mono'; }): Disposer; registerDecoration(def: DecorationOptions): Disposer; }"
         },
         {
           "name": "window",
@@ -13492,7 +13667,7 @@
         {
           "name": "ui",
           "optional": false,
-          "type": "{ slot(name: PageSlotName, def: PageSlotDef): Disposer; slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer; slot(name: 'settings.cloud.provider', def: CloudProviderSlotDef): Disposer; slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer; toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void; navigate(path: string, params?: Record<string, unknown>): void; openDrawer(id: string, props?: Record<string, unknown>): void; closeDrawer(): void; confirm(opts: ConfirmOptions): Promise<boolean>; select(opts: SelectOptions): Promise<string | null>; }"
+          "type": "{ slot(name: PageSlotName, def: PageSlotDef): Disposer; slot(name: 'game.launch.compat', def: LaunchCompatSlotDef): Disposer; slot(name: 'settings.cloud.provider', def: CloudProviderSlotDef): Disposer; slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer; toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void; navigate(path: string, params?: Record<string, unknown>): void; getRoute(): string; onNavigate(fn: (route: string) => void): Disposer; openDrawer(id: string, props?: Record<string, unknown>): void; closeDrawer(): void; confirm(opts: ConfirmOptions): Promise<boolean>; select(opts: SelectOptions): Promise<string | null>; prompt(opts?: PromptOptions): Promise<string | null>; openFile(opts?: OpenFileOptions): Promise<string | null>; openDirectory(opts?: OpenDirectoryOptions): Promise<string | null>; saveFile(opts?: SaveFileOptions): Promise<string | null>; }"
         },
         {
           "name": "html",
@@ -13503,6 +13678,16 @@
           "name": "shell",
           "optional": false,
           "type": "{ openURL(url: string): Promise<void>; openPath(path: string): Promise<void>; }"
+        },
+        {
+          "name": "clipboard",
+          "optional": false,
+          "type": "{ readText(): Promise<string>; writeText(text: string): Promise<void>; }"
+        },
+        {
+          "name": "notifications",
+          "optional": false,
+          "type": "{ send(opts: NotificationOptions): Promise<void>; }"
         },
         {
           "name": "audio",
@@ -14166,6 +14351,18 @@
         "ctx.import.fromPath"
       ]
     },
+    "ctx.theme.isDark": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.isDark(): boolean"
+      ]
+    },
+    "ctx.theme.onChange": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.onChange(fn: (ev: { dark: boolean; }) => void): Disposer"
+      ]
+    },
     "ctx.theme.extend": {
       "category": "api",
       "signatures": [
@@ -14190,6 +14387,8 @@
     "ctx.theme": {
       "category": "api",
       "members": [
+        "ctx.theme.isDark",
+        "ctx.theme.onChange",
         "ctx.theme.extend",
         "ctx.theme.registerFont",
         "ctx.theme.registerDecoration"
@@ -14354,6 +14553,18 @@
         "ctx.ui.navigate(path: string, params?: Record<string, unknown>): void"
       ]
     },
+    "ctx.ui.getRoute": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.getRoute(): string"
+      ]
+    },
+    "ctx.ui.onNavigate": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.onNavigate(fn: (route: string) => void): Disposer"
+      ]
+    },
     "ctx.ui.openDrawer": {
       "category": "api",
       "signatures": [
@@ -14378,16 +14589,50 @@
         "ctx.ui.select(opts: SelectOptions): Promise<string | null>"
       ]
     },
+    "ctx.ui.prompt": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.prompt(opts?: PromptOptions): Promise<string | null>"
+      ],
+      "note": "Enter confirms the text, including an empty string. Cancel or Escape returns null."
+    },
+    "ctx.ui.openFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.openFile(opts?: OpenFileOptions): Promise<string | null>"
+      ],
+      "note": "Returns the selected file path or null on cancellation."
+    },
+    "ctx.ui.openDirectory": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.openDirectory(opts?: OpenDirectoryOptions): Promise<string | null>"
+      ],
+      "note": "Returns the selected directory path or null on cancellation."
+    },
+    "ctx.ui.saveFile": {
+      "category": "api",
+      "signatures": [
+        "ctx.ui.saveFile(opts?: SaveFileOptions): Promise<string | null>"
+      ],
+      "note": "Returns a destination path or null on cancellation. Use ctx.fs.writeFile to save content."
+    },
     "ctx.ui": {
       "category": "api",
       "members": [
         "ctx.ui.slot",
         "ctx.ui.toast",
         "ctx.ui.navigate",
+        "ctx.ui.getRoute",
+        "ctx.ui.onNavigate",
         "ctx.ui.openDrawer",
         "ctx.ui.closeDrawer",
         "ctx.ui.confirm",
-        "ctx.ui.select"
+        "ctx.ui.select",
+        "ctx.ui.prompt",
+        "ctx.ui.openFile",
+        "ctx.ui.openDirectory",
+        "ctx.ui.saveFile"
       ]
     },
     "ctx.html.parse": {
@@ -14419,6 +14664,38 @@
       "members": [
         "ctx.shell.openURL",
         "ctx.shell.openPath"
+      ]
+    },
+    "ctx.clipboard.readText": {
+      "category": "api",
+      "signatures": [
+        "ctx.clipboard.readText(): Promise<string>"
+      ]
+    },
+    "ctx.clipboard.writeText": {
+      "category": "api",
+      "signatures": [
+        "ctx.clipboard.writeText(text: string): Promise<void>"
+      ]
+    },
+    "ctx.clipboard": {
+      "category": "api",
+      "members": [
+        "ctx.clipboard.readText",
+        "ctx.clipboard.writeText"
+      ]
+    },
+    "ctx.notifications.send": {
+      "category": "api",
+      "signatures": [
+        "ctx.notifications.send(opts: NotificationOptions): Promise<void>"
+      ],
+      "note": "Provide a non-empty title. Relative image paths resolve from the plugin directory."
+    },
+    "ctx.notifications": {
+      "category": "api",
+      "members": [
+        "ctx.notifications.send"
       ]
     },
     "ctx.audio.play": {
@@ -14578,6 +14855,8 @@
         "ctx.ui",
         "ctx.html",
         "ctx.shell",
+        "ctx.clipboard",
+        "ctx.notifications",
         "ctx.audio",
         "ctx.fs",
         "ctx.process",

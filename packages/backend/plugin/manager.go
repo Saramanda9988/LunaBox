@@ -83,6 +83,11 @@ type Manager struct {
 	mainWindowVisible func() bool
 	mainWindowMu      sync.RWMutex
 	mainWindowSize    MainWindowSize
+	hostDarkSet       bool
+	hostDark          bool
+	hostRoute         string
+	clipboard         ClipboardBridge
+	notifications     NotificationBridge
 	audioPlayer       AudioPlayer
 
 	started atomic.Bool // StartAsync 已加载完启动时启用的插件
@@ -92,6 +97,8 @@ type Manager struct {
 	stateSubs      map[uint64]func()
 	devDirSubs     map[uint64]func([]string)
 	mainResizeSubs map[uint64]func(MainWindowSize)
+	themeModeSubs  map[uint64]func(bool)
+	routeSubs      map[uint64]func(string)
 }
 
 // NewManager 构造插件管理器，必须在 bootstrap 中调用 Init 注入服务。
@@ -102,6 +109,8 @@ func NewManager() *Manager {
 		stateSubs:      make(map[uint64]func()),
 		devDirSubs:     make(map[uint64]func([]string)),
 		mainResizeSubs: make(map[uint64]func(MainWindowSize)),
+		themeModeSubs:  make(map[uint64]func(bool)),
+		routeSubs:      make(map[uint64]func(string)),
 	}
 	m.hooks = newHookBus(m)
 	m.ui = newUIRegistry()
@@ -160,41 +169,85 @@ func (m *Manager) UpdateMainWindowSize(size MainWindowSize) {
 	m.mainWindowSize = size
 	m.mainWindowMu.Unlock()
 
-	m.subMu.RLock()
-	if len(m.mainResizeSubs) == 0 {
-		m.subMu.RUnlock()
-		return
-	}
-	subs := make([]func(MainWindowSize), 0, len(m.mainResizeSubs))
-	for _, fn := range m.mainResizeSubs {
-		subs = append(subs, fn)
-	}
-	m.subMu.RUnlock()
-
-	for _, fn := range subs {
-		fn(size)
-	}
+	notifyHostChange(m, m.mainResizeSubs, size)
 }
 
 // SubscribeMainWindowResize 订阅主窗口尺寸变化事件，返回取消订阅函数。
 func (m *Manager) SubscribeMainWindowResize(fn func(MainWindowSize)) func() {
+	return subscribeHostChange(m, m.mainResizeSubs, fn)
+}
+
+// UpdateHostTheme 首次报告主题或明暗模式变化时通知插件。
+func (m *Manager) UpdateHostTheme(dark bool) {
+	m.mainWindowMu.Lock()
+	if m.hostDarkSet && m.hostDark == dark {
+		m.mainWindowMu.Unlock()
+		return
+	}
+	m.hostDarkSet, m.hostDark = true, dark
+	m.mainWindowMu.Unlock()
+	notifyHostChange(m, m.themeModeSubs, dark)
+}
+
+func (m *Manager) IsDarkTheme() bool {
+	m.mainWindowMu.RLock()
+	defer m.mainWindowMu.RUnlock()
+	return m.hostDark
+}
+
+func (m *Manager) SubscribeThemeMode(fn func(bool)) func() {
+	return subscribeHostChange(m, m.themeModeSubs, fn)
+}
+
+func (m *Manager) UpdateHostRoute(route string) {
+	m.mainWindowMu.Lock()
+	if m.hostRoute == route {
+		m.mainWindowMu.Unlock()
+		return
+	}
+	m.hostRoute = route
+	m.mainWindowMu.Unlock()
+	notifyHostChange(m, m.routeSubs, route)
+}
+
+func (m *Manager) CurrentRoute() string {
+	m.mainWindowMu.RLock()
+	defer m.mainWindowMu.RUnlock()
+	return m.hostRoute
+}
+
+func (m *Manager) SubscribeRoute(fn func(string)) func() {
+	return subscribeHostChange(m, m.routeSubs, fn)
+}
+
+// 在锁外调用订阅函数，允许回调自行取消订阅。
+func notifyHostChange[T any](m *Manager, listeners map[uint64]func(T), value T) {
+	m.subMu.RLock()
+	subs := make([]func(T), 0, len(listeners))
+	for _, fn := range listeners {
+		subs = append(subs, fn)
+	}
+	m.subMu.RUnlock()
+	for _, fn := range subs {
+		fn(value)
+	}
+}
+
+func subscribeHostChange[T any](m *Manager, listeners map[uint64]func(T), fn func(T)) func() {
 	if fn == nil {
 		return func() {}
 	}
 	m.subMu.Lock()
 	m.nextSubID++
 	id := m.nextSubID
-	m.mainResizeSubs[id] = fn
+	listeners[id] = fn
 	m.subMu.Unlock()
 
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			m.subMu.Lock()
-			delete(m.mainResizeSubs, id)
-			m.subMu.Unlock()
-		})
-	}
+	return sync.OnceFunc(func() {
+		m.subMu.Lock()
+		delete(listeners, id)
+		m.subMu.Unlock()
+	})
 }
 
 // SetAudioPlayer 注入桌面宿主音频播放器实现（由 apps/desktop/host 基于 mygo/audio 提供）。
@@ -211,7 +264,9 @@ func (m *Manager) LaunchRunnersRegistry() launcher.RunnerRegistry { return m.run
 
 func (m *Manager) LaunchRunners(goos string) []launcher.RunnerMeta { return m.runners.List(goos) }
 
-func (m *Manager) LaunchModes(goos string) []launcher.LaunchModeMeta { return m.runners.ListModes(goos) }
+func (m *Manager) LaunchModes(goos string) []launcher.LaunchModeMeta {
+	return m.runners.ListModes(goos)
+}
 
 func (m *Manager) CheckLaunchModeWhen(modeID string, game any) bool {
 	return m.runners.CheckModeWhen(modeID, game)
