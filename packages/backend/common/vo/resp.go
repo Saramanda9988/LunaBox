@@ -27,9 +27,10 @@ type CategoryPreviewGameVO struct {
 }
 
 type GameMetadataFromWebVO struct {
-	Source enums.SourceType
-	Game   models.Game
-	Tags   []metadata.TagItem
+	Alternative bool `json:"-"` // separate searches must not be saved as links to a single work
+	Source      enums.SourceType
+	Game        models.Game
+	Tags        []metadata.TagItem
 }
 
 type BatchImportMetadataSourceError struct {
@@ -39,6 +40,7 @@ type BatchImportMetadataSourceError struct {
 }
 
 type BatchImportMetadataMatchResult struct {
+	Candidates           []GameMetadataFromWebVO          `json:"-"` // raw alternatives for the desktop session
 	SearchName           string                           `json:"search_name"`
 	PreferredSource      enums.SourceType                 `json:"preferred_source"`
 	PreferredMatched     bool                             `json:"preferred_matched"`

@@ -736,6 +736,26 @@ func TestSearchModalDuplicateSource(t *testing.T) {
 	}
 }
 
+func TestSearchModalAlternativeOnlyLinksSelection(t *testing.T) {
+	h := newHarness(t, testGame())
+	h.state.results = []vo.GameMetadataFromWebVO{
+		{Alternative: true, Source: enums.VNDB, Game: models.Game{Name: "First", SourceID: "v1"}},
+		{Alternative: true, Source: enums.VNDB, Game: models.Game{Name: "Second", SourceID: "v2"}},
+		{Alternative: true, Source: enums.Bangumi, Game: models.Game{Name: "Third", SourceID: "99"}},
+	}
+	h.state.searchOpen = true
+	h.frames(2)
+	h.click(t, "Second")
+	if h.state.searchOpen || h.game.SourceType != enums.VNDB || h.game.SourceID != "v2" {
+		t.Fatal(h.game.MetadataSources)
+	}
+	for _, link := range h.game.MetadataSources {
+		if link.SourceID == "99" {
+			t.Fatal("unselected alternative was linked")
+		}
+	}
+}
+
 func TestSearchModalEmpty(t *testing.T) {
 	h := newHarness(t, testGame())
 	h.state.searchOpen = true
@@ -859,7 +879,7 @@ func (r *remoteGame) UpdateGameFromRemoteWithStrategyContext(_ context.Context, 
 	return nil
 }
 
-func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string) ([]vo.GameMetadataFromWebVO, error) {
+func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
 	r.ctx = ctx
 	if r.during != nil {
 		r.during()

@@ -216,7 +216,7 @@ type fakeImport struct {
 	samePath   string
 }
 
-func (f *fakeImport) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, name string, _ enums.SourceType) (vo.BatchImportMetadataMatchResult, error) {
+func (f *fakeImport) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, name string, _ enums.SourceType, executable ...string) (vo.BatchImportMetadataMatchResult, error) {
 	f.matchCtx = ctx
 	return f.match(name)
 }
@@ -561,7 +561,7 @@ type fakeMetadataGame struct {
 	results []vo.GameMetadataFromWebVO
 }
 
-func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ string) ([]vo.GameMetadataFromWebVO, error) {
+func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
 	f.ctx = ctx
 	if f.during != nil {
 		f.during()
@@ -708,5 +708,15 @@ func TestAddGameManualFullForm(t *testing.T) {
 	slices.Sort(user)
 	if !slices.Equal(user, []string{"新标签", "纯爱"}) {
 		t.Fatalf("user tags %q", user)
+	}
+}
+
+func TestBatchSearchFailureIsNotEmpty(t *testing.T) {
+	f := flowWith(&fakeImport{match: func(string) (vo.BatchImportMetadataMatchResult, error) {
+		return vo.BatchImportMetadataMatchResult{SourceErrors: []vo.BatchImportMetadataSourceError{{Source: enums.VNDB, Error: "EOF"}}}, nil
+	}}, "Sky")
+	runMatch(t, f, matchSettings{all: []enums.SourceType{enums.VNDB}})
+	if c := f.Candidates[0]; c.MatchStatus != MatchError || c.MatchError != "EOF" {
+		t.Fatal(c)
 	}
 }
