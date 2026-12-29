@@ -5,6 +5,7 @@ import type {
   BoxProps,
   ButtonProps,
   CardProps,
+  ChartProps,
   CheckboxProps,
   CodeBlockProps,
   CollapsibleProps,
@@ -23,6 +24,7 @@ import type {
   IconProps,
   ImageProps,
   InputProps,
+  LinkProps,
   MarkdownProps,
   MarqueeProps,
   ModalProps,
@@ -32,6 +34,7 @@ import type {
   ProgressProps,
   RadioGroupProps,
   RangeSliderProps,
+  RichTextProps,
   RowProps,
   ScrollAreaProps,
   SegmentedProps,
@@ -41,6 +44,7 @@ import type {
   SpacerProps,
   SplitProps,
   StackProps,
+  SVGProps,
   SwitchProps,
   TableProps,
   TabsProps,
@@ -87,6 +91,10 @@ export declare const ScrollArea: ComponentFactory<ScrollAreaProps>;
 export declare const Marquee: ComponentFactory<MarqueeProps>;
 export declare const Grid: ComponentFactory<GridProps>;
 export declare const Text: ComponentFactory<TextProps>;
+export declare const RichText: ComponentFactory<RichTextProps>;
+export declare const Link: ComponentFactory<LinkProps>;
+export declare const Chart: ComponentFactory<ChartProps>;
+export declare const SVG: ComponentFactory<SVGProps>;
 export declare const Markdown: ComponentFactory<MarkdownProps>;
 export declare const CodeBlock: ComponentFactory<CodeBlockProps>;
 export declare const Button: ComponentFactory<ButtonProps>;

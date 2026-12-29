@@ -720,6 +720,76 @@ export interface TextProps extends FlexItemProps {
   label?: string;
 }
 
+export interface RichTextSpan {
+  text: string;
+  color?: ColorValue;
+  tone?: ToneToken;
+  size?: TextSizeToken;
+  weight?: FontWeightToken;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  background?: ColorValue;
+  radius?: number;
+  paddingX?: number;
+  paddingY?: number;
+  href?: string;
+}
+
+export interface RichTextProps extends FlexItemProps {
+  spans?: RichTextSpan[];
+  size?: TextSizeToken;
+  lineHeight?: number;
+  weight?: FontWeightToken;
+  tone?: ToneToken;
+  color?: ColorValue;
+  align?: 'start' | 'center' | 'end';
+  maxLines?: number;
+  wrap?: boolean;
+  selectable?: boolean;
+  label?: string;
+  onLinkPress?: (href: string) => void;
+}
+
+export interface LinkProps extends FlexItemProps {
+  label?: string;
+  href?: string;
+  size?: TextSizeToken;
+  weight?: FontWeightToken;
+  color?: ColorValue;
+  underline?: 'always' | 'hover' | 'none';
+  disabled?: boolean;
+  onPress?: (href?: string) => void;
+}
+
+export type ChartType = 'line' | 'area' | 'bar' | 'horizontal-bar' | 'pie' | 'donut';
+
+export interface ChartSeries {
+  name?: string;
+  data: number[];
+  color?: ColorValue;
+}
+
+export interface ChartProps extends FlexItemProps {
+  type: ChartType;
+  labels?: string[];
+  series: ChartSeries[];
+  title?: string;
+  height?: number;
+  showLegend?: boolean;
+  showGrid?: boolean;
+  showTooltip?: boolean;
+  yUnit?: string;
+}
+
+export interface SVGProps extends FlexItemProps {
+  content: string;
+  color?: ColorValue;
+  tone?: ToneToken;
+  fit?: ImageFitToken;
+  label?: string;
+}
+
 export interface MarkdownProps extends FlexItemProps {
   /** CommonMark + GitHub 扩展（表格、任务列表、删除线、自动链接）、代码高亮 */
   content: string;
@@ -1046,11 +1116,22 @@ export interface TooltipProps {
 export interface TableColumn {
   key: string;
   label: string;
+  width?: number;
+  fixedWidth?: number;
+  align?: 'start' | 'center' | 'end';
+  sortable?: boolean;
+  render?: (value: unknown, row: Record<string, unknown>, index: number) => VNode;
 }
 
 export interface TableProps extends FlexItemProps {
   columns: Array<TableColumn | string>;
   rows: Array<Record<string, unknown>>;
+  maxHeight?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  onSort?: (ev: { key: string; order: 'asc' | 'desc' }) => void;
+  striped?: boolean;
+  emptyText?: string;
   onRowPress?: (ev: { index: number; row: Record<string, unknown> }) => void;
 }
 

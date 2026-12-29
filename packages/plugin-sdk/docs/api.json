@@ -213,6 +213,26 @@
         "basic"
       ]
     },
+    "RichText": {
+      "category": "components",
+      "propsType": "RichTextProps",
+      "note": "Inline rich text paragraph. Combine styled spans (including clickable href spans) and inline Text, Link, or RichText children that wrap together seamlessly."
+    },
+    "Link": {
+      "category": "components",
+      "propsType": "LinkProps",
+      "note": "Clickable text link that works standalone or inline inside RichText. Dispatches onPress when set; otherwise pushes internal \"/\" routes or opens safe http, https, and mailto URLs."
+    },
+    "Chart": {
+      "category": "components",
+      "propsType": "ChartProps",
+      "note": "Native vector chart supporting line, area, bar, horizontal-bar, pie, and donut types with LunaBox theme colors and hover tooltips."
+    },
+    "SVG": {
+      "category": "components",
+      "propsType": "SVGProps",
+      "note": "Renders inline SVG markup natively with dark/light theme support. Pass color or tone to tint as a monochrome icon; omit both to render multicolor artwork."
+    },
     "Markdown": {
       "category": "components",
       "propsType": "MarkdownProps",
@@ -353,7 +373,8 @@
     },
     "Table": {
       "category": "components",
-      "propsType": "TableProps"
+      "propsType": "TableProps",
+      "note": "Data table with proportional or fixed column widths, alignment, sortable headers, sticky maxHeight scrolling, striped rows, and custom column.render cell VNodes."
     },
     "Divider": {
       "category": "components",
@@ -6813,6 +6834,765 @@
         }
       ]
     },
+    "RichTextSpan": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "text",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "TextSizeToken"
+        },
+        {
+          "name": "weight",
+          "optional": true,
+          "type": "FontWeightToken"
+        },
+        {
+          "name": "italic",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "underline",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "strikethrough",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "href",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "RichTextProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "spans",
+          "optional": true,
+          "type": "RichTextSpan[]"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "TextSizeToken"
+        },
+        {
+          "name": "lineHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "weight",
+          "optional": true,
+          "type": "FontWeightToken"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "'start' | 'center' | 'end'"
+        },
+        {
+          "name": "maxLines",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "selectable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "onLinkPress",
+          "optional": true,
+          "type": "(href: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "LinkProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "href",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "TextSizeToken"
+        },
+        {
+          "name": "weight",
+          "optional": true,
+          "type": "FontWeightToken"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "underline",
+          "optional": true,
+          "type": "'always' | 'hover' | 'none'"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "(href?: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "ChartType": {
+      "category": "types",
+      "signature": "export type ChartType = 'line' | 'area' | 'bar' | 'horizontal-bar' | 'pie' | 'donut'"
+    },
+    "ChartSeries": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "name",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "data",
+          "optional": false,
+          "type": "number[]"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        }
+      ]
+    },
+    "ChartProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "type",
+          "optional": false,
+          "type": "ChartType"
+        },
+        {
+          "name": "labels",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "series",
+          "optional": false,
+          "type": "ChartSeries[]"
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "showLegend",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showGrid",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showTooltip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "yUnit",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "SVGProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "content",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "tone",
+          "optional": true,
+          "type": "ToneToken"
+        },
+        {
+          "name": "fit",
+          "optional": true,
+          "type": "ImageFitToken"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
     "MarkdownProps": {
       "category": "types",
       "fields": [
@@ -11593,6 +12373,31 @@
           "name": "label",
           "optional": false,
           "type": "string"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "fixedWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "'start' | 'center' | 'end'"
+        },
+        {
+          "name": "sortable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "render",
+          "optional": true,
+          "type": "(value: unknown, row: Record<string, unknown>, index: number) => VNode"
         }
       ]
     },
@@ -11608,6 +12413,36 @@
           "name": "rows",
           "optional": false,
           "type": "Array<Record<string, unknown>>"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "sortBy",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "sortOrder",
+          "optional": true,
+          "type": "'asc' | 'desc'"
+        },
+        {
+          "name": "onSort",
+          "optional": true,
+          "type": "(ev: { key: string; order: 'asc' | 'desc'; }) => void"
+        },
+        {
+          "name": "striped",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "emptyText",
+          "optional": true,
+          "type": "string"
         },
         {
           "name": "onRowPress",
@@ -11636,11 +12471,6 @@
         },
         {
           "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
           "optional": true,
           "type": "number | PercentValue"
         },

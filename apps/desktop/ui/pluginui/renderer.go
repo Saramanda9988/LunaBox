@@ -185,6 +185,14 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 		return m.renderGrid(c, t, inst, key, n, natives, parentHovered)
 	case "Text":
 		return m.renderText(c, t, inst, key, n, parentHovered)
+	case "RichText":
+		return m.renderRichText(c, t, inst, key, n)
+	case "Link":
+		return m.renderLink(c, t, inst, key, n)
+	case "Chart":
+		return m.renderChart(c, t, key, p)
+	case "SVG":
+		return m.renderSVG(c, t, key, p)
 	case "Markdown":
 		return m.renderMarkdown(c, t, inst, key, p, eventID(n, "linkPress"))
 	case "CodeBlock":
@@ -248,7 +256,7 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	case "Tooltip":
 		return m.renderTooltip(c, t, inst, key, n, natives)
 	case "Table":
-		return m.renderTable(c, t, inst, key, p, eventID(n, "rowPress"))
+		return m.renderTable(c, t, inst, key, n, natives)
 	case "Divider":
 		return m.renderDivider(c, t, key, p)
 	case "Spacer":

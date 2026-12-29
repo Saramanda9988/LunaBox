@@ -358,6 +358,10 @@ export const ScrollArea = __makeFactory('ScrollArea');
 export const Marquee = __makeFactory('Marquee');
 export const Grid = __makeFactory('Grid');
 export const Text = __makeFactory('Text');
+export const RichText = __makeFactory('RichText');
+export const Link = __makeFactory('Link');
+export const Chart = __makeFactory('Chart');
+export const SVG = __makeFactory('SVG');
 export const Markdown = __makeFactory('Markdown');
 export const CodeBlock = __makeFactory('CodeBlock');
 export const Button = __makeFactory('Button');
@@ -387,7 +391,41 @@ export const Avatar = __makeFactory('Avatar');
 export const Empty = __makeFactory('Empty');
 export const Skeleton = __makeFactory('Skeleton');
 export const Tooltip = __makeFactory('Tooltip');
-export const Table = __makeFactory('Table');
+export function Table(props) {
+  const p = props ? Object.assign({}, props) : {};
+  const rawCols = Array.isArray(p.columns) ? p.columns : [];
+  const rawRows = Array.isArray(p.rows) ? p.rows : [];
+  let hasCustomRender = false;
+  const renderers = [];
+  const cleanCols = rawCols.map((col) => {
+    if (col && typeof col === 'object' && typeof col.render === 'function') {
+      hasCustomRender = true;
+      const { render, ...rest } = col;
+      renderers.push({ key: String(col.key != null ? col.key : ''), render });
+      return rest;
+    }
+    return col;
+  });
+  if (hasCustomRender) {
+    p.columns = cleanCols;
+    const cellChildren = [];
+    for (let r = 0; r < rawRows.length; r++) {
+      const row = rawRows[r] && typeof rawRows[r] === 'object' ? rawRows[r] : {};
+      for (let c = 0; c < renderers.length; c++) {
+        const { key: colKey, render } = renderers[c];
+        const cellKey = `cell:${r}:${colKey}`;
+        const rendered = render(row[colKey], row, r);
+        const slot = { t: 'Box', k: cellKey, p: { __cellSlot: true } };
+        if (rendered != null && rendered !== false && rendered !== true) {
+          slot.c = [rendered];
+        }
+        cellChildren.push(slot);
+      }
+    }
+    p.children = cellChildren;
+  }
+  return jsx('Table', p);
+}
 export const Divider = __makeFactory('Divider');
 export const Spacer = __makeFactory('Spacer');
 export const Icon = __makeFactory('Icon');

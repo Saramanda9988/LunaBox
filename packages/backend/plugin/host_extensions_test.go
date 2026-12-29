@@ -643,3 +643,129 @@ export function apply(ctx) {
 		t.Fatalf("trigger did not update its label: %v", label)
 	}
 }
+
+func TestTableCustomColumnRenderAndRichPrimitivesSerialization(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"rich-tbl": `import { jsx, Column, Table, Badge, Button, RichText, Link, Chart, SVG, useState } from 'lunabox';
+export function apply(ctx) {
+  ctx.ui.slot('sidebar.page', {
+    id: 'page', title: 'Rich & Table',
+    render() {
+      const [status, setStatus] = useState('idle');
+      return jsx(Column, {
+        children: [
+          jsx(RichText, { spans: [{ text: 'Hello ' }, { text: 'Docs', href: 'https://example.com' }] }),
+          jsx(Link, { label: 'Settings', href: '/settings' }),
+          jsx(Chart, { type: 'bar', labels: ['A'], series: [{ name: 'S', data: [10] }] }),
+          jsx(SVG, { content: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>' }),
+          jsx(Table, {
+            k: 'tbl',
+            columns: [
+              { key: 'name', label: 'Name', width: 2, sortable: true },
+              {
+                key: 'state',
+                label: 'State',
+                render: (val, row, idx) => jsx(Badge, { label: val + '#' + idx + ':' + row.name, tone: 'success' }),
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                render: (_val, row) => jsx(Button, { label: status + '-' + row.name, onPress: () => setStatus('done') }),
+              },
+            ],
+            rows: [
+              { name: 'Alpha', state: 'ok' },
+              { name: 'Beta', state: 'new' },
+            ],
+            onSort: () => {},
+          }),
+        ],
+      });
+    },
+  });
+}`,
+	}, []string{"rich-tbl"})
+	enableTestPlugin(t, mgr, "rich-tbl")
+
+	updates := make(chan UITreeUpdate, 4)
+	defer mgr.UI().SubscribeTreeUpdates(func(u UITreeUpdate) { updates <- u })()
+	next := func() UITreeUpdate {
+		t.Helper()
+		select {
+		case u := <-updates:
+			if u.Error != "" || u.Tree == nil {
+				t.Fatalf("unexpected tree error: %+v", u)
+			}
+			return u
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for tree")
+			return UITreeUpdate{}
+		}
+	}
+
+	mgr.MountSlot("rich-tbl-page", "rich-tbl", SlotSidebarPage, "page", nil)
+	first := next()
+	if len(first.Tree.Children) != 5 {
+		t.Fatalf("expected 5 children, got %d", len(first.Tree.Children))
+	}
+	for i, wantType := range []string{"RichText", "Link", "Chart", "SVG", "Table"} {
+		if got := first.Tree.Children[i].Type; got != wantType {
+			t.Fatalf("child[%d].Type = %q, want %q", i, got, wantType)
+		}
+		if _, ok := AllowedComponentTypes[wantType]; !ok {
+			t.Fatalf("%q missing from AllowedComponentTypes", wantType)
+		}
+	}
+
+	tbl := first.Tree.Children[4]
+	if tbl.Events["sort"] == "" {
+		t.Fatalf("expected sort event on Table, got %+v", tbl.Events)
+	}
+	rawCols, ok := tbl.Props["columns"].([]any)
+	if !ok || len(rawCols) != 3 {
+		t.Fatalf("expected 3 serialized columns, got %#v", tbl.Props["columns"])
+	}
+	for i, rc := range rawCols {
+		cm, _ := rc.(map[string]any)
+		if _, hasRender := cm["render"]; hasRender {
+			t.Fatalf("column %d still contains render function", i)
+		}
+	}
+
+	// 2 rows * 2 columns with custom render = 4 keyed cell slots
+	if len(tbl.Children) != 4 {
+		t.Fatalf("expected 4 custom cell children, got %d", len(tbl.Children))
+	}
+	byKey := map[string]*UINode{}
+	for _, ch := range tbl.Children {
+		byKey[ch.Key] = ch
+	}
+	if slot := byKey["cell:0:state"]; slot == nil || len(slot.Children) != 1 || slot.Children[0].Type != "Badge" || slot.Children[0].Props["label"] != "ok#0:Alpha" {
+		t.Fatalf("unexpected cell:0:state: %+v", slot)
+	}
+	if slot := byKey["cell:1:state"]; slot == nil || len(slot.Children) != 1 || slot.Children[0].Props["label"] != "new#1:Beta" {
+		t.Fatalf("unexpected cell:1:state: %+v", slot)
+	}
+	actionSlot := byKey["cell:0:action"]
+	if actionSlot == nil || len(actionSlot.Children) != 1 || actionSlot.Children[0].Type != "Button" {
+		t.Fatalf("unexpected cell:0:action: %+v", actionSlot)
+	}
+	btn := actionSlot.Children[0]
+	if btn.Props["label"] != "idle-Alpha" || btn.Events["press"] == "" {
+		t.Fatalf("unexpected cell button: %+v", btn)
+	}
+
+	// Dispatch press inside custom cell Button -> triggers re-render with updated label
+	mgr.DispatchEvent(UIEvent{InstanceID: first.InstanceID, PluginID: first.PluginID, Version: first.Version, HandlerID: btn.Events["press"]})
+	second := next()
+	tbl2 := second.Tree.Children[4]
+	var updatedLabel any
+	for _, ch := range tbl2.Children {
+		if ch.Key == "cell:0:action" && len(ch.Children) == 1 {
+			updatedLabel = ch.Children[0].Props["label"]
+		}
+	}
+	if updatedLabel != "done-Alpha" {
+		t.Fatalf("expected updated button label 'done-Alpha', got %v", updatedLabel)
+	}
+}

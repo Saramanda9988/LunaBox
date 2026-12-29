@@ -679,60 +679,212 @@ func (m *Manager) renderImageWithHover(
 	return box
 }
 
-func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key string, p map[string]any, rowPressID string) ui.Element {
+func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
+	p := n.Props
+	rowPressID := eventID(n, "rowPress")
+	sortID := eventID(n, "sort")
+	sortBy := propStr(p, "sortBy")
+	sortOrder := propStr(p, "sortOrder")
+	striped := propBool(p, "striped")
+	emptyText := propStr(p, "emptyText")
+	maxHeight := propFloat(p, "maxHeight")
+
 	type colDef struct {
-		Key   string
-		Label string
+		Key        string
+		Label      string
+		Width      float32
+		FixedWidth float32
+		Align      string
+		Sortable   bool
 	}
 	var cols []colDef
 	if rawCols, ok := p["columns"].([]any); ok {
 		for _, item := range rawCols {
 			if mp, ok := item.(map[string]any); ok {
-				cols = append(cols, colDef{Key: strVal(mp["key"]), Label: strVal(mp["label"])})
+				cols = append(cols, colDef{
+					Key:        strVal(mp["key"]),
+					Label:      strVal(mp["label"]),
+					Width:      propFloat(mp, "width"),
+					FixedWidth: propFloat(mp, "fixedWidth"),
+					Align:      propStr(mp, "align"),
+					Sortable:   propBool(mp, "sortable"),
+				})
 			} else if s, ok := item.(string); ok {
 				cols = append(cols, colDef{Key: s, Label: s})
 			}
 		}
 	}
 	rawRows, _ := p["rows"].([]any)
-	bg, border := t.GlassPanel(t.PanelBg, t.PanelBorder)
-	el := ui.Column(c.Key(key)).FillWidth().Radius(10).Clip().Background(bg).Border(t.HL, border).Children(func() {
-		if len(cols) > 0 {
-			ui.Row(c.Key(key+"-hdr")).FillWidth().Padding(8, 12).Gap(8).
-				Background(t.ChipBg).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
-				for _, col := range cols {
-					ui.Box(c.Key(key + "-h-" + col.Key)).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						components.Text(c, col.Label, theme.TextXS, theme.WeightSemibold, t.TextMuted).SingleLine()
-					})
-				}
-			})
-		}
-		for i, rawRow := range rawRows {
-			rowMap, _ := rawRow.(map[string]any)
-			rIdx := i
-			row := ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, i))).FillWidth().Padding(8, 12).Gap(8).
-				BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider)
-			if rowPressID != "" {
-				if row.Hovered() {
-					row.Background(t.MenuHover)
-				}
-				row.OnClick(func() { m.dispatch(inst, rowPressID, map[string]any{"index": rIdx, "row": rowMap}) })
+
+	// Custom cell VNodes keyed by "cell:<rowIdx>:<colKey>"
+	var cellMap map[string]*plugin.UINode
+	if len(n.Children) > 0 {
+		cellMap = make(map[string]*plugin.UINode, len(n.Children))
+		for _, ch := range n.Children {
+			if ch != nil && ch.Key != "" {
+				cellMap[ch.Key] = ch
 			}
-			row.Children(func() {
+		}
+	}
+
+	box := ui.Column(c.Key(key)).FillWidth().Radius(t.PanelRadius(8)).Clip().Border(t.HL, t.PanelBorder).
+		Background(t.IfGlass(
+			t.Themed("cardBg", t.CardBg, t.Pick(theme.White.Alpha(0.8), theme.Brand900.Alpha(0.5))),
+			theme.White.Alpha(0.1), theme.Black.Alpha(0.1),
+		))
+	sb := ui.Local(box, "table-scroll", func() components.ScrollBar { return components.ScrollBar{} })
+
+	sizeCell := func(e ui.Element, col colDef) ui.Element {
+		if col.FixedWidth > 0 {
+			return e.Width(col.FixedWidth).Shrink(0)
+		}
+		g := col.Width
+		if g <= 0 {
+			g = 1
+		}
+		return e.Grow(g).Basis(0).MinWidth(0)
+	}
+	alignCell := func(e ui.Element, align string) ui.Element {
+		switch align {
+		case "center":
+			return e.Justify(ui.Center)
+		case "end":
+			return e.Justify(ui.End)
+		default:
+			return e.Justify(ui.Start)
+		}
+	}
+
+	gutter := float32(0)
+	if maxHeight > 0 && sb.Overflowing() {
+		gutter = t.Gutter()
+	}
+
+	theadBg := t.IfGlass(
+		t.Themed("panelBg", t.PanelBg, t.Pick(theme.Brand50.Alpha(0.95), theme.Brand800.Alpha(0.95))),
+		theme.White.Alpha(0.2), theme.Black.Alpha(0.3),
+	)
+	headColor := t.Themed("textMuted", t.TextMuted, t.Pick(theme.Brand600, theme.Brand300))
+	headBorder := t.PanelBorder
+	rowHoverBg := t.Themed("listFocus", t.ListFocus, t.Pick(theme.Brand50.Alpha(0.8), theme.Brand800.Alpha(0.7)))
+	stripeBg := t.Pick(theme.Brand50.Alpha(0.6), theme.White.Alpha(0.03))
+
+	box.Children(func() {
+		if len(cols) > 0 {
+			ui.Row(c.Key(key+"-hdr")).FillWidth().Padding(0, gutter, 0, 0).AlignItems(ui.Stretch).Background(theadBg).Children(func() {
 				for _, col := range cols {
-					val := ""
-					if rowMap != nil {
-						val = strVal(rowMap[col.Key])
+					colCopy := col
+					th := alignCell(sizeCell(ui.Row(c.Key(key+"-h-"+col.Key)), col), col.Align).
+						Padding(8, 12).Gap(4).AlignItems(ui.Center).
+						BorderWidth(0, 0, t.HL, 0).BorderColor(headBorder)
+					if col.Sortable {
+						th.Cursor(ui.CursorPointer)
+						if th.Hovered() {
+							th.Background(t.Text.Alpha(0.04))
+						}
+						th.OnClick(func() {
+							if sortID == "" {
+								return
+							}
+							nextOrder := "asc"
+							if sortBy == colCopy.Key && sortOrder == "asc" {
+								nextOrder = "desc"
+							}
+							m.dispatch(inst, sortID, map[string]any{"key": colCopy.Key, "order": nextOrder})
+						})
 					}
-					ui.Box(c.Key(fmt.Sprintf("%s-r%d-%s", key, i, col.Key))).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						components.Text(c, val, theme.TextSM, theme.WeightNormal, t.Text).SingleLine()
+					th.Children(func() {
+						txtColor := headColor
+						if col.Sortable && sortBy == col.Key {
+							txtColor = t.TextStrong
+						}
+						components.Text(c, col.Label, theme.TextXS, theme.WeightSemibold, txtColor).SingleLine()
+						if col.Sortable {
+							iconName := "chevron-down"
+							iconCol := t.TextFaint.Alpha(0.55)
+							if sortBy == col.Key {
+								iconCol = t.AccentText
+								if sortOrder == "asc" {
+									iconName = "chevron-up"
+								} else {
+									iconName = "chevron-down"
+								}
+							}
+							components.Icon(c, iconName, 14, iconCol)
+						}
 					})
 				}
 			})
 		}
+
+		if len(rawRows) == 0 {
+			if emptyText != "" {
+				ui.Column(c.Key(key+"-empty")).FillWidth().Padding(24).AlignItems(ui.Center).Children(func() {
+					components.Text(c, emptyText, theme.TextSM, theme.WeightNormal, t.TextFaint)
+				})
+			}
+			return
+		}
+
+		body := func() {
+			for i, rawRow := range rawRows {
+				rowMap, _ := rawRow.(map[string]any)
+				rIdx := i
+				row := ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, i))).FillWidth().AlignItems(ui.Stretch).
+					BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider.Alpha(0.5))
+				if striped && i%2 == 1 {
+					row.Background(stripeBg)
+				}
+				if row.Hovered() {
+					row.Background(rowHoverBg)
+				}
+				if rowPressID != "" {
+					row.Cursor(ui.CursorPointer)
+					row.OnClick(func() {
+						m.dispatch(inst, rowPressID, map[string]any{"index": rIdx, "row": rowMap})
+					})
+				}
+				row.Transition(theme.ColorsTransition(150 * time.Millisecond)).Children(func() {
+					for _, col := range cols {
+						cellKey := fmt.Sprintf("cell:%d:%s", i, col.Key)
+						td := alignCell(sizeCell(ui.Row(c.Key(fmt.Sprintf("%s-r%d-%s", key, i, col.Key))), col), col.Align).
+							Padding(8, 12).AlignItems(ui.Center)
+						td.Children(func() {
+							if custom, ok := cellMap[cellKey]; ok && custom != nil {
+								if custom.Type == "Box" && propBool(custom.Props, "__cellSlot") {
+									for ci, ch := range custom.Children {
+										m.renderNode(c, t, inst, ch, fmt.Sprintf("%s-r%d-%s-%d", key, i, col.Key, ci), natives)
+									}
+								} else {
+									m.renderNode(c, t, inst, custom, fmt.Sprintf("%s-r%d-%s-v", key, i, col.Key), natives)
+								}
+								return
+							}
+							val := ""
+							if rowMap != nil {
+								val = strVal(rowMap[col.Key])
+							}
+							components.Text(c, val, theme.TextSM, theme.WeightNormal, t.Text).SingleLine()
+						})
+					}
+				})
+			}
+		}
+
+		if maxHeight <= 0 {
+			body()
+			return
+		}
+		maxH := max(0, maxHeight-34-3*t.HL)
+		components.ScrollArea(c, t, key+"-scroll", sb, func(w ui.Element) { w.FillWidth().MaxHeight(maxH) }, func(sc ui.Element) {
+			sc.Children(func() {
+				ui.Column(c).FillWidth().Padding(0, gutter, 0, 0).Children(body)
+			})
+		})
 	})
-	applyFlexItemProps(el, p)
-	return el
+
+	applyFlexItemProps(box, p)
+	return box
 }
 
 func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
