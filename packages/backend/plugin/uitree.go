@@ -10,7 +10,7 @@ import (
 const (
 	MaxUITreeDepth      = 64
 	MaxUITreeNodes      = 2000
-	MaxUITreeStringSize = 64 * 1024 // 64 KiB
+	MaxUITreeStringSize = 512 * 1024 // 512 KiB
 )
 
 // UINode 是插件描述树的单个节点，字段名与 §9.2 协议一一对应。
@@ -141,7 +141,7 @@ func validatePropValue(val any, depth int) error {
 	switch v := val.(type) {
 	case string:
 		if len(v) > MaxUITreeStringSize {
-			return fmt.Errorf("描述树字符串长度超过 64 KiB 限制 (%d bytes)", len(v))
+			return fmt.Errorf("描述树字符串长度超过 512 KiB 限制 (%d bytes)", len(v))
 		}
 	case map[string]any:
 		for k, item := range v {

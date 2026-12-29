@@ -140,7 +140,7 @@ moejs 的内置对象由所有运行时共享冻结，每个运行时约 81 KiB�
 | 能力 | 配置 |
 | --- | --- |
 | `fetch` | 安装 `webapi`。`Client` 用 `httputils.NewClient`，走 `proxyutils` 的代理；**默认 User-Agent 取 `version.UserAgent()`**（AGENTS.md 的 MUST），插件显式设置时才覆盖。`Allow` 为 nil（不限制目标）。**不设 `Client.Timeout`**（它把读取响应体也算在内，会截断 LLM 等长时间的流式响应），只限制等待响应头 30 秒（`plugin/http_fetch.go`）；中途取消靠 `AbortSignal` 与插件作用域。 |
-| Web 兼容层 | `plugin/globals.go` 在插件代码运行前补齐 moejs 缺少、常见 npm 库（OpenAI / Anthropic 官方 SDK、pi）会用到的全局对象：`FinalizationRegistry`（空实现）、`crypto.getRandomValues` / `crypto.randomUUID`（Go `crypto/rand`）、`Blob` / `File` / `FormData`（可构造、可读写；`fetch` 暂不支持把它们作为请求体发出 multipart 上传）。 |
+| Web 兼容层 | `plugin/globals.go` 在插件代码运行前补齐 moejs 缺少、常见 npm 库（OpenAI / Anthropic 官方 SDK、pi）会用到的全局对象：`FinalizationRegistry`（空实现）、`crypto.getRandomValues` / `crypto.randomUUID`（Go `crypto/rand`）、`Blob` / `File` / `FormData`。`fetch` 支持二进制请求体和 multipart 表单上传。 |
 | 定时器 | 安装 `eventloop`（`setTimeout`/`setInterval`/`setImmediate`）。 |
 | 文件访问与 Buffer | 安装 `node:buffer`（全局 `Buffer`）；因 `moejs/node` 的 `node:fs` 仅面向单根目录 `os.Root` 沙箱，完全信任的文件读写由 Go 直接实现为 `ctx.fs`（`readFile`/`writeFile`/`exists`/`readDir`/`mkdir`/`remove`）。 |
 | 进程 | 不安装 `node:child_process`；由 Go 实现为 `ctx.process`（§7.6）。 |
@@ -536,7 +536,7 @@ ctx.metadata.registerSource({
 
 **处理器 ID**：每次 render 重新分配，插件线程只保留最近一棵树的处理器表。界面线程投递事件时带上处理器 ID 和树的版本号，版本不匹配的事件直接丢弃。
 
-**限制**（解码时校验，超出时整棵树作废，显示错误占位）：深度不超过 64，节点不超过 2000，单个字符串不超过 64 KiB。
+**限制**（解码时校验，超出时整棵树作废，显示错误占位）：深度不超过 64，节点不超过 2000，单个字符串不超过 512 KiB。
 
 ### 9.3 JS SDK：`h` 与 hooks
 
@@ -565,7 +565,7 @@ export function apply(ctx: Context) {
 }
 ```
 
-- hooks 只提供 `useState`、`useEffect`（清理函数挂在插槽实例的作用域上）、`useRef`、`useMemo`。
+- 运行时提供 `useState`、`useEffect`（清理函数挂在插槽实例的作用域上）、`useRef`、`useMemo`、`useCallback`、`useReducer`、`useContext`。`createContext` 提供上下文，`ErrorBoundary` 在子树渲染失败时显示备用内容。
 - 同一轮微任务内的多次 `setState` 合并为一次 render。
 - 第一版每次都发送整棵树（插件界面一般很小）。将来实测有瓶颈时，再改为按 key 发送补丁，协议里给这个留了 `"v"`（版本）字段。
 
@@ -753,7 +753,7 @@ SDK 向 `api.umbrae.cc` 发送市场请求时，会附带公开客户端标识�
 
 - `packages/plugin-sdk/`：独立的 pnpm 项目（遵循 monorepo 约定，不加入根 workspace），发布为 npm 包 `lunabox`（或 `@lunabox/plugin-sdk`，在 tsconfig 的 `paths` 中映射为 `lunabox`）。内容：
   - `ctx`（含 `games`、`categories`、`metadata`、`downloads`、`import`、`theme`、`window`、`ai`、`http`、`ui`）和全部事件、插槽、`MetadataResult`、`ThemeTokens` 的 TS 类型。
-  - JSX 运行时、hooks（`useState`、`useEffect`、`useRef`、`useMemo`）、组件工厂（`Column`、`Grid`、`ScrollArea`、`Markdown`、`Button`……只是返回描述节点的函数）。
+  - JSX 运行时、hooks（`useState`、`useEffect`、`useRef`、`useMemo`、`useCallback`、`useReducer`、`useContext`）、组件工厂（`Column`、`Grid`、`ScrollArea`、`Markdown`、`Button`……只是返回描述节点的函数）。
   - 高阶辅助工具（SDK 内置纯 JS 封装）：`createAIChatStore`（管理多轮消息、流式拼接与 Tool Call 状态）、`createPagination`（配合 `ScrollArea(ReachBottom)` 的分页器）、`defineThemePreset`（主题色板与水印装饰类型校验）。
   - CLI：`lunabox-plugin init` 从模板仓库 `Saramanda9988/LunaBox-plugins` 新建插件项目并可选安装 AI skill，`lunabox-plugin skills` 单独安装 skill，`lunabox-plugin build` 用 esbuild 打包（`format: esm`、`platform: browser`、`target: es2022`，把依赖全部打进去，`lunabox` 标记为 external），`lunabox-plugin pack` 打成 zip。用法见 [plugin-sdk.md](plugin-sdk.md) §2.3。
 - 示例插件（在 `Saramanda9988/LunaBox-plugins` 维护，本仓库不跟踪）：

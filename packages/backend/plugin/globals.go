@@ -13,8 +13,8 @@ import (
 // 在加载或请求时会用到的全局对象。只补“存在即可”的部分，不追求完整实现：
 //   - FinalizationRegistry：空实现（不会回调；只用于缓存清理的库照常工作）。
 //   - crypto.getRandomValues / crypto.randomUUID：由 Go crypto/rand 提供随机数。
-//   - Blob / File / FormData：可构造、可读写字段，供库做 instanceof 判断与简单拼装；
-//     fetch 暂不支持把 FormData / Blob 作为请求体发出 multipart 上传。
+//   - fetch 将 FormData 编码为 multipart，将 Blob 和 File 转为字节数组。
+//     Uint8Array 和 ArrayBuffer 由 moejs 原生处理。
 const webCompatPrelude = `(function (g) {
   var randomHex = g.__lunabox_random_hex;
   delete g.__lunabox_random_hex;
@@ -69,7 +69,8 @@ const webCompatPrelude = `(function (g) {
         var off = 0;
         chunks.forEach(function (c) { bytes.set(c, off); off += c.length; });
         this._bytes = bytes;
-        this.type = String((options && options.type) || '').toLowerCase();
+        var type = String((options && options.type) || '');
+        this.type = /[^\x20-\x7e]/.test(type) ? '' : type.toLowerCase();
       }
       get size() { return this._bytes.length; }
       async text() { return new TextDecoder().decode(this._bytes); }
@@ -108,6 +109,39 @@ const webCompatPrelude = `(function (g) {
       keys() { return this._entries.map(function (e) { return e[0]; })[Symbol.iterator](); }
       values() { return this._entries.map(function (e) { return e[1]; })[Symbol.iterator](); }
       [Symbol.iterator]() { return this.entries(); }
+    };
+  }
+  if (typeof g.fetch === 'function') {
+    var nativeFetch = g.fetch;
+    function escapeParam(value) {
+      return value.replace(/\r/g, '%0D').replace(/\n/g, '%0A').replace(/"/g, '%22');
+    }
+    function multipart(form, boundary) {
+      var parts = [];
+      form.forEach(function (value, name) {
+        var header = '--' + boundary + '\r\nContent-Disposition: form-data; name="' + escapeParam(name) + '"';
+        if (value instanceof g.Blob) {
+          header += '; filename="' + escapeParam(value.name) + '"\r\nContent-Type: ' + (value.type || 'application/octet-stream');
+        }
+        parts.push(header + '\r\n\r\n', value, '\r\n');
+      });
+      parts.push('--' + boundary + '--\r\n');
+      return new g.Blob(parts);
+    }
+    g.fetch = async function fetch(input, init) {
+      var body = init && init.body;
+      if (!(body instanceof g.FormData || body instanceof g.Blob)) return nativeFetch(input, init);
+      var headers = new Headers(init.headers === undefined && input instanceof Request ? input.headers : init.headers);
+      var type = body.type;
+      if (body instanceof g.FormData) {
+        var supplied = /;\s*boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(headers.get('Content-Type') || '');
+        var boundary = supplied ? supplied[1] || supplied[2] : '----LunaBoxFormBoundary' + randomHex(16);
+        type = 'multipart/form-data; boundary=' + boundary;
+        body = multipart(body, boundary);
+      }
+      if (type && !headers.has('Content-Type')) headers.set('Content-Type', type);
+      var bytes = body._bytes || new Uint8Array(await body.arrayBuffer());
+      return nativeFetch(input, { ...init, headers, body: bytes });
     };
   }
 })(globalThis);`

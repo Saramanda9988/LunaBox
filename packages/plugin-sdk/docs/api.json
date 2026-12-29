@@ -31,6 +31,43 @@
         "function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T"
       ]
     },
+    "useCallback": {
+      "category": "hooks",
+      "signatures": [
+        "function useCallback<F extends (...args: any[]) => unknown>(fn: F, deps: readonly unknown[]): F"
+      ],
+      "demos": [
+        "layout-and-hooks"
+      ]
+    },
+    "useReducer": {
+      "category": "hooks",
+      "signatures": [
+        "function useReducer<S, A, I = S>(reducer: (state: S, action: A) => S, ...args: [ initialArg: S, init?: undefined ] | [ initialArg: I, init: (arg: I) => S ]): [ S, (action: A) => void ]"
+      ],
+      "demos": [
+        "layout-and-hooks"
+      ]
+    },
+    "createContext": {
+      "category": "helpers",
+      "signatures": [
+        "function createContext<T>(defaultValue: T): UIContext<T>"
+      ],
+      "note": "Create a context once outside render. useContext reads the nearest Provider value or the default when no Provider is present.",
+      "demos": [
+        "layout-and-hooks"
+      ]
+    },
+    "useContext": {
+      "category": "hooks",
+      "signatures": [
+        "function useContext<T>(context: UIContext<T>): T"
+      ],
+      "demos": [
+        "layout-and-hooks"
+      ]
+    },
     "h": {
       "category": "helpers",
       "signatures": [
@@ -94,6 +131,14 @@
       "category": "types",
       "signature": "export type ComponentFactory<P = Record<string, unknown>> = (props?: P & { k?: string; key?: string; children?: unknown; }) => VNode"
     },
+    "ErrorBoundary": {
+      "category": "components",
+      "propsType": "ErrorBoundaryProps",
+      "note": "Catches descendant render errors. The fallback remains until reset() runs or a resetKeys entry changes. Event handlers and effects run outside the boundary.",
+      "demos": [
+        "layout-and-hooks"
+      ]
+    },
     "Column": {
       "category": "components",
       "propsType": "ColumnProps",
@@ -121,18 +166,25 @@
     "Split": {
       "category": "components",
       "propsType": "SplitProps",
-      "note": "Drag the divider between two children. Size the first pane by default or set second. onResize reports DIPs or a number from 0 to 100 for percentage sizes."
+      "note": "Drag the divider between two children. Size the first pane by default or set second. onResize reports DIPs or a number from 0 to 100 for percentage sizes.",
+      "demos": [
+        "layout-and-hooks"
+      ]
     },
     "Popover": {
       "category": "components",
       "propsType": "PopoverProps",
-      "note": "Use trigger or the first child as the anchor. Omit open for automatic toggling. Escape and outside presses fire onOpenChange(false) and onClose."
+      "note": "Use trigger or the first child as the anchor. Omit open for automatic toggling. Escape and outside presses fire onOpenChange(false) and onClose.",
+      "demos": [
+        "layout-and-hooks"
+      ]
     },
     "ScrollArea": {
       "category": "components",
       "propsType": "ScrollAreaProps",
       "note": "Scroll vertically by default, or pass horizontal / direction=\"horizontal\" / direction=\"both\". onViewportChange reports viewportWidth, contentWidth, overflowX and overflowY.",
       "demos": [
+        "layout-and-hooks",
         "library"
       ]
     },
@@ -144,7 +196,10 @@
     "Grid": {
       "category": "components",
       "propsType": "GridProps",
-      "note": "Set columns and rowTracks with arrays or strings like \"240px 1fr\". Use cols for equal columns or minColWidth to fit the measured content width. Item starts count from 1. Gaps default to 12 DIP when omitted."
+      "note": "Set columns and rowTracks with arrays or strings like \"240px 1fr\". Use cols for equal columns or minColWidth to fit the measured content width. Item starts count from 1. Gaps default to 12 DIP when omitted.",
+      "demos": [
+        "layout-and-hooks"
+      ]
     },
     "Text": {
       "category": "components",
@@ -10563,6 +10618,94 @@
       "category": "types",
       "signature": "export type GameStatus = 'not_started' | 'want_to_play' | 'playing' | 'completed' | 'on_hold' | 'dropped'"
     },
+    "GameListSortBy": {
+      "category": "types",
+      "signature": "export type GameListSortBy = 'name' | 'company' | 'last_played_at' | 'created_at' | 'rating' | 'release_date'"
+    },
+    "GameListQuery": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "limit",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "offset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "query",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "search_query",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "optional": true,
+          "type": "GameStatus"
+        },
+        {
+          "name": "exclude_status",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "metadata_source",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "exclude_metadata_source",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "tags",
+          "optional": true,
+          "type": "readonly string[]"
+        },
+        {
+          "name": "exclude_tags",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "sort_by",
+          "optional": true,
+          "type": "GameListSortBy"
+        },
+        {
+          "name": "sort_order",
+          "optional": true,
+          "type": "'asc' | 'desc'"
+        },
+        {
+          "name": "secondary_sort_by",
+          "optional": true,
+          "type": "GameListSortBy"
+        },
+        {
+          "name": "secondary_sort_order",
+          "optional": true,
+          "type": "'asc' | 'desc'"
+        },
+        {
+          "name": "ids",
+          "optional": true,
+          "type": "readonly string[]"
+        }
+      ]
+    },
+    "GameChangedEvent": {
+      "category": "types",
+      "signature": "export type GameChangedEvent = Game | { id: string; }"
+    },
     "LaunchMode": {
       "category": "types",
       "signature": "export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility' | (string & {})"
@@ -10808,22 +10951,7 @@
           "type": "GameStatus | string"
         },
         {
-          "name": "aliases",
-          "optional": true,
-          "type": "string[]"
-        },
-        {
-          "name": "cover_url",
-          "optional": true,
-          "type": "string"
-        },
-        {
           "name": "company",
-          "optional": true,
-          "type": "string"
-        },
-        {
-          "name": "summary",
           "optional": true,
           "type": "string"
         },
@@ -10834,6 +10962,21 @@
         },
         {
           "name": "release_date",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "aliases",
+          "optional": true,
+          "type": "string[]"
+        },
+        {
+          "name": "cover_url",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "summary",
           "optional": true,
           "type": "string"
         },
@@ -11673,6 +11816,45 @@
         }
       ]
     },
+    "MetadataSearchOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "source",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "sources",
+          "optional": true,
+          "type": "readonly string[]"
+        }
+      ]
+    },
+    "MetadataFetchOptions": {
+      "category": "types",
+      "fields": []
+    },
+    "GameMetadataFromWeb": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "Source",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "Game",
+          "optional": false,
+          "type": "Game"
+        },
+        {
+          "name": "Tags",
+          "optional": false,
+          "type": "Array<{ Name: string; Source: string; Weight: number; IsSpoiler: boolean; }> | null"
+        }
+      ]
+    },
     "Category": {
       "category": "types",
       "fields": [
@@ -11700,6 +11882,75 @@
           "name": "game_count",
           "optional": true,
           "type": "number"
+        }
+      ]
+    },
+    "DownloadTask": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "request",
+          "optional": false,
+          "type": "{ url: string; file_name: string; archive_format: string; startup_path: string; install_subdir: string; strip_top_level: boolean; title: string; download_source: string; meta_source: string; meta_id: string; size: number; checksum_algo: string; checksum: string; expires_at: number; headers?: Record<string, string>; archive_password?: string; cover_url?: string; }"
+        },
+        {
+          "name": "status",
+          "optional": false,
+          "type": "'pending' | 'downloading' | 'extracting' | 'paused' | 'done' | 'error' | 'cancelled'"
+        },
+        {
+          "name": "created_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "progress",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "downloaded",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "total",
+          "optional": false,
+          "type": "number"
+        },
+        {
+          "name": "error",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "file_path",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "DownloadProgressEvent": {
+      "category": "types",
+      "signature": "export type DownloadProgressEvent = DownloadTask"
+    },
+    "DownloadImportState": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "task_id",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "imported",
+          "optional": false,
+          "type": "boolean"
         }
       ]
     },
@@ -13394,6 +13645,46 @@
         }
       ]
     },
+    "UIContext": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "_defaultValue",
+          "optional": false,
+          "type": "T"
+        },
+        {
+          "name": "Provider",
+          "optional": false,
+          "type": "(props: { value: T; children?: unknown; }) => VNode"
+        }
+      ]
+    },
+    "ErrorBoundaryProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "fallback",
+          "optional": true,
+          "type": "VNode | ((error: Error, reset: () => void) => VNode)"
+        },
+        {
+          "name": "onError",
+          "optional": true,
+          "type": "(error: Error) => void"
+        },
+        {
+          "name": "resetKeys",
+          "optional": true,
+          "type": "readonly unknown[]"
+        },
+        {
+          "name": "children",
+          "optional": true,
+          "type": "unknown"
+        }
+      ]
+    },
     "VNode": {
       "category": "types",
       "signature": "export type VNode = { t: string; k?: string; p?: Record<string, unknown>; on?: Record<string, string>; c?: VNode[]; } | { type: (props: any) => VNode; props?: Record<string, unknown>; } | { __fragment: true; children?: unknown; } | string | number | boolean | null | undefined"
@@ -13901,7 +14192,7 @@
         {
           "name": "games",
           "optional": false,
-          "type": "{ list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number; }>; get(id: string): Promise<Game>; findBySource(source: string, sourceId: string): Promise<Game | null>; create(input: GameCreateInput): Promise<Game>; update(id: string, patch: GamePatch): Promise<Game>; batchUpdate(patches: Array<{ id: string; patch: GamePatch; }>): Promise<{ updated: number; failed?: Array<{ id: string; error: string; }>; }>; delete(id: string): Promise<void>; batchDelete(ids: string[]): Promise<{ deleted: number; }>; setTags(id: string, tags: string[]): Promise<GameTag[]>; refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[]; }): Promise<Game>; setCoverFromURL(id: string, url: string): Promise<string>; getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>; start(id: string, options?: LaunchOptions): Promise<boolean>; onChanged(fn: (payload: unknown) => void): Disposer; tags: { list(gameId: string): Promise<GameTag[]>; add(gameId: string, name: string): Promise<GameTag[]>; remove(tagId: string): Promise<void>; search(query: string): Promise<string[]>; gameIds(tagName: string): Promise<string[]>; }; sources: { list(gameId: string): Promise<GameMetadataSource[]>; upsert(gameId: string, source: string, sourceId: string): Promise<GameMetadataSource[]>; setDefault(gameId: string, source: string): Promise<void>; remove(gameId: string, source: string): Promise<void>; }; sessions: { list(gameId: string): Promise<PlaySession[]>; add(gameId: string, input: { start_time: string; duration: number; }): Promise<PlaySession>; update(session: PlaySession): Promise<void>; remove(sessionId: string): Promise<void>; }; progress: { get(gameId: string): Promise<GameProgress | null>; list(gameId: string): Promise<GameProgress[]>; save(progress: GameProgress): Promise<GameProgress>; clear(gameId: string): Promise<void>; }; review: { get(gameId: string): Promise<GameReview | null>; save(review: GameReview): Promise<GameReview>; }; }"
+          "type": "{ list(query?: GameListQuery): Promise<{ games: Game[]; total: number; limit: number; offset: number; has_more: boolean; }>; get(id: string): Promise<Game>; findBySource(source: string, sourceId: string): Promise<Game | null>; create(input: GameCreateInput): Promise<Game>; update(id: string, patch: GamePatch): Promise<Game>; batchUpdate(patches: Array<{ id: string; patch: GamePatch; }>): Promise<{ updated: number; failed?: Array<{ id: string; error: string; }>; }>; delete(id: string): Promise<void>; batchDelete(ids: string[]): Promise<{ deleted: number; }>; setTags(id: string, tags: string[]): Promise<GameTag[]>; refreshMetadata(id: string, opts?: { source?: string; fields?: MetadataUpdateField[]; }): Promise<Game>; setCoverFromURL(id: string, url: string): Promise<string>; getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>; start(id: string, options?: LaunchOptions): Promise<boolean>; onChanged(fn: (payload: GameChangedEvent) => void): Disposer; tags: { list(gameId: string): Promise<GameTag[]>; add(gameId: string, name: string): Promise<GameTag[]>; remove(tagId: string): Promise<void>; search(query: string): Promise<string[]>; gameIds(tagName: string): Promise<string[]>; }; sources: { list(gameId: string): Promise<GameMetadataSource[]>; upsert(gameId: string, source: string, sourceId: string): Promise<GameMetadataSource[]>; setDefault(gameId: string, source: string): Promise<void>; remove(gameId: string, source: string): Promise<void>; }; sessions: { list(gameId: string): Promise<PlaySession[]>; add(gameId: string, input: { start_time: string; duration: number; }): Promise<PlaySession>; update(session: PlaySession): Promise<void>; remove(sessionId: string): Promise<void>; }; progress: { get(gameId: string): Promise<GameProgress | null>; list(gameId: string): Promise<GameProgress[]>; save(progress: GameProgress): Promise<GameProgress>; clear(gameId: string): Promise<void>; }; review: { get(gameId: string): Promise<GameReview | null>; save(review: GameReview): Promise<GameReview>; }; }"
         },
         {
           "name": "launchers",
@@ -13921,12 +14212,12 @@
         {
           "name": "metadata",
           "optional": false,
-          "type": "{ registerSource(def: MetadataSourceDef): Disposer; search(name: string, opts?: Record<string, unknown>): Promise<unknown[]>; fetch(source: string, sourceId: string, opts?: Record<string, unknown>): Promise<unknown>; getAuthToken(source: string): Promise<string>; }"
+          "type": "{ registerSource(def: MetadataSourceDef): Disposer; search(name: string, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>; fetch(source: string, sourceId: string, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>; getAuthToken(source: string): Promise<string>; }"
         },
         {
           "name": "downloads",
           "optional": false,
-          "type": "{ requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean; }>; list(): Promise<unknown[]>; getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<unknown[]>; onProgress(fn: (ev: unknown) => void): Disposer; onImported(fn: (taskId: string) => void): Disposer; }"
+          "type": "{ requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean; }>; list(): Promise<DownloadTask[]>; getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<DownloadImportState[]>; onProgress(fn: (ev: DownloadProgressEvent) => void): Disposer; onImported(fn: (taskId: string) => void): Disposer; }"
         },
         {
           "name": "import",
@@ -14175,7 +14466,7 @@
     "ctx.games.list": {
       "category": "api",
       "signatures": [
-        "ctx.games.list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number; }>"
+        "ctx.games.list(query?: GameListQuery): Promise<{ games: Game[]; total: number; limit: number; offset: number; has_more: boolean; }>"
       ],
       "note": "Use query for a name search, limit and offset for pagination, and status or tags to filter results. The default limit is 100.",
       "demos": [
@@ -14257,7 +14548,7 @@
     "ctx.games.onChanged": {
       "category": "api",
       "signatures": [
-        "ctx.games.onChanged(fn: (payload: unknown) => void): Disposer"
+        "ctx.games.onChanged(fn: (payload: GameChangedEvent) => void): Disposer"
       ]
     },
     "ctx.games.tags.list": {
@@ -14567,13 +14858,13 @@
     "ctx.metadata.search": {
       "category": "api",
       "signatures": [
-        "ctx.metadata.search(name: string, opts?: Record<string, unknown>): Promise<unknown[]>"
+        "ctx.metadata.search(name: string, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>"
       ]
     },
     "ctx.metadata.fetch": {
       "category": "api",
       "signatures": [
-        "ctx.metadata.fetch(source: string, sourceId: string, opts?: Record<string, unknown>): Promise<unknown>"
+        "ctx.metadata.fetch(source: string, sourceId: string, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>"
       ]
     },
     "ctx.metadata.getAuthToken": {
@@ -14600,19 +14891,19 @@
     "ctx.downloads.list": {
       "category": "api",
       "signatures": [
-        "ctx.downloads.list(): Promise<unknown[]>"
+        "ctx.downloads.list(): Promise<DownloadTask[]>"
       ]
     },
     "ctx.downloads.getImportStates": {
       "category": "api",
       "signatures": [
-        "ctx.downloads.getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<unknown[]>"
+        "ctx.downloads.getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<DownloadImportState[]>"
       ]
     },
     "ctx.downloads.onProgress": {
       "category": "api",
       "signatures": [
-        "ctx.downloads.onProgress(fn: (ev: unknown) => void): Disposer"
+        "ctx.downloads.onProgress(fn: (ev: DownloadProgressEvent) => void): Disposer"
       ]
     },
     "ctx.downloads.onImported": {
@@ -15228,6 +15519,7 @@
     "cloud-provider": "import type { Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Adapt the endpoint, authentication and JSON response to your storage service.\n  const base = 'https://storage.example.invalid'\n  const url = (key: string) => base + '/objects/' + key.split('/').map(encodeURIComponent).join('/')\n  function check(res: { ok: boolean; status: number }) {\n    if (!res.ok) throw new Error('Storage request failed with HTTP ' + res.status)\n  }\n  ctx.cloud.registerProvider({\n    id: 'storage',\n    name: 'Custom storage',\n    async testConnection() { check(await fetch(base + '/health')) },\n    async uploadFile(key, filePath) { check(await ctx.http.uploadFile(url(key), { filePath })) },\n    async downloadFile(key, filePath) { check(await ctx.http.downloadFile(url(key), { filePath })) },\n    async listObjects(prefix) {\n      const res = await fetch(base + '/objects?prefix=' + encodeURIComponent(prefix))\n      check(res)\n      return await res.json() as string[]\n    },\n    async deleteObject(key) {\n      const res = await fetch(url(key), { method: 'DELETE' })\n      if (res.status !== 404) check(res)\n    },\n  })\n}",
     "game-detail": "import { Button, Column, Textarea, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.tab', {\n    id: 'notes',\n    title: 'Notes',\n    render({ gameId }: { gameId: string }) {\n      const key = 'note-' + gameId\n      return (\n        <Column gap=\"md\">\n          <Textarea key=\"draft\" value={ctx.storage.get<string>(key) ?? ''} rows={6} />\n          <Button label=\"Save\" icon=\"content-save-outline\" inputKeys={['draft']}\n            onPress={values => {\n              if (values?.draft !== undefined) ctx.storage.set(key, values.draft)\n            }} />\n        </Column>\n      )\n    },\n  })\n}",
     "game.detail.hero": "// Include \"exclusive\": [\"game\"] in plugin.json.\nimport { HeroBanner, type Context, type Game } from 'lunabox'\n\ninterface HeroProps {\n  game: Game\n  safeTop: number\n  blurNsfw: boolean\n  contentMaxWidth: number\n}\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.hero', {\n    id: 'hero',\n    render({ game, safeTop, blurNsfw, contentMaxWidth }: HeroProps) {\n      return (\n        <HeroBanner\n          title={game.name}\n          subtitle={game.company}\n          banner={game.cover_url}\n          blur={blurNsfw}\n          safeTop={safeTop}\n          contentMaxWidth={contentMaxWidth}\n        />\n      )\n    },\n  })\n}",
+    "layout-and-hooks": "import {\n  Button, Column, ErrorBoundary, Grid, Popover, Row, ScrollArea, Split, Text,\n  createContext, useCallback, useContext, useReducer, type Context,\n} from 'lunabox'\n\nconst chapters = Array.from({ length: 24 }, (_, i) => i + 1)\nconst Chapter = createContext(1)\n\nfunction Preview() {\n  const chapter = useContext(Chapter)\n  if (chapter === 3) throw new Error('Chapter 3 is missing from this guide.')\n  return (\n    <Grid\n      columns={['1fr', '1fr']}\n      gap=\"md\"\n      transition={{ duration: 180, enter: { opacity: 0, y: 8 } }}\n    >\n      <Text colSpan={2} text={`Chapter ${chapter} · Field notes`} size=\"xl\" weight=\"bold\" />\n      <Text text={`Pages ${chapter * 4 - 3}–${chapter * 4}`} />\n      <Text text={`${chapters.length - chapter} chapters left`} tone=\"muted\" />\n    </Grid>\n  )\n}\n\nfunction Guide({ safeTop = 0 }: { safeTop?: number }) {\n  const [chapter, select] = useReducer((_: number, next: number) => next, 1)\n  const advance = useCallback(() => select(chapter + 1), [chapter, select])\n  return (\n    <Chapter.Provider value={chapter}>\n      <Split height=\"full\" paddingTop={safeTop} defaultSize={220} minFirst={160} minSecond={260}>\n        <ScrollArea gap=\"sm\" padding=\"md\">\n          <Row position=\"sticky\" top={0} zIndex={1} background=\"panelBg\" padding=\"sm\" align=\"center\" justify=\"between\">\n            <Text text=\"Contents\" weight=\"bold\" />\n            <Popover trigger={<Button label=\"Help\" size=\"sm\" />} width={210}>\n              <Text text=\"Open chapter 3 to try recovery. Drag the divider to resize.\" />\n            </Popover>\n          </Row>\n          {chapters.map(n => (\n            <Button key={String(n)} label={`Chapter ${n}`} variant={n === chapter ? 'primary' : 'ghost'} onPress={() => select(n)} />\n          ))}\n        </ScrollArea>\n        <Column padding=\"lg\" gap=\"lg\">\n          <ErrorBoundary resetKeys={[chapter]} fallback={(error, reset) => (\n            <Column gap=\"sm\">\n              <Text text={error.message} tone=\"danger\" />\n              <Button label=\"Return to chapter 1\" onPress={() => { select(1); reset() }} />\n            </Column>\n          )}>\n            <Preview />\n          </ErrorBoundary>\n          <Button label=\"Next chapter\" disabled={chapter === chapters.length} onPress={advance} />\n        </Column>\n      </Split>\n    </Chapter.Provider>\n  )\n}\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('sidebar.page', { id: 'guide', title: 'Field guide', render: Guide })\n}",
     "library": "import { Column, ScrollArea, Text, createPagination, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  const useGames = createPagination(async ({ page, pageSize, query }) => {\n    const offset = (page - 1) * pageSize\n    const { games, total } = await ctx.games.list({ query, limit: pageSize, offset })\n    return { items: games, hasMore: offset + games.length < total }\n  })\n  function Library() {\n    const { items, error, hasMore, loading, loadMore } = useGames('')\n    return (\n      <Column height=\"full\" padding=\"lg\">\n        <ScrollArea grow={1} gap=\"sm\" onReachBottom={() => {\n          if (hasMore && !loading && !error) loadMore()\n        }}>\n          {items.map(game => <Text key={game.id} text={game.name} />)}\n          {loading && <Text text=\"Loading…\" tone=\"muted\" />}\n          {error && <Text text={error} tone=\"danger\" />}\n        </ScrollArea>\n      </Column>\n    )\n  }\n  ctx.ui.slot('sidebar.page', { id: 'games', title: 'Games', render: Library })\n}",
     "metadata-source": "import type { Context, MetadataResult } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Replace this local catalog with a provider API.\n  const catalog = new Map<string, MetadataResult>([['demo', { game: { name: 'Demo Game', source_id: 'demo' } }]])\n  ctx.metadata.registerSource({\n    id: 'catalog',\n    name: 'Local catalog',\n    normalizeId: id => id.trim().toLowerCase(),\n    async fetch(id) {\n      const result = catalog.get(id)\n      if (!result) throw new Error('Unknown game')\n      return result\n    },\n    async search(query, { limit }) {\n      return [...catalog.values()].filter(item =>\n        item.game.name?.toLowerCase().includes(query.toLowerCase())\n      ).slice(0, limit)\n    },\n  })\n}",
     "overlay": "import { Row, Text, Icon, type Context, type PluginWindowHandle } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  let win: PluginWindowHandle | undefined\n  ctx.on('game/launched', ({ game }) => {\n    win?.close()\n    const next = ctx.window.open('playing', {\n      width: 260, height: 60, frameless: true, alwaysOnTop: true,\n      render: () => (\n        <Row dragWindow gap=\"sm\" align=\"center\" padding=\"md\">\n          <Icon name=\"gamepad-variant\" />\n          <Text text={game.name} maxLines={1} />\n        </Row>\n      ),\n    })\n    win = next\n    next.onClose(() => { if (win === next) win = undefined })\n  })\n  ctx.on('session/ended', () => win?.close())\n}",

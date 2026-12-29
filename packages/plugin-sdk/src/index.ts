@@ -13,6 +13,7 @@ import type {
   DividerProps,
   DropdownMenuProps,
   EmptyProps,
+  ErrorBoundaryProps,
   GridProps,
   HeroBannerProps,
   IconButtonProps,
@@ -39,6 +40,7 @@ import type {
   TextProps,
   ThemeTokens,
   TooltipProps,
+  UIContext,
   VirtualGridProps,
   VirtualListProps,
   VNode,
@@ -50,6 +52,13 @@ export declare function useState<T>(initial: T | (() => T)): [T, (next: T | ((pr
 export declare function useEffect(setup: () => void | (() => void), deps?: readonly unknown[]): void;
 export declare function useRef<T>(initial: T): { current: T };
 export declare function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T;
+export declare function useCallback<F extends (...args: any[]) => unknown>(fn: F, deps: readonly unknown[]): F;
+export declare function useReducer<S, A, I = S>(
+  reducer: (state: S, action: A) => S,
+  ...args: [initialArg: S, init?: undefined] | [initialArg: I, init: (arg: I) => S]
+): [S, (action: A) => void];
+export declare function createContext<T>(defaultValue: T): UIContext<T>;
+export declare function useContext<T>(context: UIContext<T>): T;
 
 export declare function h(type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): VNode;
 export declare function jsx(type: unknown, props?: Record<string, unknown> | null, key?: string): VNode;
@@ -57,6 +66,7 @@ export declare const jsxs: typeof jsx;
 
 export type ComponentFactory<P = Record<string, unknown>> = (props?: P & { k?: string; key?: string; children?: unknown }) => VNode;
 
+export declare const ErrorBoundary: ComponentFactory<ErrorBoundaryProps>;
 export declare const Column: ComponentFactory<ColumnProps>;
 export declare const Row: ComponentFactory<RowProps>;
 export declare const Box: ComponentFactory<BoxProps>;

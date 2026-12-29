@@ -22,27 +22,113 @@ function __scheduleRender(inst) {
   });
 }
 
-function __flattenChildren(raw, out) {
-  if (raw == null || raw === false || raw === true) return;
+export function createContext(defaultValue) {
+  const ctx = {
+    _defaultValue: defaultValue,
+    Provider({ value, children }) {
+      return { __contextProvider: true, ctx, value, children };
+    },
+  };
+  return ctx;
+}
+
+export function useContext(ctx) {
+  if (!__currentInst) throw new Error('useContext must be called inside a component render');
+  const stack = __currentInst.contextStack;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    if (stack[i].ctx === ctx) return stack[i].value;
+  }
+  return ctx._defaultValue;
+}
+
+export function ErrorBoundary({ children, fallback, onError, resetKeys } = {}) {
+  const inst = __currentInst;
+  const ref = useRef(null);
+  if (!ref.current) {
+    const state = { error: null, keys: resetKeys, retry: false, hooks: [] };
+    ref.current = state;
+    ref.cleanup = () => __cleanupHooks(state.hooks);
+    state.reset = () => {
+      if (!state.error) return;
+      state.retry = true;
+      __scheduleRender(inst);
+    };
+  }
+  const state = ref.current;
+  if (state.error && (state.retry || (state.keys !== resetKeys && !__isEqualDeps(state.keys, resetKeys)))) {
+    __cleanupHooks(state.hooks);
+    state.error = null;
+    state.retry = false;
+  }
+  state.keys = resetKeys;
+  return { __errorBoundary: true, state, children, fallback, onError };
+}
+
+// Keep the scope active through the entire subtree, including native node children.
+function __renderScoped(node, render, handlers) {
+  const inst = __currentInst;
+  if (node.__contextProvider) {
+    inst.contextStack.push(node);
+    try {
+      return render(node.children);
+    } finally {
+      inst.contextStack.pop();
+    }
+  }
+
+  // A failed subtree and its fallback can use different numbers of hooks.
+  // Give them a local hook list so sibling hook indices never shift.
+  const { state, children, fallback, onError } = node;
+  const parentHooks = inst.hooks;
+  const parentIndex = __hookIndex;
+  const parentBoundary = inst.inBoundary;
+  inst.inBoundary = true;
+  inst.hooks = state.hooks;
+  __hookIndex = 0;
+  try {
+    if (!state.error) {
+      const effectCount = inst.pendingEffects.length;
+      const firstHandler = __handlerSeq + 1;
+      try {
+        return render(children);
+      } catch (err) {
+        inst.pendingEffects.length = effectCount;
+        for (let i = firstHandler; i <= __handlerSeq; i++) handlers.delete('h' + i);
+        __cleanupHooks(state.hooks);
+        __hookIndex = 0;
+        state.error = err instanceof Error ? err : new Error(String(err));
+        if (typeof onError === 'function') onError(state.error);
+      }
+    }
+    return render(typeof fallback === 'function' ? fallback(state.error, state.reset) : fallback);
+  } finally {
+    inst.inBoundary = parentBoundary;
+    inst.hooks = parentHooks;
+    __hookIndex = parentIndex;
+  }
+}
+
+function __serializeChildren(raw, handlers) {
+  const out = [];
+  __flattenChildren(raw, out, handlers);
+  return out;
+}
+
+function __flattenChildren(raw, out, handlers) {
+  if (raw == null || typeof raw === 'boolean') return;
   if (Array.isArray(raw)) {
-    for (let i = 0; i < raw.length; i++) __flattenChildren(raw[i], out);
-    return;
-  }
-  if (typeof raw === 'string' || typeof raw === 'number') {
-    out.push({ t: 'Text', p: { text: String(raw) } });
-    return;
-  }
-  if (typeof raw === 'object') {
-    if (raw.__fragment) {
-      __flattenChildren(raw.children, out);
-      return;
-    }
-    if (typeof raw.type === 'function') {
-      const rendered = raw.type(raw.props || {});
-      __flattenChildren(rendered, out);
-      return;
-    }
-    out.push(raw);
+    for (const child of raw) __flattenChildren(child, out, handlers);
+  } else if (raw.__fragment) {
+    __flattenChildren(raw.children, out, handlers);
+  } else if (typeof raw.type === 'function') {
+    __flattenChildren(raw.type(raw.props || {}), out, handlers);
+  } else if (raw.__contextProvider || raw.__errorBoundary) {
+    // Stage the result so a throw discards even previously serialized siblings.
+    const nodes = __renderScoped(raw, kids => __serializeChildren(kids, handlers), handlers);
+    for (const node of nodes) out.push(node);
+  } else {
+    const node = __serializeNode(raw, handlers);
+    if (node) out.push(node);
   }
 }
 
@@ -55,15 +141,11 @@ function __serializeNode(vnode, handlers) {
     const rendered = vnode.type(vnode.props || {});
     return __serializeNode(rendered, handlers);
   }
-  if (vnode.__fragment) {
-    const kids = [];
-    __flattenChildren(vnode.children, kids);
-    const serialized = [];
-    for (let i = 0; i < kids.length; i++) {
-      const n = __serializeNode(kids[i], handlers);
-      if (n) serialized.push(n);
-    }
-    return { t: 'Column', c: serialized };
+  if (vnode.__contextProvider || vnode.__errorBoundary) {
+    return __renderScoped(vnode, kids => __serializeNode(kids, handlers), handlers);
+  }
+  if (vnode.__fragment || Array.isArray(vnode)) {
+    return { t: 'Column', c: __serializeChildren(vnode, handlers) };
   }
   if (typeof vnode.t === 'string') {
     const node = { t: vnode.t };
@@ -71,6 +153,7 @@ function __serializeNode(vnode, handlers) {
     if (vnode.p && typeof vnode.p === 'object') {
       const props = {};
       let hasProps = false;
+      let complexProps = false;
       const evs = vnode.on ? Object.assign({}, vnode.on) : {};
       let hasEvs = Object.keys(evs).length > 0;
       for (const [key, val] of Object.entries(vnode.p)) {
@@ -89,26 +172,20 @@ function __serializeNode(vnode, handlers) {
           continue;
         }
         if (typeof val === 'function') continue;
+        if (typeof val === 'object' || typeof val === 'bigint') complexProps = true;
         props[key] = val;
         hasProps = true;
       }
-      if (hasProps) node.p = props;
+      // Resolve nested getters and toJSON while their boundary can catch failures.
+      if (hasProps) node.p = complexProps && __currentInst.inBoundary ? JSON.parse(JSON.stringify(props)) : props;
       if (hasEvs) node.on = evs;
     } else if (vnode.on && Object.keys(vnode.on).length > 0) {
       node.on = vnode.on;
     }
     const rawKids = vnode.c || (vnode.p ? vnode.p.children : null);
     if (rawKids != null) {
-      const flat = [];
-      __flattenChildren(rawKids, flat);
-      if (flat.length > 0) {
-        const serialized = [];
-        for (let i = 0; i < flat.length; i++) {
-          const n = __serializeNode(flat[i], handlers);
-          if (n) serialized.push(n);
-        }
-        if (serialized.length > 0) node.c = serialized;
-      }
+      const serialized = __serializeChildren(rawKids, handlers);
+      if (serialized.length > 0) node.c = serialized;
     }
     return node;
   }
@@ -197,6 +274,18 @@ export function useMemo(factory, deps) {
   const value = factory();
   inst.hooks[idx] = { value, deps };
   return value;
+}
+
+export function useCallback(fn, deps) {
+  return useMemo(() => fn, deps);
+}
+
+export function useReducer(reducer, initialArg, init) {
+  const [state, setState] = useState(() => init ? init(initialArg) : initialArg);
+  const latest = useRef(reducer);
+  latest.current = reducer;
+  const dispatch = useCallback(action => setState(prev => latest.current(prev, action)), []);
+  return [state, dispatch];
 }
 
 export function useEffect(setup, deps) {
@@ -1060,6 +1149,8 @@ globalThis.__lunabox_ui_mount = function(instanceId, renderFn, propsJson) {
     renderFn,
     props,
     hooks: [],
+    contextStack: [],
+    inBoundary: false,
     pendingEffects: [],
     handlers: new Map(),
     version: 0,
@@ -1086,14 +1177,19 @@ globalThis.__lunabox_ui_unmount = function(instanceId) {
   if (!inst) return;
   inst.disposed = true;
   __instances.delete(instanceId);
-  for (let i = inst.hooks.length - 1; i >= 0; i--) {
-    const h = inst.hooks[i];
+  __cleanupHooks(inst.hooks);
+  inst.handlers.clear();
+};
+
+function __cleanupHooks(hooks) {
+  for (let i = hooks.length - 1; i >= 0; i--) {
+    const h = hooks[i];
     if (h && typeof h.cleanup === 'function') {
       try { h.cleanup(); } catch (e) { console.error(e); }
     }
   }
-  inst.handlers.clear();
-};
+  hooks.length = 0;
+}
 
 globalThis.__lunabox_ui_dispatch = function(instanceId, version, handlerId, payloadJson) {
   const inst = __instances.get(instanceId);

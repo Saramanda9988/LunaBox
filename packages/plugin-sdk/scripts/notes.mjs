@@ -1,5 +1,7 @@
 // Runtime behavior that cannot be inferred from TypeScript signatures.
 export const notes = {
+  createContext: 'Create a context once outside render. useContext reads the nearest Provider value or the default when no Provider is present.',
+  ErrorBoundary: 'Catches descendant render errors. The fallback remains until reset() runs or a resetKeys entry changes. Event handlers and effects run outside the boundary.',
   Button: 'Use label for text. Pass inputKeys to read the latest keyed inputs in onPress, even during a pending debounce.',
   Input: 'onChange is debounced. Use onSubmit or a Button with inputKeys for immediate submission.',
   DropdownMenu: 'Each item needs a unique key. onSelect receives that key.',

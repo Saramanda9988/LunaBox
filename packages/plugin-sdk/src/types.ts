@@ -1009,6 +1009,29 @@ export interface HeroBannerProps {
 }
 
 export type GameStatus = 'not_started' | 'want_to_play' | 'playing' | 'completed' | 'on_hold' | 'dropped';
+export type GameListSortBy = 'name' | 'company' | 'last_played_at' | 'created_at' | 'rating' | 'release_date';
+export interface GameListQuery extends Record<string, unknown> {
+  limit?: number;
+  offset?: number;
+  /** Alias used when search_query is empty. */
+  query?: string;
+  search_query?: string;
+  status?: GameStatus;
+  exclude_status?: boolean;
+  metadata_source?: string;
+  exclude_metadata_source?: boolean;
+  tags?: readonly string[];
+  exclude_tags?: boolean;
+  sort_by?: GameListSortBy;
+  sort_order?: 'asc' | 'desc';
+  secondary_sort_by?: GameListSortBy;
+  secondary_sort_order?: 'asc' | 'desc';
+  ids?: readonly string[];
+}
+
+/** Additions and updates carry a game. Deletions carry only its ID. */
+export type GameChangedEvent = Game | { id: string };
+
 export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility' | (string & {});
 
 export interface GameMetadataSource {
@@ -1362,12 +1385,65 @@ export interface MetadataResult {
   tags?: TagItem[];
 }
 
+export interface MetadataSearchOptions extends Record<string, unknown> {
+  source?: string;
+  sources?: readonly string[];
+}
+
+/** Reserved for compatibility. The host reads only source and sourceId. */
+export interface MetadataFetchOptions extends Record<string, unknown> {}
+
+/** Host search and fetch results use the exported Go field names. */
+export interface GameMetadataFromWeb {
+  Source: string;
+  Game: Game;
+  Tags: Array<{ Name: string; Source: string; Weight: number; IsSpoiler: boolean }> | null;
+}
+
 export interface Category {
   id: string;
   name: string;
   emoji: string;
   is_system?: boolean;
   game_count?: number;
+}
+
+export interface DownloadTask {
+  id: string;
+  request: {
+    url: string;
+    file_name: string;
+    archive_format: string;
+    startup_path: string;
+    install_subdir: string;
+    strip_top_level: boolean;
+    title: string;
+    download_source: string;
+    meta_source: string;
+    meta_id: string;
+    size: number;
+    checksum_algo: string;
+    checksum: string;
+    expires_at: number;
+    headers?: Record<string, string>;
+    archive_password?: string;
+    cover_url?: string;
+  };
+  status: 'pending' | 'downloading' | 'extracting' | 'paused' | 'done' | 'error' | 'cancelled';
+  created_at?: string;
+  /** Percentage from 0 to 100. */
+  progress: number;
+  downloaded: number;
+  total: number;
+  error?: string;
+  file_path?: string;
+}
+
+export type DownloadProgressEvent = DownloadTask;
+
+export interface DownloadImportState {
+  task_id: string;
+  imported: boolean;
 }
 
 export interface InstallRequestInput {
@@ -1868,6 +1944,18 @@ export interface SlotDef {
   when?: (game: Game) => boolean;
 }
 
+export interface UIContext<T> {
+  readonly _defaultValue: T;
+  Provider: (props: { value: T; children?: unknown }) => VNode;
+}
+
+export interface ErrorBoundaryProps {
+  fallback?: VNode | ((error: Error, reset: () => void) => VNode);
+  onError?: (error: Error) => void;
+  resetKeys?: readonly unknown[];
+  children?: unknown;
+}
+
 export type VNode =
   | { t: string; k?: string; p?: Record<string, unknown>; on?: Record<string, string>; c?: VNode[] }
   | { type: (props: any) => VNode; props?: Record<string, unknown> }
@@ -2021,7 +2109,7 @@ export interface Context {
     onChange<T = Record<string, unknown>>(fn: (next: T) => void): Disposer;
   };
   games: {
-    list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number }>;
+    list(query?: GameListQuery): Promise<{ games: Game[]; total: number; limit: number; offset: number; has_more: boolean }>;
     get(id: string): Promise<Game>;
     findBySource(source: string, sourceId: string): Promise<Game | null>;
     /** 新增游戏（不走导入向导）；返回入库后的游戏 */
@@ -2040,7 +2128,7 @@ export interface Context {
     getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>;
     /** 启动游戏；传入 options 时覆盖游戏自身的启动配置 */
     start(id: string, options?: LaunchOptions): Promise<boolean>;
-    onChanged(fn: (payload: unknown) => void): Disposer;
+    onChanged(fn: (payload: GameChangedEvent) => void): Disposer;
     tags: {
       list(gameId: string): Promise<GameTag[]>;
       add(gameId: string, name: string): Promise<GameTag[]>;
@@ -2099,15 +2187,15 @@ export interface Context {
   };
   metadata: {
     registerSource(def: MetadataSourceDef): Disposer;
-    search(name: string, opts?: Record<string, unknown>): Promise<unknown[]>;
-    fetch(source: string, sourceId: string, opts?: Record<string, unknown>): Promise<unknown>;
+    search(name: string, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>;
+    fetch(source: string, sourceId: string, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>;
     getAuthToken(source: string): Promise<string>;
   };
   downloads: {
     requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean }>;
-    list(): Promise<unknown[]>;
-    getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string }>): Promise<unknown[]>;
-    onProgress(fn: (ev: unknown) => void): Disposer;
+    list(): Promise<DownloadTask[]>;
+    getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string }>): Promise<DownloadImportState[]>;
+    onProgress(fn: (ev: DownloadProgressEvent) => void): Disposer;
     onImported(fn: (taskId: string) => void): Disposer;
   };
   import: {
