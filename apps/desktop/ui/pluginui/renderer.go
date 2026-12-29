@@ -173,6 +173,10 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
+	case "Split":
+		return m.renderSplit(c, t, inst, key, n, natives, parentHovered)
+	case "Popover":
+		return m.renderPopover(c, t, inst, key, n, natives, parentHovered)
 	case "ScrollArea":
 		return m.renderScrollArea(c, t, inst, key, n, natives)
 	case "Marquee":

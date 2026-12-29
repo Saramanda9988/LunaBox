@@ -583,3 +583,63 @@ func TestToJSValueConvertsNilSlicesToEmptyArray(t *testing.T) {
 		t.Fatalf("nil interface expected undefined, got %v", undef)
 	}
 }
+
+func TestPopoverTriggerSerialization(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"containers": `import { jsx, Split, Popover, Button, Text, useState } from 'lunabox';
+export function apply(ctx) {
+  ctx.ui.slot('sidebar.page', {
+    id: 'page', title: 'Containers',
+    render() {
+      const [label, setLabel] = useState('Open');
+      return jsx(Split, { size: '30%', onResize: () => {}, children: [
+        jsx(Popover, {
+          placement: 'top-end', onOpenChange: () => {}, onClose: () => {},
+          trigger: jsx(Button, { label, onPress: () => setLabel('Pressed') }, 'button'),
+          children: [jsx(Text, { text: 'One' }), 'Two'],
+        }, 'menu'),
+        { t: 'Popover', k: 'raw', c: [Button({ label: 'Raw' }), Text({ text: 'Content' })] },
+      ] });
+    },
+  });
+}`,
+	}, []string{"containers"})
+	enableTestPlugin(t, mgr, "containers")
+	updates := make(chan UITreeUpdate, 4)
+	defer mgr.UI().SubscribeTreeUpdates(func(u UITreeUpdate) { updates <- u })()
+	next := func() UITreeUpdate {
+		t.Helper()
+		select {
+		case u := <-updates:
+			if u.Error != "" || u.Tree == nil || u.Tree.Type != "Split" || len(u.Tree.Children) != 2 {
+				t.Fatalf("unexpected split: %+v", u)
+			}
+			return u
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for container tree")
+			return UITreeUpdate{}
+		}
+	}
+
+	mgr.MountSlot("containers-page", "containers", SlotSidebarPage, "page", nil)
+	first := next()
+	menu, raw := first.Tree.Children[0], first.Tree.Children[1]
+	if first.Tree.Events["resize"] == "" || first.Tree.Props["size"] != "30%" ||
+		menu.Type != "Popover" || menu.Key != "menu" || menu.Props["placement"] != "top-end" ||
+		len(menu.Props) != 1 || menu.Events["openChange"] == "" || menu.Events["close"] == "" || len(menu.Children) != 3 {
+		t.Fatalf("unexpected popover props or events: %+v, %+v", first.Tree, menu)
+	}
+	button := menu.Children[0]
+	if button.Type != "Button" || button.Key != "button" || button.Events["press"] == "" || button.Props["label"] != "Open" ||
+		menu.Children[1].Props["text"] != "One" || menu.Children[2].Props["text"] != "Two" {
+		t.Fatalf("unexpected trigger or content: %+v", menu.Children)
+	}
+	if raw.Type != "Popover" || raw.Key != "raw" || len(raw.Children) != 2 ||
+		raw.Children[0].Type != "Button" || raw.Children[1].Props["text"] != "Content" {
+		t.Fatalf("unexpected raw popover: %+v", raw)
+	}
+	mgr.DispatchEvent(UIEvent{InstanceID: first.InstanceID, PluginID: first.PluginID, Version: first.Version, HandlerID: button.Events["press"]})
+	if label := next().Tree.Children[0].Children[0].Props["label"]; label != "Pressed" {
+		t.Fatalf("trigger did not update its label: %v", label)
+	}
+}

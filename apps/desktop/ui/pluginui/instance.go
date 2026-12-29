@@ -55,6 +55,8 @@ type Instance struct {
 	Inputs        map[string]*InputState
 	Scrolls       map[string]*components.ScrollBar
 	ScrollAuto    map[string]*scrollAutoState
+	Splits        map[string]*splitState
+	Popovers      map[string]*popoverState
 	Collapsibles  map[string]*bool
 	Menus         map[string]*bool
 	Markdowns     map[string]*markdownState
@@ -343,6 +345,8 @@ func newInstance(id, pluginID, slotName, regID, propsKey string) *Instance {
 		Inputs:        make(map[string]*InputState),
 		Scrolls:       make(map[string]*components.ScrollBar),
 		ScrollAuto:    make(map[string]*scrollAutoState),
+		Splits:        make(map[string]*splitState),
+		Popovers:      make(map[string]*popoverState),
 		Collapsibles:  make(map[string]*bool),
 		Menus:         make(map[string]*bool),
 		ImageNotified: make(map[string]string),

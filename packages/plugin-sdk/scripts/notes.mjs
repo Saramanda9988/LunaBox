@@ -6,6 +6,8 @@ export const notes = {
   Column: 'Stack children vertically. Use gap, padding and onLayout for responsive layout.',
   Row: 'Lay out children horizontally. Enable wrap to flow onto another line, or use onLayout to read measured bounds.',
   Grid: 'Set columns and rowTracks with arrays or strings like "240px 1fr". Use cols for equal columns or minColWidth to fit the measured content width. Item starts count from 1. Gaps default to 12 DIP when omitted.',
+  Split: 'Drag the divider between two children. Size the first pane by default or set second. onResize reports DIPs or a number from 0 to 100 for percentage sizes.',
+  Popover: 'Use trigger or the first child as the anchor. Omit open for automatic toggling. Escape and outside presses fire onOpenChange(false) and onClose.',
   ScrollArea: 'Scroll vertically by default, or pass horizontal / direction="horizontal" / direction="both". onViewportChange reports viewportWidth, contentWidth, overflowX and overflowY.',
   Marquee: 'Native 60fps seamless horizontal marquee. Auto-scrolls only when content overflows its container by default (auto: true), pauses smoothly on hover (pauseOnHover: true), and aligns statically with idleJustify when not overflowing.',
   NativeSlot: 'Embed a native region provided by the host. Game details expose back, cover, toolbar, tags and summary.',

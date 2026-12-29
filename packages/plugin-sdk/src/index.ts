@@ -23,12 +23,14 @@ import type {
   MarqueeProps,
   NativeSlotProps,
   NumberInputProps,
+  PopoverProps,
   ProgressProps,
   RowProps,
   ScrollAreaProps,
   SelectProps,
   SkeletonProps,
   SpacerProps,
+  SplitProps,
   StackProps,
   SwitchProps,
   TableProps,
@@ -59,6 +61,8 @@ export declare const Column: ComponentFactory<ColumnProps>;
 export declare const Row: ComponentFactory<RowProps>;
 export declare const Box: ComponentFactory<BoxProps>;
 export declare const Stack: ComponentFactory<StackProps>;
+export declare const Split: ComponentFactory<SplitProps>;
+export declare const Popover: ComponentFactory<PopoverProps>;
 export declare const ScrollArea: ComponentFactory<ScrollAreaProps>;
 export declare const Marquee: ComponentFactory<MarqueeProps>;
 export declare const Grid: ComponentFactory<GridProps>;

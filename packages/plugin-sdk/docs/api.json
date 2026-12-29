@@ -118,6 +118,16 @@
       "category": "components",
       "propsType": "StackProps"
     },
+    "Split": {
+      "category": "components",
+      "propsType": "SplitProps",
+      "note": "Drag the divider between two children. Size the first pane by default or set second. onResize reports DIPs or a number from 0 to 100 for percentage sizes."
+    },
+    "Popover": {
+      "category": "components",
+      "propsType": "PopoverProps",
+      "note": "Use trigger or the first child as the anchor. Omit open for automatic toggling. Escape and outside presses fire onOpenChange(false) and onClose."
+    },
     "ScrollArea": {
       "category": "components",
       "propsType": "ScrollAreaProps",
@@ -2721,6 +2731,630 @@
           "name": "paddingLeft",
           "optional": true,
           "type": "SpacingToken"
+        }
+      ]
+    },
+    "SplitProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "direction",
+          "optional": true,
+          "type": "'horizontal' | 'vertical'"
+        },
+        {
+          "name": "defaultSize",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "size",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "second",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "minFirst",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxFirst",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minSecond",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxSecond",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "resetSize",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "dividerGap",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "onResize",
+          "optional": true,
+          "type": "(size: number) => void"
+        },
+        {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "gapX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "gapY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderStyle",
+          "optional": true,
+          "type": "BorderStyleToken"
+        },
+        {
+          "name": "dividers",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
+          "name": "rotate",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "PositionToken"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignContent",
+          "optional": true,
+          "type": "AlignContentToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "reverse",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean | 'reverse'"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
+        }
+      ]
+    },
+    "PopoverPlacement": {
+      "category": "types",
+      "signature": "export type PopoverPlacement = 'bottom-start' | 'bottom' | 'bottom-end' | 'top-start' | 'top' | 'top-end' | 'left' | 'right'"
+    },
+    "PopoverProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "open",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "defaultOpen",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "placement",
+          "optional": true,
+          "type": "PopoverPlacement"
+        },
+        {
+          "name": "offset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "trigger",
+          "optional": true,
+          "type": "VNode"
+        },
+        {
+          "name": "onOpenChange",
+          "optional": true,
+          "type": "(open: boolean) => void"
+        },
+        {
+          "name": "onClose",
+          "optional": true,
+          "type": "() => void"
         }
       ]
     },

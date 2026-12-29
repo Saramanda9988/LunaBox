@@ -388,6 +388,47 @@ export type ColumnProps = LayoutProps;
 export type RowProps = LayoutProps;
 export type StackProps = LayoutProps;
 
+/** 前两个子元素分别占据两个窗格，拖动分隔条调整大小。 */
+export interface SplitProps extends LayoutProps {
+  direction?: 'horizontal' | 'vertical';
+  /** 初始尺寸，默认 240 DIP。百分比以 "30%" 这样的字符串表示。 */
+  defaultSize?: number | PercentValue;
+  /** 仅在属性值或单位变化时覆盖用户拖动后的尺寸。 */
+  size?: number | PercentValue;
+  /** 为 true 时，尺寸指第二个窗格。 */
+  second?: boolean;
+  minFirst?: number;
+  maxFirst?: number;
+  minSecond?: number;
+  maxSecond?: number;
+  /** 双击分隔条时恢复的尺寸。 */
+  resetSize?: number | PercentValue;
+  dividerGap?: number;
+  /** 返回 DIP 数值或 0 到 100 的百分比数值。 */
+  onResize?: (size: number) => void;
+}
+
+export type PopoverPlacement = 'bottom-start' | 'bottom' | 'bottom-end' | 'top-start' | 'top' | 'top-end' | 'left' | 'right';
+
+export interface PopoverProps {
+  /** 受控开关。省略时点击触发元素切换面板。 */
+  open?: boolean;
+  defaultOpen?: boolean;
+  placement?: PopoverPlacement;
+  offset?: number;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  padding?: SpacingToken;
+  surface?: SurfaceToken;
+  radius?: RadiusValue;
+  /** 省略时以首个子元素作为锚点，其余子元素作为面板内容。 */
+  trigger?: VNode;
+  onOpenChange?: (open: boolean) => void;
+  onClose?: () => void;
+}
+
 export interface BoxProps extends LayoutProps {
   /** 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。 */
   modal?: boolean;

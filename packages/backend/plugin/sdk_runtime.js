@@ -256,6 +256,15 @@ export const Column = __makeFactory('Column');
 export const Row = __makeFactory('Row');
 export const Box = __makeFactory('Box');
 export const Stack = __makeFactory('Stack');
+export const Split = __makeFactory('Split');
+export function Popover(props) {
+  const { trigger, ...p } = props || {};
+  if (trigger != null) {
+    const children = p.children;
+    p.children = [trigger, ...(Array.isArray(children) ? children : children != null ? [children] : [])];
+  }
+  return jsx('Popover', p);
+}
 export const ScrollArea = __makeFactory('ScrollArea');
 export const Marquee = __makeFactory('Marquee');
 export const Grid = __makeFactory('Grid');
