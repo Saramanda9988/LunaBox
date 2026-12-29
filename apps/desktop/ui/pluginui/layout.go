@@ -280,6 +280,7 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		}
 		el.OnClick(func() { m.dispatch(inst, pressID, nil) })
 	}
+	fileDragActive, itemDragActive := m.applyDragDrop(el, p, events, inst, disabled)
 	sx, sy, hasScale, tx, ty, txPct, tyPct, hasTx, hasTy, ox, oy, hasOrigin := parseStaticTransform(p)
 	m.applyHoverEffects(el, t, p, events, inst, disabled, parentHovered, hoverBaseState{
 		borderWidth:    app.borderWidth,
@@ -298,6 +299,8 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		originX:        ox,
 		originY:        oy,
 		hasOrigin:      hasOrigin,
+		fileDragActive: fileDragActive,
+		itemDragActive: itemDragActive,
 	})
 	wheelID := events["wheel"]
 	panID := events["pan"]

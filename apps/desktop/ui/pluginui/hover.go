@@ -24,6 +24,8 @@ type hoverBaseState struct {
 	hasTranslate           bool
 	originX, originY       float32
 	hasOrigin              bool
+	fileDragActive         bool
+	itemDragActive         bool
 }
 
 func childNeedsParentHover(n *plugin.UINode) bool {
@@ -108,6 +110,8 @@ func (m *Manager) applyHoverEffects(
 	}
 	hoverMap := hoverStyleMap(p, "hover")
 	groupHoverMap := hoverStyleMap(p, "groupHover")
+	fileDragOverMap := hoverStyleMap(p, "fileDragOver")
+	dragOverMap := hoverStyleMap(p, "dragOver")
 	hoverBg, hasHoverBg := resolveColor(t, p["hoverBackground"])
 	hoverBorderCol, hasHoverBorderCol := resolveColor(t, p["hoverBorderColor"])
 	hoverChangeID := ""
@@ -127,7 +131,7 @@ func (m *Manager) applyHoverEffects(
 	if base.hasOrigin {
 		el.TransformOrigin(base.originX, base.originY)
 	}
-	if !base.hasTransition && hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol && !base.hasScale && !base.hasTranslate {
+	if !base.hasTransition && hoverMap == nil && groupHoverMap == nil && fileDragOverMap == nil && dragOverMap == nil && !hasHoverBg && !hasHoverBorderCol && !base.hasScale && !base.hasTranslate {
 		if base.hasOpacity && base.opacity < 1 {
 			el.Opacity(base.opacity)
 		}
@@ -138,7 +142,10 @@ func (m *Manager) applyHoverEffects(
 	}
 
 	specHas := func(k string) bool {
-		return (hoverMap != nil && hoverMap[k] != nil) || (groupHoverMap != nil && groupHoverMap[k] != nil)
+		return (hoverMap != nil && hoverMap[k] != nil) ||
+			(groupHoverMap != nil && groupHoverMap[k] != nil) ||
+			(fileDragOverMap != nil && fileDragOverMap[k] != nil) ||
+			(dragOverMap != nil && dragOverMap[k] != nil)
 	}
 
 	hasColorHover := hasHoverBg || hasHoverBorderCol || specHas("background") || specHas("borderColor") || specHas("border")
@@ -148,7 +155,7 @@ func (m *Manager) applyHoverEffects(
 	hasTXHover, hasTYHover := specHas("translateX"), specHas("translateY")
 	hasRotateHover := specHas("rotate")
 
-	dur := hoverSpecDuration(groupHoverMap, hoverMap)
+	dur := hoverSpecDuration(groupHoverMap, hoverMap, dragOverMap, fileDragOverMap)
 	if base.hasTransition {
 		// 所有标志均为 false 时，MyGo 默认过渡全部属性。
 		tr := base.transition
@@ -167,14 +174,22 @@ func (m *Manager) applyHoverEffects(
 
 	groupActive := !disabled && parentHovered && groupHoverMap != nil
 	selfActive := !disabled && selfHovered
+	itemDragStyleActive := !disabled && base.itemDragActive && dragOverMap != nil
+	fileDragStyleActive := !disabled && base.fileDragActive && fileDragOverMap != nil
 
-	// 汇总当前激活的悬停覆盖层：先应用 groupHover，再由自身 hover 覆盖。
-	activeSpecs := make([]map[string]any, 0, 2)
+	// 汇总当前激活的覆写层：按 groupHover -> hover -> dragOver -> fileDragOver 依次叠加。
+	activeSpecs := make([]map[string]any, 0, 4)
 	if groupActive {
 		activeSpecs = append(activeSpecs, groupHoverMap)
 	}
 	if selfActive && hoverMap != nil {
 		activeSpecs = append(activeSpecs, hoverMap)
+	}
+	if itemDragStyleActive {
+		activeSpecs = append(activeSpecs, dragOverMap)
+	}
+	if fileDragStyleActive {
+		activeSpecs = append(activeSpecs, fileDragOverMap)
 	}
 
 	if selfActive && hasHoverBg {

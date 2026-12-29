@@ -911,6 +911,42 @@
         }
       ]
     },
+    "DragPayload": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "type",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "data",
+          "optional": true,
+          "type": "unknown"
+        }
+      ],
+      "note": "In-window drag payloads carry a non-empty type matched against dropAccept (string, string[] or \"*\") and optional serializable data. Payloads stay isolated within the same plugin instance."
+    },
+    "DragOverEvent": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "over",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "type",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "data",
+          "optional": true,
+          "type": "unknown"
+        }
+      ]
+    },
     "FlexItemProps": {
       "category": "types",
       "fields": [
@@ -1095,6 +1131,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -1373,6 +1429,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -1530,7 +1606,7 @@
           "type": "SpacingToken"
         }
       ],
-      "note": "Use stable keys for animated children. Set childExit on the parent to override the motion of children with transition.exit when they leave."
+      "note": "Use stable keys for animated children. Set childExit on the parent to override the motion of children with transition.exit when they leave. External file drops use onDropFiles, onFileDragOver and fileDragOver; in-window drag and drop uses dragData, dropAccept, onDrop, onDragOverChange and dragOver, scoped to the same plugin instance."
     },
     "ColumnProps": {
       "category": "types",
@@ -1590,6 +1666,26 @@
           "name": "groupHover",
           "optional": true,
           "type": "HoverStyle"
+        },
+        {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
         },
         {
           "name": "gradient",
@@ -1870,6 +1966,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -2088,6 +2204,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -2366,6 +2502,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -2584,6 +2740,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -2862,6 +3038,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -3134,6 +3330,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -3412,6 +3628,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -3728,6 +3964,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -4003,6 +4259,26 @@
           "type": "(ev: { dx: number; dy: number; }) => void"
         },
         {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
+        },
+        {
           "name": "width",
           "optional": true,
           "type": "SizeValue"
@@ -4251,6 +4527,26 @@
           "name": "groupHover",
           "optional": true,
           "type": "HoverStyle"
+        },
+        {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
         },
         {
           "name": "gradient",
@@ -4531,6 +4827,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -5193,6 +5509,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -5471,6 +5807,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -6183,6 +6539,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -6461,6 +6837,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "width",
@@ -11560,6 +11956,26 @@
           "type": "HoverStyle"
         },
         {
+          "name": "fileDragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragOver",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "dragData",
+          "optional": true,
+          "type": "DragPayload"
+        },
+        {
+          "name": "dropAccept",
+          "optional": true,
+          "type": "string | string[]"
+        },
+        {
           "name": "gradient",
           "optional": true,
           "type": "LinearGradientSpec"
@@ -11793,6 +12209,26 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "onDropFiles",
+          "optional": true,
+          "type": "(paths: string[]) => void"
+        },
+        {
+          "name": "onFileDragOver",
+          "optional": true,
+          "type": "(over: boolean) => void"
+        },
+        {
+          "name": "onDrop",
+          "optional": true,
+          "type": "(payload: DragPayload) => void"
+        },
+        {
+          "name": "onDragOverChange",
+          "optional": true,
+          "type": "(ev: DragOverEvent) => void"
         },
         {
           "name": "minWidth",

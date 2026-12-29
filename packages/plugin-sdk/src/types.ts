@@ -317,6 +317,24 @@ export interface LayoutEvent {
   height: number;
 }
 
+/** 窗口内拖拽的数据负载（携带类型标识与自定义数据） */
+export interface DragPayload {
+  /** 拖拽类型标识，与目标容器的 dropAccept 匹配 */
+  type: string;
+  /** 随拖拽传递的任意可序列化数据 */
+  data?: unknown;
+}
+
+/** 窗口内拖拽项悬停状态变化事件 */
+export interface DragOverEvent {
+  /** 匹配的拖拽项是否正位于当前容器上方 */
+  over: boolean;
+  /** 当前悬停的拖拽项类型（离开时省略） */
+  type?: string;
+  /** 当前悬停的拖拽项数据（离开时省略） */
+  data?: unknown;
+}
+
 export interface FlexItemProps {
   width?: SizeValue;
   height?: SizeValue;
@@ -375,6 +393,14 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
   hover?: HoverStyle;
   /** 父容器悬停时触发的原生样式（类似 CSS group-hover） */
   groupHover?: HoverStyle;
+  /** 外部系统文件拖经此容器时应用的原生样式（不经过 JS 往返） */
+  fileDragOver?: HoverStyle;
+  /** 匹配的窗口内拖拽项悬停于此容器时应用的原生样式（不经过 JS 往返） */
+  dragOver?: HoverStyle;
+  /** 使此容器可作为窗口内拖拽源，携带指定类型与数据 */
+  dragData?: DragPayload;
+  /** 接受的窗口内拖拽类型（单个类型、类型列表或 '*' 表示任意类型；省略时接受当前实例内的任意拖拽类型） */
+  dropAccept?: string | string[];
   gradient?: LinearGradientSpec;
   border?: BorderWidthToken;
   borderTop?: BorderWidthToken;
@@ -451,6 +477,14 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
   onWheel?: (ev: { dx: number; dy: number; precise?: boolean; scale?: number }) => void;
   /** 左键按住拖拽平移增量（DIP） */
   onPan?: (ev: { dx: number; dy: number }) => void;
+  /** 外部系统文件或文件夹拖放到此容器时触发，返回本地路径列表 */
+  onDropFiles?: (paths: string[]) => void;
+  /** 外部系统文件进入或离开此容器时触发（边沿触发） */
+  onFileDragOver?: (over: boolean) => void;
+  /** 匹配的窗口内拖拽项放置到此容器时触发 */
+  onDrop?: (payload: DragPayload) => void;
+  /** 匹配的窗口内拖拽项进入、离开或切换类型时触发（边沿触发） */
+  onDragOverChange?: (ev: DragOverEvent) => void;
 }
 
 export type ColumnProps = LayoutProps;
