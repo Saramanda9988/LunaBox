@@ -1248,12 +1248,46 @@ export interface GameListQuery extends Record<string, unknown> {
   /** Alias used when search_query is empty. */
   query?: string;
   search_query?: string;
+  /** When true, search_query / query also matches game summary. */
+  search_summary?: boolean;
   status?: GameStatus;
+  /** Matches games with any of the given statuses (negated by exclude_status). */
+  statuses?: readonly GameStatus[];
   exclude_status?: boolean;
+  /** Built-in or custom plugin metadata source ID (e.g. 'bangumi', 'vndb', 'hikarinagi', 'plugin:foo/bar'). */
   metadata_source?: string;
+  /** Matches games linked to any of the given metadata sources (negated by exclude_metadata_source). */
+  metadata_sources?: readonly string[];
   exclude_metadata_source?: boolean;
+  /** Exact case-insensitive match against game_metadata_sources.source_id or game.source_id (scoped to metadata_source/metadata_sources when provided). */
+  source_id?: string;
+  /** Case-insensitive substring match on developer / company. */
+  company?: string;
+  /** Matches games belonging to the given category ID. */
+  category_id?: string;
+  /** Matches games belonging to any of the given category IDs. */
+  category_ids?: readonly string[];
+  /** Minimum rating (inclusive, 10-point scale). */
+  min_rating?: number;
+  /** Maximum rating (inclusive, 10-point scale). */
+  max_rating?: number;
+  /** Release date lower bound (inclusive, e.g. '2020-01-01'). */
+  release_date_from?: string;
+  /** Release date upper bound (inclusive, e.g. '2024-12-31'). */
+  release_date_to?: string;
+  /** Release year (e.g. 2024). */
+  release_year?: number;
+  is_nsfw?: boolean;
+  has_path?: boolean;
+  has_save_path?: boolean;
+  has_cover?: boolean;
+  /** Whether the game has at least one recorded play session. */
+  played?: boolean;
+  launch_mode?: LaunchMode;
   tags?: readonly string[];
   exclude_tags?: boolean;
+  /** Tag matching mode: 'all' (default) requires all listed tags; 'any' matches at least one. */
+  tag_match?: 'all' | 'any';
   sort_by?: GameListSortBy;
   sort_order?: 'asc' | 'desc';
   secondary_sort_by?: GameListSortBy;
@@ -1696,6 +1730,8 @@ export interface InstallRequestInput {
   metadata?: MetadataResult;
 }
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
 /**
  * ctx.theme.extend 可覆盖的宿主语义色板（取值为 "#rgb" / "#rgba" / "#rrggbb" / "#rrggbbaa"）。
  * 只影响读取这些语义令牌的宿主组件；宿主中直接引用固定色阶的少量装饰色不受影响。
@@ -1915,7 +1951,7 @@ export interface PluginWindowHandle {
 
 export interface ConfigFieldSchema {
   key: string;
-  type: 'string' | 'boolean' | 'number' | 'enum' | 'secret';
+  type: 'string' | 'boolean' | 'number' | 'enum' | 'secret' | 'file' | 'directory' | 'textarea' | 'color' | 'multi-enum';
   label: string;
   description?: string;
   placeholder?: string;
@@ -1924,6 +1960,12 @@ export interface ConfigFieldSchema {
   min?: number;
   max?: number;
   step?: number;
+  /** File dialog filters for type: 'file'. */
+  filters?: FileDialogFilter[];
+  /** Default row count for type: 'textarea'. */
+  rows?: number;
+  /** Preset hex color swatches for type: 'color'. */
+  presets?: string[];
 }
 
 export interface ConfigSchema {
@@ -2436,7 +2478,9 @@ export interface Context {
   };
   theme: {
     isDark(): boolean;
-    onChange(fn: (ev: { dark: boolean }) => void): Disposer;
+    getMode(): ThemeMode;
+    setMode(mode: ThemeMode): Promise<void>;
+    onChange(fn: (ev: { dark: boolean; mode: ThemeMode }) => void): Disposer;
     extend(tokens: ThemeTokens): Disposer;
     registerFont(def: { family: string; file: string; target?: 'ui' | 'mono' }): Disposer;
     registerDecoration(def: DecorationOptions): Disposer;

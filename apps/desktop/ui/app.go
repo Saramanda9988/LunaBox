@@ -108,6 +108,7 @@ type App struct {
 	lastPluginWinSize plugin.MainWindowSize
 	lastPluginDarkSet bool
 	lastPluginDark    bool
+	lastPluginMode    string
 	lastPluginRoute   string
 
 	showHUD bool
@@ -242,10 +243,55 @@ func applyConfig(prev, next appconf.AppConfig) {
 	}
 }
 
+type appThemeModeBridge struct {
+	app *App
+}
+
+func (b appThemeModeBridge) GetMode() string {
+	if cfg := b.app.env.Config(); cfg != nil && strings.TrimSpace(cfg.Theme) != "" {
+		return cfg.Theme
+	}
+	return "system"
+}
+
+func (b appThemeModeBridge) SetMode(mode string) error {
+	switch mode {
+	case "light", "dark", "system":
+	default:
+		return fmt.Errorf("invalid theme mode %q", mode)
+	}
+	apply := func() error {
+		if err := b.app.env.PatchConfig(func(cfg *appconf.AppConfig) {
+			cfg.Theme = mode
+		}); err != nil {
+			return err
+		}
+		env.ApplyTheme(mode)
+		if b.app.env.Win != nil {
+			b.app.env.Win.Invalidate()
+		}
+		if b.app.env.Svc != nil && b.app.env.Svc.Plugin != nil {
+			b.app.env.Svc.Plugin.UpdateHostTheme(mygo.Theme.IsDark())
+		}
+		return nil
+	}
+	if b.app.env.Win == nil {
+		return apply()
+	}
+	var err error
+	mygo.RunOnMain(func() {
+		err = apply()
+	})
+	return err
+}
+
 // Attach 在窗口创建后调用：开始加载数据与封面，订阅应用级事件，并跟踪最大化状态与缩放。
 func (a *App) Attach(win *mygo.Window) {
 	a.env.Win = win
 	a.vibrancy = CreationVibrancy(a.env.Config()) // 与 newMainWindow 创建窗口时带上的材质一致
+	if a.env.Svc != nil && a.env.Svc.Plugin != nil {
+		a.env.Svc.Plugin.SetThemeModeBridge(appThemeModeBridge{app: a})
+	}
 	a.subscribe()
 	a.startup()
 	if a.plugins != nil {
@@ -361,8 +407,12 @@ func (a *App) View(c *ui.Context) {
 	cfg := a.env.Config()
 	hideTopBar := a.prepareRoute(c, cfg)
 	if a.env.Svc != nil && a.env.Svc.Plugin != nil {
-		if !a.lastPluginDarkSet || a.lastPluginDark != t.Dark {
-			a.lastPluginDarkSet, a.lastPluginDark = true, t.Dark
+		curMode := "system"
+		if cfg != nil && strings.TrimSpace(cfg.Theme) != "" {
+			curMode = cfg.Theme
+		}
+		if !a.lastPluginDarkSet || a.lastPluginDark != t.Dark || a.lastPluginMode != curMode {
+			a.lastPluginDarkSet, a.lastPluginDark, a.lastPluginMode = true, t.Dark, curMode
 			a.env.Svc.Plugin.UpdateHostTheme(t.Dark)
 		}
 		if a.lastPluginRoute != a.route.location {

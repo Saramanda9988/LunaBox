@@ -35,7 +35,20 @@ func normalizeGameListRequest(req vo.GameListRequest) vo.GameListRequest {
 	}
 	req.SearchQuery = strings.TrimSpace(req.SearchQuery)
 	req.Status = normalizeGameListStatus(req.Status)
+	req.Statuses = normalizeGameListStatuses(req.Statuses)
 	req.MetadataSource = normalizeGameListMetadataSource(req.MetadataSource)
+	req.MetadataSources = normalizeGameListMetadataSources(req.MetadataSources)
+	req.SourceID = strings.TrimSpace(req.SourceID)
+	req.Company = strings.TrimSpace(req.Company)
+	req.CategoryID = strings.TrimSpace(req.CategoryID)
+	req.CategoryIDs = utils.UniqueNonEmptyStrings(req.CategoryIDs)
+	req.ReleaseDateFrom = strings.TrimSpace(req.ReleaseDateFrom)
+	req.ReleaseDateTo = strings.TrimSpace(req.ReleaseDateTo)
+	req.LaunchMode = strings.ToLower(strings.TrimSpace(req.LaunchMode))
+	req.TagMatch = strings.ToLower(strings.TrimSpace(req.TagMatch))
+	if req.TagMatch != "any" {
+		req.TagMatch = "all"
+	}
 	req.SortBy = normalizeGameListSortBy(req.SortBy)
 	req.SortOrder = normalizeGameListSortOrder(req.SortOrder)
 	req.SecondarySortBy, req.SecondarySortOrder = normalizeGameListSecondarySort(
@@ -53,10 +66,24 @@ func normalizeGameListMetadataSource(source *enums2.SourceType) *enums2.SourceTy
 		return nil
 	}
 	normalized := NormalizeMetadataSourceType(*source)
-	if normalized == enums2.Local || IsSupportedMetadataSource(normalized) {
-		return &normalized
+	if normalized == "" {
+		return nil
 	}
-	return nil
+	return &normalized
+}
+
+func normalizeGameListMetadataSources(sources []enums2.SourceType) []enums2.SourceType {
+	if len(sources) == 0 {
+		return nil
+	}
+	out := make([]enums2.SourceType, 0, len(sources))
+	for _, s := range sources {
+		normalized := NormalizeMetadataSourceType(s)
+		if normalized != "" && !slices.Contains(out, normalized) {
+			out = append(out, normalized)
+		}
+	}
+	return out
 }
 
 func normalizeGameListStatus(status *enums2.GameStatus) *enums2.GameStatus {
@@ -69,6 +96,20 @@ func normalizeGameListStatus(status *enums2.GameStatus) *enums2.GameStatus {
 	default:
 		return nil
 	}
+}
+
+func normalizeGameListStatuses(statuses []enums2.GameStatus) []enums2.GameStatus {
+	if len(statuses) == 0 {
+		return nil
+	}
+	out := make([]enums2.GameStatus, 0, len(statuses))
+	for _, s := range statuses {
+		st := s
+		if normalizeGameListStatus(&st) != nil && !slices.Contains(out, st) {
+			out = append(out, st)
+		}
+	}
+	return out
 }
 
 func normalizeGameListSortBy(sortBy enums2.GameListSortBy) enums2.GameListSortBy {
@@ -171,6 +212,31 @@ func gameListOrderClause(
 	)
 }
 
+func buildMetadataSourceMatchClause(source enums2.SourceType) (string, []interface{}) {
+	if source == enums2.Local {
+		return "LOWER(TRIM(COALESCE(g.source_type, ''))) = ?", []interface{}{string(enums2.Local)}
+	}
+	return `
+		(
+			EXISTS (
+				SELECT 1
+				FROM game_metadata_sources metadata_source
+				WHERE metadata_source.game_id = g.id
+				  AND LOWER(TRIM(metadata_source.source_type)) = ?
+			)
+			OR (
+				NOT EXISTS (
+					SELECT 1
+					FROM game_metadata_sources metadata_source
+					WHERE metadata_source.game_id = g.id
+				)
+				AND LOWER(TRIM(COALESCE(g.source_type, ''))) = ?
+				AND TRIM(COALESCE(g.source_id, '')) <> ''
+			)
+		)
+	`, []interface{}{string(source), string(source)}
+}
+
 func QueryGameList(ctx context.Context, db *sql.DB, req vo.GameListRequest, scope GameListScope) (vo.GameListResponse, error) {
 	req = normalizeGameListRequest(req)
 	resp := vo.GameListResponse{
@@ -182,8 +248,8 @@ func QueryGameList(ctx context.Context, db *sql.DB, req vo.GameListRequest, scop
 		return resp, fmt.Errorf("database is not initialized")
 	}
 
-	whereParts := make([]string, 0, 5)
-	args := make([]interface{}, 0, len(scope.Args)+len(req.Tags)+6)
+	whereParts := make([]string, 0, 12)
+	args := make([]interface{}, 0, len(scope.Args)+len(req.Tags)+12)
 	if strings.TrimSpace(scope.WhereClause) != "" {
 		whereParts = append(whereParts, scope.WhereClause)
 		args = append(args, scope.Args...)
@@ -195,50 +261,201 @@ func QueryGameList(ctx context.Context, db *sql.DB, req vo.GameListRequest, scop
 		}
 	}
 	if req.SearchQuery != "" {
-		whereParts = append(whereParts, "(LOWER(COALESCE(g.name, '')) LIKE ? OR LOWER(COALESCE(g.company, '')) LIKE ? OR LOWER(COALESCE(g.aliases, '[]')) LIKE ?)")
 		needle := "%" + strings.ToLower(req.SearchQuery) + "%"
-		args = append(args, needle, needle, needle)
+		if req.SearchSummary {
+			whereParts = append(whereParts, "(LOWER(COALESCE(g.name, '')) LIKE ? OR LOWER(COALESCE(g.company, '')) LIKE ? OR LOWER(COALESCE(g.aliases, '[]')) LIKE ? OR LOWER(COALESCE(g.summary, '')) LIKE ?)")
+			args = append(args, needle, needle, needle, needle)
+		} else {
+			whereParts = append(whereParts, "(LOWER(COALESCE(g.name, '')) LIKE ? OR LOWER(COALESCE(g.company, '')) LIKE ? OR LOWER(COALESCE(g.aliases, '[]')) LIKE ?)")
+			args = append(args, needle, needle, needle)
+		}
 	}
+
+	// 状态过滤（支持单 status 与多 statuses，ExcludeStatus 取反）
+	effectiveStatuses := make([]enums2.GameStatus, 0, 1+len(req.Statuses))
 	if req.Status != nil {
+		effectiveStatuses = append(effectiveStatuses, *req.Status)
+	}
+	for _, st := range req.Statuses {
+		if !slices.Contains(effectiveStatuses, st) {
+			effectiveStatuses = append(effectiveStatuses, st)
+		}
+	}
+	if len(effectiveStatuses) == 1 {
 		statusOperator := "="
 		if req.ExcludeStatus {
 			statusOperator = "!="
 		}
 		whereParts = append(whereParts, fmt.Sprintf("COALESCE(g.status, 'not_started') %s ?", statusOperator))
-		args = append(args, string(*req.Status))
+		args = append(args, string(effectiveStatuses[0]))
+	} else if len(effectiveStatuses) > 1 {
+		statusOperator := "IN"
+		if req.ExcludeStatus {
+			statusOperator = "NOT IN"
+		}
+		whereParts = append(whereParts, fmt.Sprintf("COALESCE(g.status, 'not_started') %s (%s)", statusOperator, utils.BuildPlaceholders(len(effectiveStatuses))))
+		for _, st := range effectiveStatuses {
+			args = append(args, string(st))
+		}
 	}
+
+	// 元数据来源过滤（支持内置与自定义插件来源、多来源 OR 匹配，ExcludeMetadataSource 取反）
+	effectiveSources := make([]enums2.SourceType, 0, 1+len(req.MetadataSources))
 	if req.MetadataSource != nil {
-		metadataSourceClause := ""
-		if *req.MetadataSource == enums2.Local {
-			metadataSourceClause = "LOWER(TRIM(COALESCE(g.source_type, ''))) = ?"
-			args = append(args, string(enums2.Local))
-		} else {
-			metadataSourceClause = `
-				(
-					EXISTS (
-						SELECT 1
-						FROM game_metadata_sources metadata_source
-						WHERE metadata_source.game_id = g.id
-						  AND LOWER(TRIM(metadata_source.source_type)) = ?
-					)
-					OR (
-						NOT EXISTS (
-							SELECT 1
-							FROM game_metadata_sources metadata_source
-							WHERE metadata_source.game_id = g.id
-						)
-						AND LOWER(TRIM(COALESCE(g.source_type, ''))) = ?
-						AND TRIM(COALESCE(g.source_id, '')) <> ''
-					)
-				)
-			`
-			args = append(args, string(*req.MetadataSource), string(*req.MetadataSource))
+		effectiveSources = append(effectiveSources, *req.MetadataSource)
+	}
+	for _, src := range req.MetadataSources {
+		if !slices.Contains(effectiveSources, src) {
+			effectiveSources = append(effectiveSources, src)
+		}
+	}
+	if len(effectiveSources) > 0 {
+		sourceParts := make([]string, 0, len(effectiveSources))
+		for _, src := range effectiveSources {
+			part, partArgs := buildMetadataSourceMatchClause(src)
+			sourceParts = append(sourceParts, part)
+			args = append(args, partArgs...)
+		}
+		metadataSourceClause := strings.Join(sourceParts, " OR ")
+		if len(sourceParts) > 1 {
+			metadataSourceClause = "(" + metadataSourceClause + ")"
 		}
 		if req.ExcludeMetadataSource {
 			metadataSourceClause = "NOT (" + metadataSourceClause + ")"
 		}
 		whereParts = append(whereParts, metadataSourceClause)
 	}
+
+	// 元数据来源 ID 精确匹配（不区分大小写；若指定了正向 metadata_source/metadata_sources，则限定在这些来源内）
+	if req.SourceID != "" {
+		sourceIDLower := strings.ToLower(req.SourceID)
+		if len(effectiveSources) > 0 && !req.ExcludeMetadataSource {
+			placeholders := utils.BuildPlaceholders(len(effectiveSources))
+			whereParts = append(whereParts, fmt.Sprintf(`
+				(
+					EXISTS (
+						SELECT 1
+						FROM game_metadata_sources ms
+						WHERE ms.game_id = g.id
+						  AND LOWER(TRIM(ms.source_type)) IN (%s)
+						  AND LOWER(TRIM(ms.source_id)) = ?
+					)
+					OR (
+						LOWER(TRIM(COALESCE(g.source_type, ''))) IN (%s)
+						AND LOWER(TRIM(COALESCE(g.source_id, ''))) = ?
+					)
+				)
+			`, placeholders, placeholders))
+			for _, src := range effectiveSources {
+				args = append(args, string(src))
+			}
+			args = append(args, sourceIDLower)
+			for _, src := range effectiveSources {
+				args = append(args, string(src))
+			}
+			args = append(args, sourceIDLower)
+		} else {
+			whereParts = append(whereParts, `
+				(
+					EXISTS (
+						SELECT 1
+						FROM game_metadata_sources ms
+						WHERE ms.game_id = g.id
+						  AND LOWER(TRIM(ms.source_id)) = ?
+					)
+					OR LOWER(TRIM(COALESCE(g.source_id, ''))) = ?
+				)
+			`)
+			args = append(args, sourceIDLower, sourceIDLower)
+		}
+	}
+
+	if req.Company != "" {
+		whereParts = append(whereParts, "LOWER(COALESCE(g.company, '')) LIKE ?")
+		args = append(args, "%"+strings.ToLower(req.Company)+"%")
+	}
+
+	effectiveCategories := make([]string, 0, 1+len(req.CategoryIDs))
+	if req.CategoryID != "" {
+		effectiveCategories = append(effectiveCategories, req.CategoryID)
+	}
+	for _, cid := range req.CategoryIDs {
+		if !slices.Contains(effectiveCategories, cid) {
+			effectiveCategories = append(effectiveCategories, cid)
+		}
+	}
+	if len(effectiveCategories) > 0 {
+		whereParts = append(whereParts, fmt.Sprintf(`
+			EXISTS (
+				SELECT 1
+				FROM game_categories gc
+				WHERE gc.game_id = g.id
+				  AND gc.category_id IN (%s)
+			)
+		`, utils.BuildPlaceholders(len(effectiveCategories))))
+		for _, cid := range effectiveCategories {
+			args = append(args, cid)
+		}
+	}
+
+	if req.MinRating != nil {
+		whereParts = append(whereParts, "COALESCE(g.rating, 0) >= ?")
+		args = append(args, *req.MinRating)
+	}
+	if req.MaxRating != nil {
+		whereParts = append(whereParts, "COALESCE(g.rating, 0) <= ?")
+		args = append(args, *req.MaxRating)
+	}
+	if req.ReleaseDateFrom != "" {
+		whereParts = append(whereParts, "TRIM(COALESCE(g.release_date, '')) <> '' AND TRIM(COALESCE(g.release_date, '')) >= ?")
+		args = append(args, req.ReleaseDateFrom)
+	}
+	if req.ReleaseDateTo != "" {
+		whereParts = append(whereParts, "TRIM(COALESCE(g.release_date, '')) <> '' AND TRIM(COALESCE(g.release_date, '')) <= ?")
+		args = append(args, req.ReleaseDateTo)
+	}
+	if req.ReleaseYear != nil && *req.ReleaseYear > 0 {
+		whereParts = append(whereParts, "TRIM(COALESCE(g.release_date, '')) LIKE ?")
+		args = append(args, fmt.Sprintf("%04d%%", *req.ReleaseYear))
+	}
+
+	if req.IsNSFW != nil {
+		whereParts = append(whereParts, "COALESCE(g.is_nsfw, FALSE) = ?")
+		args = append(args, *req.IsNSFW)
+	}
+	if req.HasPath != nil {
+		if *req.HasPath {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.path, '')) <> ''")
+		} else {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.path, '')) = ''")
+		}
+	}
+	if req.HasSavePath != nil {
+		if *req.HasSavePath {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.save_path, '')) <> ''")
+		} else {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.save_path, '')) = ''")
+		}
+	}
+	if req.HasCover != nil {
+		if *req.HasCover {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.cover_url, '')) <> ''")
+		} else {
+			whereParts = append(whereParts, "TRIM(COALESCE(g.cover_url, '')) = ''")
+		}
+	}
+	if req.Played != nil {
+		if *req.Played {
+			whereParts = append(whereParts, "EXISTS (SELECT 1 FROM play_sessions ps WHERE ps.game_id = g.id)")
+		} else {
+			whereParts = append(whereParts, "NOT EXISTS (SELECT 1 FROM play_sessions ps WHERE ps.game_id = g.id)")
+		}
+	}
+	if req.LaunchMode != "" {
+		whereParts = append(whereParts, "LOWER(COALESCE(NULLIF(TRIM(g.launch_mode), ''), 'normal')) = ?")
+		args = append(args, req.LaunchMode)
+	}
+
 	if len(req.Tags) > 0 {
 		// 标签不区分大小写：不同来源可能给出只差大小写的同一个标签。
 		tagKeys := make([]string, 0, len(req.Tags))
@@ -251,6 +468,17 @@ func QueryGameList(ctx context.Context, db *sql.DB, req vo.GameListRequest, scop
 		if req.ExcludeTags {
 			whereParts = append(whereParts, fmt.Sprintf(`
 				g.id NOT IN (
+					SELECT DISTINCT game_id
+					FROM game_tags
+					WHERE lower(name) IN (%s)
+				)
+			`, placeholders))
+			for _, tag := range tagKeys {
+				args = append(args, tag)
+			}
+		} else if req.TagMatch == "any" {
+			whereParts = append(whereParts, fmt.Sprintf(`
+				g.id IN (
 					SELECT DISTINCT game_id
 					FROM game_tags
 					WHERE lower(name) IN (%s)

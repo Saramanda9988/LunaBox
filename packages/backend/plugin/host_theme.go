@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -8,6 +9,31 @@ import (
 
 	"github.com/MoeForge/moejs"
 )
+
+// ThemeModeBridge 由桌面宿主提供主题模式（light / dark / system）的读取与实时切换能力。
+type ThemeModeBridge interface {
+	GetMode() string
+	SetMode(mode string) error
+}
+
+// ThemeModeEvent 描述宿主主题或模式变化事件。
+type ThemeModeEvent struct {
+	Dark bool   `json:"dark"`
+	Mode string `json:"mode"`
+}
+
+func normalizeThemeMode(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "light":
+		return "light", true
+	case "dark":
+		return "dark", true
+	case "system":
+		return "system", true
+	default:
+		return "", false
+	}
+}
 
 func (p *Plugin) resolvePluginAssetPath(raw string) string {
 	raw = strings.TrimSpace(raw)
@@ -26,8 +52,23 @@ func (p *Plugin) buildThemeAPI() map[string]any {
 		"isDark": p.safeNative("theme.isDark", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
 			return p.rt.FromGo(p.manager.IsDarkTheme())
 		}),
+		"getMode": p.safeNative("theme.getMode", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+			return p.rt.FromGo(p.manager.ThemeMode())
+		}),
+		"setMode": p.asyncNative("theme.setMode", func(_ context.Context, args []json.RawMessage) (any, error) {
+			mode, err := jsonArg[*string](args, 0)
+			if err != nil {
+				return nil, err
+			}
+			if mode == nil {
+				return nil, fmt.Errorf("theme.setMode 需要主题模式参数（light / dark / system）")
+			}
+			return nil, p.manager.SetThemeMode(*mode)
+		}),
 		"onChange": p.onHostChange("theme.onChange", func(emit func(any)) func() {
-			return p.manager.SubscribeThemeMode(func(dark bool) { emit(map[string]any{"dark": dark}) })
+			return p.manager.SubscribeThemeMode(func(ev ThemeModeEvent) {
+				emit(map[string]any{"dark": ev.Dark, "mode": ev.Mode})
+			})
 		}),
 		"extend": p.safeNative("theme.extend", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			arg := moejs.Arg(args, 0)

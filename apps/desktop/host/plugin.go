@@ -241,6 +241,12 @@ func (b *PluginBridge) InstallFromZip(p string) (plugin.PluginInfo, error)  { re
 func (b *PluginBridge) Uninstall(id string, deleteData bool) error          { return b.mgr.Uninstall(id, deleteData) }
 func (b *PluginBridge) SelectPluginZip() (string, error)                    { return b.mgr.SelectPluginZip() }
 func (b *PluginBridge) SelectDevDir() (string, error)                       { return b.mgr.SelectDevDir() }
+func (b *PluginBridge) OpenConfigFileDialog(title, currentPath string, filters []plugin.ConfigFileFilter) (string, error) {
+	return b.mgr.OpenConfigFileDialog(title, currentPath, filters)
+}
+func (b *PluginBridge) OpenConfigDirectoryDialog(title, currentPath string) (string, error) {
+	return b.mgr.OpenConfigDirectoryDialog(title, currentPath)
+}
 func (b *PluginBridge) AddDevPath(dir string) error                         { return b.mgr.AddDevPath(dir) }
 func (b *PluginBridge) RemoveDevPath(dir string) error                      { return b.mgr.RemoveDevPath(dir) }
 func (b *PluginBridge) DevPaths() []string                                  { return slices.Clone(b.mgr.DevPaths()) }
@@ -281,6 +287,9 @@ func (b *PluginBridge) UpdateMainWindowSize(size plugin.MainWindowSize) {
 }
 func (b *PluginBridge) UpdateHostTheme(dark bool) {
 	b.mgr.UpdateHostTheme(dark)
+}
+func (b *PluginBridge) SetThemeModeBridge(bridge plugin.ThemeModeBridge) {
+	b.mgr.SetThemeModeBridge(bridge)
 }
 func (b *PluginBridge) UpdateHostRoute(route string) {
 	b.mgr.UpdateHostRoute(route)

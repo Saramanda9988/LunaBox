@@ -85,9 +85,11 @@ type Manager struct {
 	mainWindowSize    MainWindowSize
 	hostDarkSet       bool
 	hostDark          bool
+	hostThemeMode     string
 	hostRoute         string
 	clipboard         ClipboardBridge
 	notifications     NotificationBridge
+	themeModeBridge   ThemeModeBridge
 	audioPlayer       AudioPlayer
 	fileWatcher       FileWatcherBridge
 
@@ -98,7 +100,7 @@ type Manager struct {
 	stateSubs      map[uint64]func()
 	devDirSubs     map[uint64]func([]string)
 	mainResizeSubs map[uint64]func(MainWindowSize)
-	themeModeSubs  map[uint64]func(bool)
+	themeModeSubs  map[uint64]func(ThemeModeEvent)
 	routeSubs      map[uint64]func(string)
 }
 
@@ -110,7 +112,7 @@ func NewManager() *Manager {
 		stateSubs:      make(map[uint64]func()),
 		devDirSubs:     make(map[uint64]func([]string)),
 		mainResizeSubs: make(map[uint64]func(MainWindowSize)),
-		themeModeSubs:  make(map[uint64]func(bool)),
+		themeModeSubs:  make(map[uint64]func(ThemeModeEvent)),
 		routeSubs:      make(map[uint64]func(string)),
 	}
 	m.hooks = newHookBus(m)
@@ -178,16 +180,90 @@ func (m *Manager) SubscribeMainWindowResize(fn func(MainWindowSize)) func() {
 	return subscribeHostChange(m, m.mainResizeSubs, fn)
 }
 
-// UpdateHostTheme 首次报告主题或明暗模式变化时通知插件。
+// SetThemeModeBridge 注入桌面宿主的主题模式读写与实时切换能力。
+func (m *Manager) SetThemeModeBridge(bridge ThemeModeBridge) {
+	m.mu.Lock()
+	m.themeModeBridge = bridge
+	m.mu.Unlock()
+}
+
+// ThemeMode 返回当前应用主题模式（light / dark / system）。
+func (m *Manager) ThemeMode() string {
+	m.mu.RLock()
+	bridge := m.themeModeBridge
+	m.mu.RUnlock()
+	if bridge != nil {
+		if mode, ok := normalizeThemeMode(bridge.GetMode()); ok {
+			return mode
+		}
+		return "system"
+	}
+	if m.deps.ConfigService != nil {
+		if cfg, err := m.deps.ConfigService.GetAppConfig(); err == nil {
+			if mode, ok := normalizeThemeMode(cfg.Theme); ok {
+				return mode
+			}
+		}
+	}
+	if m.deps.Config != nil {
+		if mode, ok := normalizeThemeMode(m.deps.Config.Theme); ok {
+			return mode
+		}
+	}
+	return "system"
+}
+
+// SetThemeMode 切换应用主题模式（light / dark / system），优先走桌面桥接，无 GUI 时回退到配置服务。
+func (m *Manager) SetThemeMode(raw string) error {
+	mode, ok := normalizeThemeMode(raw)
+	if !ok {
+		return fmt.Errorf("无效的主题模式 %q，仅支持 light / dark / system", raw)
+	}
+	m.mu.RLock()
+	bridge := m.themeModeBridge
+	m.mu.RUnlock()
+	if bridge != nil {
+		return bridge.SetMode(mode)
+	}
+	if m.deps.ConfigService != nil {
+		cfg, err := m.deps.ConfigService.GetAppConfig()
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(cfg.Language) == "" {
+			cfg.Language = m.currentLanguage()
+		}
+		cfg.Theme = mode
+		if err := m.deps.ConfigService.UpdateAppConfig(cfg); err != nil {
+			return err
+		}
+	} else if m.deps.Config != nil {
+		m.deps.Config.Theme = mode
+	} else {
+		return appruntime.ErrUnavailable
+	}
+	switch mode {
+	case "dark":
+		m.UpdateHostTheme(true)
+	case "light":
+		m.UpdateHostTheme(false)
+	default:
+		m.UpdateHostTheme(m.IsDarkTheme())
+	}
+	return nil
+}
+
+// UpdateHostTheme 首次报告主题或明暗模式/主题模式变化时通知插件。
 func (m *Manager) UpdateHostTheme(dark bool) {
+	mode := m.ThemeMode()
 	m.mainWindowMu.Lock()
-	if m.hostDarkSet && m.hostDark == dark {
+	if m.hostDarkSet && m.hostDark == dark && m.hostThemeMode == mode {
 		m.mainWindowMu.Unlock()
 		return
 	}
-	m.hostDarkSet, m.hostDark = true, dark
+	m.hostDarkSet, m.hostDark, m.hostThemeMode = true, dark, mode
 	m.mainWindowMu.Unlock()
-	notifyHostChange(m, m.themeModeSubs, dark)
+	notifyHostChange(m, m.themeModeSubs, ThemeModeEvent{Dark: dark, Mode: mode})
 }
 
 func (m *Manager) IsDarkTheme() bool {
@@ -196,7 +272,7 @@ func (m *Manager) IsDarkTheme() bool {
 	return m.hostDark
 }
 
-func (m *Manager) SubscribeThemeMode(fn func(bool)) func() {
+func (m *Manager) SubscribeThemeMode(fn func(ThemeModeEvent)) func() {
 	return subscribeHostChange(m, m.themeModeSubs, fn)
 }
 
@@ -473,6 +549,37 @@ func (m *Manager) SelectPluginZip() (string, error) {
 func (m *Manager) SelectDevDir() (string, error) {
 	return m.deps.Runtime.OpenDirectory(appruntime.OpenDialogOptions{
 		Title: "选择插件开发目录",
+	})
+}
+
+// OpenConfigFileDialog 为插件配置表单中的 file 字段打开系统文件选择器。
+func (m *Manager) OpenConfigFileDialog(title, currentPath string, filters []ConfigFileFilter) (string, error) {
+	dir := ""
+	if p := strings.TrimSpace(currentPath); p != "" {
+		if st, err := os.Stat(p); err == nil && st.IsDir() {
+			dir = p
+		} else {
+			dir = filepath.Dir(p)
+		}
+	}
+	return m.deps.Runtime.OpenFile(appruntime.OpenDialogOptions{
+		Title:     strings.TrimSpace(title),
+		Directory: dir,
+		Filters:   normalizeConfigFileFilters(filters),
+	})
+}
+
+// OpenConfigDirectoryDialog 为插件配置表单中的 directory 字段打开系统目录选择器。
+func (m *Manager) OpenConfigDirectoryDialog(title, currentPath string) (string, error) {
+	dir := strings.TrimSpace(currentPath)
+	if dir != "" {
+		if st, err := os.Stat(dir); err == nil && !st.IsDir() {
+			dir = filepath.Dir(dir)
+		}
+	}
+	return m.deps.Runtime.OpenDirectory(appruntime.OpenDialogOptions{
+		Title:     strings.TrimSpace(title),
+		Directory: dir,
 	})
 }
 

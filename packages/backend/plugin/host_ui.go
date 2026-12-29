@@ -508,19 +508,16 @@ func dialogStringResult(raw json.RawMessage) any {
 }
 
 type fileDialogOptions struct {
-	Title           string `json:"title"`
-	Directory       string `json:"directory"`
-	Filename        string `json:"filename"`
-	ShowHiddenFiles bool   `json:"showHiddenFiles"`
-	Filters         []struct {
-		Name       string   `json:"name"`
-		Extensions []string `json:"extensions"`
-	} `json:"filters"`
+	Title           string             `json:"title"`
+	Directory       string             `json:"directory"`
+	Filename        string             `json:"filename"`
+	ShowHiddenFiles bool               `json:"showHiddenFiles"`
+	Filters         []ConfigFileFilter `json:"filters"`
 }
 
-func (opts fileDialogOptions) filters() []appruntime.FileFilter {
+func normalizeConfigFileFilters(raw []ConfigFileFilter) []appruntime.FileFilter {
 	var filters []appruntime.FileFilter
-	for _, f := range opts.Filters {
+	for _, f := range raw {
 		var patterns []string
 		for _, ext := range f.Extensions {
 			ext = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(ext), "*."), ".")
@@ -533,6 +530,10 @@ func (opts fileDialogOptions) filters() []appruntime.FileFilter {
 		}
 	}
 	return filters
+}
+
+func (opts fileDialogOptions) filters() []appruntime.FileFilter {
+	return normalizeConfigFileFilters(opts.Filters)
 }
 
 func (p *Plugin) fileDialog(kind string) moejs.NativeFunc {

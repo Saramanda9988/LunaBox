@@ -13647,9 +13647,19 @@
           "type": "string"
         },
         {
+          "name": "search_summary",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
           "name": "status",
           "optional": true,
           "type": "GameStatus"
+        },
+        {
+          "name": "statuses",
+          "optional": true,
+          "type": "readonly GameStatus[]"
         },
         {
           "name": "exclude_status",
@@ -13662,9 +13672,89 @@
           "type": "string"
         },
         {
+          "name": "metadata_sources",
+          "optional": true,
+          "type": "readonly string[]"
+        },
+        {
           "name": "exclude_metadata_source",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "source_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "company",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "category_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "category_ids",
+          "optional": true,
+          "type": "readonly string[]"
+        },
+        {
+          "name": "min_rating",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "max_rating",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "release_date_from",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "release_date_to",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "release_year",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "is_nsfw",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "has_path",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "has_save_path",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "has_cover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "played",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "launch_mode",
+          "optional": true,
+          "type": "LaunchMode"
         },
         {
           "name": "tags",
@@ -13675,6 +13765,11 @@
           "name": "exclude_tags",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "tag_match",
+          "optional": true,
+          "type": "'all' | 'any'"
         },
         {
           "name": "sort_by",
@@ -13967,6 +14062,21 @@
           "type": "string"
         },
         {
+          "name": "source_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "is_nsfw",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "launch_mode",
+          "optional": true,
+          "type": "LaunchMode"
+        },
+        {
           "name": "aliases",
           "optional": true,
           "type": "string[]"
@@ -14017,11 +14127,6 @@
           "type": "string"
         },
         {
-          "name": "launch_mode",
-          "optional": true,
-          "type": "LaunchMode"
-        },
-        {
           "name": "steam_launch_options",
           "optional": true,
           "type": "string"
@@ -14032,22 +14137,12 @@
           "type": "string"
         },
         {
-          "name": "source_id",
-          "optional": true,
-          "type": "string"
-        },
-        {
           "name": "use_locale_emulator",
           "optional": true,
           "type": "boolean"
         },
         {
           "name": "use_magpie",
-          "optional": true,
-          "type": "boolean"
-        },
-        {
-          "name": "is_nsfw",
           "optional": true,
           "type": "boolean"
         },
@@ -15035,6 +15130,10 @@
         }
       ]
     },
+    "ThemeMode": {
+      "category": "types",
+      "signature": "export type ThemeMode = 'light' | 'dark' | 'system'"
+    },
     "ThemePaletteTokens": {
       "category": "tokens",
       "fields": [
@@ -15726,7 +15825,7 @@
         {
           "name": "type",
           "optional": false,
-          "type": "'string' | 'boolean' | 'number' | 'enum' | 'secret'"
+          "type": "'string' | 'boolean' | 'number' | 'enum' | 'secret' | 'file' | 'directory' | 'textarea' | 'color' | 'multi-enum'"
         },
         {
           "name": "label",
@@ -15767,6 +15866,21 @@
           "name": "step",
           "optional": true,
           "type": "number"
+        },
+        {
+          "name": "filters",
+          "optional": true,
+          "type": "FileDialogFilter[]"
+        },
+        {
+          "name": "rows",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "presets",
+          "optional": true,
+          "type": "string[]"
         }
       ]
     },
@@ -17228,7 +17342,7 @@
         {
           "name": "theme",
           "optional": false,
-          "type": "{ isDark(): boolean; onChange(fn: (ev: { dark: boolean; }) => void): Disposer; extend(tokens: ThemeTokens): Disposer; registerFont(def: { family: string; file: string; target?: 'ui' | 'mono'; }): Disposer; registerDecoration(def: DecorationOptions): Disposer; }"
+          "type": "{ isDark(): boolean; getMode(): ThemeMode; setMode(mode: ThemeMode): Promise<void>; onChange(fn: (ev: { dark: boolean; mode: ThemeMode; }) => void): Disposer; extend(tokens: ThemeTokens): Disposer; registerFont(def: { family: string; file: string; target?: 'ui' | 'mono'; }): Disposer; registerDecoration(def: DecorationOptions): Disposer; }"
         },
         {
           "name": "window",
@@ -17948,10 +18062,22 @@
         "ctx.theme.isDark(): boolean"
       ]
     },
+    "ctx.theme.getMode": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.getMode(): ThemeMode"
+      ]
+    },
+    "ctx.theme.setMode": {
+      "category": "api",
+      "signatures": [
+        "ctx.theme.setMode(mode: ThemeMode): Promise<void>"
+      ]
+    },
     "ctx.theme.onChange": {
       "category": "api",
       "signatures": [
-        "ctx.theme.onChange(fn: (ev: { dark: boolean; }) => void): Disposer"
+        "ctx.theme.onChange(fn: (ev: { dark: boolean; mode: ThemeMode; }) => void): Disposer"
       ]
     },
     "ctx.theme.extend": {
@@ -17979,6 +18105,8 @@
       "category": "api",
       "members": [
         "ctx.theme.isDark",
+        "ctx.theme.getMode",
+        "ctx.theme.setMode",
         "ctx.theme.onChange",
         "ctx.theme.extend",
         "ctx.theme.registerFont",
@@ -18515,7 +18643,7 @@
   },
   "demos": {
     "DropdownMenu": "import { DropdownMenu, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('topbar.item', {\n    id: 'quick-actions',\n    title: 'Quick actions',\n    render: () => (\n      <DropdownMenu\n        icon=\"dots-horizontal\"\n        items={[{ key: 'library', label: 'Library' }, { key: 'stats', label: 'Statistics' }]}\n        onSelect={key => ctx.ui.navigate('/' + key)}\n      />\n    ),\n  })\n}",
-    "ai-chat": "import { Column, Input, Markdown, Text, createAIChatStore, useEffect, useState, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  const chat = createAIChatStore(ctx, {\n    tools: [{\n      type: 'function',\n      function: {\n        name: 'search_games', description: 'Find games by title',\n        parameters: { type: 'object', properties: { query: { type: 'string' } } },\n      },\n    }],\n    async onToolCall({ name, arguments: args }) {\n      if (name !== 'search_games') throw new Error('Unknown tool')\n      const { games } = await ctx.games.list({ query: String(args.query ?? ''), limit: 10 })\n      return games.map(game => game.name)\n    },\n    onError: err => ctx.ui.toast(err.message, 'error'),\n  })\n  function Chat() {\n    const [state, setState] = useState(() => chat.getState())\n    useEffect(() => chat.subscribe(() => setState(chat.getState())), [])\n    if (!ctx.ai.getConfig().configured) return <Text text=\"Configure AI in Settings first.\" />\n    const last = state.messages.at(-1)\n    return (\n      <Column gap=\"md\">\n        <Markdown content={last?.content ?? ''} streaming={state.streaming} />\n        <Input placeholder=\"Ask about a game\" disabled={state.streaming} onSubmit={text => chat.send(text)} />\n      </Column>\n    )\n  }\n  ctx.ui.slot('workspace.drawer', { id: 'chat', title: 'Library chat', render: Chat })\n  ctx.ui.slot('topbar.item', { id: 'ask', title: 'Ask', icon: 'robot-happy', onPress: () => ctx.ui.openDrawer('chat') })\n}",
+    "ai-chat": "import { Column, Input, Markdown, Text, createAIChatStore, useEffect, useState, type Context, type GameListQuery, type GameStatus } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  const chat = createAIChatStore(ctx, {\n    tools: [{\n      type: 'function',\n      function: {\n        name: 'search_games',\n        description: 'Filter library games by title, metadata source, tags, status, developer, rating, or release year',\n        parameters: {\n          type: 'object',\n          properties: {\n            query: { type: 'string' },\n            metadata_source: { type: 'string' },\n            tags: { type: 'array', items: { type: 'string' } },\n            status: { type: 'string', enum: ['not_started', 'want_to_play', 'playing', 'completed', 'on_hold', 'dropped'] },\n            company: { type: 'string' },\n            min_rating: { type: 'number' },\n            release_year: { type: 'number' },\n          },\n        },\n      },\n    }],\n    async onToolCall({ name, arguments: args }) {\n      if (name !== 'search_games') throw new Error('Unknown tool')\n      const req: GameListQuery = {\n        query: typeof args.query === 'string' ? args.query : undefined,\n        metadata_source: typeof args.metadata_source === 'string' ? args.metadata_source : undefined,\n        tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,\n        status: typeof args.status === 'string' ? (args.status as GameStatus) : undefined,\n        company: typeof args.company === 'string' ? args.company : undefined,\n        min_rating: typeof args.min_rating === 'number' ? args.min_rating : undefined,\n        release_year: typeof args.release_year === 'number' ? args.release_year : undefined,\n        limit: 10,\n      }\n      const { games } = await ctx.games.list(req)\n      return games.map(game => ({ name: game.name, company: game.company, rating: game.rating, release_date: game.release_date, status: game.status }))\n    },\n    onError: err => ctx.ui.toast(err.message, 'error'),\n  })\n  function Chat() {\n    const [state, setState] = useState(() => chat.getState())\n    useEffect(() => chat.subscribe(() => setState(chat.getState())), [])\n    if (!ctx.ai.getConfig().configured) return <Text text=\"Configure AI in Settings first.\" />\n    const last = state.messages.at(-1)\n    return (\n      <Column gap=\"md\">\n        <Markdown content={last?.content ?? ''} streaming={state.streaming} />\n        <Input placeholder=\"Ask about a game\" disabled={state.streaming} onSubmit={text => chat.send(text)} />\n      </Column>\n    )\n  }\n  ctx.ui.slot('workspace.drawer', { id: 'chat', title: 'Library chat', render: Chat })\n  ctx.ui.slot('topbar.item', { id: 'ask', title: 'Ask', icon: 'robot-happy', onPress: () => ctx.ui.openDrawer('chat') })\n}",
     "basic": "import { Button, Column, Row, Text, useState, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  function Counter() {\n    const [count, setCount] = useState(() => ctx.storage.get<number>('count') ?? 0)\n    function update(next: number) {\n      ctx.storage.set('count', next)\n      setCount(next)\n    }\n    return (\n      <Column gap=\"md\" padding=\"lg\">\n        <Row gap=\"sm\" align=\"center\">\n          <Button label=\"−\" onPress={() => update(count - 1)} />\n          <Text text={String(count)} weight=\"bold\" />\n          <Button label=\"+\" variant=\"primary\" onPress={() => update(count + 1)} />\n        </Row>\n      </Column>\n    )\n  }\n  ctx.ui.slot('sidebar.page', { id: 'counter', title: 'Counter', render: Counter })\n}",
     "cloud-provider": "import type { Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Adapt the endpoint, authentication and JSON response to your storage service.\n  const base = 'https://storage.example.invalid'\n  const url = (key: string) => base + '/objects/' + key.split('/').map(encodeURIComponent).join('/')\n  function check(res: { ok: boolean; status: number }) {\n    if (!res.ok) throw new Error('Storage request failed with HTTP ' + res.status)\n  }\n  ctx.cloud.registerProvider({\n    id: 'storage',\n    name: 'Custom storage',\n    async testConnection() { check(await fetch(base + '/health')) },\n    async uploadFile(key, filePath) { check(await ctx.http.uploadFile(url(key), { filePath })) },\n    async downloadFile(key, filePath) { check(await ctx.http.downloadFile(url(key), { filePath })) },\n    async listObjects(prefix) {\n      const res = await fetch(base + '/objects?prefix=' + encodeURIComponent(prefix))\n      check(res)\n      return await res.json() as string[]\n    },\n    async deleteObject(key) {\n      const res = await fetch(url(key), { method: 'DELETE' })\n      if (res.status !== 404) check(res)\n    },\n  })\n}",
     "game-detail": "import { Button, Column, Textarea, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.tab', {\n    id: 'notes',\n    title: 'Notes',\n    render({ gameId }: { gameId: string }) {\n      const key = 'note-' + gameId\n      return (\n        <Column gap=\"md\">\n          <Textarea key=\"draft\" value={ctx.storage.get<string>(key) ?? ''} rows={6} />\n          <Button label=\"Save\" icon=\"content-save-outline\" inputKeys={['draft']}\n            onPress={values => {\n              if (values?.draft !== undefined) ctx.storage.set(key, values.draft)\n            }} />\n        </Column>\n      )\n    },\n  })\n}",

@@ -174,16 +174,22 @@ func validatePropValue(val any, depth int) error {
 	return nil
 }
 
-// ConfigFieldOption 是 enum 类型配置字段的选项。
+// ConfigFieldOption 是 enum / multi-enum 类型配置字段的选项。
 type ConfigFieldOption struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
 }
 
+// ConfigFileFilter 是 file 类型配置字段的文件选择器过滤项。
+type ConfigFileFilter struct {
+	Name       string   `json:"name"`
+	Extensions []string `json:"extensions"`
+}
+
 // ConfigFieldSchema 描述 ctx.config.define(schema) 的单个配置项。
 type ConfigFieldSchema struct {
 	Key         string              `json:"key"`
-	Type        string              `json:"type"` // string | boolean | number | enum | secret
+	Type        string              `json:"type"` // string | boolean | number | enum | secret | file | directory | textarea | color | multi-enum
 	Label       string              `json:"label"`
 	Description string              `json:"description,omitempty"`
 	Placeholder string              `json:"placeholder,omitempty"`
@@ -192,6 +198,9 @@ type ConfigFieldSchema struct {
 	Min         *float64            `json:"min,omitempty"`
 	Max         *float64            `json:"max,omitempty"`
 	Step        *float64            `json:"step,omitempty"`
+	Filters     []ConfigFileFilter  `json:"filters,omitempty"`
+	Rows        int                 `json:"rows,omitempty"`
+	Presets     []string            `json:"presets,omitempty"`
 }
 
 // ConfigSchema 是插件声明的设置项 schema，用于在设置页自动生成分区。

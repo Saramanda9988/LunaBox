@@ -248,23 +248,17 @@ func (p *Plugin) buildGamesAPI() map[string]any {
 			}
 			srcType := enums.SourceType(source)
 			resp, err := p.manager.deps.Game.GetGames(vo.GameListRequest{
-				Limit:          5000,
+				Limit:          10,
 				MetadataSource: &srcType,
+				SourceID:       sourceID,
 			})
 			if err != nil {
 				return nil, err
 			}
-			for _, g := range resp.Games {
-				if strings.EqualFold(string(g.SourceType), source) && strings.EqualFold(strings.TrimSpace(g.SourceID), sourceID) {
-					return g, nil
-				}
-				for _, ms := range g.MetadataSources {
-					if strings.EqualFold(string(ms.SourceType), source) && strings.EqualFold(strings.TrimSpace(ms.SourceID), sourceID) {
-						return g, nil
-					}
-				}
+			if len(resp.Games) == 0 {
+				return nil, nil
 			}
-			return nil, nil
+			return p.manager.deps.Game.GetGameByID(resp.Games[0].ID)
 		}),
 		"create": p.asyncNative("games.create", func(_ context.Context, args []json.RawMessage) (any, error) {
 			if err := gameSvc(); err != nil {
