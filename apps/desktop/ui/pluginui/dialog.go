@@ -17,9 +17,13 @@ import (
 func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, key string, natives NativeSlots) {
 	_, h := c.Size()
 	closeID := eventID(n, "close")
+	var onClose func()
+	if closeID != "" {
+		onClose = func() { m.dispatch(inst, closeID, nil) }
+	}
 	components.Modal(c, t, "plugin-modal-"+inst.ID+"-"+key, components.ModalProps{
 		Open: true, TopOffset: env.TopbarHeight, MaxWidth: propFloat(n.Props, "maxWidth"),
-		Label: propStr(n.Props, "label"), OnClose: func() { m.dispatch(inst, closeID, nil) },
+		Label: propStr(n.Props, "label"), OnClose: onClose,
 	}, func(panel ui.Element) {
 		sb := ui.Local(panel, "scroll", func() components.ScrollBar { return components.ScrollBar{} })
 		components.ModalPanel(t, panel).Children(func() {

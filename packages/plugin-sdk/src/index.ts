@@ -8,8 +8,11 @@ import type {
   CheckboxProps,
   CodeBlockProps,
   CollapsibleProps,
+  ColorPickerProps,
   ColumnProps,
+  ComboboxProps,
   Context,
+  DateInputProps,
   DividerProps,
   DropdownMenuProps,
   EmptyProps,
@@ -22,14 +25,19 @@ import type {
   InputProps,
   MarkdownProps,
   MarqueeProps,
+  ModalProps,
   NativeSlotProps,
   NumberInputProps,
   PopoverProps,
   ProgressProps,
+  RadioGroupProps,
+  RangeSliderProps,
   RowProps,
   ScrollAreaProps,
+  SegmentedProps,
   SelectProps,
   SkeletonProps,
+  SliderProps,
   SpacerProps,
   SplitProps,
   StackProps,
@@ -70,7 +78,9 @@ export declare const ErrorBoundary: ComponentFactory<ErrorBoundaryProps>;
 export declare const Column: ComponentFactory<ColumnProps>;
 export declare const Row: ComponentFactory<RowProps>;
 export declare const Box: ComponentFactory<BoxProps>;
+/** @deprecated 与 Box 行为一致，建议直接使用 Box。 */
 export declare const Stack: ComponentFactory<StackProps>;
+export declare const Modal: ComponentFactory<ModalProps>;
 export declare const Split: ComponentFactory<SplitProps>;
 export declare const Popover: ComponentFactory<PopoverProps>;
 export declare const ScrollArea: ComponentFactory<ScrollAreaProps>;
@@ -88,8 +98,16 @@ export declare const Switch: ComponentFactory<SwitchProps>;
 export declare const Checkbox: ComponentFactory<CheckboxProps>;
 export declare const Select: ComponentFactory<SelectProps>;
 export declare const NumberInput: ComponentFactory<NumberInputProps>;
+export declare const Slider: ComponentFactory<SliderProps>;
+export declare const RangeSlider: ComponentFactory<RangeSliderProps>;
+export declare const Segmented: ComponentFactory<SegmentedProps>;
+export declare const RadioGroup: ComponentFactory<RadioGroupProps>;
+export declare const DateInput: ComponentFactory<DateInputProps>;
+export declare const ColorPicker: ComponentFactory<ColorPickerProps>;
+export declare const Combobox: ComponentFactory<ComboboxProps>;
 export declare const Tabs: ComponentFactory<TabsProps>;
 export declare const Badge: ComponentFactory<BadgeProps>;
+/** @deprecated 建议使用 Column 或 Box 配合 surface="card" 自定义卡片布局。 */
 export declare const Card: ComponentFactory<CardProps>;
 export declare const Collapsible: ComponentFactory<CollapsibleProps>;
 export declare const Progress: ComponentFactory<ProgressProps>;

@@ -207,6 +207,26 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 		return m.renderSelect(c, t, inst, key, n)
 	case "NumberInput":
 		return m.renderNumberInput(c, t, inst, key, n)
+	case "Slider":
+		return m.renderSlider(c, t, inst, key, n)
+	case "RangeSlider":
+		return m.renderRangeSlider(c, t, inst, key, n)
+	case "Segmented":
+		return m.renderSegmented(c, t, inst, key, n)
+	case "RadioGroup":
+		return m.renderRadioGroup(c, t, inst, key, n)
+	case "DateInput":
+		return m.renderDateInput(c, t, inst, key, n)
+	case "ColorPicker":
+		return m.renderColorPicker(c, t, inst, key, n)
+	case "Combobox":
+		return m.renderCombobox(c, t, inst, key, n)
+	case "Modal":
+		if !propBoolDefault(p, "open", true) {
+			return ui.Element{}
+		}
+		m.renderModal(c, t, inst, n, key, natives)
+		return ui.Element{}
 	case "Tabs":
 		return m.renderTabs(c, t, inst, key, n)
 	case "Badge":

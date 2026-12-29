@@ -455,6 +455,7 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
 
 export type ColumnProps = LayoutProps;
 export type RowProps = LayoutProps;
+/** @deprecated 与 Box 行为一致，建议直接使用 Box。 */
 export type StackProps = LayoutProps;
 
 /** 前两个子元素分别占据两个窗格，拖动分隔条调整大小。 */
@@ -498,10 +499,27 @@ export interface PopoverProps {
   onClose?: () => void;
 }
 
+export interface ModalProps extends LayoutProps {
+  /** 是否显示弹窗（默认 true）；为 false 时不渲染。 */
+  open?: boolean;
+  /** 面板最大宽度（DIP，默认 448）。 */
+  maxWidth?: number;
+  /** 遮罩层的无障碍标签。 */
+  label?: string;
+  /** 点击遮罩或按 Esc 时触发关闭回调。 */
+  onClose?: () => void;
+}
+
 export interface BoxProps extends LayoutProps {
-  /** 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。 */
+  /**
+   * 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。
+   * @deprecated 建议使用独立的 Modal 组件。
+   */
   modal?: boolean;
-  /** 点击遮罩或按 Esc 时关闭弹窗。 */
+  /**
+   * 点击遮罩或按 Esc 时关闭弹窗。
+   * @deprecated 建议使用独立的 Modal 组件。
+   */
   onClose?: () => void;
   /** 开启原生帧率弹簧按压形变动画 */
   springPress?: boolean;
@@ -823,6 +841,104 @@ export interface NumberInputProps extends FlexItemProps {
   onChange?: (value: number) => void;
 }
 
+export interface SliderProps extends FlexItemProps {
+  value?: number;
+  /** 最小值（默认 0） */
+  min?: number;
+  /** 最大值（默认 100） */
+  max?: number;
+  step?: number;
+  label?: string;
+  showValue?: boolean;
+  disabled?: boolean;
+  onChange?: (value: number) => void;
+}
+
+export interface RangeSliderProps extends FlexItemProps {
+  value?: [number, number];
+  low?: number;
+  high?: number;
+  /** 最小值（默认 0） */
+  min?: number;
+  /** 最大值（默认 100） */
+  max?: number;
+  step?: number;
+  label?: string;
+  showValue?: boolean;
+  disabled?: boolean;
+  onChange?: (range: [number, number]) => void;
+}
+
+export interface SegmentedOption {
+  value: string;
+  label: string;
+  icon?: string;
+}
+
+export interface SegmentedProps extends FlexItemProps {
+  value?: string;
+  options: SegmentedOption[];
+  disabled?: boolean;
+  onChange?: (value: string) => void;
+}
+
+export interface RadioGroupOption {
+  value: string;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+}
+
+export interface RadioGroupProps extends FlexItemProps {
+  value?: string;
+  options: RadioGroupOption[];
+  direction?: 'vertical' | 'horizontal';
+  gap?: SpacingToken;
+  disabled?: boolean;
+  onChange?: (value: string) => void;
+}
+
+export interface DateInputProps extends FlexItemProps {
+  /** YYYY-MM-DD 格式日期字符串 */
+  value?: string;
+  placeholder?: string;
+  /** 是否显示清除按钮（默认 true） */
+  clearable?: boolean;
+  disabled?: boolean;
+  onChange?: (value: string) => void;
+}
+
+export interface ColorPickerProps extends FlexItemProps {
+  /** 十六进制颜色值，如 "#6366f1" */
+  value?: string;
+  presets?: string[];
+  placeholder?: string;
+  disabled?: boolean;
+  onChange?: (hex: string) => void;
+}
+
+export interface ComboboxOption {
+  value: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  disabled?: boolean;
+}
+
+export interface ComboboxProps extends FlexItemProps {
+  value?: string | string[];
+  options: ComboboxOption[];
+  multiple?: boolean;
+  /** 是否展示搜索输入框（默认 true） */
+  searchable?: boolean;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  clearable?: boolean;
+  disabled?: boolean;
+  onChange?: (value: string | string[]) => void;
+}
+
 export interface TabItem {
   key: string;
   label: string;
@@ -849,6 +965,7 @@ export interface BadgeProps extends FlexItemProps {
   onHoverChange?: (hovered: boolean) => void;
 }
 
+/** @deprecated 建议使用 Column 或 Box 配合 surface="card" 自定义卡片布局。 */
 export interface CardProps extends FlexItemProps, PaddingProps {
   title?: string;
   transition?: TransitionSpec;

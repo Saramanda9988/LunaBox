@@ -59,6 +59,11 @@ type Instance struct {
 	Popovers      map[string]*popoverState
 	Collapsibles  map[string]*bool
 	Menus         map[string]*bool
+	Sliders       map[string]*sliderState
+	RangeSliders  map[string]*rangeSliderState
+	DatePickers   map[string]*datePickerState
+	ColorPickers  map[string]*colorPickerState
+	Comboboxes    map[string]*comboboxState
 	Markdowns     map[string]*markdownState
 	ImageNotified map[string]string
 	PreviewSrc    string
@@ -349,6 +354,11 @@ func newInstance(id, pluginID, slotName, regID, propsKey string) *Instance {
 		Popovers:      make(map[string]*popoverState),
 		Collapsibles:  make(map[string]*bool),
 		Menus:         make(map[string]*bool),
+		Sliders:       make(map[string]*sliderState),
+		RangeSliders:  make(map[string]*rangeSliderState),
+		DatePickers:   make(map[string]*datePickerState),
+		ColorPickers:  make(map[string]*colorPickerState),
+		Comboboxes:    make(map[string]*comboboxState),
 		ImageNotified: make(map[string]string),
 	}
 }
