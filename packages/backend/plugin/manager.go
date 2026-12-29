@@ -89,6 +89,7 @@ type Manager struct {
 	clipboard         ClipboardBridge
 	notifications     NotificationBridge
 	audioPlayer       AudioPlayer
+	fileWatcher       FileWatcherBridge
 
 	started atomic.Bool // StartAsync 已加载完启动时启用的插件
 

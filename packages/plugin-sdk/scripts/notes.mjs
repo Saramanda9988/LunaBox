@@ -23,6 +23,8 @@ export const notes = {
   'ctx.on': 'Use list events for listener signatures. Launch interceptors default to 3000 ms and allow up to 600000 ms.',
   'ctx.games.list': 'Use query for a name search, limit and offset for pagination, and status or tags to filter results. The default limit is 100.',
   'ctx.ai.getCredentials': 'Contains secrets. Keep credentials out of logs, UI and model prompts.',
+  'ctx.fs.watch': 'Batches use relative paths with forward slashes and "." for the watched item. Ignore entries match path segments or relative prefixes. Call the disposer to stop early. Unloading stops all watches.',
+  'ctx.archive': 'Extract ZIP, 7z or RAR archives, or zip a file or directory to a destination outside the source. Missing destination directories are created. ZIP size is in bytes.',
   'ctx.process': 'Commands run with the permissions of the desktop app. Show the full command and confirm before execution.',
   'session/ended': 'Duration is measured in seconds.',
   'launch/prepare': 'Change launch options before resolution or return { cancel: true } to stop the launch.',

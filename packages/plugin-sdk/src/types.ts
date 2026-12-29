@@ -1752,6 +1752,20 @@ export interface FileStatResult {
   mod_time: string;
 }
 
+export type FileWatchEventKind = 'create' | 'write' | 'remove' | 'rename' | 'chmod' | 'hint';
+
+export interface FileWatchEvent {
+  path: string;
+  kind: FileWatchEventKind;
+  is_dir?: boolean;
+}
+
+export interface FileWatchOptions {
+  recursive?: boolean;
+  debounceMs?: number;
+  ignore?: string[];
+}
+
 export interface LaunchCompatSlotProps {
   gameId: string;
   game: Game;
@@ -2113,6 +2127,11 @@ export interface Context {
   fs: {
     readFile(path: string): Promise<string>;
     writeFile(path: string, content: string): Promise<void>;
+    readBytes(path: string): Promise<Uint8Array>;
+    writeBytes(path: string, data: Uint8Array | ArrayBuffer | ArrayBufferView | number[]): Promise<void>;
+    copy(src: string, dst: string): Promise<void>;
+    rename(src: string, dst: string): Promise<void>;
+    watch(path: string, listener: (events: FileWatchEvent[]) => void, opts?: FileWatchOptions): Disposer;
     exists(path: string): Promise<boolean>;
     readDir(path: string): Promise<Array<{ name: string; is_dir: boolean }>>;
     mkdir(path: string): Promise<void>;
@@ -2120,6 +2139,10 @@ export interface Context {
     stat(path: string): Promise<FileStatResult>;
     /** 流式计算本地文件的十六进制摘要，algorithm 支持 'sha256'（默认）| 'sha1' | 'md5' */
     hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>;
+  };
+  archive: {
+    extract(source: string, targetDir: string): Promise<{ extracted: boolean }>;
+    zip(source: string, targetZip: string): Promise<{ size: number }>;
   };
   /**
    * 执行本机命令（插件完全信任，与主程序同权限；宿主不做沙箱）。

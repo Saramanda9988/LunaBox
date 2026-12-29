@@ -12980,6 +12980,50 @@
         }
       ]
     },
+    "FileWatchEventKind": {
+      "category": "types",
+      "signature": "export type FileWatchEventKind = 'create' | 'write' | 'remove' | 'rename' | 'chmod' | 'hint'"
+    },
+    "FileWatchEvent": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "path",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "optional": false,
+          "type": "FileWatchEventKind"
+        },
+        {
+          "name": "is_dir",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "FileWatchOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "recursive",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "debounceMs",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "ignore",
+          "optional": true,
+          "type": "string[]"
+        }
+      ]
+    },
     "LaunchCompatSlotProps": {
       "category": "types",
       "fields": [
@@ -13697,7 +13741,12 @@
         {
           "name": "fs",
           "optional": false,
-          "type": "{ readFile(path: string): Promise<string>; writeFile(path: string, content: string): Promise<void>; exists(path: string): Promise<boolean>; readDir(path: string): Promise<Array<{ name: string; is_dir: boolean; }>>; mkdir(path: string): Promise<void>; remove(path: string): Promise<void>; stat(path: string): Promise<FileStatResult>; hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>; }"
+          "type": "{ readFile(path: string): Promise<string>; writeFile(path: string, content: string): Promise<void>; readBytes(path: string): Promise<Uint8Array>; writeBytes(path: string, data: Uint8Array | ArrayBuffer | ArrayBufferView | number[]): Promise<void>; copy(src: string, dst: string): Promise<void>; rename(src: string, dst: string): Promise<void>; watch(path: string, listener: (events: FileWatchEvent[]) => void, opts?: FileWatchOptions): Disposer; exists(path: string): Promise<boolean>; readDir(path: string): Promise<Array<{ name: string; is_dir: boolean; }>>; mkdir(path: string): Promise<void>; remove(path: string): Promise<void>; stat(path: string): Promise<FileStatResult>; hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>; }"
+        },
+        {
+          "name": "archive",
+          "optional": false,
+          "type": "{ extract(source: string, targetDir: string): Promise<{ extracted: boolean; }>; zip(source: string, targetZip: string): Promise<{ size: number; }>; }"
         },
         {
           "name": "process",
@@ -14729,6 +14778,37 @@
         "ctx.fs.writeFile(path: string, content: string): Promise<void>"
       ]
     },
+    "ctx.fs.readBytes": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.readBytes(path: string): Promise<Uint8Array>"
+      ]
+    },
+    "ctx.fs.writeBytes": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.writeBytes(path: string, data: Uint8Array | ArrayBuffer | ArrayBufferView | number[]): Promise<void>"
+      ]
+    },
+    "ctx.fs.copy": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.copy(src: string, dst: string): Promise<void>"
+      ]
+    },
+    "ctx.fs.rename": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.rename(src: string, dst: string): Promise<void>"
+      ]
+    },
+    "ctx.fs.watch": {
+      "category": "api",
+      "signatures": [
+        "ctx.fs.watch(path: string, listener: (events: FileWatchEvent[]) => void, opts?: FileWatchOptions): Disposer"
+      ],
+      "note": "Batches use relative paths with forward slashes and \".\" for the watched item. Ignore entries match path segments or relative prefixes. Call the disposer to stop early. Unloading stops all watches."
+    },
     "ctx.fs.exists": {
       "category": "api",
       "signatures": [
@@ -14770,6 +14850,11 @@
       "members": [
         "ctx.fs.readFile",
         "ctx.fs.writeFile",
+        "ctx.fs.readBytes",
+        "ctx.fs.writeBytes",
+        "ctx.fs.copy",
+        "ctx.fs.rename",
+        "ctx.fs.watch",
         "ctx.fs.exists",
         "ctx.fs.readDir",
         "ctx.fs.mkdir",
@@ -14777,6 +14862,26 @@
         "ctx.fs.stat",
         "ctx.fs.hashFile"
       ]
+    },
+    "ctx.archive.extract": {
+      "category": "api",
+      "signatures": [
+        "ctx.archive.extract(source: string, targetDir: string): Promise<{ extracted: boolean; }>"
+      ]
+    },
+    "ctx.archive.zip": {
+      "category": "api",
+      "signatures": [
+        "ctx.archive.zip(source: string, targetZip: string): Promise<{ size: number; }>"
+      ]
+    },
+    "ctx.archive": {
+      "category": "api",
+      "members": [
+        "ctx.archive.extract",
+        "ctx.archive.zip"
+      ],
+      "note": "Extract ZIP, 7z or RAR archives, or zip a file or directory to a destination outside the source. Missing destination directories are created. ZIP size is in bytes."
     },
     "ctx.process.platform": {
       "category": "api",
@@ -14859,6 +14964,7 @@
         "ctx.notifications",
         "ctx.audio",
         "ctx.fs",
+        "ctx.archive",
         "ctx.process",
         "ctx.paths",
         "ctx.effect"

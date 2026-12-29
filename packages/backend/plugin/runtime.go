@@ -800,6 +800,7 @@ func (p *Plugin) buildContextObject(rt *moejs.Runtime) (moejs.Value, error) {
 		"shell":      p.buildShellAPI(),
 		"audio":      p.buildAudioAPI(),
 		"fs":         p.buildFSAPI(),
+		"archive":    p.buildArchiveAPI(),
 		"process":    p.buildProcessAPI(),
 		"paths": map[string]any{
 			"plugin": p.Dir,

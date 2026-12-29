@@ -38,12 +38,55 @@ func NewPluginBridge(mgr *plugin.Manager) *PluginBridge {
 	}
 	if mgr != nil {
 		mgr.SetAudioPlayer(ap)
+		mgr.SetFileWatcher(mygoFileWatcherBridge{})
 		mgr.SetClipboard(mygo.Clipboard)
 		mgr.SetNotifications(mygoNotifications{})
 		b.unsubDev = mgr.SubscribeDevDirs(b.syncDevWatchers)
 		b.syncDevWatchers(mgr.DevPaths())
 	}
 	return b
+}
+
+type mygoFileWatcherBridge struct{}
+
+func (mygoFileWatcherBridge) Watch(ctx context.Context, path string, opts plugin.FileWatchOptions) (<-chan []plugin.FileWatchEvent, error) {
+	options := mygo.FileWatchOptions{
+		Recursive: opts.Recursive,
+		Debounce:  time.Duration(opts.DebounceMs) * time.Millisecond,
+		Ignore:    opts.Ignores,
+	}
+	watcher, err := mygo.WatchFiles(ctx, path, options)
+	if err != nil && ctx.Err() == nil {
+		// 部分文件系统和受限环境无法启动系统事件监听。
+		options.Poll = true
+		options.PollInterval = 250 * time.Millisecond
+		watcher, err = mygo.WatchFiles(ctx, path, options)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make(chan []plugin.FileWatchEvent)
+	go func() {
+		defer close(out)
+		defer watcher.Close()
+		for {
+			events, err := watcher.Next(ctx)
+			if err != nil {
+				return
+			}
+			batch := make([]plugin.FileWatchEvent, len(events))
+			for i, event := range events {
+				// MyGo 的 FileOp 字符串与 SDK 的事件名称相同。
+				batch[i] = plugin.FileWatchEvent{Path: event.Path, Kind: string(event.Op), IsDir: event.IsDir}
+			}
+			select {
+			case out <- batch:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return out, nil
 }
 
 type mygoNotifications struct{}
