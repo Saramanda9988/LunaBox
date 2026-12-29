@@ -161,6 +161,7 @@
     },
     "Stack": {
       "category": "components",
+      "deprecated": "Identical to Box. Use Box directly.",
       "propsType": "StackProps"
     },
     "Modal": {
@@ -341,6 +342,7 @@
     },
     "Card": {
       "category": "components",
+      "deprecated": "Use Column or Box with surface=\"card\" instead.",
       "propsType": "CardProps"
     },
     "Collapsible": {
@@ -2682,6 +2684,7 @@
     },
     "StackProps": {
       "category": "types",
+      "deprecated": "Identical to Box. Use Box directly.",
       "signature": "export type StackProps = LayoutProps",
       "fields": [
         {
@@ -4436,12 +4439,14 @@
         {
           "name": "modal",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean",
+          "deprecated": "Use the standalone Modal component instead."
         },
         {
           "name": "onClose",
           "optional": true,
-          "type": "() => void"
+          "type": "() => void",
+          "deprecated": "Use the standalone Modal component instead."
         },
         {
           "name": "springPress",
@@ -11279,6 +11284,7 @@
     },
     "CardProps": {
       "category": "types",
+      "deprecated": "Use Column or Box with surface=\"card\" instead.",
       "fields": [
         {
           "name": "title",

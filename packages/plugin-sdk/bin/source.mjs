@@ -285,7 +285,28 @@ export function checkSource({ root, manifest, entry, icons, entries, files }) {
     }
     issue(call, 'hook-scope', 'Call hooks inside a component render.');
   }
-  function checkProp(owner, key, value) {
+  const deprecatedPropsCache = new Map();
+  function deprecatedProps(owner) {
+    if (deprecatedPropsCache.has(owner)) return deprecatedPropsCache.get(owner);
+    const entry = entries[owner];
+    const fieldList = entries[entry?.propsType]?.fields ?? entry?.fields ?? [];
+    const map = new Map();
+    for (const f of fieldList) {
+      if (f.deprecated) map.set(f.name, f.deprecated);
+    }
+    deprecatedPropsCache.set(owner, map);
+    return map;
+  }
+  function checkDeprecatedApi(node, name) {
+    const reason = entries[name]?.deprecated;
+    if (reason) issue(node, 'deprecated-api', `"${name}" is deprecated: ${reason}`, 'warn');
+  }
+  function checkDeprecatedProp(owner, key, node) {
+    const reason = deprecatedProps(owner).get(key);
+    if (reason) issue(node, 'deprecated-prop', `Prop "${key}" on ${owner} is deprecated: ${reason}`, 'warn');
+  }
+  function checkProp(owner, key, value, keyNode = value) {
+    checkDeprecatedProp(owner, key, keyNode);
     if (key === 'icon' || (owner === 'Icon' && (key === 'name' || key === 'fallback'))) checkIcon(value);
     if (captions.has(key)) checkText(value);
     if (key === 'className' || key === 'style') issue(value, 'runtime-css', 'Use native layout props and theme tokens instead of CSS.');
@@ -293,20 +314,25 @@ export function checkSource({ root, manifest, entry, icons, entries, files }) {
   function checkObjectProp(prop) {
     const object = prop.parent;
     const key = prop.name.text;
-    if (!captions.has(key) && !['icon', 'name', 'fallback', 'className', 'style'].includes(key)) return;
     const value = prop.initializer ?? prop.name;
     if (ts.isCallExpression(object.parent)) {
       const fn = object.parent.expression;
-      const component = sdkName(fn);
-      if (entries[component]?.category === 'components') return checkProp(component, key, value);
+      const callee = sdkName(fn);
+      if (entries[callee]?.category === 'components') return checkProp(callee, key, value, prop.name);
+      if (['h', 'jsx', 'jsxs'].includes(callee) && object.parent.arguments[1] === object) {
+        const component = sdkName(object.parent.arguments[0]);
+        if (entries[component]?.category === 'components') return checkProp(component, key, value, prop.name);
+      }
       const service = reference(fn);
-      if (['ctx.ui.slot', 'ctx.config.define', 'ctx.ui.confirm', 'ctx.ui.select', 'ctx.window.open',
-        'ctx.metadata.registerSource'].includes(service)) return checkProp(service, key, value);
+      if (['ctx.ui.slot', 'ctx.config.define', 'ctx.ui.confirm', 'ctx.ui.select', 'ctx.ui.prompt', 'ctx.window.open',
+        'ctx.metadata.registerSource'].includes(service)) return checkProp(service, key, value, prop.name);
     }
     // Nested menu items and config fields have contextual SDK types. Theme brand icons are files.
     const type = checker.getContextualType(object)?.symbol?.name;
+    if (type && deprecatedProps(type).has(key)) checkDeprecatedProp(type, key, prop.name);
+    if (!captions.has(key) && !['icon', 'name', 'fallback', 'className', 'style'].includes(key)) return;
     if (['DropdownMenuItem', 'ConfigFieldSchema', 'SelectOption', 'TabItem', 'SlotDef', 'HeroBannerMetaItem'].includes(type)) {
-      checkProp(type, key, value);
+      checkProp(type, key, value, prop.name);
     }
   }
   function visit(node) {
@@ -334,7 +360,16 @@ export function checkSource({ root, manifest, entry, icons, entries, files }) {
       if (name === 'ctx.ui.slot') checkSlot(node);
       if (name === 'ctx.i18n.t') checkTranslation(node.arguments[0], node.arguments[1]);
       if (name === 'ctx.ui.toast') checkText(node.arguments[0]);
-      if (entries[sdkName(fn)]?.category === 'hooks') checkHook(node);
+      if (name.startsWith('ctx.')) checkDeprecatedApi(fn, name);
+      const callee = sdkName(fn);
+      if (callee) {
+        checkDeprecatedApi(fn, callee);
+        if (['h', 'jsx', 'jsxs'].includes(callee) && node.arguments[0]) {
+          const target = sdkName(node.arguments[0]);
+          if (target) checkDeprecatedApi(node.arguments[0], target);
+        }
+      }
+      if (entries[callee]?.category === 'hooks') checkHook(node);
     } else if (ts.isJsxOpeningLikeElement(node)) {
       const tag = node.tagName;
       if (ts.isIdentifier(tag) && /^[a-z]/.test(tag.text)) {
@@ -342,8 +377,9 @@ export function checkSource({ root, manifest, entry, icons, entries, files }) {
       }
       const component = sdkName(tag);
       if (entries[component]?.category === 'components') {
+        checkDeprecatedApi(tag, component);
         for (const attr of node.attributes.properties) {
-          if (ts.isJsxAttribute(attr)) checkProp(component, attr.name.text, attr.initializer ?? attr);
+          if (ts.isJsxAttribute(attr)) checkProp(component, attr.name.text, attr.initializer ?? attr, attr.name);
         }
       }
     } else if (ts.isJsxText(node) && /\p{L}/u.test(node.text)) {

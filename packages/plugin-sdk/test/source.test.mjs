@@ -143,3 +143,44 @@ throw new Error('must never execute')`,
   assert.deepEqual(checks.map(c => c.code), ['unknown-api', 'unknown-icon']);
   assert.equal(checks[0].file, 'main.js');
 });
+
+test('warns on deprecated SDK components and props in TSX and JS and fails in strict mode', t => {
+  const run = fixture(t, {
+    'src/index.tsx': `import { Box, Card, Stack as Layers, jsx, type Context } from 'lunabox'
+export function apply(ctx: Context) {
+  ctx.ui.slot('sidebar.page', {
+    id: 'demo',
+    render: () => (
+      <Layers>
+        <Card />
+        <Box modal onClose={() => {}} />
+        {jsx(Card, {})}
+      </Layers>
+    ),
+  })
+}`,
+  });
+  const checks = run(['--source']);
+  assert.ok(checks.every(c => c.status === 'warn'));
+  assert.deepEqual(checks.map(c => c.code), [
+    'deprecated-api',
+    'deprecated-api',
+    'deprecated-prop',
+    'deprecated-prop',
+    'deprecated-api',
+  ]);
+  assert.match(checks[0].message, /"Stack" is deprecated/);
+  assert.match(checks[1].message, /"Card" is deprecated/);
+  assert.match(checks[2].message, /Prop "modal" on Box is deprecated/);
+  assert.match(checks[3].message, /Prop "onClose" on Box is deprecated/);
+  assert.match(checks[4].message, /"Card" is deprecated/);
+  assert.deepEqual(run(['--strict'], 1), checks);
+
+  const runJS = fixture(t, {
+    'main.js': `import { Box, Stack } from 'lunabox'
+export function apply() { return Stack({ children: Box({ modal: true }) }) }`,
+  });
+  const jsChecks = runJS(['--source']);
+  assert.ok(jsChecks.every(c => c.status === 'warn'));
+  assert.deepEqual(jsChecks.map(c => c.code), ['deprecated-api', 'deprecated-prop']);
+});

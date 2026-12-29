@@ -25,9 +25,17 @@ const print = (node) => printer.printNode(ts.EmitHint.Unspecified, node, node.ge
   .replace(/\s+/g, ' ').replace(/;$/, '').trim();
 const entries = Object.create(null);
 
-function add(name, category, details) {
+function deprecatedNote(symbol) {
+  const tag = symbol?.getJsDocTags(checker).find((item) => item.name === 'deprecated');
+  if (!tag) return undefined;
+  const text = ts.displayPartsToString(tag.text).replace(/\s+/g, ' ').trim();
+  return text || 'Deprecated.';
+}
+
+function add(name, category, details, symbol) {
   if (entries[name]) throw new Error(`Duplicate API name: ${name}`);
-  entries[name] = { category, ...details };
+  const deprecated = deprecatedNote(symbol);
+  entries[name] = { category, ...(deprecated ? { deprecated } : {}), ...details };
 }
 
 // Resolve inherited properties, aliases and mapped types such as Omit<LayoutProps, ...>.
@@ -38,11 +46,12 @@ function fields(type) {
     const type = ts.isMethodSignature(decl)
       ? print(ts.factory.createFunctionTypeNode(decl.typeParameters, decl.parameters, decl.type))
       : print(decl.type);
-    return { name, optional, type };
+    const deprecated = deprecatedNote(symbol);
+    return { name, optional, type, ...(deprecated ? { deprecated } : {}) };
   }));
 }
 
-function indexContext(parent, type) {
+function indexContext(parent, type, parentSymbol) {
   const members = [];
   for (const symbol of type.getProperties()) {
     const name = `${parent}.${symbol.name}`;
@@ -50,13 +59,13 @@ function indexContext(parent, type) {
     const declarations = symbol.getDeclarations();
     const decl = declarations[0];
     if (ts.isPropertySignature(decl) && ts.isTypeLiteralNode(decl.type)) {
-      indexContext(name, checker.getTypeAtLocation(decl.type));
+      indexContext(name, checker.getTypeAtLocation(decl.type), symbol);
     } else {
       const signatures = declarations.map((member) => `${parent}.${print(member)}`);
-      add(name, 'api', { signatures });
+      add(name, 'api', { signatures }, symbol);
     }
   }
-  add(parent, 'api', { members });
+  add(parent, 'api', { members }, parentSymbol);
 }
 
 for (const symbol of exports) {
@@ -64,20 +73,20 @@ for (const symbol of exports) {
   const decl = symbol.getDeclarations()[0];
   if (ts.isVariableDeclaration(decl) && decl.type && ts.isTypeReferenceNode(decl.type)
       && decl.type.typeName.getText() === 'ComponentFactory') {
-    add(name, 'components', { propsType: print(decl.type.typeArguments[0]) });
+    add(name, 'components', { propsType: print(decl.type.typeArguments[0]) }, symbol);
   } else if (ts.isFunctionDeclaration(decl) && /^[A-Z]/.test(name) && decl.type && print(decl.type) === 'VNode'
       && decl.parameters.length > 0 && decl.parameters[0].type) {
     const firstParam = print(decl.parameters[0].type);
     const propsMatch = firstParam.match(/^([A-Z]\w*Props)\b/);
-    add(name, 'components', { propsType: propsMatch ? propsMatch[1] : firstParam });
+    add(name, 'components', { propsType: propsMatch ? propsMatch[1] : firstParam }, symbol);
   } else if (ts.isFunctionDeclaration(decl) || ts.isVariableDeclaration(decl)) {
     const signature = ts.isVariableDeclaration(decl) ? `const ${print(decl)}` : print(decl).replace(/^export declare /, '');
-    add(name, /^use[A-Z]/.test(name) ? 'hooks' : 'helpers', { signatures: [signature] });
+    add(name, /^use[A-Z]/.test(name) ? 'hooks' : 'helpers', { signatures: [signature] }, symbol);
   } else if (ts.isInterfaceDeclaration(decl) || ts.isTypeAliasDeclaration(decl)) {
     const type = checker.getDeclaredTypeOfSymbol(symbol);
     const category = /Tokens?$|^ColorValue$|^Button(Size|Variant)$/.test(name) ? 'tokens' : 'types';
     const details = ts.isInterfaceDeclaration(decl) ? { fields: fields(type) } : { signature: print(decl) };
-    add(name, category, details);
+    add(name, category, details, symbol);
     if (name === 'Context') indexContext('ctx', type);
     if (name === 'EventMap') {
       for (const event of details.fields) add(event.name, 'events', { listener: event.type });

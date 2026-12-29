@@ -489,7 +489,7 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
 
 export type ColumnProps = LayoutProps;
 export type RowProps = LayoutProps;
-/** @deprecated 与 Box 行为一致，建议直接使用 Box。 */
+/** @deprecated Identical to Box. Use Box directly. */
 export type StackProps = LayoutProps;
 
 /** 前两个子元素分别占据两个窗格，拖动分隔条调整大小。 */
@@ -547,12 +547,12 @@ export interface ModalProps extends LayoutProps {
 export interface BoxProps extends LayoutProps {
   /**
    * 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。
-   * @deprecated 建议使用独立的 Modal 组件。
+   * @deprecated Use the standalone Modal component instead.
    */
   modal?: boolean;
   /**
    * 点击遮罩或按 Esc 时关闭弹窗。
-   * @deprecated 建议使用独立的 Modal 组件。
+   * @deprecated Use the standalone Modal component instead.
    */
   onClose?: () => void;
   /** 开启原生帧率弹簧按压形变动画 */
@@ -1069,7 +1069,7 @@ export interface BadgeProps extends FlexItemProps {
   onHoverChange?: (hovered: boolean) => void;
 }
 
-/** @deprecated 建议使用 Column 或 Box 配合 surface="card" 自定义卡片布局。 */
+/** @deprecated Use Column or Box with surface="card" instead. */
 export interface CardProps extends FlexItemProps, PaddingProps {
   title?: string;
   transition?: TransitionSpec;
