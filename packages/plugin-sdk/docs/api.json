@@ -383,9 +383,25 @@
       "category": "tokens",
       "signature": "export type SpacingToken = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number"
     },
+    "MarginToken": {
+      "category": "tokens",
+      "signature": "export type MarginToken = SpacingToken | 'auto'"
+    },
+    "BorderWidthToken": {
+      "category": "tokens",
+      "signature": "export type BorderWidthToken = boolean | number"
+    },
+    "BorderStyleToken": {
+      "category": "tokens",
+      "signature": "export type BorderStyleToken = 'solid' | 'dashed'"
+    },
     "RadiusToken": {
       "category": "tokens",
       "signature": "export type RadiusToken = 'sm' | 'md' | 'lg' | 'full' | number"
+    },
+    "RadiusValue": {
+      "category": "types",
+      "signature": "export type RadiusValue = RadiusToken | [ RadiusToken, RadiusToken, RadiusToken, RadiusToken ]"
     },
     "SurfaceToken": {
       "category": "tokens",
@@ -398,6 +414,10 @@
     "JustifyToken": {
       "category": "tokens",
       "signature": "export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly'"
+    },
+    "AlignContentToken": {
+      "category": "tokens",
+      "signature": "export type AlignContentToken = JustifyToken | 'stretch'"
     },
     "OverflowToken": {
       "category": "tokens",
@@ -571,6 +591,106 @@
         }
       ]
     },
+    "FlexItemProps": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
     "LayoutProps": {
       "category": "types",
       "fields": [
@@ -580,79 +700,14 @@
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -692,7 +747,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -700,14 +775,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -726,6 +806,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -790,9 +890,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -800,59 +900,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -923,6 +978,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -936,79 +1121,14 @@
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -1048,7 +1168,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -1056,14 +1196,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -1082,6 +1227,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -1146,9 +1311,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -1156,59 +1321,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -1279,6 +1399,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -1292,79 +1542,14 @@
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -1404,7 +1589,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -1412,14 +1617,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -1438,6 +1648,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -1502,9 +1732,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -1512,59 +1742,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -1635,6 +1820,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -1648,79 +1963,14 @@
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -1760,7 +2010,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -1768,14 +2038,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -1794,6 +2069,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -1858,9 +2153,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -1868,59 +2163,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -1991,6 +2241,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -2043,79 +2423,14 @@
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -2155,7 +2470,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -2163,14 +2498,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -2189,6 +2529,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -2253,9 +2613,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -2263,59 +2623,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -2386,6 +2701,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -2468,6 +2913,146 @@
           "type": "boolean"
         },
         {
+          "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "autoScrollBottom",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "viewportStep",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "onViewportChange",
+          "optional": true,
+          "type": "(ev: ScrollViewportEvent) => void"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
+        },
+        {
+          "name": "onReachBottom",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onReachEnd",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
           "name": "padding",
           "optional": true,
           "type": "SpacingToken"
@@ -2501,91 +3086,6 @@
           "name": "paddingLeft",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "gap",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "align",
-          "optional": true,
-          "type": "AlignToken"
-        },
-        {
-          "name": "justify",
-          "optional": true,
-          "type": "JustifyToken"
-        },
-        {
-          "name": "width",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "autoScrollBottom",
-          "optional": true,
-          "type": "boolean"
-        },
-        {
-          "name": "viewportStep",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "onViewportChange",
-          "optional": true,
-          "type": "(ev: ScrollViewportEvent) => void"
-        },
-        {
-          "name": "onLayout",
-          "optional": true,
-          "type": "(ev: LayoutEvent) => void"
-        },
-        {
-          "name": "onReachBottom",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onReachEnd",
-          "optional": true,
-          "type": "() => void"
         }
       ]
     },
@@ -2663,79 +3163,14 @@
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -2775,7 +3210,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -2783,14 +3238,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -2809,6 +3269,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -2873,9 +3353,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -2883,59 +3363,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -3006,6 +3441,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -3026,21 +3591,6 @@
           "name": "gap",
           "optional": true,
           "type": "number"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "padding",
-          "optional": true,
-          "type": "SpacingToken"
         },
         {
           "name": "overscan",
@@ -3086,6 +3636,136 @@
           "name": "onRangeChange",
           "optional": true,
           "type": "(range: { start: number; end: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -3115,20 +3795,15 @@
         {
           "name": "gap",
           "optional": true,
-          "type": "number"
+          "type": "SpacingToken"
         },
         {
-          "name": "height",
+          "name": "gapX",
           "optional": true,
-          "type": "number"
+          "type": "SpacingToken"
         },
         {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "padding",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
         },
@@ -3181,6 +3856,136 @@
           "name": "onRangeChange",
           "optional": true,
           "type": "(range: { start: number; end: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -3278,6 +4083,16 @@
           "type": "number"
         },
         {
+          "name": "align",
+          "optional": true,
+          "type": "'start' | 'center' | 'end'"
+        },
+        {
+          "name": "truncate",
+          "optional": true,
+          "type": "'end' | 'middle' | 'start'"
+        },
+        {
           "name": "selectable",
           "optional": true,
           "type": "boolean"
@@ -3288,39 +4103,94 @@
           "type": "string"
         },
         {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
         },
         {
           "name": "marginX",
           "optional": true,
-          "type": "SpacingToken | 'auto'"
+          "type": "MarginToken"
         },
         {
           "name": "marginY",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
         },
         {
           "name": "marginTop",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
         },
         {
           "name": "marginRight",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
         },
         {
           "name": "marginBottom",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
         },
         {
           "name": "marginLeft",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
         },
         {
           "name": "centerX",
@@ -3346,6 +4216,101 @@
           "name": "onLinkPress",
           "optional": true,
           "type": "(href: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3364,6 +4329,101 @@
         },
         {
           "name": "copyable",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
           "optional": true,
           "type": "boolean"
         }
@@ -3416,6 +4476,101 @@
           "name": "onClick",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3466,6 +4621,101 @@
           "name": "onClick",
           "optional": true,
           "type": "() => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3541,11 +4791,6 @@
           "type": "'start' | 'end'"
         },
         {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number"
-        },
-        {
           "name": "disabled",
           "optional": true,
           "type": "boolean"
@@ -3564,6 +4809,101 @@
           "name": "onSelect",
           "optional": true,
           "type": "(key: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3599,6 +4939,101 @@
           "name": "onSubmit",
           "optional": true,
           "type": "(value: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3644,6 +5079,101 @@
           "name": "onSubmit",
           "optional": true,
           "type": "(value: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3664,6 +5194,101 @@
           "name": "onChange",
           "optional": true,
           "type": "(checked: boolean) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3689,6 +5314,101 @@
           "name": "onChange",
           "optional": true,
           "type": "(checked: boolean) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3734,6 +5454,101 @@
           "name": "onChange",
           "optional": true,
           "type": "(value: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3769,6 +5584,101 @@
           "name": "onChange",
           "optional": true,
           "type": "(value: number) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3809,6 +5719,101 @@
           "name": "onChange",
           "optional": true,
           "type": "(key: string) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3864,6 +5869,101 @@
           "name": "onHoverChange",
           "optional": true,
           "type": "(hovered: boolean) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3881,19 +5981,9 @@
           "type": "string"
         },
         {
-          "name": "padding",
+          "name": "gap",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "width",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "number | 'full'"
         },
         {
           "name": "hoverable",
@@ -3929,6 +6019,136 @@
           "name": "onHoverChange",
           "optional": true,
           "type": "(hovered: boolean) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -3954,6 +6174,101 @@
           "name": "status",
           "optional": true,
           "type": "'running' | 'done' | 'error'"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -3979,6 +6294,101 @@
           "name": "tone",
           "optional": true,
           "type": "'default' | 'success' | 'warning' | 'danger'"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -4056,94 +6466,19 @@
           "type": "boolean"
         },
         {
-          "name": "left",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "right",
-          "optional": true,
-          "type": "number"
-        },
-        {
           "name": "gap",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "padding",
+          "name": "gapX",
           "optional": true,
           "type": "SpacingToken"
         },
         {
-          "name": "paddingX",
+          "name": "gapY",
           "optional": true,
           "type": "SpacingToken"
-        },
-        {
-          "name": "paddingY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "paddingLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "margin",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginX",
-          "optional": true,
-          "type": "SpacingToken | 'auto'"
-        },
-        {
-          "name": "marginY",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginTop",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginRight",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginBottom",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "marginLeft",
-          "optional": true,
-          "type": "SpacingToken"
-        },
-        {
-          "name": "centerX",
-          "optional": true,
-          "type": "boolean"
         },
         {
           "name": "surface",
@@ -4183,7 +6518,27 @@
         {
           "name": "border",
           "optional": true,
-          "type": "boolean | number"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
         },
         {
           "name": "borderColor",
@@ -4191,14 +6546,19 @@
           "type": "ColorValue"
         },
         {
-          "name": "borderBottom",
+          "name": "borderStyle",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderStyleToken"
         },
         {
-          "name": "borderLeft",
+          "name": "dividers",
           "optional": true,
-          "type": "boolean"
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
         },
         {
           "name": "shadow",
@@ -4212,6 +6572,26 @@
         },
         {
           "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
           "optional": true,
           "type": "RadiusToken"
         },
@@ -4236,7 +6616,17 @@
           "type": "number"
         },
         {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
           "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
           "optional": true,
           "type": "number"
         },
@@ -4261,9 +6651,9 @@
           "type": "AlignToken"
         },
         {
-          "name": "alignSelf",
+          "name": "alignContent",
           "optional": true,
-          "type": "AlignToken"
+          "type": "AlignContentToken"
         },
         {
           "name": "justify",
@@ -4271,59 +6661,14 @@
           "type": "JustifyToken"
         },
         {
-          "name": "width",
+          "name": "reverse",
           "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "aspectRatio",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "grow",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "shrink",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "basis",
-          "optional": true,
-          "type": "number"
-        },
-        {
-          "name": "minWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxWidth",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "minHeight",
-          "optional": true,
-          "type": "number | PercentValue"
-        },
-        {
-          "name": "maxHeight",
-          "optional": true,
-          "type": "number | PercentValue"
+          "type": "boolean"
         },
         {
           "name": "wrap",
           "optional": true,
-          "type": "boolean"
+          "type": "boolean | 'reverse'"
         },
         {
           "name": "dragWindow",
@@ -4389,6 +6734,136 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
+          "optional": true,
+          "type": "SpacingToken"
         }
       ]
     },
@@ -4409,6 +6884,101 @@
           "name": "size",
           "optional": true,
           "type": "number"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -4429,6 +6999,101 @@
           "name": "description",
           "optional": true,
           "type": "string"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -4441,9 +7106,99 @@
           "type": "number"
         },
         {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
           "name": "height",
           "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
           "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -4489,6 +7244,101 @@
           "name": "onRowPress",
           "optional": true,
           "type": "(ev: { index: number; row: Record<string, unknown>; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -4501,15 +7351,221 @@
           "type": "boolean"
         },
         {
+          "name": "direction",
+          "optional": true,
+          "type": "'horizontal' | 'vertical'"
+        },
+        {
+          "name": "vertical",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
           "name": "marginY",
           "optional": true,
-          "type": "SpacingToken"
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
     "SpacerProps": {
       "category": "types",
-      "fields": []
+      "fields": [
+        {
+          "name": "size",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
     },
     "IconProps": {
       "category": "types",
@@ -4558,6 +7614,101 @@
           "name": "groupHoverColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
         }
       ]
     },
@@ -4973,6 +8124,11 @@
           "type": "string[]"
         },
         {
+          "name": "status",
+          "optional": true,
+          "type": "GameStatus | string"
+        },
+        {
           "name": "aliases",
           "optional": true,
           "type": "string[]"
@@ -5046,11 +8202,6 @@
           "name": "steam_launch_options",
           "optional": true,
           "type": "string"
-        },
-        {
-          "name": "status",
-          "optional": true,
-          "type": "GameStatus | string"
         },
         {
           "name": "source_type",

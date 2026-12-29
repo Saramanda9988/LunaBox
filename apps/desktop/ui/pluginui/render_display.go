@@ -64,6 +64,17 @@ func (m *Manager) renderText(c *ui.Context, t *theme.Theme, inst *Instance, key 
 	}
 	if maxLines := int(propFloat(p, "maxLines")); maxLines == 1 {
 		el.SingleLine()
+	} else if maxLines > 1 {
+		el.MaxLines(maxLines)
+	}
+	if a, ok := mapAlign(propStr(p, "align")); ok {
+		el.TextAlign(a)
+	}
+	switch p["truncate"] {
+	case "middle":
+		el.TruncateMiddle()
+	case "start":
+		el.TruncateStart()
 	}
 	if propBool(p, "selectable") {
 		el.Selectable()
@@ -71,7 +82,7 @@ func (m *Manager) renderText(c *ui.Context, t *theme.Theme, inst *Instance, key 
 	if lbl := propStr(p, "label"); lbl != "" {
 		el.Label(lbl)
 	}
-	applyMarginProps(el, p)
+	applyFlexItemProps(el, p)
 	return el
 }
 
@@ -108,28 +119,19 @@ func (m *Manager) renderBadge(c *ui.Context, t *theme.Theme, inst *Instance, key
 			})
 		}
 	})
+	applyFlexItemProps(el, p)
 	return el
 }
 
 func (m *Manager) renderCard(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots, parentHovered bool) ui.Element {
 	p := n.Props
 	pressID := eventID(n, "press")
-	pad := mapSpacing(propStr(p, "padding"))
-	if pad == 0 {
-		pad = 12
-	}
 	bg, border := t.GlassCard(t.CardBg, t.CardBorder)
 	card := ui.Column(c.Key(key)).Radius(12).Clip().Background(bg).Border(t.HL, border)
-	if w := propFloat(p, "width"); w > 0 {
-		card.Width(w)
-	} else {
+	if p["width"] == nil {
 		card.FillWidth()
 	}
-	if h := propFloat(p, "height"); h > 0 {
-		card.Height(h)
-	} else if propStr(p, "height") == "full" {
-		card.FillHeight()
-	}
+	applyFlexItemProps(card, p)
 	if propBool(p, "dragWindow") {
 		card.DragWindow()
 	}
@@ -168,7 +170,12 @@ func (m *Manager) renderCard(c *ui.Context, t *theme.Theme, inst *Instance, key 
 				ui.Box(c).FillWidth().Height(160).Background(t.CoverBg)
 			}
 		}
-		ui.Column(c).FillWidth().Padding(pad).Gap(8).Children(func() {
+		body := ui.Column(c).FillWidth().Padding(12).Gap(8)
+		applyPaddingProps(body, p)
+		if _, ok := p["gap"]; ok {
+			body.Gap(propSpacing(p, "gap"))
+		}
+		body.Children(func() {
 			if title := propStr(p, "title"); title != "" {
 				components.Text(c, title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
 			}
@@ -204,7 +211,7 @@ func (m *Manager) renderCollapsible(c *ui.Context, t *theme.Theme, inst *Instanc
 			icon = "chevron-right"
 		}
 	}
-	return components.CollapsibleSection(c, t, key, components.CollapsibleSectionProps{
+	el := components.CollapsibleSection(c, t, key, components.CollapsibleSectionProps{
 		Title: propStr(p, "title"),
 		Icon:  icon,
 		Open:  open,
@@ -213,17 +220,21 @@ func (m *Manager) renderCollapsible(c *ui.Context, t *theme.Theme, inst *Instanc
 			m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderProgress(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
 	lbl := propStr(p, "label")
 	if propBool(p, "indeterminate") {
-		return ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
+		el := ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
 			components.Spinner(c, 16, t.Accent)
 			if lbl != "" {
 				components.Text(c, lbl, theme.TextSM, theme.WeightNormal, t.TextMuted)
 			}
 		})
+		applyFlexItemProps(el, p)
+		return el
 	}
 	val := float64(propFloat(p, "value"))
 	if val > 1 {
@@ -241,12 +252,14 @@ func (m *Manager) renderProgress(c *ui.Context, t *theme.Theme, key string, p ma
 	case "danger":
 		barColor = theme.Error500
 	}
-	return ui.Column(c.Key(key)).FillWidth().Gap(4).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Gap(4).Children(func() {
 		if lbl != "" {
 			components.Text(c, lbl, theme.TextXS, theme.WeightMedium, t.TextMuted)
 		}
 		components.ProgressBar(c, t, val, barColor)
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderAvatar(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
@@ -264,12 +277,13 @@ func (m *Manager) renderAvatar(c *ui.Context, t *theme.Theme, key string, p map[
 			components.Text(c, fb, theme.TextXS, theme.WeightSemibold, t.TextStrong)
 		}
 	})
+	applyFlexItemProps(box, p)
 	return box
 }
 
 func (m *Manager) renderEmpty(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
 	icon := assets.SafeIcon(propStr(p, "icon"), "package-variant")
-	return ui.Column(c.Key(key)).FillWidth().Padding(24).Gap(8).Center().Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Padding(24).Gap(8).Center().Children(func() {
 		components.Icon(c, icon, 36, t.TextFaint)
 		if title := propStr(p, "title"); title != "" {
 			components.Text(c, title, theme.TextBase, theme.WeightMedium, t.TextMuted)
@@ -278,6 +292,8 @@ func (m *Manager) renderEmpty(c *ui.Context, t *theme.Theme, key string, p map[s
 			components.Text(c, desc, theme.TextSM, theme.WeightNormal, t.TextFaint)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderSkeleton(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
@@ -285,15 +301,24 @@ func (m *Manager) renderSkeleton(c *ui.Context, t *theme.Theme, key string, p ma
 	if lines <= 0 {
 		lines = 3
 	}
-	h := propFloat(p, "height")
-	if h <= 0 {
-		h = 16
+	gap := float32(8)
+	if h := propFloat(p, "height"); h > 0 {
+		// 较矮的占位区域也要为每行保留绘制空间。
+		gap = min(gap, h/(2*float32(lines)))
 	}
-	return ui.Column(c.Key(key)).FillWidth().Gap(8).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Gap(gap)
+	el.Children(func() {
 		for i := 0; i < lines; i++ {
-			ui.Box(c.Key(fmt.Sprintf("%s-sk%d", key, i))).FillWidth().Height(h).Radius(6).Background(t.ChipBg)
+			line := ui.Box(c.Key(fmt.Sprintf("%s-sk%d", key, i))).FillWidth().Radius(6).Background(t.ChipBg)
+			if p["height"] == nil {
+				line.Height(16)
+			} else {
+				line.Grow(1)
+			}
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderTooltip(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
@@ -312,10 +337,22 @@ func (m *Manager) renderDivider(c *ui.Context, t *theme.Theme, key string, p map
 	if propBool(p, "subtle") {
 		col = t.Divider.Alpha(0.45)
 	}
-	el := ui.Box(c.Key(key)).FillWidth().Height(t.HL).Background(col)
-	if my := propSpacing(p, "marginY"); my > 0 {
-		el.Margin(my, 0)
+	if custom, ok := resolveColor(t, p["color"]); ok {
+		col = custom
 	}
+	el := ui.Box(c.Key(key)).Background(col)
+	if propStr(p, "direction") == "vertical" || propBool(p, "vertical") {
+		el.Width(t.HL)
+		if p["height"] == nil {
+			el.FillHeight()
+		}
+	} else {
+		el.Height(t.HL)
+		if p["width"] == nil {
+			el.FillWidth()
+		}
+	}
+	applyFlexItemProps(el, p)
 	return el
 }
 
@@ -358,6 +395,7 @@ func (m *Manager) renderIcon(c *ui.Context, t *theme.Theme, key string, p map[st
 			el.TextColor(hc)
 		}
 	}
+	applyFlexItemProps(el, p)
 	return el
 }
 
@@ -469,7 +507,6 @@ func (m *Manager) renderImageWithHover(
 	h := propFloat(p, "height")
 	maxW := propFloat(p, "maxWidth")
 	maxH := propFloat(p, "maxHeight")
-	rad := propRadius(p, "radius")
 	pressID := eventID(n, "press")
 	loadID := eventID(n, "load")
 	errorID := eventID(n, "error")
@@ -568,9 +605,10 @@ func (m *Manager) renderImageWithHover(
 	}
 
 	if !transparent {
-		box.Clip().Background(t.CoverBg)
-	} else if rad > 0 {
-		box.Clip()
+		box.Background(t.CoverBg)
+		if propStr(p, "overflow") == "" && propBoolDefault(p, "clip", true) {
+			box.Clip()
+		}
 	}
 
 	var imgLayoutEvents map[string]string
@@ -611,9 +649,6 @@ func (m *Manager) renderImageWithHover(
 		}
 	}
 
-	if rad > 0 {
-		box.Radius(rad)
-	}
 	if previewable || pressID != "" {
 		box.Cursor(ui.CursorPointer)
 		if hoverBorder {
@@ -661,7 +696,7 @@ func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key
 	}
 	rawRows, _ := p["rows"].([]any)
 	bg, border := t.GlassPanel(t.PanelBg, t.PanelBorder)
-	return ui.Column(c.Key(key)).FillWidth().Radius(10).Clip().Background(bg).Border(t.HL, border).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Radius(10).Clip().Background(bg).Border(t.HL, border).Children(func() {
 		if len(cols) > 0 {
 			ui.Row(c.Key(key+"-hdr")).FillWidth().Padding(8, 12).Gap(8).
 				Background(t.ChipBg).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
@@ -696,13 +731,17 @@ func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key
 			})
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
-func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key, code, lang string, copyable bool) ui.Element {
+func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	code, lang := propStr(p, "code"), propStr(p, "language")
+	copyable := propBool(p, "copyable")
 	services := c.Services()
 	bg := t.Pick(theme.Brand100, theme.Brand900)
 	border := t.Divider
-	return ui.Column(c.Key(key)).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
 		if lang != "" || copyable {
 			ui.Row(c).FillWidth().Padding(4, 10).AlignItems(ui.Center).Justify(ui.SpaceBetween).
 				BorderWidth(0, 0, t.HL, 0).BorderColor(border).Children(func() {
@@ -727,6 +766,8 @@ func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key, code, lang
 			}
 		})
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 type marqueeState struct {
@@ -763,6 +804,9 @@ func (m *Manager) renderMarquee(c *ui.Context, t *theme.Theme, inst *Instance, k
 	}
 
 	gap := propSpacing(p, "gap")
+	if p["gapX"] != nil {
+		gap = propSpacing(p, "gapX")
+	}
 	repeatGap := propSpacing(p, "repeatGap")
 	if p == nil || p["repeatGap"] == nil {
 		if gap > 0 {

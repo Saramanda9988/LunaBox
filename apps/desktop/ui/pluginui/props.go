@@ -16,25 +16,10 @@ import (
 // ─────────────────────────── 主题令牌与属性解析 ───────────────────────────
 
 func propSpacing(p map[string]any, key string) float32 {
-	if p == nil {
-		return 0
+	if token, ok := p[key].(string); ok {
+		return mapSpacing(token)
 	}
-	v, ok := p[key]
-	if !ok || v == nil {
-		return 0
-	}
-	switch x := v.(type) {
-	case string:
-		return mapSpacing(x)
-	case float64:
-		return float32(x)
-	case int:
-		return float32(x)
-	case int64:
-		return float32(x)
-	default:
-		return 0
-	}
+	return propFloat(p, key)
 }
 
 func mapSpacing(v string) float32 {
@@ -95,36 +80,47 @@ func mapFontStepProp(p map[string]any) theme.FontStep {
 	return step
 }
 
-func propRadius(p map[string]any, key string) float32 {
-	if p == nil {
-		return 0
+func resolveRadius(raw any) float32 {
+	switch raw {
+	case "sm":
+		return 6
+	case "md":
+		return 10
+	case "lg":
+		return 14
+	case "full":
+		return 999
 	}
-	switch x := p[key].(type) {
-	case float64:
-		if x > 0 {
-			return float32(x)
-		}
-	case float32:
-		if x > 0 {
-			return x
-		}
-	case int:
-		if x > 0 {
-			return float32(x)
-		}
-	case string:
-		switch x {
-		case "sm":
-			return 6
-		case "md":
-			return 10
-		case "lg":
-			return 14
-		case "full":
-			return 999
-		}
+	v, _ := numberValue(raw)
+	return max(0, v)
+}
+
+func resolveRadii(p map[string]any) (tl, tr, br, bl float32) {
+	if values, ok := p["radius"].([]any); ok && len(values) == 4 {
+		tl, tr = resolveRadius(values[0]), resolveRadius(values[1])
+		br, bl = resolveRadius(values[2]), resolveRadius(values[3])
+	} else {
+		r := resolveRadius(p["radius"])
+		tl, tr, br, bl = r, r, r, r
 	}
-	return 0
+	// 上下边先覆盖基础值，左右边再覆盖相交的角。
+	if v, ok := p["radiusTop"]; ok {
+		tl = resolveRadius(v)
+		tr = tl
+	}
+	if v, ok := p["radiusBottom"]; ok {
+		bl = resolveRadius(v)
+		br = bl
+	}
+	if v, ok := p["radiusLeft"]; ok {
+		tl = resolveRadius(v)
+		bl = tl
+	}
+	if v, ok := p["radiusRight"]; ok {
+		tr = resolveRadius(v)
+		br = tr
+	}
+	return
 }
 
 func propBlur(p map[string]any, key string) float32 {
@@ -152,29 +148,12 @@ func propBlur(p map[string]any, key string) float32 {
 	return 0
 }
 
-func propBorderWidth(p map[string]any, hairline float32) float32 {
-	if p == nil {
-		return 0
+func resolveBorderWidth(raw any, hairline float32) float32 {
+	if raw == true {
+		return hairline
 	}
-	switch x := p["border"].(type) {
-	case bool:
-		if x {
-			return hairline
-		}
-	case float64:
-		if x > 0 {
-			return float32(x)
-		}
-	case float32:
-		if x > 0 {
-			return x
-		}
-	case int:
-		if x > 0 {
-			return float32(x)
-		}
-	}
-	return 0
+	v, _ := numberValue(raw)
+	return max(0, v)
 }
 
 // resolveColor 解析通用颜色值，支持：
@@ -548,18 +527,22 @@ func strVal(v any) string {
 }
 
 func propFloat(p map[string]any, key string) float32 {
-	if p == nil {
-		return 0
-	}
-	switch x := p[key].(type) {
+	v, _ := numberValue(p[key])
+	return v
+}
+
+func numberValue(raw any) (float32, bool) {
+	switch x := raw.(type) {
 	case float64:
-		return float32(x)
-	case int:
-		return float32(x)
+		return float32(x), true
 	case float32:
-		return x
+		return x, true
+	case int:
+		return float32(x), true
+	case int64:
+		return float32(x), true
 	default:
-		return 0
+		return 0, false
 	}
 }
 
@@ -645,48 +628,20 @@ func mapJustify(v string) (ui.Align, bool) {
 	}
 }
 
+// 单边优先于轴，轴优先于整体。显式的 0 和 "none" 都会覆盖上一级。
 func resolvePaddingValues(p map[string]any) (top, right, bottom, left float32, ok bool) {
-	if p == nil {
-		return 0, 0, 0, 0, false
+	padding := func(key string, fallback float32) float32 {
+		if _, present := p[key]; present {
+			ok = true
+			return propSpacing(p, key)
+		}
+		return fallback
 	}
-	_, hasT := p["paddingTop"]
-	_, hasR := p["paddingRight"]
-	_, hasB := p["paddingBottom"]
-	_, hasL := p["paddingLeft"]
-	if hasT || hasR || hasB || hasL {
-		base := propSpacing(p, "padding")
-		px := propSpacing(p, "paddingX")
-		py := propSpacing(p, "paddingY")
-		if px == 0 {
-			px = base
-		}
-		if py == 0 {
-			py = base
-		}
-		pt, pr, pb, pl := py, px, py, px
-		if hasT {
-			pt = propSpacing(p, "paddingTop")
-		}
-		if hasR {
-			pr = propSpacing(p, "paddingRight")
-		}
-		if hasB {
-			pb = propSpacing(p, "paddingBottom")
-		}
-		if hasL {
-			pl = propSpacing(p, "paddingLeft")
-		}
-		return pt, pr, pb, pl, true
-	}
-	px := propSpacing(p, "paddingX")
-	py := propSpacing(p, "paddingY")
-	if px > 0 || py > 0 {
-		return py, px, py, px, true
-	}
-	if pad := propSpacing(p, "padding"); pad > 0 {
-		return pad, pad, pad, pad, true
-	}
-	return 0, 0, 0, 0, false
+	base := padding("padding", 0)
+	x, y := padding("paddingX", base), padding("paddingY", base)
+	top, right = padding("paddingTop", y), padding("paddingRight", x)
+	bottom, left = padding("paddingBottom", y), padding("paddingLeft", x)
+	return
 }
 
 func eventID(n *plugin.UINode, names ...string) string {

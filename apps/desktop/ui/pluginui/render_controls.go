@@ -131,53 +131,22 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 		sc.Scrollbars(false)
 	}
 
-	if w := propFloat(p, "width"); w > 0 {
-		sc.Width(w)
-	} else if pct, ok := propPercent(p, "width"); ok && pct > 0 {
-		sc.WidthPercent(pct)
-	} else {
+	sc.MinWidth(0)
+	if p["width"] == nil {
 		sc.FillWidth()
 	}
-	if pct, ok := propPercent(p, "minWidth"); ok {
-		sc.MinWidthPercent(pct)
-	} else if mw := propFloat(p, "minWidth"); mw > 0 || p["minWidth"] != nil {
-		sc.MinWidth(mw)
-	} else {
-		sc.MinWidth(0)
+	if p["height"] == nil {
+		if propFloat(p, "grow") > 0 {
+			sc.Basis(0).MinHeight(0)
+		} else if !isHorizontal {
+			sc.FillHeight()
+		}
 	}
-	if pct, ok := propPercent(p, "maxWidth"); ok && pct > 0 {
-		sc.MaxWidthPercent(pct)
-	} else if mxw := propFloat(p, "maxWidth"); mxw > 0 {
-		sc.MaxWidth(mxw)
+	applyFlexItemProps(sc, p)
+	padT, padR, padB, padL, hasPadding := resolvePaddingValues(p)
+	if hasPadding {
+		sc.Padding(padT, padR, padB, padL)
 	}
-	if _, hasShrink := p["shrink"]; hasShrink {
-		sc.Shrink(propFloat(p, "shrink"))
-	}
-
-	h := propFloat(p, "height")
-	if h > 0 {
-		sc.Height(h)
-	} else if propStr(p, "height") == "full" {
-		sc.FillHeight()
-	} else if pct, ok := propPercent(p, "height"); ok && pct > 0 {
-		sc.HeightPercent(pct)
-	} else if g := propFloat(p, "grow"); g > 0 {
-		sc.Grow(g).Basis(0).MinHeight(0)
-	} else if !isHorizontal {
-		sc.Fill()
-	}
-	if pct, ok := propPercent(p, "minHeight"); ok {
-		sc.MinHeightPercent(pct)
-	} else if mh := propFloat(p, "minHeight"); mh > 0 || p["minHeight"] != nil {
-		sc.MinHeight(mh)
-	}
-	if pct, ok := propPercent(p, "maxHeight"); ok && pct > 0 {
-		sc.MaxHeightPercent(pct)
-	} else if mxh := propFloat(p, "maxHeight"); mxh > 0 {
-		sc.MaxHeight(mxh)
-	}
-	applyPaddingProps(sc, p)
-	_, padR, _, padL, _ := resolvePaddingValues(p)
 
 	bounds := sc.LayoutBounds()
 	prevViewport := m.viewport
@@ -415,7 +384,7 @@ func (m *Manager) renderButton(c *ui.Context, t *theme.Theme, inst *Instance, ke
 	if ic != "" {
 		ic = assets.SafeIcon(ic, "")
 	}
-	return better.Button(c, t, key, better.ButtonProps{
+	el := better.Button(c, t, key, better.ButtonProps{
 		Label:    propStr(p, "label"),
 		Icon:     ic,
 		Variant:  mapButtonVariant(propStr(p, "variant")),
@@ -426,6 +395,8 @@ func (m *Manager) renderButton(c *ui.Context, t *theme.Theme, inst *Instance, ke
 			m.pressNode(inst, n, pressID)
 		},
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderIconButton(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -443,6 +414,7 @@ func (m *Manager) renderIconButton(c *ui.Context, t *theme.Theme, inst *Instance
 	if pressID != "" {
 		btn.OnClick(func() { m.dispatch(inst, pressID, nil) })
 	}
+	applyFlexItemProps(btn, p)
 	return btn
 }
 
@@ -517,6 +489,7 @@ func (m *Manager) renderDropdownMenu(c *ui.Context, t *theme.Theme, inst *Instan
 		Disabled:   disabled,
 		AlignStart: propStr(p, "align") == "start",
 	})
+	applyFlexItemProps(trigger, p)
 	return trigger
 }
 
@@ -541,6 +514,7 @@ func (m *Manager) renderInput(c *ui.Context, t *theme.Theme, inst *Instance, key
 		st.DirtyAt = time.Time{}
 		m.dispatch(inst, submitID, st.Value)
 	}
+	applyFlexItemProps(in, p)
 	return in
 }
 
@@ -557,12 +531,12 @@ func (m *Manager) renderTextarea(c *ui.Context, t *theme.Theme, inst *Instance, 
 			rows = min(lines, 10)
 		}
 	}
-	ta := better.Textarea(c, t, key, &st.Value, better.TextareaProps{
+	ta, root := better.TextareaWithContainer(c, t, key, &st.Value, better.TextareaProps{
 		Placeholder: propStr(p, "placeholder"),
 		Rows:        rows,
 		Disabled:    propBool(p, "disabled"),
 		Borderless:  propBool(p, "borderless"),
-		NoResize:    autoResize,
+		NoResize:    autoResize || p["height"] != nil,
 	})
 	if ta.Changed() && changeID != "" {
 		st.Dirty = true
@@ -575,24 +549,27 @@ func (m *Manager) renderTextarea(c *ui.Context, t *theme.Theme, inst *Instance, 
 		st.DirtyAt = time.Time{}
 		m.dispatch(inst, submitID, st.Value)
 	}
-	return ta
+	applyFlexItemProps(root, p)
+	return root
 }
 
 func (m *Manager) renderSwitch(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	changeID := eventID(n, "change")
-	return better.Switch(c, t, key, propBool(p, "checked"), propBool(p, "disabled"), func(v bool) {
+	el := better.Switch(c, t, key, propBool(p, "checked"), propBool(p, "disabled"), func(v bool) {
 		if changeID != "" {
 			m.dispatch(inst, changeID, v)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderCheckbox(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	changeID := eventID(n, "change")
 	lbl := propStr(p, "label")
-	return ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
+	el := ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
 		components.Checkbox(c, key+"-box", components.CheckboxProps{
 			Checked:  propBool(p, "checked"),
 			Disabled: propBool(p, "disabled"),
@@ -607,6 +584,8 @@ func (m *Manager) renderCheckbox(c *ui.Context, t *theme.Theme, inst *Instance, 
 			components.Text(c, lbl, theme.TextSM, theme.WeightNormal, t.Text)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderSelect(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -623,7 +602,7 @@ func (m *Manager) renderSelect(c *ui.Context, t *theme.Theme, inst *Instance, ke
 			}
 		}
 	}
-	return better.Select(c, t, key, better.SelectProps{
+	el := better.Select(c, t, key, better.SelectProps{
 		Value:       propStr(p, "value"),
 		Options:     opts,
 		Placeholder: propStr(p, "placeholder"),
@@ -634,6 +613,8 @@ func (m *Manager) renderSelect(c *ui.Context, t *theme.Theme, inst *Instance, ke
 			}
 		},
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderNumberInput(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -655,14 +636,16 @@ func (m *Manager) renderNumberInput(c *ui.Context, t *theme.Theme, inst *Instanc
 	if _, ok := p["max"]; ok {
 		np.Max = better.Bound(int(propFloat(p, "max")))
 	}
-	return better.NumberInput(c, t, key, val, np)
+	el := better.NumberInput(c, t, key, val, np)
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderTabs(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	changeID := eventID(n, "change")
 	cur := propStr(p, "value")
-	return ui.Row(c.Key(key)).FillWidth().Gap(4).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
+	el := ui.Row(c.Key(key)).FillWidth().Gap(4).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
 		if rawItems, ok := p["items"].([]any); ok {
 			for _, item := range rawItems {
 				mp, ok := item.(map[string]any)
@@ -699,4 +682,6 @@ func (m *Manager) renderTabs(c *ui.Context, t *theme.Theme, inst *Instance, key 
 			}
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }

@@ -403,12 +403,20 @@ func TestVirtualListAndVirtualGridUnloadOffscreenItems(t *testing.T) {
 	mgr := startTestManager(t, map[string]string{
 		"virt": `import { VirtualList, VirtualGrid, Box, Text } from 'lunabox';
 export function apply(ctx) {
+  const layout = {
+    width: '75%', minWidth: 80, maxWidth: '90%', minHeight: '20%', maxHeight: 400,
+    grow: 1, shrink: 0, basis: '30%', alignSelf: 'end', aspectRatio: 2,
+    margin: 'auto', marginX: 4, marginY: 'sm', marginTop: 'auto', marginRight: 0,
+    marginBottom: 6, marginLeft: 'auto', centerX: true,
+    padding: 'xl', paddingX: 'md', paddingY: 4, paddingTop: 0, paddingBottom: 'none',
+    paddingLeft: 0, paddingRight: 14,
+  };
   const items = Array.from({ length: 3000 }, (_, i) => ({ id: 'g-' + i, title: 'Game ' + i }));
   ctx.ui.slot('sidebar.page', {
     id: 'list',
     title: 'List',
     render: () => VirtualList({
-      k: 'vl',
+      ...layout, k: 'vl',
       items,
       itemHeight: 50,
       gap: 10,
@@ -423,12 +431,15 @@ export function apply(ctx) {
     id: 'grid',
     title: 'Grid',
     render: () => VirtualGrid({
-      k: 'vg',
+      ...layout, k: 'vg',
       items,
       minColWidth: 180,
       itemHeight: (w) => Math.ceil(w * 1.2),
       gap: 12,
-      height: 300,
+      gapX: 'sm',
+      gapY: 0,
+      height: 'full',
+      initialViewportHeight: 300,
       overscan: 1,
       initialViewportWidth: 600,
       keyExtractor: (it) => it.id,
@@ -473,6 +484,23 @@ export function apply(ctx) {
 	if u1.Tree.Type != "ScrollArea" || len(u1.Tree.Children) != 1 {
 		t.Fatalf("unexpected VirtualList root: %+v", u1.Tree)
 	}
+	checkLayout := func(tree *UINode, height any) {
+		t.Helper()
+		want := map[string]any{
+			"width": "75%", "height": height, "minWidth": 80.0, "maxWidth": "90%", "minHeight": "20%", "maxHeight": 400.0,
+			"grow": 1.0, "shrink": 0.0, "basis": "30%", "alignSelf": "end", "aspectRatio": 2.0,
+			"margin": "auto", "marginX": 4.0, "marginY": "sm", "marginTop": "auto", "marginRight": 0.0,
+			"marginBottom": 6.0, "marginLeft": "auto", "centerX": true,
+			"padding": "xl", "paddingX": "md", "paddingY": 4.0, "paddingTop": 0.0, "paddingBottom": "none",
+			"paddingLeft": 0.0, "paddingRight": 14.0,
+		}
+		for key, value := range want {
+			if got := tree.Props[key]; got != value {
+				t.Errorf("%s: %s = %v, want %v", tree.Key, key, got, value)
+			}
+		}
+	}
+	checkLayout(u1.Tree, 240.0)
 	canvas := u1.Tree.Children[0]
 	if got := len(canvas.Children); got == 0 || got > 12 {
 		t.Fatalf("expected only visible window items in canvas, got %d", got)
@@ -508,12 +536,18 @@ export function apply(ctx) {
 	if g1.Error != "" || g1.Tree == nil {
 		t.Fatalf("VirtualGrid initial render failed: err=%q", g1.Error)
 	}
+	checkLayout(g1.Tree, "full")
 	gCanvas := g1.Tree.Children[0]
 	if len(gCanvas.Children) == 0 || len(gCanvas.Children) > 8 {
 		t.Fatalf("expected only visible rows in VirtualGrid, got %d", len(gCanvas.Children))
 	}
 	if len(gCanvas.Children[0].Children) != 3 {
 		t.Fatalf("expected 3 columns at 600px width, got %d", len(gCanvas.Children[0].Children))
+	}
+	// (600 - 14 - 2*8) / 3 = 190, ceil(190 * 1.2) = 228.
+	if len(gCanvas.Children) < 2 || gCanvas.Children[0].Props["gap"] != 8.0 ||
+		gCanvas.Children[1].Props["top"] != 228.0 || gCanvas.Props["height"] != 228000.0 {
+		t.Fatalf("unexpected grid spacing: canvas=%v first row=%v", gCanvas.Props, gCanvas.Children[0].Props)
 	}
 }
 

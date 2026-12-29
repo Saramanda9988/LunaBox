@@ -10,10 +10,11 @@ import (
 )
 
 type hoverBaseState struct {
-	borderWidth float32
-	opacity     float32
-	hasOpacity  bool
-	rotate      float32
+	borderWidth    float32
+	hasBorderSides bool
+	opacity        float32
+	hasOpacity     bool
+	rotate         float32
 }
 
 func childNeedsParentHover(n *plugin.UINode) bool {
@@ -167,6 +168,7 @@ func (m *Manager) applyHoverEffects(
 
 	// 悬停边框：未设基础边框但设了悬停边框色时，悬停前铺一层透明发丝线以便平滑过渡颜色。
 	hoverBW := base.borderWidth
+	keepSides := base.hasBorderSides
 	var activeBorderCol ui.Color
 	hasActiveBorder := false
 	if selfActive && hasHoverBorderCol {
@@ -174,20 +176,23 @@ func (m *Manager) applyHoverEffects(
 		hasActiveBorder = true
 	}
 	for _, s := range activeSpecs {
-		if bw := propBorderWidth(s, t.HL); bw > 0 {
+		if bw := resolveBorderWidth(s["border"], t.HL); bw > 0 {
 			hoverBW = bw
+			keepSides = false
 		}
 		if bc, ok := resolveColor(t, s["borderColor"]); ok {
 			activeBorderCol = bc
 			hasActiveBorder = true
 		}
 	}
-	if hasActiveBorder {
+	if hasActiveBorder && keepSides {
+		el.BorderColor(activeBorderCol)
+	} else if hasActiveBorder {
 		if hoverBW <= 0 {
 			hoverBW = t.HL
 		}
 		el.Border(hoverBW, activeBorderCol)
-	} else if base.borderWidth == 0 && (hasHoverBorderCol || specHas("borderColor")) {
+	} else if !base.hasBorderSides && base.borderWidth == 0 && (hasHoverBorderCol || specHas("borderColor")) {
 		el.Border(t.HL, ui.Transparent)
 	}
 

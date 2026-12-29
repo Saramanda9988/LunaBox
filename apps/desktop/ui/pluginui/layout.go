@@ -99,42 +99,39 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 	if gap := propSpacing(p, "gap"); gap > 0 {
 		el.Gap(gap)
 	}
+	if _, ok := p["gapX"]; ok {
+		el.GapX(propSpacing(p, "gapX"))
+	}
+	if _, ok := p["gapY"]; ok {
+		el.GapY(propSpacing(p, "gapY"))
+	}
 	applyPaddingProps(el, p)
-	applyMarginProps(el, p)
+	applyFlexItemProps(el, p)
 
 	disabled := propBool(p, "disabled")
-	borderWidth := propBorderWidth(p, t.HL)
-	customBorderCol, hasCustomBorderCol := resolveColor(t, p["borderColor"])
-	var surfaceBorder ui.Color
-	hasSurfaceBorder := false
+	surfaceBorder := t.PanelBorder
 
 	switch propStr(p, "surface") {
 	case "glass":
 		el.Background(t.Pick(theme.White.Alpha(0.68), theme.Brand900.Alpha(0.72)))
 		surfaceBorder = t.Pick(theme.Brand300.Alpha(0.65), theme.White.Alpha(0.18))
-		hasSurfaceBorder = true
 	case "glass-card":
 		el.Background(t.Pick(theme.White.Alpha(0.42), theme.Brand800.Alpha(0.48)))
 		surfaceBorder = t.Pick(theme.Brand200.Alpha(0.55), theme.White.Alpha(0.14))
-		hasSurfaceBorder = true
 	case "panel":
 		bg, border := t.GlassPanel(t.PanelBg, t.PanelBorder)
 		el.Background(bg)
 		surfaceBorder = border
-		hasSurfaceBorder = true
 	case "card":
 		bg, border := t.GlassCard(t.CardBg, t.CardBorder)
 		el.Background(bg)
 		surfaceBorder = border
-		hasSurfaceBorder = true
 	case "chip":
 		el.Background(t.ChipBg)
 		surfaceBorder = t.Divider
-		hasSurfaceBorder = true
 	case "subtle":
 		el.Background(t.Pick(theme.Brand150.Alpha(0.55), theme.White.Alpha(0.05)))
 		surfaceBorder = t.Divider.Alpha(0.5)
-		hasSurfaceBorder = true
 	}
 
 	if bg, ok := resolveColor(t, p["background"]); ok {
@@ -144,29 +141,38 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		el.LinearGradient(grad)
 	}
 
-	if borderWidth > 0 {
-		bc := t.PanelBorder
-		if hasSurfaceBorder {
-			bc = surfaceBorder
+	borderWidth := resolveBorderWidth(p["border"], t.HL)
+	hasSides := false
+	width := func(key string) float32 {
+		if v, ok := p[key]; ok {
+			hasSides = true
+			return resolveBorderWidth(v, t.HL)
 		}
-		if hasCustomBorderCol {
-			bc = customBorderCol
-		}
-		el.Border(borderWidth, bc)
+		return borderWidth
 	}
-	if propBool(p, "borderBottom") {
-		bc := t.Divider.Alpha(0.5)
-		if hasCustomBorderCol {
-			bc = customBorderCol
+	bt, br, bb, bl := width("borderTop"), width("borderRight"), width("borderBottom"), width("borderLeft")
+	if hasSides || borderWidth > 0 {
+		bc := surfaceBorder
+		if hasSides && borderWidth == 0 {
+			bc = t.Divider.Alpha(0.5)
 		}
-		el.BorderWidth(0, 0, t.HL, 0).BorderColor(bc)
+		if col, ok := resolveColor(t, p["borderColor"]); ok {
+			bc = col
+		}
+		el.BorderWidth(bt, br, bb, bl).BorderColor(bc)
+		switch p["borderStyle"] {
+		case "solid":
+			el.BorderStyle(ui.BorderSolid)
+		case "dashed":
+			el.BorderStyle(ui.BorderDashed)
+		}
 	}
-	if propBool(p, "borderLeft") {
-		bc := t.Divider.Alpha(0.5)
-		if hasCustomBorderCol {
-			bc = customBorderCol
+	if w := resolveBorderWidth(p["dividers"], t.HL); w > 0 {
+		col, ok := resolveColor(t, p["dividerColor"])
+		if !ok {
+			col = t.Divider
 		}
-		el.BorderWidth(0, 0, 0, t.HL).BorderColor(bc)
+		el.Dividers(w, col)
 	}
 
 	if x, y, blur, spread, col, ok := resolveShadow(t, p["shadow"]); ok {
@@ -189,12 +195,10 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 	}
 
 	overflow := propStr(p, "overflow")
-	if rad := propRadius(p, "radius"); rad > 0 {
-		el.Radius(rad)
-		if overflow == "" {
-			if clipVal, hasClip := p["clip"]; !hasClip || clipVal != false {
-				el.Clip()
-			}
+	if tl, tr, br, bl := resolveRadii(p); max(tl, tr, br, bl) > 0 {
+		el.Radius(tl, tr, br, bl)
+		if overflow == "" && propBoolDefault(p, "clip", true) {
+			el.Clip()
 		}
 	}
 	switch overflow {
@@ -241,15 +245,22 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 	if a, ok := mapAlign(propStr(p, "align")); ok {
 		el.AlignItems(a)
 	}
-	if a, ok := mapAlign(propStr(p, "alignSelf")); ok {
-		el.AlignSelf(a)
+	if v := propStr(p, "alignContent"); v == "stretch" {
+		el.AlignContent(ui.Stretch)
+	} else if a, ok := mapJustify(v); ok {
+		el.AlignContent(a)
 	}
 	if j, ok := mapJustify(propStr(p, "justify")); ok {
 		el.Justify(j)
 	}
-	applySizeProps(el, p)
-	if propBool(p, "wrap") {
+	if propBool(p, "reverse") {
+		el.Reverse()
+	}
+	switch p["wrap"] {
+	case true:
 		el.Wrap()
+	case "reverse":
+		el.WrapReverse()
 	}
 	if propBool(p, "dragWindow") {
 		el.DragWindow()
@@ -267,10 +278,11 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		el.OnClick(func() { m.dispatch(inst, pressID, nil) })
 	}
 	m.applyHoverEffects(el, t, p, events, inst, disabled, parentHovered, hoverBaseState{
-		borderWidth: borderWidth,
-		opacity:     baseOp,
-		hasOpacity:  hasOp,
-		rotate:      baseRot,
+		borderWidth:    borderWidth,
+		hasBorderSides: hasSides,
+		opacity:        baseOp,
+		hasOpacity:     hasOp,
+		rotate:         baseRot,
 	})
 	if ctxID := events["contextMenu"]; ctxID != "" && !disabled && el.RightClicked() {
 		m.dispatch(inst, ctxID, nil)
@@ -380,23 +392,38 @@ func (m *Manager) reportElementLayout(c *ui.Context, el ui.Element, inst *Instan
 	}
 }
 
+func applyFlexItemProps(el ui.Element, p map[string]any) {
+	applySizeProps(el, p)
+	applyMarginProps(el, p)
+	if a, ok := mapAlign(propStr(p, "alignSelf")); ok {
+		el.AlignSelf(a)
+	}
+}
+
 func applySizeProps(el ui.Element, p map[string]any) {
 	if p == nil {
 		return
 	}
-	if w := propFloat(p, "width"); w > 0 {
-		el.Width(w)
-	} else if propStr(p, "width") == "full" {
-		el.FillWidth()
-	} else if pct, ok := propPercent(p, "width"); ok && pct > 0 {
-		el.WidthPercent(pct)
+	setLength := func(key string, pixels, percent func(float32) ui.Element) {
+		raw := p[key]
+		if raw == nil {
+			return
+		}
+		if v, ok := numberValue(raw); ok && v >= 0 {
+			pixels(v)
+		} else if pct, ok := propPercent(p, key); ok {
+			percent(pct)
+		}
 	}
-	if h := propFloat(p, "height"); h > 0 {
-		el.Height(h)
-	} else if propStr(p, "height") == "full" {
+	if p["width"] == "full" {
+		el.FillWidth()
+	} else {
+		setLength("width", el.Width, el.WidthPercent)
+	}
+	if p["height"] == "full" {
 		el.FillHeight()
-	} else if pct, ok := propPercent(p, "height"); ok && pct > 0 {
-		el.HeightPercent(pct)
+	} else {
+		setLength("height", el.Height, el.HeightPercent)
 	}
 	if ar := propFloat(p, "aspectRatio"); ar > 0 {
 		el.AspectRatio(ar)
@@ -404,32 +431,14 @@ func applySizeProps(el ui.Element, p map[string]any) {
 	if g := propFloat(p, "grow"); g > 0 {
 		el.Grow(g)
 	}
-	if _, hasShrink := p["shrink"]; hasShrink {
-		el.Shrink(propFloat(p, "shrink"))
+	if shrink, ok := numberValue(p["shrink"]); ok {
+		el.Shrink(shrink)
 	}
-	if _, hasBasis := p["basis"]; hasBasis {
-		el.Basis(propFloat(p, "basis"))
-	}
-	if pct, ok := propPercent(p, "minWidth"); ok {
-		el.MinWidthPercent(pct)
-	} else if mw := propFloat(p, "minWidth"); mw > 0 || p["minWidth"] != nil {
-		el.MinWidth(mw)
-	}
-	if pct, ok := propPercent(p, "maxWidth"); ok && pct > 0 {
-		el.MaxWidthPercent(pct)
-	} else if mxw := propFloat(p, "maxWidth"); mxw > 0 {
-		el.MaxWidth(mxw)
-	}
-	if pct, ok := propPercent(p, "minHeight"); ok {
-		el.MinHeightPercent(pct)
-	} else if mh := propFloat(p, "minHeight"); mh > 0 || p["minHeight"] != nil {
-		el.MinHeight(mh)
-	}
-	if pct, ok := propPercent(p, "maxHeight"); ok && pct > 0 {
-		el.MaxHeightPercent(pct)
-	} else if mxh := propFloat(p, "maxHeight"); mxh > 0 {
-		el.MaxHeight(mxh)
-	}
+	setLength("basis", el.Basis, el.BasisPercent)
+	setLength("minWidth", el.MinWidth, el.MinWidthPercent)
+	setLength("maxWidth", el.MaxWidth, el.MaxWidthPercent)
+	setLength("minHeight", el.MinHeight, el.MinHeightPercent)
+	setLength("maxHeight", el.MaxHeight, el.MaxHeightPercent)
 }
 
 func applyPaddingProps(el ui.Element, p map[string]any) {
@@ -442,42 +451,27 @@ func applyMarginProps(el ui.Element, p map[string]any) {
 	if p == nil {
 		return
 	}
-	centerX := propBool(p, "centerX") || propStr(p, "marginX") == "auto"
-	_, hasM := p["margin"]
-	_, hasMX := p["marginX"]
-	_, hasMY := p["marginY"]
-	_, hasMT := p["marginTop"]
-	_, hasMR := p["marginRight"]
-	_, hasMB := p["marginBottom"]
-	_, hasML := p["marginLeft"]
-	if !centerX && !hasM && !hasMX && !hasMY && !hasMT && !hasMR && !hasMB && !hasML {
-		return
+	hasMargin := false
+	margin := func(key string, fallback float32) float32 {
+		v, ok := p[key]
+		if !ok {
+			return fallback
+		}
+		hasMargin = true
+		if v == "auto" {
+			return ui.Auto
+		}
+		return propSpacing(p, key)
 	}
-	base := propSpacing(p, "margin")
-	mx := propSpacing(p, "marginX")
-	my := propSpacing(p, "marginY")
-	if !hasMX {
-		mx = base
+	base := margin("margin", 0)
+	x, y := margin("marginX", base), margin("marginY", base)
+	if propBool(p, "centerX") {
+		x = ui.Auto
+		hasMargin = true
 	}
-	if !hasMY {
-		my = base
+	mt, mr := margin("marginTop", y), margin("marginRight", x)
+	mb, ml := margin("marginBottom", y), margin("marginLeft", x)
+	if hasMargin {
+		el.Margin(mt, mr, mb, ml)
 	}
-	mt, mr, mb, ml := my, mx, my, mx
-	if hasMT {
-		mt = propSpacing(p, "marginTop")
-	}
-	if hasMR {
-		mr = propSpacing(p, "marginRight")
-	}
-	if hasMB {
-		mb = propSpacing(p, "marginBottom")
-	}
-	if hasML {
-		ml = propSpacing(p, "marginLeft")
-	}
-	if centerX {
-		mr = ui.Auto
-		ml = ui.Auto
-	}
-	el.Margin(mt, mr, mb, ml)
 }

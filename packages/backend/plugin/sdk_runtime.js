@@ -694,6 +694,19 @@ function __resolveSpacing(v) {
   }
 }
 
+// 仅传递滚动容器的布局属性，避免将 items 等列表数据序列化到节点中。
+function __virtualScrollProps(p) {
+  return {
+    width: p.width, height: p.height,
+    minWidth: p.minWidth, maxWidth: p.maxWidth, minHeight: p.minHeight, maxHeight: p.maxHeight,
+    aspectRatio: p.aspectRatio, grow: p.grow, shrink: p.shrink, basis: p.basis, alignSelf: p.alignSelf,
+    margin: p.margin, marginX: p.marginX, marginY: p.marginY, centerX: p.centerX,
+    marginTop: p.marginTop, marginRight: p.marginRight, marginBottom: p.marginBottom, marginLeft: p.marginLeft,
+    padding: p.padding, paddingX: p.paddingX, paddingY: p.paddingY,
+    paddingTop: p.paddingTop, paddingRight: p.paddingRight, paddingBottom: p.paddingBottom, paddingLeft: p.paddingLeft,
+  };
+}
+
 // VirtualList 基于 ScrollArea.onViewportChange 与绝对定位占位容器，仅将视口附近（含 overscan）
 // 的列表项序列化进描述树，视口外的节点与图片不会构建或解码，可支撑数千项长列表。
 export function VirtualList(props) {
@@ -712,7 +725,8 @@ export function VirtualList(props) {
   const [vp, setVp] = useState(() => ({ scrollTop: 0, viewportHeight: initialH, viewportWidth: 0 }));
 
   const totalHeight = items.length > 0 ? Math.max(0, items.length * rowStride - gap) : 0;
-  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight);
+  const padTop = __resolveSpacing(p.paddingTop ?? p.paddingY ?? p.padding);
+  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight - padTop);
   const viewH = Math.max(itemHeight, Number(vp.viewportHeight) || initialH);
   const first = items.length > 0 ? Math.max(0, Math.floor(effectiveScroll / rowStride) - overscan) : 0;
   const last = items.length > 0 ? Math.min(items.length - 1, Math.ceil((effectiveScroll + viewH) / rowStride) + overscan) : -1;
@@ -759,9 +773,7 @@ export function VirtualList(props) {
 
   return jsx(ScrollArea, {
     k: key,
-    padding: p.padding,
-    height: p.height,
-    grow: p.grow,
+    ...__virtualScrollProps(p),
     viewportStep: Math.max(16, Math.floor(rowStride / 2)),
     onViewportChange: (next) => {
       if (!next) return;
@@ -782,7 +794,9 @@ export function VirtualGrid(props) {
   const p = props || {};
   const key = p.k != null ? String(p.k) : 'vgrid';
   const items = Array.isArray(p.items) ? p.items : [];
-  const gap = p.gap != null && Number.isFinite(Number(p.gap)) ? Math.max(0, Number(p.gap)) : 12;
+  const gap = p.gap ?? 12;
+  const gapX = __resolveSpacing(p.gapX ?? gap);
+  const gapY = __resolveSpacing(p.gapY ?? gap);
   const minColWidth = Math.max(40, Number(p.minColWidth) || 220);
   const overscan = p.overscan != null && Number.isFinite(Number(p.overscan))
     ? Math.max(0, Math.floor(Number(p.overscan)))
@@ -793,19 +807,22 @@ export function VirtualGrid(props) {
 
   const [vp, setVp] = useState(() => ({ scrollTop: 0, viewportHeight: initialH, viewportWidth: initialW }));
 
-  const pad = __resolveSpacing(p.padding);
+  const padX = p.paddingX ?? p.padding;
+  const padLeft = __resolveSpacing(p.paddingLeft ?? padX);
+  const padRight = __resolveSpacing(p.paddingRight ?? padX);
   const rawW = Number(vp.viewportWidth) > 0 ? Number(vp.viewportWidth) : initialW;
-  const innerW = Math.max(minColWidth, rawW - pad * 2);
+  const innerW = Math.max(1, rawW - padLeft - padRight);
   const fixedCols = Math.floor(Number(p.cols) || 0);
-  const cols = fixedCols > 0 ? fixedCols : Math.max(1, Math.floor((innerW + gap) / (minColWidth + gap)));
-  const colWidth = Math.max(1, (innerW - gap * (cols - 1)) / cols);
+  const cols = fixedCols > 0 ? fixedCols : Math.max(1, Math.floor((innerW + gapX) / (minColWidth + gapX)));
+  const colWidth = Math.max(1, (innerW - gapX * (cols - 1)) / cols);
   const rawItemH = typeof p.itemHeight === 'function' ? Number(p.itemHeight(colWidth)) : Number(p.itemHeight);
   const itemHeight = Math.max(1, Number.isFinite(rawItemH) && rawItemH > 0 ? rawItemH : 240);
-  const rowStride = itemHeight + gap;
+  const rowStride = itemHeight + gapY;
 
   const rowCount = Math.ceil(items.length / cols);
-  const totalHeight = rowCount > 0 ? Math.max(0, rowCount * rowStride - gap) : 0;
-  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight);
+  const totalHeight = rowCount > 0 ? Math.max(0, rowCount * rowStride - gapY) : 0;
+  const padTop = __resolveSpacing(p.paddingTop ?? p.paddingY ?? p.padding);
+  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight - padTop);
   const viewH = Math.max(itemHeight, Number(vp.viewportHeight) || initialH);
   const firstRow = rowCount > 0 ? Math.max(0, Math.floor(effectiveScroll / rowStride) - overscan) : 0;
   const lastRow = rowCount > 0 ? Math.min(rowCount - 1, Math.ceil((effectiveScroll + viewH) / rowStride) + overscan) : -1;
@@ -851,7 +868,7 @@ export function VirtualGrid(props) {
           left: 0,
           right: 0,
           height: itemHeight,
-          gap,
+          gap: gapX,
           align: 'stretch',
           children: cells,
         })
@@ -876,9 +893,7 @@ export function VirtualGrid(props) {
 
   return jsx(ScrollArea, {
     k: key,
-    padding: p.padding,
-    height: p.height,
-    grow: p.grow,
+    ...__virtualScrollProps(p),
     viewportStep: Math.max(16, Math.floor(rowStride / 2)),
     onViewportChange: (next) => {
       if (!next) return;

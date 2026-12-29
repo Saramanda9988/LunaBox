@@ -72,10 +72,15 @@ export interface PluginManifest {
 }
 
 export type SpacingToken = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
+export type MarginToken = SpacingToken | 'auto';
+export type BorderWidthToken = boolean | number;
+export type BorderStyleToken = 'solid' | 'dashed';
 export type RadiusToken = 'sm' | 'md' | 'lg' | 'full' | number;
+export type RadiusValue = RadiusToken | [RadiusToken, RadiusToken, RadiusToken, RadiusToken];
 export type SurfaceToken = 'glass' | 'glass-card' | 'panel' | 'card' | 'chip' | 'subtle';
 export type AlignToken = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
 export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly';
+export type AlignContentToken = JustifyToken | 'stretch';
 export type OverflowToken = 'visible' | 'hidden' | 'clip' | 'clip-x' | 'clip-y';
 export type ScrollDirection = 'vertical' | 'horizontal' | 'both';
 export type PercentValue = `${number}%`;
@@ -220,9 +225,30 @@ export interface LayoutEvent {
   height: number;
 }
 
-/** 容器类组件（Column / Row / Box / Stack / Marquee）通用的布局、定位、背景、边框与交互属性 */
-export interface LayoutProps {
-  gap?: SpacingToken;
+export interface FlexItemProps {
+  width?: SizeValue;
+  height?: SizeValue;
+  minWidth?: number | PercentValue;
+  maxWidth?: number | PercentValue;
+  minHeight?: number | PercentValue;
+  maxHeight?: number | PercentValue;
+  aspectRatio?: number;
+  grow?: number;
+  shrink?: number;
+  basis?: number | PercentValue;
+  alignSelf?: AlignToken;
+  margin?: MarginToken;
+  marginX?: MarginToken;
+  marginY?: MarginToken;
+  marginTop?: MarginToken;
+  marginRight?: MarginToken;
+  marginBottom?: MarginToken;
+  marginLeft?: MarginToken;
+  /** 水平居中，等同于 marginX: 'auto'。 */
+  centerX?: boolean;
+}
+
+interface PaddingProps {
   padding?: SpacingToken;
   paddingX?: SpacingToken;
   paddingY?: SpacingToken;
@@ -230,15 +256,13 @@ export interface LayoutProps {
   paddingRight?: SpacingToken;
   paddingBottom?: SpacingToken;
   paddingLeft?: SpacingToken;
-  margin?: SpacingToken;
-  marginX?: SpacingToken | 'auto';
-  marginY?: SpacingToken;
-  marginTop?: SpacingToken;
-  marginRight?: SpacingToken;
-  marginBottom?: SpacingToken;
-  marginLeft?: SpacingToken;
-  /** 水平居中（等价于 marginX: 'auto'） */
-  centerX?: boolean;
+}
+
+/** 容器通用的布局、定位、背景、边框与交互属性。 */
+export interface LayoutProps extends FlexItemProps, PaddingProps {
+  gap?: SpacingToken;
+  gapX?: SpacingToken;
+  gapY?: SpacingToken;
   surface?: SurfaceToken;
   background?: ColorValue;
   hoverBackground?: ColorValue;
@@ -248,15 +272,25 @@ export interface LayoutProps {
   /** 父容器悬停时触发的原生样式（类似 CSS group-hover） */
   groupHover?: HoverStyle;
   gradient?: LinearGradientSpec;
-  border?: boolean | number;
+  border?: BorderWidthToken;
+  borderTop?: BorderWidthToken;
+  borderRight?: BorderWidthToken;
+  borderBottom?: BorderWidthToken;
+  borderLeft?: BorderWidthToken;
   borderColor?: ColorValue;
-  borderBottom?: boolean;
-  borderLeft?: boolean;
+  borderStyle?: BorderStyleToken;
+  dividers?: BorderWidthToken;
+  dividerColor?: ColorValue;
   shadow?: ShadowSpec;
   opacity?: number;
   /** 绕元素中心顺时针旋转角度（度，-360..360） */
   rotate?: number;
-  radius?: RadiusToken;
+  /** 四个值按左上、右上、右下、左下排列。 */
+  radius?: RadiusValue;
+  radiusTop?: RadiusToken;
+  radiusBottom?: RadiusToken;
+  radiusLeft?: RadiusToken;
+  radiusRight?: RadiusToken;
   clip?: boolean;
   /** 溢出裁剪方式（对齐 Tailwind overflow-visible / overflow-hidden / overflow-x-hidden / overflow-y-hidden；设置后优先于 clip） */
   overflow?: OverflowToken;
@@ -271,20 +305,10 @@ export interface LayoutProps {
   /** 鼠标指针形状 */
   cursor?: CursorToken;
   align?: AlignToken;
-  alignSelf?: AlignToken;
+  alignContent?: AlignContentToken;
   justify?: JustifyToken;
-  width?: SizeValue;
-  height?: SizeValue;
-  /** 宽高比 width / height（对齐 React Native aspectRatio / Tailwind aspect-*） */
-  aspectRatio?: number;
-  grow?: number;
-  shrink?: number;
-  basis?: number;
-  minWidth?: number | PercentValue;
-  maxWidth?: number | PercentValue;
-  minHeight?: number | PercentValue;
-  maxHeight?: number | PercentValue;
-  wrap?: boolean;
+  reverse?: boolean;
+  wrap?: boolean | 'reverse';
   /** 独立悬浮窗中拖动窗口区域 */
   dragWindow?: boolean;
   /** 仅在父容器悬停（或子菜单展开）时显示 */
@@ -357,33 +381,18 @@ export interface ScrollViewportEvent {
   overflowY: boolean;
 }
 
-export interface ScrollAreaProps {
+export interface ScrollAreaProps extends FlexItemProps, PaddingProps {
   /** 滚动方向：vertical（默认）、horizontal（横向 Row）、both（双向） */
   direction?: ScrollDirection;
   /** React Native 风格简写：true 等价于 direction="horizontal" */
   horizontal?: boolean;
   /** 是否显示滚动条（默认 true；false 时仍可通过滚轮/触控板滚动） */
   showScrollbars?: boolean;
-  padding?: SpacingToken;
-  paddingX?: SpacingToken;
-  paddingY?: SpacingToken;
-  paddingTop?: SpacingToken;
-  paddingRight?: SpacingToken;
-  paddingBottom?: SpacingToken;
-  paddingLeft?: SpacingToken;
   gap?: SpacingToken;
   /** 内容区交叉轴对齐 */
   align?: AlignToken;
   /** 内容区主轴对齐（horizontal 模式下设为 'center' 可在未溢出时居中、溢出时自然横滑） */
   justify?: JustifyToken;
-  width?: SizeValue;
-  height?: SizeValue;
-  minWidth?: number | PercentValue;
-  maxWidth?: number | PercentValue;
-  minHeight?: number | PercentValue;
-  maxHeight?: number | PercentValue;
-  grow?: number;
-  shrink?: number;
   autoScrollBottom?: boolean;
   /** onViewportChange 的滚动步长节流阈值（DIP，默认 48；视口尺寸、溢出状态变化或到达边界时始终立即触发） */
   viewportStep?: number;
@@ -429,16 +438,13 @@ export interface MarqueeProps extends LayoutProps {
   onOverflowChange?: (ev: MarqueeOverflowEvent) => void;
 }
 
-export interface VirtualListProps<T = any> {
+export interface VirtualListProps<T = any> extends FlexItemProps, PaddingProps {
   /** 完整数据数组（仅视口附近项目会被渲染并序列化进描述树，视口外自动卸载） */
   items: readonly T[];
   /** 每项固定高度（DIP，不含 gap） */
   itemHeight: number;
   /** 项间距（DIP，默认 0） */
   gap?: number;
-  height?: number;
-  grow?: number;
-  padding?: SpacingToken;
   /** 视口上下额外预渲染项数（默认 3） */
   overscan?: number;
   /** 首帧尚未测量到真实高度时的预估视口高度（默认 600） */
@@ -453,7 +459,7 @@ export interface VirtualListProps<T = any> {
   onRangeChange?: (range: { start: number; end: number }) => void;
 }
 
-export interface VirtualGridProps<T = any> {
+export interface VirtualGridProps<T = any> extends FlexItemProps, PaddingProps {
   /** 完整数据数组（仅视口附近行会被渲染并序列化进描述树，视口外自动卸载） */
   items: readonly T[];
   /** 每张卡片高度（DIP，不含 gap）；支持传入 `(colWidth) => number` 按列宽动态计算 */
@@ -463,10 +469,9 @@ export interface VirtualGridProps<T = any> {
   /** 自动列数模式下每列最小宽度（DIP，默认 220） */
   minColWidth?: number;
   /** 行列间距（DIP，默认 12） */
-  gap?: number;
-  height?: number;
-  grow?: number;
-  padding?: SpacingToken;
+  gap?: SpacingToken;
+  gapX?: SpacingToken;
+  gapY?: SpacingToken;
   /** 视口上下额外预渲染行数（默认 2） */
   overscan?: number;
   initialViewportWidth?: number;
@@ -487,7 +492,7 @@ export interface GridProps {
   gap?: SpacingToken;
 }
 
-export interface TextProps {
+export interface TextProps extends FlexItemProps {
   text?: string;
   size?: TextSizeToken;
   lineHeight?: number;
@@ -502,19 +507,13 @@ export interface TextProps {
   onHoverChange?: (hovered: boolean) => void;
   wrap?: boolean;
   maxLines?: number;
+  align?: 'start' | 'center' | 'end';
+  truncate?: 'end' | 'middle' | 'start';
   selectable?: boolean;
   label?: string;
-  margin?: SpacingToken;
-  marginX?: SpacingToken | 'auto';
-  marginY?: SpacingToken;
-  marginTop?: SpacingToken;
-  marginRight?: SpacingToken;
-  marginBottom?: SpacingToken;
-  marginLeft?: SpacingToken;
-  centerX?: boolean;
 }
 
-export interface MarkdownProps {
+export interface MarkdownProps extends FlexItemProps {
   /** CommonMark + GitHub 扩展（表格、任务列表、删除线、自动链接）、代码高亮 */
   content: string;
   /**
@@ -526,13 +525,13 @@ export interface MarkdownProps {
   onLinkPress?: (href: string) => void;
 }
 
-export interface CodeBlockProps {
+export interface CodeBlockProps extends FlexItemProps {
   code: string;
   language?: string;
   copyable?: boolean;
 }
 
-export interface ButtonProps {
+export interface ButtonProps extends FlexItemProps {
   label?: string;
   icon?: string;
   variant?: ButtonVariant;
@@ -545,7 +544,7 @@ export interface ButtonProps {
   onClick?: () => void;
 }
 
-export interface IconButtonProps {
+export interface IconButtonProps extends FlexItemProps {
   icon: string;
   label?: string;
   size?: 'sm' | 'md';
@@ -567,20 +566,19 @@ export interface DropdownMenuItem {
   disabled?: boolean;
 }
 
-export interface DropdownMenuProps {
+export interface DropdownMenuProps extends FlexItemProps {
   items: DropdownMenuItem[];
   icon?: string;
   label?: string;
   size?: 'sm' | 'md';
   align?: 'start' | 'end';
-  minWidth?: number;
   disabled?: boolean;
   showOnHover?: boolean;
   hideOnHover?: boolean;
   onSelect?: (key: string) => void;
 }
 
-export interface InputProps {
+export interface InputProps extends FlexItemProps {
   value?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -589,7 +587,7 @@ export interface InputProps {
   onSubmit?: (value: string) => void;
 }
 
-export interface TextareaProps {
+export interface TextareaProps extends FlexItemProps {
   value?: string;
   placeholder?: string;
   rows?: number;
@@ -601,13 +599,13 @@ export interface TextareaProps {
   onSubmit?: (value: string) => void;
 }
 
-export interface SwitchProps {
+export interface SwitchProps extends FlexItemProps {
   checked?: boolean;
   disabled?: boolean;
   onChange?: (checked: boolean) => void;
 }
 
-export interface CheckboxProps {
+export interface CheckboxProps extends FlexItemProps {
   checked?: boolean;
   label?: string;
   disabled?: boolean;
@@ -619,7 +617,7 @@ export interface SelectOption {
   label: string;
 }
 
-export interface SelectProps {
+export interface SelectProps extends FlexItemProps {
   value?: string;
   options: SelectOption[];
   placeholder?: string;
@@ -627,7 +625,7 @@ export interface SelectProps {
   onChange?: (value: string) => void;
 }
 
-export interface NumberInputProps {
+export interface NumberInputProps extends FlexItemProps {
   value?: number;
   min?: number;
   max?: number;
@@ -642,13 +640,13 @@ export interface TabItem {
   badge?: string;
 }
 
-export interface TabsProps {
+export interface TabsProps extends FlexItemProps {
   value?: string;
   items: TabItem[];
   onChange?: (key: string) => void;
 }
 
-export interface BadgeProps {
+export interface BadgeProps extends FlexItemProps {
   label: string;
   tone?: 'default' | 'brand' | 'success' | 'warning' | 'danger';
   icon?: string;
@@ -661,12 +659,10 @@ export interface BadgeProps {
   onHoverChange?: (hovered: boolean) => void;
 }
 
-export interface CardProps {
+export interface CardProps extends FlexItemProps, PaddingProps {
   title?: string;
   cover?: string;
-  padding?: SpacingToken;
-  width?: number;
-  height?: number | 'full';
+  gap?: SpacingToken;
   hoverable?: boolean;
   hover?: HoverStyle;
   groupHover?: HoverStyle;
@@ -676,14 +672,14 @@ export interface CardProps {
   onHoverChange?: (hovered: boolean) => void;
 }
 
-export interface CollapsibleProps {
+export interface CollapsibleProps extends FlexItemProps {
   title: string;
   icon?: string;
   defaultOpen?: boolean;
   status?: 'running' | 'done' | 'error';
 }
 
-export interface ProgressProps {
+export interface ProgressProps extends FlexItemProps {
   /** 0..1 或 0..100（>1 自动按百分比除以 100） */
   value?: number;
   label?: string;
@@ -717,21 +713,20 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   onError?: (info: { src: string }) => void;
 }
 
-export interface AvatarProps {
+export interface AvatarProps extends FlexItemProps {
   src?: string;
   fallback?: string;
   size?: number;
 }
 
-export interface EmptyProps {
+export interface EmptyProps extends FlexItemProps {
   icon?: string;
   title?: string;
   description?: string;
 }
 
-export interface SkeletonProps {
+export interface SkeletonProps extends FlexItemProps {
   lines?: number;
-  height?: number;
 }
 
 export interface TooltipProps {
@@ -743,20 +738,24 @@ export interface TableColumn {
   label: string;
 }
 
-export interface TableProps {
+export interface TableProps extends FlexItemProps {
   columns: Array<TableColumn | string>;
   rows: Array<Record<string, unknown>>;
   onRowPress?: (ev: { index: number; row: Record<string, unknown> }) => void;
 }
 
-export interface DividerProps {
+export interface DividerProps extends FlexItemProps {
   subtle?: boolean;
-  marginY?: SpacingToken;
+  direction?: 'horizontal' | 'vertical';
+  vertical?: boolean;
+  color?: ColorValue;
 }
 
-export interface SpacerProps {}
+export interface SpacerProps extends FlexItemProps {
+  size?: SpacingToken;
+}
 
-export interface IconProps {
+export interface IconProps extends FlexItemProps {
   name: string;
   /** 图标不存在时的回退名称，传空字符串可跳过渲染 */
   fallback?: string;

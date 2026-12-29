@@ -22,7 +22,7 @@ type markdownState struct {
 // renderMarkdown 用 MyGo 的 ui/markdown 渲染插件的 Markdown：CommonMark 与 GitHub 扩展（表格、任务列表、删除线、
 // 自动链接）、代码高亮与复制、选择与复制为 Markdown。streaming 为 true 时按流式回复显示：
 // 只解析新追加的部分，未写完的语法（**加粗、未闭合的代码块）先按最终样子显示，文字逐词淡入。
-func (m *Manager) renderMarkdown(c *ui.Context, t *theme.Theme, inst *Instance, key, content, linkPressID string, streaming bool) ui.Element {
+func (m *Manager) renderMarkdown(c *ui.Context, t *theme.Theme, inst *Instance, key string, p map[string]any, linkPressID string) ui.Element {
 	if inst.Markdowns == nil {
 		inst.Markdowns = make(map[string]*markdownState)
 	}
@@ -48,10 +48,15 @@ func (m *Manager) renderMarkdown(c *ui.Context, t *theme.Theme, inst *Instance, 
 		}
 	}
 	ctx := c.Key(key)
-	if streaming {
-		return markdown.Stream(ctx, content, st.opts)
+	content := propStr(p, "content")
+	var el ui.Element
+	if propBool(p, "streaming") {
+		el = markdown.Stream(ctx, content, st.opts)
+	} else {
+		el = markdown.View(ctx, content, st.opts)
 	}
-	return markdown.View(ctx, content, st.opts)
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func pluginMarkdownTheme(t *theme.Theme, uiFont, monoFont string) *markdown.Theme {

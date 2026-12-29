@@ -36,6 +36,12 @@ type TextareaProps struct {
 // 返回内部的输入框元素，调用方用 Changed / Focused 观察编辑与焦点，也可以再设阴影、圆角等样式；
 // 若需要在外层加外边距，请加在父容器或相邻元素上，避免把缩放手柄与文本框错开。
 func Textarea(c *ui.Context, t *theme.Theme, key string, value *string, p TextareaProps) ui.Element {
+	ta, _ := TextareaWithContainer(c, t, key, value, p)
+	return ta
+}
+
+// TextareaWithContainer 返回输入框和参与父级布局的元素，禁用缩放时两者相同。
+func TextareaWithContainer(c *ui.Context, t *theme.Theme, key string, value *string, p TextareaProps) (ui.Element, ui.Element) {
 	f := p.Font
 	if f.Size == 0 {
 		f = theme.TextBase
@@ -86,7 +92,7 @@ func Textarea(c *ui.Context, t *theme.Theme, key string, value *string, p Textar
 		if p.Disabled {
 			components.Disable(ta, 0.6)
 		}
-		return ta
+		return ta, ta
 	}
 
 	minH := min(defaultH, f.Line+extraH)
@@ -99,7 +105,7 @@ func Textarea(c *ui.Context, t *theme.Theme, key string, value *string, p Textar
 		ta = buildInput("input")
 		TextareaResizer(c, t, wrap, ta, defaultH, minH, wrap.IsDisabled())
 	})
-	return ta
+	return ta, wrap
 }
 
 // TextareaResizer 在包着多行输入框的容器右下角挂载与浏览器 <textarea> 一致的垂直缩放手柄：

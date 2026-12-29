@@ -182,9 +182,9 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	case "Text":
 		return m.renderText(c, t, inst, key, n, parentHovered)
 	case "Markdown":
-		return m.renderMarkdown(c, t, inst, key, propStr(p, "content"), eventID(n, "linkPress"), propBool(p, "streaming"))
+		return m.renderMarkdown(c, t, inst, key, p, eventID(n, "linkPress"))
 	case "CodeBlock":
-		return m.renderCodeBlock(c, t, key, propStr(p, "code"), propStr(p, "language"), propBool(p, "copyable"))
+		return m.renderCodeBlock(c, t, key, p)
 	case "Button":
 		return m.renderButton(c, t, inst, key, n)
 	case "IconButton":
@@ -228,7 +228,21 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	case "Divider":
 		return m.renderDivider(c, t, key, p)
 	case "Spacer":
-		return ui.Spacer(c)
+		var el ui.Element
+		size := propSpacing(p, "size")
+		if p["size"] != nil && p["grow"] == nil {
+			el = ui.Box(c.Key(key)).Size(size, size).Shrink(0)
+		} else {
+			el = ui.Spacer(c.Key(key))
+			if size > 0 {
+				el.MinWidth(size).MinHeight(size)
+			}
+			if p["grow"] != nil && propFloat(p, "grow") == 0 {
+				el.Grow(0)
+			}
+		}
+		applyFlexItemProps(el, p)
+		return el
 	case "Icon":
 		return m.renderIcon(c, t, key, p, parentHovered)
 	case "NativeSlot":
