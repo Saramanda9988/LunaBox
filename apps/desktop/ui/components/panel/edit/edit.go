@@ -386,7 +386,7 @@ func (e *editor) savePathField(c *ui.Context) {
 	})
 }
 
-// summaryField 是“简介”：<textarea rows={6} className="glass-input w-full px-3 py-2 border rounded-md resize-none">。
+// summaryField 是“简介”：<textarea rows={6} className="glass-input w-full px-3 py-2 border rounded-md">，右下角可垂直拖动调高。
 func (e *editor) summaryField(c *ui.Context) {
 	t := e.t
 	ui.Column(c.Key("summary")).Children(func() {

@@ -408,11 +408,12 @@ func (s *State) editor(c *ui.Context, t *theme.Theme) {
 	})
 }
 
-// textarea：min-h-60 w-full rounded-xl border border-brand-250 bg-brand-50 px-5 py-4 pb-10 text-sm leading-6
+// textarea：min-h-60 w-full resize-y rounded-xl border border-brand-250 bg-brand-50 px-5 py-4 pb-10 text-sm leading-6
 // text-brand-900 dark:border-brand-700 dark:bg-brand-750 dark:text-white，聚焦时 border-neutral-500
-// ring-2 ring-neutral-500/20（暗色 neutral-300）；右下角 absolute bottom-4 right-4 font-mono text-xs 的字数。
+// ring-2 ring-neutral-500/20（暗色 neutral-300）；右下角 absolute bottom-4 right-4 font-mono text-xs 的字数与垂直缩放手柄。
 func (s *State) textarea(c *ui.Context, t *theme.Theme) {
-	ui.Box(c.Key("content-box")).Children(func() {
+	box := ui.Box(c.Key("content-box")).FillWidth()
+	box.Children(func() {
 		ta := ui.TextAreaBase(c.Key("content"), &s.content).FillWidth().Height(240).Padding(16, 20, 40, 20).Radius(12).
 			FontSize(textSMLeading.Size).FixedLineHeight(textSMLeading.Line).TextColor(t.Pick(theme.Brand900, theme.White)).
 			Background(t.Pick(theme.Brand50, theme.Brand750)).Label(locales.GameReviewContentLabel()).
@@ -434,6 +435,7 @@ func (s *State) textarea(c *ui.Context, t *theme.Theme) {
 		}
 		components.Text(c, fmt.Sprintf("%d/%d", utf16Len(s.content), contentMaxLength), theme.TextXS, theme.WeightNormal,
 			t.Pick(theme.Brand400, theme.Brand500)).Font(monoFont).NoWrap().Absolute().Bottom(16).Right(16).PassThrough()
+		better.TextareaResizer(c, t, box, ta, 240, 240, box.IsDisabled())
 	})
 }
 

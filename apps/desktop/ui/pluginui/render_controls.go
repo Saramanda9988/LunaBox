@@ -550,7 +550,8 @@ func (m *Manager) renderTextarea(c *ui.Context, t *theme.Theme, inst *Instance, 
 	changeID := eventID(n, "change")
 	submitID := eventID(n, "submit")
 	rows := int(propFloat(p, "rows"))
-	if propBool(p, "autoResize") {
+	autoResize := propBool(p, "autoResize")
+	if autoResize {
 		lines := strings.Count(st.Value, "\n") + 1
 		if lines > rows {
 			rows = min(lines, 10)
@@ -561,6 +562,7 @@ func (m *Manager) renderTextarea(c *ui.Context, t *theme.Theme, inst *Instance, 
 		Rows:        rows,
 		Disabled:    propBool(p, "disabled"),
 		Borderless:  propBool(p, "borderless"),
+		NoResize:    autoResize,
 	})
 	if ta.Changed() && changeID != "" {
 		st.Dirty = true
