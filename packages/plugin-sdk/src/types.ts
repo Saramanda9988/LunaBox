@@ -375,7 +375,6 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
   onEnter?: () => void;
   onEscape?: () => void;
   onPress?: () => void;
-  onContextMenu?: () => void;
   /** 悬停状态变化回调（仅在进入/离开时触发一次，不逐帧派发） */
   onHoverChange?: (hovered: boolean) => void;
   /** 滚轮与触控板捏合缩放事件（消费后阻止外层滚动容器跟随滚动） */

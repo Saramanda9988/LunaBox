@@ -298,9 +298,6 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		originY:        oy,
 		hasOrigin:      hasOrigin,
 	})
-	if ctxID := events["contextMenu"]; ctxID != "" && !disabled && el.RightClicked() {
-		m.dispatch(inst, ctxID, nil)
-	}
 	wheelID := events["wheel"]
 	panID := events["pan"]
 	if !disabled && (wheelID != "" || panID != "") {

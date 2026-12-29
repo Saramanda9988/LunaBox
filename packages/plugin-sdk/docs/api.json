@@ -1085,11 +1085,6 @@
           "type": "() => void"
         },
         {
-          "name": "onContextMenu",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
           "name": "onHoverChange",
           "optional": true,
           "type": "(hovered: boolean) => void"
@@ -1572,11 +1567,6 @@
         },
         {
           "name": "onPress",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
@@ -2067,11 +2057,6 @@
           "type": "() => void"
         },
         {
-          "name": "onContextMenu",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
           "name": "onHoverChange",
           "optional": true,
           "type": "(hovered: boolean) => void"
@@ -2554,11 +2539,6 @@
         },
         {
           "name": "onPress",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
@@ -3099,11 +3079,6 @@
         },
         {
           "name": "onPress",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
@@ -3708,11 +3683,6 @@
         },
         {
           "name": "onPress",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
@@ -4643,11 +4613,6 @@
         },
         {
           "name": "onPress",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
@@ -5628,11 +5593,6 @@
         },
         {
           "name": "onPress",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
@@ -8986,11 +8946,6 @@
         },
         {
           "name": "onEscape",
-          "optional": true,
-          "type": "() => void"
-        },
-        {
-          "name": "onContextMenu",
           "optional": true,
           "type": "() => void"
         },
