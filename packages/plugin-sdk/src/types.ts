@@ -93,6 +93,23 @@ export type OverflowToken = 'visible' | 'hidden' | 'clip' | 'clip-x' | 'clip-y';
 export type ScrollDirection = 'vertical' | 'horizontal' | 'both';
 export type PercentValue = `${number}%`;
 export type SizeValue = number | 'full' | PercentValue;
+export type PositionToken = 'relative' | 'absolute' | 'sticky';
+export type OffsetValue = number | PercentValue;
+export type TransformOriginValue = [number, number] | { x?: number; y?: number };
+export type ScrollSnapToken = 'none' | 'mandatory' | 'proximity';
+export type SnapAlignToken = 'start' | 'center' | 'end';
+export type ImageFitToken = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none';
+export type ObjectPositionKeyword =
+  | 'center'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+export type ObjectPositionValue = ObjectPositionKeyword | [number, number] | { x?: number; y?: number };
 export type TextSizeToken = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | number;
 export type FontWeightToken = 'normal' | 'medium' | 'semibold' | 'bold';
 export type ToneToken =
@@ -300,7 +317,14 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
   dividerColor?: ColorValue;
   shadow?: ShadowSpec;
   opacity?: number;
-  /** 绕元素中心顺时针旋转角度（度，-360..360） */
+  /** 平移量以 DIP 或元素自身宽度的百分比表示。 */
+  translateX?: OffsetValue;
+  /** 平移量以 DIP 或元素自身高度的百分比表示。 */
+  translateY?: OffsetValue;
+  scale?: number | { x?: number; y?: number };
+  /** 缩放与旋转的原点，以元素宽高的比例表示，默认值为 [0.5, 0.5]。 */
+  transformOrigin?: TransformOriginValue;
+  /** 顺时针旋转角度（度，-360..360） */
   rotate?: number;
   /** 四个值按左上、右上、右下、左下排列。 */
   radius?: RadiusValue;
@@ -311,12 +335,20 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
   clip?: boolean;
   /** 溢出裁剪方式（对齐 Tailwind overflow-visible / overflow-hidden / overflow-x-hidden / overflow-y-hidden；设置后优先于 clip） */
   overflow?: OverflowToken;
-  position?: 'absolute';
-  inset?: number;
-  top?: number;
-  right?: number;
-  bottom?: number;
-  left?: number;
+  /** sticky 使元素滚动至指定边距时停留在滚动容器边缘。 */
+  position?: PositionToken;
+  inset?: OffsetValue;
+  top?: OffsetValue;
+  right?: OffsetValue;
+  bottom?: OffsetValue;
+  left?: OffsetValue;
+  /** 隐藏元素并释放布局空间，保留滚动位置和输入内容。 */
+  hidden?: boolean;
+  /** 隐藏元素并停用交互，保留布局空间。 */
+  invisible?: boolean;
+  snapAlign?: SnapAlignToken;
+  snapAlignX?: SnapAlignToken;
+  snapAlignY?: SnapAlignToken;
   zIndex?: number;
   pointerEvents?: 'none' | 'auto';
   /** 鼠标指针形状 */
@@ -399,6 +431,27 @@ export interface ScrollViewportEvent {
 }
 
 export interface ScrollAreaProps extends FlexItemProps, PaddingProps {
+  surface?: SurfaceToken;
+  background?: ColorValue;
+  gradient?: LinearGradientSpec;
+  border?: BorderWidthToken;
+  borderTop?: BorderWidthToken;
+  borderRight?: BorderWidthToken;
+  borderBottom?: BorderWidthToken;
+  borderLeft?: BorderWidthToken;
+  borderColor?: ColorValue;
+  borderStyle?: BorderStyleToken;
+  shadow?: ShadowSpec;
+  radius?: RadiusValue;
+  radiusTop?: RadiusToken;
+  radiusBottom?: RadiusToken;
+  radiusLeft?: RadiusToken;
+  radiusRight?: RadiusToken;
+  clip?: boolean;
+  overflow?: OverflowToken;
+  opacity?: number;
+  /** 滚动结束时根据子元素的 snapAlign 选择停靠位置。 */
+  scrollSnap?: ScrollSnapToken;
   /** 滚动方向：vertical（默认）、horizontal（横向 Row）、both（双向） */
   direction?: ScrollDirection;
   /** React Native 风格简写：true 等价于 direction="horizontal" */
@@ -721,8 +774,10 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   src?: string;
   /** 主图加载中或加载失败时的回退图（避免切换闪烁） */
   fallbackSrc?: string;
-  fit?: 'cover' | 'contain';
-  /** 绕图片中心顺时针旋转的角度，范围为 -360 至 360。布局尺寸保持原值。 */
+  fit?: ImageFitToken;
+  /** 图片在留白或裁剪区域中的位置，默认居中。坐标 0 表示起点，1 表示终点。 */
+  objectPosition?: ObjectPositionValue;
+  /** 顺时针旋转的角度，范围为 -360 至 360。布局尺寸保持原值。 */
   rotate?: number;
   blur?: boolean | number;
   previewable?: boolean;

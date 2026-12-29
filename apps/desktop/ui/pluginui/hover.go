@@ -10,11 +10,18 @@ import (
 )
 
 type hoverBaseState struct {
-	borderWidth    float32
-	hasBorderSides bool
-	opacity        float32
-	hasOpacity     bool
-	rotate         float32
+	borderWidth            float32
+	hasBorderSides         bool
+	opacity                float32
+	hasOpacity             bool
+	rotate                 float32
+	scaleX, scaleY         float32
+	hasScale               bool
+	translateX, translateY float32
+	txPercent, tyPercent   bool
+	hasTranslate           bool
+	originX, originY       float32
+	hasOrigin              bool
 }
 
 func childNeedsParentHover(n *plugin.UINode) bool {
@@ -112,7 +119,10 @@ func (m *Manager) applyHoverEffects(
 		m.notifyHoverChange(el, inst, hoverChangeID, selfHovered)
 	}
 
-	if hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol {
+	if base.hasOrigin {
+		el.TransformOrigin(base.originX, base.originY)
+	}
+	if hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol && !base.hasScale && !base.hasTranslate {
 		if base.hasOpacity && base.opacity < 1 {
 			el.Opacity(base.opacity)
 		}
@@ -130,7 +140,7 @@ func (m *Manager) applyHoverEffects(
 	hasShadowHover := specHas("shadow")
 	hasOpacityHover := specHas("opacity")
 	hasScaleHover := specHas("scale")
-	hasTranslateHover := specHas("translateX") || specHas("translateY")
+	hasTXHover, hasTYHover := specHas("translateX"), specHas("translateY")
 	hasRotateHover := specHas("rotate")
 
 	dur := hoverSpecDuration(groupHoverMap, hoverMap)
@@ -229,15 +239,16 @@ func (m *Manager) applyHoverEffects(
 		el.Opacity(base.opacity)
 	}
 
-	if hasScaleHover {
-		targetSX, targetSY := float32(1), float32(1)
+	if base.hasScale || hasScaleHover {
+		targetSX, targetSY := base.scaleX, base.scaleY
+		if !base.hasScale {
+			targetSX, targetSY = 1, 1
+		}
 		for _, s := range activeSpecs {
-			if sx, sy, ok := parseScaleProp(s["scale"]); ok {
-				targetSX, targetSY = sx, sy
-			}
+			targetSX, targetSY, _ = scaleWithDefaults(s["scale"], targetSX, targetSY)
 		}
 		sx, sy := targetSX, targetSY
-		if dur > 0 {
+		if hasScaleHover && dur > 0 {
 			sx = el.AnimateWith("hover-sx", targetSX, dur, ui.EaseOut)
 			sy = el.AnimateWith("hover-sy", targetSY, dur, ui.EaseOut)
 		}
@@ -246,23 +257,41 @@ func (m *Manager) applyHoverEffects(
 		}
 	}
 
-	if hasTranslateHover {
-		targetTX, targetTY := float32(0), float32(0)
+	if base.hasTranslate || hasTXHover || hasTYHover {
+		// 百分比与 DIP 分开插值，尺寸变化时仍由 MyGo 按本帧的布局计算位移。
+		tx, ty := base.translateX, base.translateY
+		var px, py float32
+		if base.txPercent {
+			px, tx = tx, 0
+		}
+		if base.tyPercent {
+			py, ty = ty, 0
+		}
 		for _, s := range activeSpecs {
-			if _, ok := s["translateX"]; ok {
-				targetTX = propFloat(s, "translateX")
+			if v, ok := numberValue(s["translateX"]); ok {
+				tx, px = v, 0
 			}
-			if _, ok := s["translateY"]; ok {
-				targetTY = propFloat(s, "translateY")
+			if v, ok := numberValue(s["translateY"]); ok {
+				ty, py = v, 0
 			}
 		}
-		tx, ty := targetTX, targetTY
-		if dur > 0 {
-			tx = el.AnimateWith("hover-tx", targetTX, dur, ui.EaseOut)
-			ty = el.AnimateWith("hover-ty", targetTY, dur, ui.EaseOut)
+		if hasTXHover && dur > 0 {
+			tx = el.AnimateWith("hover-tx", tx, dur, ui.EaseOut)
+			if base.txPercent {
+				px = el.AnimateWith("hover-tx-percent", px, dur, ui.EaseOut)
+			}
+		}
+		if hasTYHover && dur > 0 {
+			ty = el.AnimateWith("hover-ty", ty, dur, ui.EaseOut)
+			if base.tyPercent {
+				py = el.AnimateWith("hover-ty-percent", py, dur, ui.EaseOut)
+			}
 		}
 		if tx != 0 || ty != 0 {
 			el.Translate(tx, ty)
+		}
+		if px != 0 || py != 0 {
+			el.TranslatePercent(px, py)
 		}
 	}
 

@@ -515,10 +515,7 @@ func (m *Manager) renderImageWithHover(
 	hoverBorder := propBool(p, "hoverBorder")
 	hideWhenEmpty := propBool(p, "hideWhenEmpty")
 	blurRadius := propBlur(p, "blur")
-	fit := ui.Cover
-	if propStr(p, "fit") == "contain" {
-		fit = ui.Contain
-	}
+	fit := mapImageFit(propStr(p, "fit"))
 
 	isAbsolute := propStr(p, "position") == "absolute"
 	box := ui.Box(c.Key(key))
@@ -671,6 +668,9 @@ func (m *Manager) renderImageWithHover(
 	box.Children(func() {
 		if imgSrc != nil {
 			img := ui.Image(c, imgSrc).Fill().Fit(fit)
+			if ox, oy, ok := parseObjectPosition(p["objectPosition"]); ok {
+				img.ObjectPosition(ox, oy)
+			}
 			if blurRadius > 0 {
 				img.Blur(blurRadius)
 			}

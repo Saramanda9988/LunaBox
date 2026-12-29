@@ -95,20 +95,16 @@ func (m *Manager) applyLayoutProps(c *ui.Context, el ui.Element, t *theme.Theme,
 	m.applyLayoutPropsWithHover(c, el, t, p, events, inst, false)
 }
 
-func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance, parentHovered bool) {
-	if gap := propSpacing(p, "gap"); gap > 0 {
-		el.Gap(gap)
-	}
-	if _, ok := p["gapX"]; ok {
-		el.GapX(propSpacing(p, "gapX"))
-	}
-	if _, ok := p["gapY"]; ok {
-		el.GapY(propSpacing(p, "gapY"))
-	}
-	applyPaddingProps(el, p)
-	applyFlexItemProps(el, p)
+type boxAppearance struct {
+	borderWidth    float32
+	hasBorderSides bool
+	borderLeft     float32
+	borderRight    float32
+	opacity        float32
+	hasOpacity     bool
+}
 
-	disabled := propBool(p, "disabled")
+func applyBoxAppearance(el ui.Element, t *theme.Theme, p map[string]any) boxAppearance {
 	surfaceBorder := t.PanelBorder
 
 	switch propStr(p, "surface") {
@@ -167,13 +163,6 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 			el.BorderStyle(ui.BorderDashed)
 		}
 	}
-	if w := resolveBorderWidth(p["dividers"], t.HL); w > 0 {
-		col, ok := resolveColor(t, p["dividerColor"])
-		if !ok {
-			col = t.Divider
-		}
-		el.Dividers(w, col)
-	}
 
 	if x, y, blur, spread, col, ok := resolveShadow(t, p["shadow"]); ok {
 		el.Shadow(x, y, blur, spread, col)
@@ -182,16 +171,7 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 	baseOp := float32(1)
 	_, hasOp := p["opacity"]
 	if hasOp {
-		baseOp = propFloat(p, "opacity")
-		if baseOp < 0 {
-			baseOp = 0
-		} else if baseOp > 1 {
-			baseOp = 1
-		}
-	}
-	baseRot := float32(0)
-	if deg := propFloat(p, "rotate"); deg != 0 && deg >= -360 && deg <= 360 {
-		baseRot = deg
+		baseOp = min(1, max(0, propFloat(p, "opacity")))
 	}
 
 	overflow := propStr(p, "overflow")
@@ -216,25 +196,47 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		}
 	}
 
-	if propStr(p, "position") == "absolute" {
-		el.Absolute()
+	return boxAppearance{
+		borderWidth:    borderWidth,
+		hasBorderSides: hasSides,
+		borderLeft:     bl,
+		borderRight:    br,
+		opacity:        baseOp,
+		hasOpacity:     hasOp,
 	}
-	if _, hasInset := p["inset"]; hasInset {
-		v := propFloat(p, "inset")
-		el.Top(v).Right(v).Bottom(v).Left(v)
+}
+
+func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *theme.Theme, p map[string]any, events map[string]string, inst *Instance, parentHovered bool) {
+	if gap := propSpacing(p, "gap"); gap > 0 {
+		el.Gap(gap)
 	}
-	if _, ok := p["top"]; ok {
-		el.Top(propFloat(p, "top"))
+	if _, ok := p["gapX"]; ok {
+		el.GapX(propSpacing(p, "gapX"))
 	}
-	if _, ok := p["right"]; ok {
-		el.Right(propFloat(p, "right"))
+	if _, ok := p["gapY"]; ok {
+		el.GapY(propSpacing(p, "gapY"))
 	}
-	if _, ok := p["bottom"]; ok {
-		el.Bottom(propFloat(p, "bottom"))
+	applyPaddingProps(el, p)
+	applyFlexItemProps(el, p)
+
+	disabled := propBool(p, "disabled")
+	app := applyBoxAppearance(el, t, p)
+	if w := resolveBorderWidth(p["dividers"], t.HL); w > 0 {
+		col, ok := resolveColor(t, p["dividerColor"])
+		if !ok {
+			col = t.Divider
+		}
+		el.Dividers(w, col)
 	}
-	if _, ok := p["left"]; ok {
-		el.Left(propFloat(p, "left"))
+
+	baseRot := float32(0)
+	if deg := propFloat(p, "rotate"); deg != 0 && deg >= -360 && deg <= 360 {
+		baseRot = deg
 	}
+
+	applyPositionProps(el, p)
+	applyVisibilityProps(el, p)
+	applySnapItemProps(el, p)
 	if _, ok := p["zIndex"]; ok {
 		el.ZIndex(int(propFloat(p, "zIndex")))
 	}
@@ -277,12 +279,24 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 		}
 		el.OnClick(func() { m.dispatch(inst, pressID, nil) })
 	}
+	sx, sy, hasScale, tx, ty, txPct, tyPct, hasTx, hasTy, ox, oy, hasOrigin := parseStaticTransform(p)
 	m.applyHoverEffects(el, t, p, events, inst, disabled, parentHovered, hoverBaseState{
-		borderWidth:    borderWidth,
-		hasBorderSides: hasSides,
-		opacity:        baseOp,
-		hasOpacity:     hasOp,
+		borderWidth:    app.borderWidth,
+		hasBorderSides: app.hasBorderSides,
+		opacity:        app.opacity,
+		hasOpacity:     app.hasOpacity,
 		rotate:         baseRot,
+		scaleX:         sx,
+		scaleY:         sy,
+		hasScale:       hasScale,
+		translateX:     tx,
+		translateY:     ty,
+		txPercent:      txPct,
+		tyPercent:      tyPct,
+		hasTranslate:   hasTx || hasTy,
+		originX:        ox,
+		originY:        oy,
+		hasOrigin:      hasOrigin,
 	})
 	if ctxID := events["contextMenu"]; ctxID != "" && !disabled && el.RightClicked() {
 		m.dispatch(inst, ctxID, nil)

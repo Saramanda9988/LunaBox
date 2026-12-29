@@ -127,6 +127,13 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 		sc = ui.Scroll(c.Key(key))
 	}
 	sc.TrackScroll(&sb.State)
+	if snap, ok := mapScrollSnap(propStr(p, "scrollSnap")); ok {
+		sc.ScrollSnap(snap)
+	}
+	app := applyBoxAppearance(sc, t, p)
+	if app.hasOpacity && app.opacity < 1 {
+		sc.Opacity(app.opacity)
+	}
 	if !propBoolDefault(p, "showScrollbars", true) {
 		sc.Scrollbars(false)
 	}
@@ -195,7 +202,7 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 			}
 			if j, ok := mapJustify(propStr(p, "justify")); ok {
 				row.Justify(j)
-				if innerW := bounds.W - padL - padR; innerW > 0 {
+				if innerW := bounds.W - padL - padR - app.borderLeft - app.borderRight; innerW > 0 {
 					row.MinWidth(innerW)
 				}
 			}

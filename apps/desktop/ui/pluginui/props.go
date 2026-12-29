@@ -475,32 +475,26 @@ func mapCursor(name string) (ui.Cursor, bool) {
 }
 
 func parseScaleProp(raw any) (sx, sy float32, ok bool) {
-	switch v := raw.(type) {
-	case float64:
-		if v > 0 {
-			return float32(v), float32(v), true
-		}
-	case float32:
-		if v > 0 {
-			return v, v, true
-		}
-	case int:
-		if v > 0 {
-			return float32(v), float32(v), true
-		}
-	case map[string]any:
-		sx, sy = 1, 1
-		if x := propFloat(v, "x"); x > 0 {
-			sx = x
-			ok = true
-		}
-		if y := propFloat(v, "y"); y > 0 {
-			sy = y
-			ok = true
-		}
-		return sx, sy, ok
+	return scaleWithDefaults(raw, 1, 1)
+}
+
+// 悬停样式仅指定一个轴时，另一轴沿用当前缩放比例。
+func scaleWithDefaults(raw any, sx, sy float32) (float32, float32, bool) {
+	if v, ok := numberValue(raw); ok && v > 0 {
+		return v, v, true
 	}
-	return 1, 1, false
+	axes, ok := raw.(map[string]any)
+	if !ok {
+		return sx, sy, false
+	}
+	x, y := propFloat(axes, "x"), propFloat(axes, "y")
+	if x > 0 {
+		sx = x
+	}
+	if y > 0 {
+		sy = y
+	}
+	return sx, sy, x > 0 || y > 0
 }
 
 func propStr(p map[string]any, key string) string {
@@ -570,6 +564,14 @@ func propBoolDefault(p map[string]any, key string, def bool) bool {
 
 // propPercent 解析 Tailwind/CSS 风格的百分比字符串（如 "50%"、"100%"）。
 func propPercent(p map[string]any, key string) (float32, bool) {
+	v, ok := propSignedPercent(p, key)
+	if !ok || v < 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+func propSignedPercent(p map[string]any, key string) (float32, bool) {
 	if p == nil {
 		return 0, false
 	}
@@ -586,7 +588,7 @@ func propPercent(p map[string]any, key string) (float32, bool) {
 		return 0, false
 	}
 	v, err := strconv.ParseFloat(numStr, 32)
-	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 		return 0, false
 	}
 	return float32(v), true

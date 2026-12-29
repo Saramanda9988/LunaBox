@@ -448,6 +448,38 @@
       "category": "types",
       "signature": "export type SizeValue = number | 'full' | PercentValue"
     },
+    "PositionToken": {
+      "category": "tokens",
+      "signature": "export type PositionToken = 'relative' | 'absolute' | 'sticky'"
+    },
+    "OffsetValue": {
+      "category": "types",
+      "signature": "export type OffsetValue = number | PercentValue"
+    },
+    "TransformOriginValue": {
+      "category": "types",
+      "signature": "export type TransformOriginValue = [ number, number ] | { x?: number; y?: number; }"
+    },
+    "ScrollSnapToken": {
+      "category": "tokens",
+      "signature": "export type ScrollSnapToken = 'none' | 'mandatory' | 'proximity'"
+    },
+    "SnapAlignToken": {
+      "category": "tokens",
+      "signature": "export type SnapAlignToken = 'start' | 'center' | 'end'"
+    },
+    "ImageFitToken": {
+      "category": "tokens",
+      "signature": "export type ImageFitToken = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none'"
+    },
+    "ObjectPositionKeyword": {
+      "category": "types",
+      "signature": "export type ObjectPositionKeyword = 'center' | 'top' | 'bottom' | 'left' | 'right' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'"
+    },
+    "ObjectPositionValue": {
+      "category": "types",
+      "signature": "export type ObjectPositionValue = ObjectPositionKeyword | [ number, number ] | { x?: number; y?: number; }"
+    },
     "TextSizeToken": {
       "category": "tokens",
       "signature": "export type TextSizeToken = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | number"
@@ -838,6 +870,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -880,32 +932,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -1284,6 +1361,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -1326,32 +1423,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -1730,6 +1852,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -1772,32 +1914,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -2176,6 +2343,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -2218,32 +2405,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -2661,6 +2873,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -2703,32 +2935,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -3060,6 +3317,106 @@
     "ScrollAreaProps": {
       "category": "types",
       "fields": [
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderStyle",
+          "optional": true,
+          "type": "BorderStyleToken"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "scrollSnap",
+          "optional": true,
+          "type": "ScrollSnapToken"
+        },
         {
           "name": "direction",
           "optional": true,
@@ -3451,6 +3808,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -3493,32 +3870,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -4391,6 +4793,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "rotate",
           "optional": true,
           "type": "number"
@@ -4433,32 +4855,57 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "top",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "right",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "bottom",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
           "name": "left",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
+        },
+        {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "invisible",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "snapAlign",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignX",
+          "optional": true,
+          "type": "SnapAlignToken"
+        },
+        {
+          "name": "snapAlignY",
+          "optional": true,
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
@@ -7551,7 +7998,12 @@
         {
           "name": "fit",
           "optional": true,
-          "type": "'cover' | 'contain'"
+          "type": "ImageFitToken"
+        },
+        {
+          "name": "objectPosition",
+          "optional": true,
+          "type": "ObjectPositionValue"
         },
         {
           "name": "rotate",
@@ -7604,9 +8056,34 @@
           "type": "(info: { src: string; }) => void"
         },
         {
+          "name": "hidden",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
           "name": "clip",
           "optional": true,
           "type": "boolean"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "OffsetValue"
         },
         {
           "name": "gap",
@@ -7714,6 +8191,26 @@
           "type": "number"
         },
         {
+          "name": "translateX",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "translateY",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number | { x?: number; y?: number; }"
+        },
+        {
+          "name": "transformOrigin",
+          "optional": true,
+          "type": "TransformOriginValue"
+        },
+        {
           "name": "radius",
           "optional": true,
           "type": "RadiusValue"
@@ -7746,32 +8243,32 @@
         {
           "name": "position",
           "optional": true,
-          "type": "'absolute'"
+          "type": "PositionToken"
         },
         {
           "name": "inset",
           "optional": true,
-          "type": "number"
+          "type": "OffsetValue"
         },
         {
-          "name": "top",
+          "name": "invisible",
           "optional": true,
-          "type": "number"
+          "type": "boolean"
         },
         {
-          "name": "right",
+          "name": "snapAlign",
           "optional": true,
-          "type": "number"
+          "type": "SnapAlignToken"
         },
         {
-          "name": "bottom",
+          "name": "snapAlignX",
           "optional": true,
-          "type": "number"
+          "type": "SnapAlignToken"
         },
         {
-          "name": "left",
+          "name": "snapAlignY",
           "optional": true,
-          "type": "number"
+          "type": "SnapAlignToken"
         },
         {
           "name": "zIndex",
