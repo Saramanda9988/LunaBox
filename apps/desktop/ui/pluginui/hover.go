@@ -10,6 +10,8 @@ import (
 )
 
 type hoverBaseState struct {
+	transition             ui.ElementTransition
+	hasTransition          bool
 	borderWidth            float32
 	hasBorderSides         bool
 	opacity                float32
@@ -101,6 +103,9 @@ func (m *Manager) applyHoverEffects(
 	parentHovered bool,
 	base hoverBaseState,
 ) {
+	if raw := p["transition"]; raw != nil {
+		base.transition, base.hasTransition = parseTransitionSpec(raw, inst)
+	}
 	hoverMap := hoverStyleMap(p, "hover")
 	groupHoverMap := hoverStyleMap(p, "groupHover")
 	hoverBg, hasHoverBg := resolveColor(t, p["hoverBackground"])
@@ -122,7 +127,7 @@ func (m *Manager) applyHoverEffects(
 	if base.hasOrigin {
 		el.TransformOrigin(base.originX, base.originY)
 	}
-	if hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol && !base.hasScale && !base.hasTranslate {
+	if !base.hasTransition && hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol && !base.hasScale && !base.hasTranslate {
 		if base.hasOpacity && base.opacity < 1 {
 			el.Opacity(base.opacity)
 		}
@@ -144,7 +149,15 @@ func (m *Manager) applyHoverEffects(
 	hasRotateHover := specHas("rotate")
 
 	dur := hoverSpecDuration(groupHoverMap, hoverMap)
-	if dur > 0 && (hasColorHover || hasShadowHover) {
+	if base.hasTransition {
+		// 所有标志均为 false 时，MyGo 默认过渡全部属性。
+		tr := base.transition
+		if tr.Position || tr.Size || tr.Width || tr.Height || tr.Colors || tr.Shadows {
+			tr.Colors = tr.Colors || hasColorHover
+			tr.Shadows = tr.Shadows || hasShadowHover
+		}
+		el.Transition(tr)
+	} else if dur > 0 && (hasColorHover || hasShadowHover) {
 		el.Transition(ui.ElementTransition{
 			Duration: dur,
 			Colors:   hasColorHover,

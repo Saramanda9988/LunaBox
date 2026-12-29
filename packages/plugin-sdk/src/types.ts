@@ -95,6 +95,9 @@ export type PercentValue = `${number}%`;
 export type SizeValue = number | 'full' | PercentValue;
 export type PositionToken = 'relative' | 'absolute' | 'sticky';
 export type OffsetValue = number | PercentValue;
+export type EasingToken = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+export type SpringPresetToken = 'smooth' | 'snappy' | 'bouncy';
+export type TransitionPropertyToken = 'all' | 'position' | 'size' | 'width' | 'height' | 'colors' | 'shadows';
 export type TransformOriginValue = [number, number] | { x?: number; y?: number };
 export type ScrollSnapToken = 'none' | 'mandatory' | 'proximity';
 export type SnapAlignToken = 'start' | 'center' | 'end';
@@ -214,6 +217,70 @@ export type CursorToken =
   | 'nwse-resize'
   | 'nesw-resize';
 
+/** 弹簧可按时长和回弹量配置。指定物理参数时，优先使用物理参数。 */
+export type SpringSpec = SpringPresetToken | {
+  /** 预计到达目标的时间，单位为毫秒，默认 500。 */
+  duration?: number;
+  /** 回弹量介于 -1 与 1 之间，默认 0，负值使运动减缓。 */
+  bounce?: number;
+  mass?: number;
+  stiffness?: number;
+  damping?: number;
+};
+
+/** 元素入场时的起始状态或离场时的结束状态。 */
+export interface MotionSpec {
+  /** 水平偏移量，以 DIP 或自身宽度的百分比表示。 */
+  x?: OffsetValue;
+  /** 垂直偏移量，以 DIP 或自身高度的百分比表示。 */
+  y?: OffsetValue;
+  /** 透明度范围为 0 至 1，默认 0 表示完全透明，1 表示完全可见。 */
+  opacity?: number;
+  /** 沿父容器主轴折叠，列中高度归零，行中宽度归零。 */
+  collapse?: boolean;
+  /** 等比缩放倍数，0 和 1 均保持原尺寸。 */
+  scale?: number;
+  /** 顺时针旋转角度。 */
+  rotate?: number;
+  /** 模糊半径，单位为 DIP。 */
+  blur?: number;
+  /** 当附着元素因空间限制翻转时，镜像对应方向的偏移量。 */
+  flip?: boolean;
+}
+
+export interface TransitionConfig {
+  /** 时长以毫秒计，省略或传 0 时为 200，负值关闭过渡。 */
+  duration?: number;
+  /** 默认 ease-out。 */
+  ease?: EasingToken;
+  /** 弹簧动画取代 duration 和 ease。 */
+  spring?: SpringSpec;
+  /** 开始前的延迟，单位为毫秒。 */
+  delay?: number;
+  /** 省略或包含 all 时，位置、尺寸、颜色和阴影均参与过渡。 */
+  properties?: TransitionPropertyToken[];
+  enter?: MotionSpec;
+  exit?: MotionSpec;
+  /** 离场时长以毫秒计，负值表示立即移除。 */
+  exitDuration?: number;
+  exitEase?: EasingToken;
+  /** 离场延迟以毫秒计，默认沿用 delay，负值取消延迟。 */
+  exitDelay?: number;
+  /** 等待同级元素离场后再入场。 */
+  afterExits?: boolean;
+  /** 同一插件实例中，共享此标识的元素可跨父容器过渡。 */
+  layoutId?: string;
+  /** 配合 layoutId 在父容器裁剪区域之外绘制过渡。 */
+  fly?: boolean;
+  /** 尺寸过渡时按比例缩放内容，保持原有排版。 */
+  scaleContent?: boolean;
+  /** 在 Oklab 色彩空间中插值。 */
+  oklab?: boolean;
+}
+
+/** true 使用默认的 200 毫秒过渡，false 关闭状态过渡。 */
+export type TransitionSpec = boolean | TransitionConfig;
+
 /**
  * 原生悬停样式：由 MyGo 界面线程直接按 el.Hovered() 渲染并自动过渡，不经过 JS 往返。
  */
@@ -301,6 +368,9 @@ export interface LayoutProps extends FlexItemProps, PaddingProps {
   background?: ColorValue;
   hoverBackground?: ColorValue;
   hoverBorderColor?: ColorValue;
+  transition?: TransitionSpec;
+  /** 子元素声明了 transition.exit 时，父容器可在移除当帧覆盖其离场状态。 */
+  childExit?: MotionSpec;
   /** 原生悬停样式（由 MyGo 原生层直接响应 el.Hovered() 与平滑过渡） */
   hover?: HoverStyle;
   /** 父容器悬停时触发的原生样式（类似 CSS group-hover） */
@@ -767,6 +837,7 @@ export interface TabsProps extends FlexItemProps {
 
 export interface BadgeProps extends FlexItemProps {
   label: string;
+  transition?: TransitionSpec;
   tone?: 'default' | 'brand' | 'success' | 'warning' | 'danger';
   icon?: string;
   closable?: boolean;
@@ -780,6 +851,7 @@ export interface BadgeProps extends FlexItemProps {
 
 export interface CardProps extends FlexItemProps, PaddingProps {
   title?: string;
+  transition?: TransitionSpec;
   cover?: string;
   gap?: SpacingToken;
   hoverable?: boolean;

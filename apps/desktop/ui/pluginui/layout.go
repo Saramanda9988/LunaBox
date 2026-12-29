@@ -235,6 +235,7 @@ func (m *Manager) applyLayoutPropsWithHover(c *ui.Context, el ui.Element, t *the
 	}
 
 	applyPositionProps(el, p)
+	applyChildExit(el, p)
 	applyVisibilityProps(el, p)
 	applySnapItemProps(el, p)
 	if _, ok := p["zIndex"]; ok {

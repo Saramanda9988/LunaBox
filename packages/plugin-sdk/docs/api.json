@@ -466,6 +466,18 @@
       "category": "types",
       "signature": "export type OffsetValue = number | PercentValue"
     },
+    "EasingToken": {
+      "category": "tokens",
+      "signature": "export type EasingToken = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out'"
+    },
+    "SpringPresetToken": {
+      "category": "tokens",
+      "signature": "export type SpringPresetToken = 'smooth' | 'snappy' | 'bouncy'"
+    },
+    "TransitionPropertyToken": {
+      "category": "tokens",
+      "signature": "export type TransitionPropertyToken = 'all' | 'position' | 'size' | 'width' | 'height' | 'colors' | 'shadows'"
+    },
     "TransformOriginValue": {
       "category": "types",
       "signature": "export type TransformOriginValue = [ number, number ] | { x?: number; y?: number; }"
@@ -555,6 +567,143 @@
     "CursorToken": {
       "category": "tokens",
       "signature": "export type CursorToken = 'default' | 'pointer' | 'text' | 'move' | 'grab' | 'grabbing' | 'not-allowed' | 'crosshair' | 'ew-resize' | 'ns-resize' | 'nwse-resize' | 'nesw-resize'"
+    },
+    "SpringSpec": {
+      "category": "types",
+      "signature": "export type SpringSpec = SpringPresetToken | { duration?: number; bounce?: number; mass?: number; stiffness?: number; damping?: number; }",
+      "note": "Use smooth, snappy or bouncy, or set duration in milliseconds and bounce strictly between -1 and 1. Physical parameters take precedence over duration and bounce."
+    },
+    "MotionSpec": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "x",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "y",
+          "optional": true,
+          "type": "OffsetValue"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "collapse",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "scale",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "blur",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "flip",
+          "optional": true,
+          "type": "boolean"
+        }
+      ],
+      "note": "Enter starts here and exit ends here. Opacity defaults to 0. Use 1 for movement without fading. Signed percentages use the element’s own size. Collapse shrinks along the parent’s main axis."
+    },
+    "TransitionConfig": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "duration",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "ease",
+          "optional": true,
+          "type": "EasingToken"
+        },
+        {
+          "name": "spring",
+          "optional": true,
+          "type": "SpringSpec"
+        },
+        {
+          "name": "delay",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "properties",
+          "optional": true,
+          "type": "TransitionPropertyToken[]"
+        },
+        {
+          "name": "enter",
+          "optional": true,
+          "type": "MotionSpec"
+        },
+        {
+          "name": "exit",
+          "optional": true,
+          "type": "MotionSpec"
+        },
+        {
+          "name": "exitDuration",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "exitEase",
+          "optional": true,
+          "type": "EasingToken"
+        },
+        {
+          "name": "exitDelay",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "afterExits",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "layoutId",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "fly",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "scaleContent",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "oklab",
+          "optional": true,
+          "type": "boolean"
+        }
+      ],
+      "note": "Times are in milliseconds. Omit properties or include all to animate layout, colors and shadows. Hover colors and shadows share this timing. Use the same layoutId within one plugin instance to move between parents. Set fly to draw beyond their clips."
+    },
+    "TransitionSpec": {
+      "category": "types",
+      "signature": "export type TransitionSpec = boolean | TransitionConfig",
+      "note": "Use true for a 200 ms ease-out transition. A negative duration or false disables state transitions. Hover-only animations keep their own timing."
     },
     "HoverStyle": {
       "category": "types",
@@ -808,6 +957,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -1254,7 +1413,8 @@
           "optional": true,
           "type": "SpacingToken"
         }
-      ]
+      ],
+      "note": "Use stable keys for animated children. Set childExit on the parent to override the motion of children with transition.exit when they leave."
     },
     "ColumnProps": {
       "category": "types",
@@ -1294,6 +1454,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -1782,6 +1952,16 @@
           "type": "ColorValue"
         },
         {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
+        },
+        {
           "name": "hover",
           "optional": true,
           "type": "HoverStyle"
@@ -2266,6 +2446,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -2806,6 +2996,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -3410,6 +3610,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -4340,6 +4550,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -5320,6 +5540,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -7910,6 +8140,11 @@
           "type": "string"
         },
         {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
           "name": "tone",
           "optional": true,
           "type": "'default' | 'brand' | 'success' | 'warning' | 'danger'"
@@ -8083,6 +8318,11 @@
           "name": "title",
           "optional": true,
           "type": "string"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
         },
         {
           "name": "cover",
@@ -8660,6 +8900,21 @@
           "type": "boolean"
         },
         {
+          "name": "position",
+          "optional": true,
+          "type": "PositionToken"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
           "name": "top",
           "optional": true,
           "type": "OffsetValue"
@@ -8713,6 +8968,16 @@
           "name": "hoverBorderColor",
           "optional": true,
           "type": "ColorValue"
+        },
+        {
+          "name": "transition",
+          "optional": true,
+          "type": "TransitionSpec"
+        },
+        {
+          "name": "childExit",
+          "optional": true,
+          "type": "MotionSpec"
         },
         {
           "name": "hover",
@@ -8833,11 +9098,6 @@
           "name": "overflow",
           "optional": true,
           "type": "OverflowToken"
-        },
-        {
-          "name": "position",
-          "optional": true,
-          "type": "PositionToken"
         },
         {
           "name": "inset",
@@ -8963,16 +9223,6 @@
           "name": "onPan",
           "optional": true,
           "type": "(ev: { dx: number; dy: number; }) => void"
-        },
-        {
-          "name": "width",
-          "optional": true,
-          "type": "SizeValue"
-        },
-        {
-          "name": "height",
-          "optional": true,
-          "type": "SizeValue"
         },
         {
           "name": "minWidth",
