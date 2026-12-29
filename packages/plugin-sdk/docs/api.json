@@ -133,7 +133,8 @@
     },
     "Grid": {
       "category": "components",
-      "propsType": "GridProps"
+      "propsType": "GridProps",
+      "note": "Set columns and rowTracks with arrays or strings like \"240px 1fr\". Use cols for equal columns or minColWidth to fit the measured content width. Item starts count from 1. Gaps default to 12 DIP when omitted."
     },
     "Text": {
       "category": "components",
@@ -411,6 +412,18 @@
       "category": "tokens",
       "signature": "export type AlignToken = 'start' | 'center' | 'end' | 'stretch' | 'baseline'"
     },
+    "GridAlignToken": {
+      "category": "tokens",
+      "signature": "export type GridAlignToken = 'start' | 'center' | 'end' | 'stretch'"
+    },
+    "GridFrValue": {
+      "category": "types",
+      "signature": "export type GridFrValue = `${number}fr`"
+    },
+    "GridTrackSpec": {
+      "category": "types",
+      "signature": "export type GridTrackSpec = number | 'auto' | 'fit-content' | GridFrValue | { fixed?: number; fr?: number; fitContent?: boolean; min?: number; minContent?: boolean; }"
+    },
     "JustifyToken": {
       "category": "tokens",
       "signature": "export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly'"
@@ -648,6 +661,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -1033,6 +1071,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -1456,6 +1519,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -1877,6 +1965,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -2296,6 +2409,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -2758,6 +2896,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -3011,6 +3174,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -3498,6 +3686,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -3691,6 +3904,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -3913,6 +4151,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -3998,12 +4261,467 @@
           "type": "number"
         },
         {
+          "name": "rows",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "columns",
+          "optional": true,
+          "type": "GridTrackSpec[] | string"
+        },
+        {
+          "name": "rowTracks",
+          "optional": true,
+          "type": "GridTrackSpec[] | string"
+        },
+        {
           "name": "minColWidth",
           "optional": true,
           "type": "number"
         },
         {
+          "name": "justifyItems",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "gap",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "gapX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "gapY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "surface",
+          "optional": true,
+          "type": "SurfaceToken"
+        },
+        {
+          "name": "background",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBackground",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hoverBorderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "hover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "groupHover",
+          "optional": true,
+          "type": "HoverStyle"
+        },
+        {
+          "name": "gradient",
+          "optional": true,
+          "type": "LinearGradientSpec"
+        },
+        {
+          "name": "border",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderTop",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderRight",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderBottom",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderLeft",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "borderColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "borderStyle",
+          "optional": true,
+          "type": "BorderStyleToken"
+        },
+        {
+          "name": "dividers",
+          "optional": true,
+          "type": "BorderWidthToken"
+        },
+        {
+          "name": "dividerColor",
+          "optional": true,
+          "type": "ColorValue"
+        },
+        {
+          "name": "shadow",
+          "optional": true,
+          "type": "ShadowSpec"
+        },
+        {
+          "name": "opacity",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rotate",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "radius",
+          "optional": true,
+          "type": "RadiusValue"
+        },
+        {
+          "name": "radiusTop",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusBottom",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusLeft",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "radiusRight",
+          "optional": true,
+          "type": "RadiusToken"
+        },
+        {
+          "name": "clip",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "overflow",
+          "optional": true,
+          "type": "OverflowToken"
+        },
+        {
+          "name": "position",
+          "optional": true,
+          "type": "'absolute'"
+        },
+        {
+          "name": "inset",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "top",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "right",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "bottom",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "left",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "zIndex",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "pointerEvents",
+          "optional": true,
+          "type": "'none' | 'auto'"
+        },
+        {
+          "name": "cursor",
+          "optional": true,
+          "type": "CursorToken"
+        },
+        {
+          "name": "align",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "alignContent",
+          "optional": true,
+          "type": "AlignContentToken"
+        },
+        {
+          "name": "justify",
+          "optional": true,
+          "type": "JustifyToken"
+        },
+        {
+          "name": "reverse",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "wrap",
+          "optional": true,
+          "type": "boolean | 'reverse'"
+        },
+        {
+          "name": "dragWindow",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "showOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "hideOnHover",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "label",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "autoFocus",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "onLayout",
+          "optional": true,
+          "type": "(ev: LayoutEvent) => void"
+        },
+        {
+          "name": "onEnter",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onEscape",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onPress",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onContextMenu",
+          "optional": true,
+          "type": "() => void"
+        },
+        {
+          "name": "onHoverChange",
+          "optional": true,
+          "type": "(hovered: boolean) => void"
+        },
+        {
+          "name": "onWheel",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; precise?: boolean; scale?: number; }) => void"
+        },
+        {
+          "name": "onPan",
+          "optional": true,
+          "type": "(ev: { dx: number; dy: number; }) => void"
+        },
+        {
+          "name": "width",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "height",
+          "optional": true,
+          "type": "SizeValue"
+        },
+        {
+          "name": "minWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxWidth",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "minHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "maxHeight",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "aspectRatio",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "grow",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "shrink",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "basis",
+          "optional": true,
+          "type": "number | PercentValue"
+        },
+        {
+          "name": "alignSelf",
+          "optional": true,
+          "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
+          "name": "margin",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginX",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginY",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginTop",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginRight",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginBottom",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "marginLeft",
+          "optional": true,
+          "type": "MarginToken"
+        },
+        {
+          "name": "centerX",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "padding",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingX",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingY",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingTop",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingRight",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingBottom",
+          "optional": true,
+          "type": "SpacingToken"
+        },
+        {
+          "name": "paddingLeft",
           "optional": true,
           "type": "SpacingToken"
         }
@@ -4158,6 +4876,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -4273,6 +5016,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -4386,6 +5154,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -4533,6 +5326,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -4676,6 +5494,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -4866,6 +5709,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -4994,6 +5862,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -5136,6 +6029,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -5249,6 +6167,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -5369,6 +6312,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -5511,6 +6479,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -5639,6 +6632,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -5774,6 +6792,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -5926,6 +6969,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -6074,6 +7142,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -6231,6 +7324,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -6349,6 +7467,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -6791,6 +7934,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -6941,6 +8109,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -7056,6 +8249,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -7159,6 +8377,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -7301,6 +8544,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -7421,6 +8689,31 @@
           "type": "AlignToken"
         },
         {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
+        },
+        {
           "name": "margin",
           "optional": true,
           "type": "MarginToken"
@@ -7524,6 +8817,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",
@@ -7669,6 +8987,31 @@
           "name": "alignSelf",
           "optional": true,
           "type": "AlignToken"
+        },
+        {
+          "name": "colSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowSpan",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "colStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "rowStart",
+          "optional": true,
+          "type": "number"
+        },
+        {
+          "name": "justifySelf",
+          "optional": true,
+          "type": "GridAlignToken"
         },
         {
           "name": "margin",

@@ -339,44 +339,6 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 	return sc
 }
 
-func (m *Manager) renderGrid(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
-	p := n.Props
-	gap := propSpacing(p, "gap")
-	if gap == 0 {
-		gap = 12
-	}
-	cols := int(propFloat(p, "cols"))
-	minColW := propFloat(p, "minColWidth")
-	if cols <= 0 {
-		if minColW <= 0 {
-			minColW = 220
-		}
-		avail := m.env.MainWidth - 64
-		if avail < minColW {
-			avail = minColW
-		}
-		cols = max(1, int((avail+gap)/(minColW+gap)))
-	}
-	el := ui.Column(c.Key(key)).FillWidth().Gap(gap)
-	el.Children(func() {
-		for start := 0; start < len(n.Children); start += cols {
-			end := min(start+cols, len(n.Children))
-			rowChildren := n.Children[start:end]
-			ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, start))).FillWidth().Gap(gap).AlignItems(ui.Stretch).Children(func() {
-				for j, child := range rowChildren {
-					ui.Column(c.Key(fmt.Sprintf("%s-c%d", key, start+j))).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, start+j), natives)
-					})
-				}
-				for pad := len(rowChildren); pad < cols; pad++ {
-					ui.Box(c.Key(fmt.Sprintf("%s-pad%d", key, start+pad))).Grow(1).Basis(0)
-				}
-			})
-		}
-	})
-	return el
-}
-
 func (m *Manager) renderButton(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	pressID := eventID(n, "press", "click")

@@ -178,7 +178,7 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	case "Marquee":
 		return m.renderMarquee(c, t, inst, key, n, natives, parentHovered)
 	case "Grid":
-		return m.renderGrid(c, t, inst, key, n, natives)
+		return m.renderGrid(c, t, inst, key, n, natives, parentHovered)
 	case "Text":
 		return m.renderText(c, t, inst, key, n, parentHovered)
 	case "Markdown":

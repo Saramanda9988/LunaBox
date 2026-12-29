@@ -79,6 +79,14 @@ export type RadiusToken = 'sm' | 'md' | 'lg' | 'full' | number;
 export type RadiusValue = RadiusToken | [RadiusToken, RadiusToken, RadiusToken, RadiusToken];
 export type SurfaceToken = 'glass' | 'glass-card' | 'panel' | 'card' | 'chip' | 'subtle';
 export type AlignToken = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+export type GridAlignToken = 'start' | 'center' | 'end' | 'stretch';
+export type GridFrValue = `${number}fr`;
+export type GridTrackSpec =
+  | number
+  | 'auto'
+  | 'fit-content'
+  | GridFrValue
+  | { fixed?: number; fr?: number; fitContent?: boolean; min?: number; minContent?: boolean };
 export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly';
 export type AlignContentToken = JustifyToken | 'stretch';
 export type OverflowToken = 'visible' | 'hidden' | 'clip' | 'clip-x' | 'clip-y';
@@ -237,6 +245,15 @@ export interface FlexItemProps {
   shrink?: number;
   basis?: number | PercentValue;
   alignSelf?: AlignToken;
+  /** 在父 Grid 中占用的列数，负值表示延伸至最后一列 */
+  colSpan?: number;
+  /** 在父 Grid 中占用的行数，负值表示延伸至最后一条显式行轨道 */
+  rowSpan?: number;
+  /** 在父 Grid 中的起始列，从 1 开始计数 */
+  colStart?: number;
+  /** 在父 Grid 中的起始行，从 1 开始计数 */
+  rowStart?: number;
+  justifySelf?: GridAlignToken;
   margin?: MarginToken;
   marginX?: MarginToken;
   marginY?: MarginToken;
@@ -486,10 +503,19 @@ export interface VirtualGridProps<T = any> extends FlexItemProps, PaddingProps {
   onRangeChange?: (range: { start: number; end: number }) => void;
 }
 
-export interface GridProps {
+/** 原生网格。省略 gap、gapX 和 gapY 时，行列间距均为 12 DIP。 */
+export interface GridProps extends LayoutProps {
+  /** 等宽列数 */
   cols?: number;
+  /** 等高行数 */
+  rows?: number;
+  /** 列轨道优先于 cols，支持数组或 "minmax(180px, 1fr) 2fr" 等字符串 */
+  columns?: GridTrackSpec[] | string;
+  /** 行轨道优先于 rows，语法与 columns 相同 */
+  rowTracks?: GridTrackSpec[] | string;
+  /** 省略 columns 和 cols 时，按网格内容区宽度和最小列宽计算列数，默认最小列宽为 220 DIP */
   minColWidth?: number;
-  gap?: SpacingToken;
+  justifyItems?: GridAlignToken;
 }
 
 export interface TextProps extends FlexItemProps {

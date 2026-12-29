@@ -5,6 +5,7 @@ export const notes = {
   DropdownMenu: 'Each item needs a unique key. onSelect receives that key.',
   Column: 'Stack children vertically. Use gap, padding and onLayout for responsive layout.',
   Row: 'Lay out children horizontally. Enable wrap to flow onto another line, or use onLayout to read measured bounds.',
+  Grid: 'Set columns and rowTracks with arrays or strings like "240px 1fr". Use cols for equal columns or minColWidth to fit the measured content width. Item starts count from 1. Gaps default to 12 DIP when omitted.',
   ScrollArea: 'Scroll vertically by default, or pass horizontal / direction="horizontal" / direction="both". onViewportChange reports viewportWidth, contentWidth, overflowX and overflowY.',
   Marquee: 'Native 60fps seamless horizontal marquee. Auto-scrolls only when content overflows its container by default (auto: true), pauses smoothly on hover (pauseOnHover: true), and aligns statically with idleJustify when not overflowing.',
   NativeSlot: 'Embed a native region provided by the host. Game details expose back, cover, toolbar, tags and summary.',

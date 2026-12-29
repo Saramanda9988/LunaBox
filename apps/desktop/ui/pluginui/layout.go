@@ -398,6 +398,7 @@ func applyFlexItemProps(el ui.Element, p map[string]any) {
 	if a, ok := mapAlign(propStr(p, "alignSelf")); ok {
 		el.AlignSelf(a)
 	}
+	applyGridItemProps(el, p)
 }
 
 func applySizeProps(el ui.Element, p map[string]any) {
