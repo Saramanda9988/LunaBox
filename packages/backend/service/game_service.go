@@ -26,7 +26,9 @@ import (
 	"lunabox/backend/utils/processutils"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -1887,6 +1889,115 @@ func (s *GameService) searchTitles(ctx context.Context, name string, searchSourc
 	return r, nil
 }
 
+var (
+	bangumiSubjectURLPattern = regexp.MustCompile(`(?i)^https?://(?:bgm\.tv|bangumi\.tv|chii\.in)/subject/(\d+)(?:[/?#].*)?$`)
+	vndbIDPattern            = regexp.MustCompile(`(?i)^v(\d+)$`)
+	vndbURLPattern           = regexp.MustCompile(`(?i)^https?://(?:www\.)?vndb\.org/(v\d+)(?:[/?#].*)?$`)
+	ymgalIDPattern           = regexp.MustCompile(`(?i)^ga(\d+)$`)
+	ymgalURLPattern          = regexp.MustCompile(`(?i)^https?://(?:www\.)?ymgal\.games/(?:ga/?)(\d+)(?:[/?#].*)?$`)
+	steamURLOrAppPattern     = regexp.MustCompile(`(?i)^(?:steam://rungameid/|https?://store\.steampowered\.com/app/|app/)(\d+)(?:[/?#].*)?$`)
+	touchGalURLPattern       = regexp.MustCompile(`(?i)^https?://(?:www\.)?touchgal\.[a-z]+/([0-9A-Za-z]{8})(?:[/?#].*)?$`)
+	hikarinagiURLPattern     = regexp.MustCompile(`(?i)^https?://(?:www\.)?hikarinagi\.org/galgames/(\d+)(?:[/?#].*)?$`)
+)
+
+func parsePositiveDigits(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	for _, r := range trimmed {
+		if r < '0' || r > '9' {
+			return "", false
+		}
+	}
+	parsed, err := strconv.ParseInt(trimmed, 10, 64)
+	if err != nil || parsed <= 0 {
+		return "", false
+	}
+	return strconv.FormatInt(parsed, 10), true
+}
+
+// normalizeMetadataRequestID 规范化按 ID 精确拉取时传入的 ID 或详情页链接。
+func normalizeMetadataRequestID(source enums2.SourceType, raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+
+	switch source {
+	case enums2.Bangumi:
+		if match := bangumiSubjectURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return parsePositiveDigits(match[1])
+		}
+		return strings.ToLower(trimmed), true
+	case enums2.VNDB:
+		if match := vndbURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return strings.ToLower(match[1]), true
+		}
+		lower := strings.ToLower(trimmed)
+		if match := vndbIDPattern.FindStringSubmatch(lower); len(match) == 2 {
+			if id, valid := parsePositiveDigits(match[1]); valid {
+				return "v" + id, true
+			}
+		}
+		if gamehelper.IsVndbID(lower) {
+			return lower, true
+		}
+		return "", false
+	case enums2.Ymgal:
+		if match := ymgalURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			if id, valid := parsePositiveDigits(match[1]); valid {
+				return "ga" + id, true
+			}
+		}
+		lower := strings.ToLower(trimmed)
+		if match := ymgalIDPattern.FindStringSubmatch(lower); len(match) == 2 {
+			if id, valid := parsePositiveDigits(match[1]); valid {
+				return "ga" + id, true
+			}
+		}
+		if gamehelper.IsYmgalID(lower) {
+			return lower, true
+		}
+		if id, valid := parsePositiveDigits(lower); valid {
+			return id, true
+		}
+		return "", false
+	case enums2.Steam:
+		if match := steamURLOrAppPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return parsePositiveDigits(match[1])
+		}
+		if gamehelper.IsSteamAppID(trimmed) {
+			return trimmed, true
+		}
+		return "", false
+	case enums2.DLsite:
+		return metadata.NormalizeDLsiteID(trimmed)
+	case enums2.ErogameScape:
+		return metadata.NormalizeErogameScapeID(trimmed)
+	case enums2.TouchGal:
+		if match := touchGalURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return match[1], true
+		}
+		return metadata.NormalizeTouchGalID(trimmed)
+	case enums2.Hikarinagi:
+		if match := hikarinagiURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return parsePositiveDigits(match[1])
+		}
+		return metadata.NormalizeHikarinagiID(trimmed)
+	case enums2.Kungal:
+		return metadata.NormalizeKungalID(trimmed)
+	default:
+		if ext, ok := metadata.LookupExternal(source); ok {
+			normalizedID, valid := ext.NormalizeID(trimmed)
+			if valid && strings.TrimSpace(normalizedID) != "" {
+				return strings.TrimSpace(normalizedID), true
+			}
+		}
+		return "", false
+	}
+}
+
 // SearchMetadataListBySourceContext 按单个数据源返回接口的轻量候选列表（不逐条拉详情，不截断成单条）。
 // 仅在必要时（Bangumi/VNDB/Kungal/插件源）携带 Full 完整元数据以便选中时复用。
 func (s *GameService) SearchMetadataListBySourceContext(ctx context.Context, source enums2.SourceType, name string, limit int) ([]vo.MetadataSearchListItem, error) {
@@ -2063,64 +2174,15 @@ func (s *GameService) fetchMetadataResultByRequest(ctx context.Context, req vo.M
 		return metadata.MetadataResult{}, errors.New("metadata id is empty")
 	}
 
-	switch req.Source {
-	case enums2.Bangumi:
-		return s.fetchMetadataResultBySource(ctx, req.Source, strings.ToLower(sourceID))
-	case enums2.VNDB:
-		if !gamehelper.IsVndbID(strings.ToLower(sourceID)) {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid VNDB ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, strings.ToLower(sourceID))
-	case enums2.Ymgal:
-		if !gamehelper.IsYmgalID(strings.ToLower(sourceID)) {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Ymgal ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, strings.ToLower(sourceID))
-	case enums2.Steam:
-		if !gamehelper.IsSteamAppID(sourceID) {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Steam app ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, sourceID)
-	case enums2.DLsite:
-		normalizedID, ok := metadata.NormalizeDLsiteID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid DLsite ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.ErogameScape:
-		normalizedID, ok := metadata.NormalizeErogameScapeID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid ErogameScape ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.TouchGal:
-		normalizedID, ok := metadata.NormalizeTouchGalID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid TouchGAL uniqueId format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.Hikarinagi:
-		normalizedID, ok := metadata.NormalizeHikarinagiID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Hikarinagi ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.Kungal:
-		normalizedID, ok := metadata.NormalizeKungalID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Kungal ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	default:
-		if ext, ok := metadata.LookupExternal(req.Source); ok {
-			normalizedID, valid := ext.NormalizeID(sourceID)
-			if !valid || strings.TrimSpace(normalizedID) == "" {
-				return metadata.MetadataResult{}, fmt.Errorf("invalid %s ID format: %s", req.Source, req.ID)
-			}
-			return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-		}
+	source := gamehelper.NormalizeMetadataSourceType(req.Source)
+	if source == "" || source == enums2.Local || !gamehelper.IsSupportedMetadataSource(source) {
 		return metadata.MetadataResult{}, fmt.Errorf("unsupported source type: %s", req.Source)
 	}
+	normalizedID, ok := normalizeMetadataRequestID(source, sourceID)
+	if !ok {
+		return metadata.MetadataResult{}, fmt.Errorf("invalid %s ID format: %s", source, req.ID)
+	}
+	return s.fetchMetadataResultBySource(ctx, source, normalizedID)
 }
 
 func (s *GameService) fetchMetadataResultBySource(ctx context.Context, source enums2.SourceType, sourceID string) (metadata.MetadataResult, error) {

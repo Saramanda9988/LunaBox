@@ -2,6 +2,7 @@ package importer
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -812,8 +813,8 @@ func TestAddGameBrowseAllSearchResults(t *testing.T) {
 
 	// 点选 Bangumi 条目并“加入候选”：命中 Full 缓存不发详情请求，且留在当前页显示“已在候选”。
 	h.click(t, "千恋＊万花")
-	if a.browser.ManualID() != "160559" {
-		t.Fatalf("manualID = %q", a.browser.ManualID())
+	if a.browser.SelectedID() != "160559" {
+		t.Fatalf("selectedID = %q", a.browser.SelectedID())
 	}
 	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
 	if a.step != "id" || len(a.results) != 2 || len(fake.fetchCalls) != 0 {
@@ -923,10 +924,10 @@ func TestSourceBrowserKeepsFixedTableHeight(t *testing.T) {
 	a.name = "Game"
 	h.frames(2)
 
-	idLabelY := func(stage string) float32 {
-		r, ok := h.tt.Find(locales.AddGameModalGameId())
+	footerY := func(stage string) float32 {
+		r, ok := h.tt.Find(locales.NativeBrowseSearchResultsAddToCandidates())
 		if !ok {
-			t.Fatalf("%s: missing game id label", stage)
+			t.Fatalf("%s: missing add-to-candidates button", stage)
 		}
 		return r.Y
 	}
@@ -934,17 +935,17 @@ func TestSourceBrowserKeepsFixedTableHeight(t *testing.T) {
 	// 空结果态（Bangumi 0 条）
 	a.browser.items, a.browser.searched, a.browser.source = nil, true, enums.Bangumi
 	h.frames(3)
-	emptyY := idLabelY("empty")
+	emptyY := footerY("empty")
 
 	// 单条结果态（VNDB 1 条）
 	a.browser.items, a.browser.searched, a.browser.source = fake.listResults[enums.VNDB], true, enums.VNDB
 	h.frames(3)
-	singleY := idLabelY("single")
+	singleY := footerY("single")
 
 	// 多条溢出态（Ymgal 15 条，内部滚动）
 	a.browser.items, a.browser.searched, a.browser.source = fake.listResults[enums.Ymgal], true, enums.Ymgal
 	h.frames(3)
-	manyY := idLabelY("many")
+	manyY := footerY("many")
 
 	if emptyY != singleY || emptyY != manyY {
 		t.Fatalf("table height shifted across states: emptyY=%v singleY=%v manyY=%v", emptyY, singleY, manyY)
@@ -952,4 +953,98 @@ func TestSourceBrowserKeepsFixedTableHeight(t *testing.T) {
 	if !a.browser.scroll.Overflowing() {
 		t.Fatalf("expected 15 items to scroll internally inside fixed table height, MaxY=%v", a.browser.scroll.State.MaxY)
 	}
+	if _, hasSeparateID := h.tt.Find(locales.AddGameModalGameId()); hasSeparateID {
+		t.Fatal("separate game ID input section should be merged into the search bar")
+	}
+}
+
+// 下拉切换“按名称 / 按 ID”：
+// 1) 切到“按 ID”后输入框与空状态切为 ID 引导，按 ID 精确搜索走 FetchMetadataFromWebContext 并在列表中展示；
+// 2) 选中后点“加入候选”直接复用 Full 缓存（零二次拉取），切到其他数据源继续按 ID 搜并加入候选；
+// 3) 切回“按名称”自动恢复原来的游戏名关键词与已继承/缓存列表；返回候选页看到全部多源结果。
+func TestSourceBrowserSearchByIDAndSwitchSource(t *testing.T) {
+	h := newHarness(t)
+	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB)}
+	bgmExact := meta(enums.Bangumi, "あの晴れわたる空より高く", "102203")
+	bgmExact.Game.Aliases = []string{"冲破万里晴空之上"}
+	vndbExact := meta(enums.VNDB, "冲破万里晴空之上", "v14231")
+	fake := &fakeMetadataGame{
+		GameService: h.env.Svc.Game,
+		fetchResult: func(req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error) {
+			switch {
+			case req.Source == enums.Bangumi && req.ID == "102203":
+				return bgmExact, nil
+			case req.Source == enums.VNDB && req.ID == "v14231":
+				return vndbExact, nil
+			default:
+				return vo.GameMetadataFromWebVO{}, fmt.Errorf("unexpected fetch %+v", req)
+			}
+		},
+	}
+	h.env.Svc.Game = fake
+
+	var a *AddGame
+	view := func(h *harness, c *ui.Context, th *theme.Theme) { a.View(c, th, nil) }
+	a = NewAddGame(h.env)
+	h.run(view)
+	a.Open()
+	a.step = "id"
+	a.browser.Seed("晴空", map[enums.SourceType][]vo.MetadataSearchListItem{
+		enums.VNDB: {
+			{Source: enums.VNDB, SourceID: "v99999", Name: "Inherited VNDB Item"},
+		},
+	})
+	a.browser.Open(enums.Bangumi, "晴空")
+	h.frames(2)
+
+	// 默认是“按名称”模式，点前置下拉切到“按 ID”。
+	h.expect(t, locales.NativeBrowseSearchModeName(), locales.NativeBrowseSearchResultsIdle())
+	h.click(t, locales.NativeBrowseSearchModeName())
+	h.click(t, locales.NativeBrowseSearchModeId())
+	h.expect(t, locales.NativeBrowseSearchModeId(), locales.NativeBrowseSearchResultsIdIdle())
+
+	// 在 Bangumi 下输入 ID 搜索，搜到后选中并加入候选（仅 1 次 FetchMetadataFromWebContext，加入候选零额外请求）。
+	a.browser.idQuery = "102203"
+	h.frames(1)
+	h.click(t, locales.CommonSearch())
+	h.expect(t, "あの晴れわたる空より高く", "102203")
+	if len(fake.fetchCalls) != 1 || len(fake.listCalls) != 0 {
+		t.Fatalf("Bangumi ID search calls: fetch=%+v list=%+v", fake.fetchCalls, fake.listCalls)
+	}
+	h.click(t, "あの晴れわたる空より高く")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if len(a.results) != 1 || a.results[0].Source != enums.Bangumi || len(fake.fetchCalls) != 1 {
+		t.Fatalf("after Bangumi ID add: results=%+v fetchCalls=%d", a.results, len(fake.fetchCalls))
+	}
+
+	// 切换到 VNDB，保持“按 ID”模式继续按 ID 搜并加入候选。
+	h.click(t, "Bangumi")
+	h.click(t, SourceLabel(enums.VNDB))
+	if a.browser.SelectedID() != "" {
+		t.Fatalf("switching source should clear selection, got %q", a.browser.SelectedID())
+	}
+	a.browser.idQuery = "v14231"
+	h.frames(1)
+	h.click(t, locales.CommonSearch())
+	h.expect(t, "冲破万里晴空之上", "v14231")
+	h.click(t, "冲破万里晴空之上")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if len(a.results) != 2 || a.results[1].Source != enums.VNDB || len(fake.fetchCalls) != 2 {
+		t.Fatalf("after VNDB ID add: results=%+v fetchCalls=%d", a.results, len(fake.fetchCalls))
+	}
+
+	// 切回“按名称”，应立刻恢复原名称关键词与 VNDB 已继承的列表缓存（零额外请求）。
+	h.click(t, locales.NativeBrowseSearchModeId())
+	h.click(t, locales.NativeBrowseSearchModeName())
+	h.expect(t, "Inherited VNDB Item")
+	if len(fake.listCalls) != 0 {
+		t.Fatalf("switching back to name mode should hit cache, listCalls=%+v", fake.listCalls)
+	}
+
+	// 返回候选卡片页，两个来源都在候选列表里。
+	h.click(t, locales.AddGameModalGoBack())
+	if a.step != "results" {
+		t.Fatalf("expected results step, got %q", a.step)
+	}
+	h.expect(t, "あの晴れわたる空より高く", "冲破万里晴空之上")
 }

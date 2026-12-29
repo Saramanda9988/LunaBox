@@ -27361,10 +27361,38 @@ func (msgs Messages) NativeBrowseAllSearchResults() string {
 	return Catalog.Format(msgs.locale, "native_browseAllSearchResults", nil)
 }
 
+// NativeBrowseSearchModeName says "按名称"
+// in the language the app shows.
+//
+// 单数据源搜索面板的按游戏名称搜索方式选项
+func NativeBrowseSearchModeName() string { return In(i18n.Locale()).NativeBrowseSearchModeName() }
+
+// NativeBrowseSearchModeName says "按名称"
+// in the language of msgs.
+//
+// 单数据源搜索面板的按游戏名称搜索方式选项
+func (msgs Messages) NativeBrowseSearchModeName() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchModeName", nil)
+}
+
+// NativeBrowseSearchModeId says "按 ID"
+// in the language the app shows.
+//
+// 单数据源搜索面板的按游戏 ID 查找方式选项
+func NativeBrowseSearchModeId() string { return In(i18n.Locale()).NativeBrowseSearchModeId() }
+
+// NativeBrowseSearchModeId says "按 ID"
+// in the language of msgs.
+//
+// 单数据源搜索面板的按游戏 ID 查找方式选项
+func (msgs Messages) NativeBrowseSearchModeId() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchModeId", nil)
+}
+
 // NativeBrowseSearchResultsPlaceholder says "输入游戏名称搜索该数据源的全部结果"
 // in the language the app shows.
 //
-// 单数据源浏览全部结果面板的关键词输入框占位符
+// 单数据源浏览全部结果面板按名称搜索时的输入框占位符
 func NativeBrowseSearchResultsPlaceholder() string {
 	return In(i18n.Locale()).NativeBrowseSearchResultsPlaceholder()
 }
@@ -27372,12 +27400,28 @@ func NativeBrowseSearchResultsPlaceholder() string {
 // NativeBrowseSearchResultsPlaceholder says "输入游戏名称搜索该数据源的全部结果"
 // in the language of msgs.
 //
-// 单数据源浏览全部结果面板的关键词输入框占位符
+// 单数据源浏览全部结果面板按名称搜索时的输入框占位符
 func (msgs Messages) NativeBrowseSearchResultsPlaceholder() string {
 	return Catalog.Format(msgs.locale, "native_browseSearchResultsPlaceholder", nil)
 }
 
-// NativeBrowseSearchResultsEmpty says "未找到匹配结果，可尝试更换关键词、切换数据源或直接输入 ID"
+// NativeBrowseSearchResultsIdPlaceholder says "输入该数据源的游戏 ID 或详情页链接"
+// in the language the app shows.
+//
+// 单数据源浏览全部结果面板按 ID 查找时的输入框占位符
+func NativeBrowseSearchResultsIdPlaceholder() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsIdPlaceholder()
+}
+
+// NativeBrowseSearchResultsIdPlaceholder says "输入该数据源的游戏 ID 或详情页链接"
+// in the language of msgs.
+//
+// 单数据源浏览全部结果面板按 ID 查找时的输入框占位符
+func (msgs Messages) NativeBrowseSearchResultsIdPlaceholder() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsIdPlaceholder", nil)
+}
+
+// NativeBrowseSearchResultsEmpty says "未找到匹配结果，可尝试更换关键词、切换搜索方式或切换数据源"
 // in the language the app shows.
 //
 // 单数据源浏览全部结果列表为空时的提示
@@ -27385,7 +27429,7 @@ func NativeBrowseSearchResultsEmpty() string {
 	return In(i18n.Locale()).NativeBrowseSearchResultsEmpty()
 }
 
-// NativeBrowseSearchResultsEmpty says "未找到匹配结果，可尝试更换关键词、切换数据源或直接输入 ID"
+// NativeBrowseSearchResultsEmpty says "未找到匹配结果，可尝试更换关键词、切换搜索方式或切换数据源"
 // in the language of msgs.
 //
 // 单数据源浏览全部结果列表为空时的提示
@@ -27393,18 +27437,34 @@ func (msgs Messages) NativeBrowseSearchResultsEmpty() string {
 	return Catalog.Format(msgs.locale, "native_browseSearchResultsEmpty", nil)
 }
 
-// NativeBrowseSearchResultsIdle says "输入游戏名称搜索全部结果，或在下方直接输入游戏 ID"
+// NativeBrowseSearchResultsIdle says "输入游戏名称搜索全部结果，或切换为按 ID 精确查找"
 // in the language the app shows.
 //
-// 单数据源浏览全部结果尚未发起搜索时的提示
+// 单数据源按名称搜索尚未发起搜索时的提示
 func NativeBrowseSearchResultsIdle() string { return In(i18n.Locale()).NativeBrowseSearchResultsIdle() }
 
-// NativeBrowseSearchResultsIdle says "输入游戏名称搜索全部结果，或在下方直接输入游戏 ID"
+// NativeBrowseSearchResultsIdle says "输入游戏名称搜索全部结果，或切换为按 ID 精确查找"
 // in the language of msgs.
 //
-// 单数据源浏览全部结果尚未发起搜索时的提示
+// 单数据源按名称搜索尚未发起搜索时的提示
 func (msgs Messages) NativeBrowseSearchResultsIdle() string {
 	return Catalog.Format(msgs.locale, "native_browseSearchResultsIdle", nil)
+}
+
+// NativeBrowseSearchResultsIdIdle says "输入游戏 ID 精确查找，选中加入候选后可切换数据源继续搜索"
+// in the language the app shows.
+//
+// 单数据源按 ID 查找尚未发起搜索时的提示
+func NativeBrowseSearchResultsIdIdle() string {
+	return In(i18n.Locale()).NativeBrowseSearchResultsIdIdle()
+}
+
+// NativeBrowseSearchResultsIdIdle says "输入游戏 ID 精确查找，选中加入候选后可切换数据源继续搜索"
+// in the language of msgs.
+//
+// 单数据源按 ID 查找尚未发起搜索时的提示
+func (msgs Messages) NativeBrowseSearchResultsIdIdle() string {
+	return Catalog.Format(msgs.locale, "native_browseSearchResultsIdIdle", nil)
 }
 
 // NativeBrowseSearchResultsColName says "名称"

@@ -27,13 +27,22 @@ const (
 	sourceBrowserMonoFont    = "Consolas"
 )
 
-// SourceBrowser 是单数据源“浏览全部搜索结果 + 手动输入 ID”的可复用面板状态，
+type browseSearchMode string
+
+const (
+	browseSearchByName browseSearchMode = "name"
+	browseSearchByID   browseSearchMode = "id"
+)
+
+// SourceBrowser 是单数据源“按名称或 ID 搜索结果”的可复用面板状态，
 // 供添加游戏弹窗与详情页重新搜索弹窗共用。
-// 会话内缓存首次搜索继承的结果与手动搜索过的结果，切换数据源直接读取缓存，不自动重复请求。
+// 会话内缓存首次搜索继承的结果与手动搜索过的结果，切换数据源或搜索方式直接读取缓存，不自动重复请求。
 type SourceBrowser struct {
-	source   enums.SourceType
-	query    string
-	manualID string
+	source     enums.SourceType
+	mode       browseSearchMode
+	query      string
+	idQuery    string
+	selectedID string
 
 	items    []vo.MetadataSearchListItem
 	searched bool
@@ -141,18 +150,33 @@ func hasCandidate(candidates []vo.GameMetadataFromWebVO, source enums.SourceType
 	return false
 }
 
-func sourceCacheKey(source enums.SourceType, query string) string {
-	return string(source) + "\x00" + strings.TrimSpace(query)
+func sourceCacheKey(source enums.SourceType, mode browseSearchMode, query string) string {
+	return string(source) + "\x00" + string(mode) + "\x00" + strings.TrimSpace(query)
+}
+
+func (b *SourceBrowser) searchMode() browseSearchMode {
+	if b.mode == browseSearchByID {
+		return browseSearchByID
+	}
+	return browseSearchByName
+}
+
+func (b *SourceBrowser) activeQueryPtr() *string {
+	if b.searchMode() == browseSearchByID {
+		return &b.idQuery
+	}
+	return &b.query
+}
+
+func (b *SourceBrowser) activeQuery() string {
+	return *b.activeQueryPtr()
 }
 
 // Source 返回当前选中的数据源。
 func (b *SourceBrowser) Source() enums.SourceType { return b.source }
 
-// ManualID 返回当前游戏 ID 输入框的值。
-func (b *SourceBrowser) ManualID() string { return b.manualID }
-
-// SetManualID 设置游戏 ID 输入框的值（供外部同步或测试使用）。
-func (b *SourceBrowser) SetManualID(id string) { b.manualID = id }
+// SelectedID 返回当前选中的结果条目 ID。
+func (b *SourceBrowser) SelectedID() string { return b.selectedID }
 
 // Cancel 取消进行中的搜索与按 ID 拉取详情请求。
 func (b *SourceBrowser) Cancel() {
@@ -183,7 +207,7 @@ func (b *SourceBrowser) Seed(query string, lists map[enums.SourceType][]vo.Metad
 		if src == "" || src == enums.Local {
 			continue
 		}
-		b.cache[sourceCacheKey(src, keyword)] = dedupeSearchListItems(items)
+		b.cache[sourceCacheKey(src, browseSearchByName, keyword)] = dedupeSearchListItems(items)
 	}
 }
 
@@ -192,17 +216,20 @@ func (b *SourceBrowser) Open(source enums.SourceType, query string) {
 	b.Cancel()
 	b.gen++
 	b.source = source
+	if b.mode == "" {
+		b.mode = browseSearchByName
+	}
 	if strings.TrimSpace(b.query) == "" {
 		b.query = strings.TrimSpace(query)
 	}
-	b.manualID = ""
+	b.selectedID = ""
 	b.scroll.State.Y = 0
 	b.syncFromCache()
 }
 
 func (b *SourceBrowser) syncFromCache() {
 	if b.cache != nil {
-		if cached, ok := b.cache[sourceCacheKey(b.source, b.query)]; ok {
+		if cached, ok := b.cache[sourceCacheKey(b.source, b.searchMode(), b.activeQuery())]; ok {
 			b.items = cached
 			b.searched = true
 			return
@@ -212,20 +239,84 @@ func (b *SourceBrowser) syncFromCache() {
 	b.searched = false
 }
 
-// Search 按当前选中的数据源与关键词发起一次列表搜索，并将结果写入会话缓存。
+func searchListItemFromMetadata(source enums.SourceType, fallbackID string, meta vo.GameMetadataFromWebVO) (vo.MetadataSearchListItem, bool) {
+	sourceID := strings.TrimSpace(meta.Game.SourceID)
+	if sourceID == "" {
+		sourceID = strings.TrimSpace(fallbackID)
+	}
+	name := strings.TrimSpace(meta.Game.Name)
+	if sourceID == "" || name == "" {
+		return vo.MetadataSearchListItem{}, false
+	}
+	subName := ""
+	for _, alias := range meta.Game.Aliases {
+		alias = strings.TrimSpace(alias)
+		if alias != "" && !strings.EqualFold(alias, name) {
+			subName = alias
+			break
+		}
+	}
+	full := meta
+	if full.Source == "" {
+		full.Source = source
+	}
+	if strings.TrimSpace(full.Game.SourceID) == "" {
+		full.Game.SourceID = sourceID
+	}
+	return vo.MetadataSearchListItem{
+		Source:      source,
+		SourceID:    sourceID,
+		Name:        name,
+		SubName:     subName,
+		Company:     strings.TrimSpace(meta.Game.Company),
+		ReleaseDate: strings.TrimSpace(meta.Game.ReleaseDate),
+		CoverURL:    strings.TrimSpace(meta.Game.CoverURL),
+		Full:        &full,
+	}, true
+}
+
+// Search 按当前选中的数据源与搜索方式（按名称或按 ID）发起一次搜索，并将结果写入会话缓存。
 func (b *SourceBrowser) Search(c *ui.Context, e *env.Env) {
-	keyword := strings.TrimSpace(b.query)
+	mode := b.searchMode()
+	keyword := strings.TrimSpace(b.activeQuery())
 	if e == nil || e.Svc == nil || e.Svc.Game == nil || keyword == "" || b.source == "" || b.source == enums.Local {
 		return
 	}
 	b.searchReq.Cancel()
+	b.cancelResolve()
 	b.searching = true
+	b.selectedID = ""
 	b.items = nil
 	b.searched = false
 	b.scroll.State.Y = 0
 
 	svc, source, gen, ctx := e.Svc.Game, b.source, b.gen, b.searchReq.Start()
 	e.Async(func() func() {
+		if mode == browseSearchByID {
+			meta, err := svc.FetchMetadataFromWebContext(ctx, vo.MetadataRequest{Source: source, ID: keyword})
+			return func() {
+				if gen != b.gen || !b.searchReq.Finish(ctx) {
+					return
+				}
+				b.searching = false
+				if err != nil {
+					log.Printf("source browser: fetch %s/%s: %v", source, keyword, err)
+					e.Toast(c, env.Error(locales.AddGameModalToastFetchMetaByIdFailed()))
+					return
+				}
+				var items []vo.MetadataSearchListItem
+				if item, ok := searchListItemFromMetadata(source, keyword, meta); ok {
+					items = []vo.MetadataSearchListItem{item}
+				}
+				if b.cache == nil {
+					b.cache = make(map[string][]vo.MetadataSearchListItem)
+				}
+				b.cache[sourceCacheKey(source, mode, keyword)] = items
+				b.searched = true
+				b.items = items
+			}
+		}
+
 		items, err := svc.SearchMetadataListBySourceContext(ctx, source, keyword, sourceBrowserSearchLimit)
 		return func() {
 			if gen != b.gen || !b.searchReq.Finish(ctx) {
@@ -241,11 +332,26 @@ func (b *SourceBrowser) Search(c *ui.Context, e *env.Env) {
 			if b.cache == nil {
 				b.cache = make(map[string][]vo.MetadataSearchListItem)
 			}
-			b.cache[sourceCacheKey(source, keyword)] = deduped
+			b.cache[sourceCacheKey(source, mode, keyword)] = deduped
 			b.searched = true
 			b.items = deduped
 		}
 	})
+}
+
+func (b *SourceBrowser) switchMode(next browseSearchMode) {
+	if next != browseSearchByID {
+		next = browseSearchByName
+	}
+	if next == b.searchMode() {
+		return
+	}
+	b.cancelSearch()
+	b.cancelResolve()
+	b.mode = next
+	b.selectedID = ""
+	b.scroll.State.Y = 0
+	b.syncFromCache()
 }
 
 func (b *SourceBrowser) cancelSearch() {
@@ -267,7 +373,7 @@ func (b *SourceBrowser) switchSource(next enums.SourceType) {
 	b.cancelSearch()
 	b.cancelResolve()
 	b.source = next
-	b.manualID = ""
+	b.selectedID = ""
 	b.scroll.State.Y = 0
 	b.syncFromCache()
 }
@@ -285,7 +391,7 @@ func (b *SourceBrowser) findCachedFull(source enums.SourceType, id string) (vo.G
 }
 
 func (b *SourceBrowser) resolve(c *ui.Context, e *env.Env, onResolved func(vo.GameMetadataFromWebVO)) {
-	id := strings.TrimSpace(b.manualID)
+	id := strings.TrimSpace(b.selectedID)
 	if e == nil || e.Svc == nil || e.Svc.Game == nil || id == "" || b.source == "" || b.source == enums.Local || b.resolving {
 		return
 	}
@@ -338,7 +444,7 @@ func dedupeSearchListItems(items []vo.MetadataSearchListItem) []vo.MetadataSearc
 	return out
 }
 
-// View 构建单数据源浏览全部结果与手动 ID 查找面板。
+// View 构建单数据源按名称或 ID 搜索面板。
 func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps) {
 	var cfg *appconf.AppConfig
 	if p.Env != nil {
@@ -347,16 +453,28 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 	opts, source := EnabledSourceOptions(cfg, b.source)
 	if source != b.source {
 		b.source = source
+		b.selectedID = ""
 		b.syncFromCache()
 	}
 
 	_, winH := c.Size()
-	tableH := clampBrowseTableHeight(winH - t.TopOffset(p.TopOffset) - 340)
+	tableH := clampBrowseTableHeight(winH - t.TopOffset(p.TopOffset) - 260)
 	busy := p.Disabled || b.resolving
 	noSource := source == "" || source == enums.Local
 
 	ui.Column(c.Key("source-browser")).Gap(16).Children(func() {
-		// 顶部控制栏：数据源选择 + 关键词输入框 + 搜索按钮（回车亦可搜索）
+		mode := b.searchMode()
+		queryPtr := b.activeQueryPtr()
+		placeholder := locales.NativeBrowseSearchResultsPlaceholder()
+		if mode == browseSearchByID {
+			placeholder = locales.NativeBrowseSearchResultsIdPlaceholder()
+		}
+		modeOpts := []better.SelectOption{
+			{Label: locales.NativeBrowseSearchModeName(), Value: string(browseSearchByName)},
+			{Label: locales.NativeBrowseSearchModeId(), Value: string(browseSearchByID)},
+		}
+
+		// 顶部控制栏：数据源选择 + [按名称 / 按 ID | 输入框] + 搜索按钮（回车亦可搜索）
 		ui.Row(c.Key("controls")).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Box(c.Key("source-wrap")).Width(168).Shrink(0).Children(func() {
 				better.Select(c, t, "source", better.SelectProps{
@@ -369,12 +487,39 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 				})
 			})
 			ui.Box(c.Key("query-wrap")).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				in := better.Input(c, t, "query", &b.query, better.InputProps{
-					Placeholder: locales.NativeBrowseSearchResultsPlaceholder(),
-					Label:       locales.AddGameModalGameName(),
-					Disabled:    busy,
+				bg, border := t.FieldColors()
+				bar := ui.Row(c.Key("query-bar")).FillWidth().MinWidth(0).AlignItems(ui.Center).
+					Radius(t.ControlRadius(6)).Background(bg).Border(t.HL, border).
+					Transition(theme.ColorsTransition(150 * time.Millisecond))
+				var in ui.Element
+				bar.Children(func() {
+					better.InlineSelect(c, t, "search-mode", better.InlineSelectProps{
+						Value:    string(mode),
+						Options:  modeOpts,
+						Disabled: busy,
+						Font:     theme.TextSM,
+						Color:    t.Pick(theme.Brand600, theme.Brand300),
+						MinWidth: 112,
+						OnChange: func(v string) {
+							b.switchMode(browseSearchMode(v))
+						},
+					}).Padding(10, 8, 10, 12).Shrink(0)
+					ui.Box(c.Key("mode-divider")).Width(t.HL).Height(20).Shrink(0).
+						Background(border)
+					in = ui.TextInputBase(c.Key("query-"+string(mode)), queryPtr).Grow(1).Basis(0).MinWidth(0).Padding(8, 12).
+						FontSize(theme.TextBase.Size).FixedLineHeight(theme.TextBase.Line).TextColor(t.TextStrong).
+						Placeholder(placeholder).PlaceholderColor(t.FieldPlaceholder()).Label(placeholder)
+					if theme.UIFont != "" {
+						in.Font(theme.UIFont)
+					}
+					if busy {
+						components.Disable(in, 0.6)
+					}
 				})
-				if in.Submitted() && !busy && !noSource && strings.TrimSpace(b.query) != "" {
+				if in.Focused() {
+					bar.Border(t.HL, t.FieldFocus()).Shadow(0, 0, 0, 2, t.FieldFocus().Alpha(0.3))
+				}
+				if in.Submitted() && !busy && !noSource && strings.TrimSpace(*queryPtr) != "" {
 					b.Search(c, p.Env)
 				}
 			})
@@ -382,7 +527,7 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 				Variant:  better.ButtonPrimary,
 				Icon:     "magnify",
 				Label:    locales.CommonSearch(),
-				Disabled: busy || noSource || strings.TrimSpace(b.query) == "",
+				Disabled: busy || noSource || strings.TrimSpace(*queryPtr) == "",
 				Loading:  b.searching,
 				OnClick:  func() { b.Search(c, p.Env) },
 			}
@@ -395,16 +540,6 @@ func (b *SourceBrowser) View(c *ui.Context, t *theme.Theme, p SourceBrowserProps
 
 		// 中间结果列表卡片（外层高度固定、内部滚动）
 		b.resultsTable(c, t, tableH, p.Candidates, busy)
-
-		// 下方游戏 ID 输入框：点击列表行自动填入，也支持直接手填/粘贴
-		ui.Column(c.Key("id-section")).Gap(6).Children(func() {
-			components.Text(c, locales.AddGameModalGameId(), theme.TextSM, theme.WeightMedium, t.TextStrong).NoWrap()
-			better.Input(c, t, "manual-id", &b.manualID, better.InputProps{
-				Placeholder: locales.AddGameModalGameIdPlaceholder(),
-				Label:       locales.AddGameModalGameId(),
-				Disabled:    busy,
-			})
-		})
 
 		// 底部栏：左侧返回候选卡片页，右侧“加入候选”
 		b.footer(c, t, p, noSource)
@@ -445,7 +580,7 @@ func (b *SourceBrowser) resultsTable(c *ui.Context, t *theme.Theme, tableH float
 					}
 					sc.Children(func() {
 						ui.Column(c).FillWidth().Padding(0, gutter, 0, 0).Children(func() {
-							selectedID := strings.TrimSpace(b.manualID)
+							selectedID := strings.TrimSpace(b.selectedID)
 							for i, item := range b.items {
 								inCand := hasCandidate(candidates, item.Source, item.SourceID)
 								b.resultRow(c, t, item, i == len(b.items)-1, selectedID, inCand, busy)
@@ -459,9 +594,13 @@ func (b *SourceBrowser) resultsTable(c *ui.Context, t *theme.Theme, tableH float
 					components.Text(c, locales.NativeBrowseSearchResultsEmpty(), theme.TextSM, theme.WeightNormal, muted).TextAlign(ui.Center)
 				})
 			default:
+				idleText := locales.NativeBrowseSearchResultsIdle()
+				if b.searchMode() == browseSearchByID {
+					idleText = locales.NativeBrowseSearchResultsIdIdle()
+				}
 				ui.Column(c.Key("idle")).Fill().Padding(24).Center().Gap(10).Children(func() {
 					components.Icon(c, "magnify", 32, muted)
-					components.Text(c, locales.NativeBrowseSearchResultsIdle(), theme.TextSM, theme.WeightNormal, muted).TextAlign(ui.Center)
+					components.Text(c, idleText, theme.TextSM, theme.WeightNormal, muted).TextAlign(ui.Center)
 				})
 			}
 		})
@@ -487,7 +626,7 @@ func (b *SourceBrowser) resultRow(c *ui.Context, t *theme.Theme, item vo.Metadat
 		components.Disable(btn, 0.6)
 	} else {
 		btn.OnClick(func() {
-			b.manualID = item.SourceID
+			b.selectedID = item.SourceID
 		})
 	}
 
@@ -533,8 +672,8 @@ func (b *SourceBrowser) resultRow(c *ui.Context, t *theme.Theme, item vo.Metadat
 }
 
 func (b *SourceBrowser) footer(c *ui.Context, t *theme.Theme, p SourceBrowserProps, noSource bool) {
-	hasID := strings.TrimSpace(b.manualID) != ""
-	inCand := hasID && hasCandidate(p.Candidates, b.source, b.manualID)
+	hasID := strings.TrimSpace(b.selectedID) != ""
+	inCand := hasID && hasCandidate(p.Candidates, b.source, b.selectedID)
 
 	ui.Row(c.Key("footer")).Padding(14, 0, 0, 0).AlignItems(ui.Center).Justify(ui.SpaceBetween).
 		BorderWidth(t.HL, 0, 0, 0).BorderColor(t.Pick(theme.Brand200, theme.Brand700)).Children(func() {
@@ -587,8 +726,8 @@ func clampBrowseTableHeight(h float32) float32 {
 	if h < 240 {
 		return 240
 	}
-	if h > 380 {
-		return 380
+	if h > 440 {
+		return 440
 	}
 	return h
 }
