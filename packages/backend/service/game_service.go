@@ -1726,16 +1726,24 @@ func (s *GameService) FetchMetadataByName(name string) ([]vo.GameMetadataFromWeb
 }
 
 // FetchMetadataByNameContext 同 FetchMetadataByName，ctx 取消时中断各来源的请求并返回 ctx 的错误。
-func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string) ([]vo.GameMetadataFromWebVO, error) {
+func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
+	if len(executable) > 0 && executable[0] != "" {
+		h := s.searchClues(ctx, executable[0])
+		sources := s.getConfiguredMetadataSearchSources(ctx)
+		r, err := smartLookup(ctx, name, h, "", func(q string) (vo.BatchImportMetadataMatchResult, error) {
+			active := sources
+			if q != strings.TrimSpace(name) {
+				active = backupSources(sources)
+			}
+			return s.searchTitles(ctx, q, active)
+		})
+		return searchResults(r, err)
+	}
 	return s.FetchMetadataByNameFromSourcesContext(ctx, name, nil)
 }
 
 // FetchMetadataByNameFromSourcesContext 按名称搜索元数据；sources 非空时只搜索指定的已启用来源。
 func (s *GameService) FetchMetadataByNameFromSourcesContext(ctx context.Context, name string, sources []enums2.SourceType) ([]vo.GameMetadataFromWebVO, error) {
-	games := make([]vo.GameMetadataFromWebVO, 0)
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-
 	searchSources := s.getConfiguredMetadataSearchSources(ctx)
 	if len(sources) > 0 {
 		wanted := make(map[enums2.SourceType]struct{}, len(sources))
@@ -1763,32 +1771,56 @@ func (s *GameService) FetchMetadataByNameFromSourcesContext(ctx context.Context,
 			searchSources = filtered
 		}
 	}
-	// 这里暂不处理任何错误，直接尝试从多个来源并发获取数据，空就是网络问题或未找到，不管它
+	// Preserve the plugin API: individual source failures are best-effort.
+	r, err := s.searchTitles(ctx, name, searchSources)
+	return r.Candidates, err
+}
+
+// Keep partial results usable, but never report a failed search as an empty library.
+func searchResults(r vo.BatchImportMetadataMatchResult, err error) ([]vo.GameMetadataFromWebVO, error) {
+	if err == nil && len(r.Candidates) == 0 && len(r.SourceErrors) > 0 {
+		failure := r.SourceErrors[0]
+		err = fmt.Errorf("%s: %s", failure.Source, failure.Error)
+	}
+	if err == nil && r.Candidates == nil {
+		return make([]vo.GameMetadataFromWebVO, 0), nil
+	}
+	return r.Candidates, err
+}
+
+func (s *GameService) searchTitles(ctx context.Context, name string, searchSources []metadataSearchSource) (vo.BatchImportMetadataMatchResult, error) {
+	r := vo.BatchImportMetadataMatchResult{
+		Candidates: make([]vo.GameMetadataFromWebVO, 0),
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
 	wg.Add(len(searchSources))
-	for _, searchSource := range searchSources {
-		src := searchSource
+	for _, src := range searchSources {
 		go func() {
 			defer wg.Done()
-			queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
-			results, _ := src.fetchCandidates(queryName)
-			for _, result := range results {
-				result = s.runMetadataAfterFetchHook(ctx, src.source, result)
-				if gamehelper.IsEmptyGame(result.Game) {
+			q := s.runMetadataBeforeSearchHook(ctx, name, src.source)
+			results, err := src.fetchCandidates(q)
+			if err != nil && !isMetadataNoResultError(err) {
+				mu.Lock()
+				r.SourceErrors = append(r.SourceErrors, vo.BatchImportMetadataSourceError{Source: src.source, RateLimited: metadata.IsRateLimitError(err), Error: err.Error()})
+				mu.Unlock()
+			}
+			for _, hit := range results {
+				hit = s.runMetadataAfterFetchHook(ctx, src.source, hit)
+				if gamehelper.IsEmptyGame(hit.Game) {
 					continue
 				}
 				mu.Lock()
-				games = append(games, vo.GameMetadataFromWebVO{Source: src.source, Game: result.Game, Tags: result.Tags})
+				r.Candidates = append(r.Candidates, vo.GameMetadataFromWebVO{Source: src.source, Game: hit.Game, Tags: hit.Tags})
 				mu.Unlock()
 			}
 		}()
 	}
-
 	wg.Wait()
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	if ctx.Err() != nil {
+		return vo.BatchImportMetadataMatchResult{}, ctx.Err()
 	}
-
-	return games, nil
+	return r, nil
 }
 
 func (s *GameService) FetchMetadata(req vo.MetadataRequest) (models.Game, error) {
