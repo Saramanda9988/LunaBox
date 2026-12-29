@@ -2025,5 +2025,6 @@
   "native_browseSearchResultsAddToCandidates": "候補に追加",
   "native_browseSearchResultsInCandidates": "候補済み",
   "native_browseSearchResultsToastSearchFailed": "検索に失敗しました。ネットワークまたはデータソース設定を確認してください",
-  "native_browseSearchResultsToastAddedCandidate": "候補リストに追加しました"
+  "native_browseSearchResultsToastAddedCandidate": "候補リストに追加しました",
+  "native_gameEditResearchGame": "ゲームを再検索"
 }

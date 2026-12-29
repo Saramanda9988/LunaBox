@@ -1842,5 +1842,6 @@
   "native_browseSearchResultsAddToCandidates": "Add to candidates",
   "native_browseSearchResultsInCandidates": "In candidates",
   "native_browseSearchResultsToastSearchFailed": "Failed to search results. Please check your network or source configuration",
-  "native_browseSearchResultsToastAddedCandidate": "Added to candidates"
+  "native_browseSearchResultsToastAddedCandidate": "Added to candidates",
+  "native_gameEditResearchGame": "Re-search game"
 }

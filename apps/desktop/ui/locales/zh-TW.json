@@ -1842,5 +1842,6 @@
   "native_browseSearchResultsAddToCandidates": "加入候選",
   "native_browseSearchResultsInCandidates": "已在候選",
   "native_browseSearchResultsToastSearchFailed": "搜尋結果失敗，請檢查網路或資料來源設定",
-  "native_browseSearchResultsToastAddedCandidate": "已加入候選列表"
+  "native_browseSearchResultsToastAddedCandidate": "已加入候選列表",
+  "native_gameEditResearchGame": "重新搜尋遊戲"
 }

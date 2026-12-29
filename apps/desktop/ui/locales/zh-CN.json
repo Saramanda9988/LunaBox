@@ -3683,5 +3683,7 @@
   "native_browseSearchResultsToastSearchFailed": "搜索结果失败，请检查网络或数据源配置",
   "@native_browseSearchResultsToastSearchFailed": {"description": "单数据源搜索列表失败时的提示"},
   "native_browseSearchResultsToastAddedCandidate": "已加入候选列表",
-  "@native_browseSearchResultsToastAddedCandidate": {"description": "将单数据源结果加入候选卡片后的成功提示"}
+  "@native_browseSearchResultsToastAddedCandidate": {"description": "将单数据源结果加入候选卡片后的成功提示"},
+  "native_gameEditResearchGame": "重新搜索游戏",
+  "@native_gameEditResearchGame": {"description": "详情页编辑面板底部重新搜索游戏并更新元数据的快捷按钮"}
 }

@@ -1046,6 +1046,14 @@ func TestCancelRemoteRequests(t *testing.T) {
 	h.state.searchOpen, h.state.drawerOpen = false, false
 	h.waitAnimation()
 
+	// 底部“重新搜索游戏”按钮与抽屉里的“根据当前游戏名称重新搜索（更新元数据）”等价。
+	h.click(t, locales.NativeGameEditResearchGame())
+	if !h.state.searchOpen || h.state.searchMode != searchUpdateMetadata || len(h.state.results) != len(searchResults()) {
+		t.Fatalf("footer research: open %v, mode %v, results %d", h.state.searchOpen, h.state.searchMode, len(h.state.results))
+	}
+	h.state.searchOpen = false
+	h.frames(2)
+
 	fake.during = h.state.cancelUpdate
 	h.click(t, "从远端更新信息")
 	h.click(t, "开始更新")

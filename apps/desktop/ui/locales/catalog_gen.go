@@ -27486,3 +27486,17 @@ func NativeBrowseSearchResultsToastAddedCandidate() string {
 func (msgs Messages) NativeBrowseSearchResultsToastAddedCandidate() string {
 	return Catalog.Format(msgs.locale, "native_browseSearchResultsToastAddedCandidate", nil)
 }
+
+// NativeGameEditResearchGame says "重新搜索游戏"
+// in the language the app shows.
+//
+// 详情页编辑面板底部重新搜索游戏并更新元数据的快捷按钮
+func NativeGameEditResearchGame() string { return In(i18n.Locale()).NativeGameEditResearchGame() }
+
+// NativeGameEditResearchGame says "重新搜索游戏"
+// in the language of msgs.
+//
+// 详情页编辑面板底部重新搜索游戏并更新元数据的快捷按钮
+func (msgs Messages) NativeGameEditResearchGame() string {
+	return Catalog.Format(msgs.locale, "native_gameEditResearchGame", nil)
+}
