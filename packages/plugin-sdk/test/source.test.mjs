@@ -177,10 +177,11 @@ export function apply(ctx: Context) {
   assert.deepEqual(run(['--strict'], 1), checks);
 
   const runJS = fixture(t, {
-    'main.js': `import { Box, Stack } from 'lunabox'
-export function apply() { return Stack({ children: Box({ modal: true }) }) }`,
+    'main.js': `import { Box, HeroBanner, Stack } from 'lunabox'
+export function apply() { return Stack({ children: [Box({ modal: true }), HeroBanner({})] }) }`,
   });
   const jsChecks = runJS(['--source']);
   assert.ok(jsChecks.every(c => c.status === 'warn'));
-  assert.deepEqual(jsChecks.map(c => c.code), ['deprecated-api', 'deprecated-prop']);
+  assert.deepEqual(jsChecks.map(c => c.code), ['deprecated-api', 'deprecated-prop', 'deprecated-api']);
+  assert.match(jsChecks[2].message, /"HeroBanner" is deprecated/);
 });

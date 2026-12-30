@@ -129,7 +129,7 @@ export declare const Divider: ComponentFactory<DividerProps>;
 export declare const Spacer: ComponentFactory<SpacerProps>;
 export declare const Icon: ComponentFactory<IconProps>;
 export declare const NativeSlot: ComponentFactory<NativeSlotProps>;
-/** 基于 Stack / Box / Image / NativeSlot 等底层原语组合的标准 Hero 头图模板组件 */
+/** @deprecated Rigid page template with fixed height and layout limits. Compose custom hero sections with Box, Column, Row, Image, Text, Icon, and NativeSlot instead. */
 export declare const HeroBanner: ComponentFactory<HeroBannerProps>;
 /** 基于 ScrollArea 视口追踪的虚拟列表组件：仅渲染可见区间（含 overscan），视口外节点与图片自动卸载 */
 export declare function VirtualList<T = any>(props: VirtualListProps<T> & { k?: string; key?: string }): VNode;

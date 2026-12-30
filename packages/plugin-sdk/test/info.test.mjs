@@ -48,6 +48,8 @@ test('component fields resolve inheritance, aliases, omitted properties and toke
   assert.match(run(['info', 'useEffect']), /deps\?/);
   assert.match(json(['info', 'Stack']).deprecated, /Box/);
   assert.match(run(['info', 'Card']), /Deprecated:.*surface="card"/);
+  assert.match(json(['info', 'HeroBanner']).deprecated, /Box, Column, Row/);
+  assert.match(run(['info', 'HeroBanner']), /Deprecated:.*NativeSlot/);
   const box = json(['info', 'Box']);
   assert.match(box.props.find(p => p.name === 'modal').deprecated, /Modal/);
   assert.match(run(['info', 'Box']), /modal\?: boolean  \[deprecated: .*Modal/);

@@ -396,15 +396,15 @@
     "NativeSlot": {
       "category": "components",
       "propsType": "NativeSlotProps",
-      "note": "Embed a native region provided by the host. Game details expose back, cover, toolbar, tags and summary."
-    },
-    "HeroBanner": {
-      "category": "components",
-      "propsType": "HeroBannerProps",
-      "note": "Use in game.detail.hero. Forward safeTop and respect blurNsfw when displaying artwork.",
+      "note": "Embed a native region provided by the host. Game details expose back, cover, toolbar, tags and summary.",
       "demos": [
         "game.detail.hero"
       ]
+    },
+    "HeroBanner": {
+      "category": "components",
+      "deprecated": "Rigid page template with fixed height and layout limits. Compose custom hero sections with Box, Column, Row, Image, Text, Icon, and NativeSlot instead.",
+      "propsType": "HeroBannerProps"
     },
     "Disposer": {
       "category": "types",
@@ -13465,6 +13465,7 @@
     },
     "HeroBannerMetaItem": {
       "category": "types",
+      "deprecated": "Used only by the deprecated HeroBanner template. Compose hero sections with layout primitives instead.",
       "fields": [
         {
           "name": "icon",
@@ -13480,6 +13481,7 @@
     },
     "HeroBannerRating": {
       "category": "types",
+      "deprecated": "Used only by the deprecated HeroBanner template. Compose hero sections with layout primitives instead.",
       "fields": [
         {
           "name": "score",
@@ -13500,6 +13502,7 @@
     },
     "HeroBannerPager": {
       "category": "types",
+      "deprecated": "Used only by the deprecated HeroBanner template. Compose hero sections with layout primitives instead.",
       "fields": [
         {
           "name": "current",
@@ -13515,6 +13518,7 @@
     },
     "HeroBannerProps": {
       "category": "types",
+      "deprecated": "Rigid page template with fixed height and layout limits. Compose custom hero sections with Box, Column, Row, Image, Text, Icon, and NativeSlot instead.",
       "fields": [
         {
           "name": "height",
@@ -13616,9 +13620,6 @@
           "optional": true,
           "type": "string"
         }
-      ],
-      "demos": [
-        "game.detail.hero"
       ]
     },
     "GameStatus": {
@@ -18653,7 +18654,7 @@
     "basic": "import { Button, Column, Row, Text, useState, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  function Counter() {\n    const [count, setCount] = useState(() => ctx.storage.get<number>('count') ?? 0)\n    function update(next: number) {\n      ctx.storage.set('count', next)\n      setCount(next)\n    }\n    return (\n      <Column gap=\"md\" padding=\"lg\">\n        <Row gap=\"sm\" align=\"center\">\n          <Button label=\"−\" onPress={() => update(count - 1)} />\n          <Text text={String(count)} weight=\"bold\" />\n          <Button label=\"+\" variant=\"primary\" onPress={() => update(count + 1)} />\n        </Row>\n      </Column>\n    )\n  }\n  ctx.ui.slot('sidebar.page', { id: 'counter', title: 'Counter', render: Counter })\n}",
     "cloud-provider": "import type { Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Adapt the endpoint, authentication and JSON response to your storage service.\n  const base = 'https://storage.example.invalid'\n  const url = (key: string) => base + '/objects/' + key.split('/').map(encodeURIComponent).join('/')\n  function check(res: { ok: boolean; status: number }) {\n    if (!res.ok) throw new Error('Storage request failed with HTTP ' + res.status)\n  }\n  ctx.cloud.registerProvider({\n    id: 'storage',\n    name: 'Custom storage',\n    async testConnection() { check(await fetch(base + '/health')) },\n    async uploadFile(key, filePath) { check(await ctx.http.uploadFile(url(key), { filePath })) },\n    async downloadFile(key, filePath) { check(await ctx.http.downloadFile(url(key), { filePath })) },\n    async listObjects(prefix) {\n      const res = await fetch(base + '/objects?prefix=' + encodeURIComponent(prefix))\n      check(res)\n      return await res.json() as string[]\n    },\n    async deleteObject(key) {\n      const res = await fetch(url(key), { method: 'DELETE' })\n      if (res.status !== 404) check(res)\n    },\n  })\n}",
     "game-detail": "import { Button, Column, Textarea, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.tab', {\n    id: 'notes',\n    title: 'Notes',\n    render({ gameId }: { gameId: string }) {\n      const key = 'note-' + gameId\n      return (\n        <Column gap=\"md\">\n          <Textarea key=\"draft\" value={ctx.storage.get<string>(key) ?? ''} rows={6} />\n          <Button label=\"Save\" icon=\"content-save-outline\" inputKeys={['draft']}\n            onPress={values => {\n              if (values?.draft !== undefined) ctx.storage.set(key, values.draft)\n            }} />\n        </Column>\n      )\n    },\n  })\n}",
-    "game.detail.hero": "// Include \"exclusive\": [\"game\"] in plugin.json.\nimport { HeroBanner, type Context, type Game } from 'lunabox'\n\ninterface HeroProps {\n  game: Game\n  safeTop: number\n  blurNsfw: boolean\n  contentMaxWidth: number\n}\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.hero', {\n    id: 'hero',\n    render({ game, safeTop, blurNsfw, contentMaxWidth }: HeroProps) {\n      return (\n        <HeroBanner\n          title={game.name}\n          subtitle={game.company}\n          banner={game.cover_url}\n          blur={blurNsfw}\n          safeTop={safeTop}\n          contentMaxWidth={contentMaxWidth}\n        />\n      )\n    },\n  })\n}",
+    "game.detail.hero": "// Include \"exclusive\": [\"game\"] in plugin.json.\nimport { Box, Column, Image, NativeSlot, Row, Text, type Context, type Game } from 'lunabox'\n\ninterface HeroProps {\n  game: Game\n  safeTop: number\n  blurNsfw: boolean\n  contentMaxWidth: number\n}\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('game.detail.hero', {\n    id: 'hero',\n    render({ game, safeTop, blurNsfw, contentMaxWidth }: HeroProps) {\n      const height = 520\n      const padTop = 20 + safeTop\n      return (\n        <Box width=\"full\" minHeight={height} overflow=\"hidden\" background=\"fadeBg\">\n          {game.cover_url ? (\n            <Image\n              src={game.cover_url}\n              position=\"absolute\"\n              inset={0}\n              zIndex={-2}\n              pointerEvents=\"none\"\n              fit=\"cover\"\n              objectPosition={{ x: 0.5, y: 0.35 }}\n              blur={blurNsfw && game.is_nsfw ? 20 : 0}\n            />\n          ) : null}\n          <Box\n            position=\"absolute\"\n            inset={0}\n            zIndex={-1}\n            pointerEvents=\"none\"\n            gradient={{\n              angle: 180,\n              stops: [\n                { color: { light: 'fadeBg@0.2', dark: 'black@0.2' }, at: 0 },\n                { color: 'fadeBg@0.5', at: 0.7 },\n                { color: 'fadeBg', at: 1 },\n              ],\n            }}\n          />\n          <Column width=\"full\" minHeight={height} paddingTop={padTop} paddingX={32} paddingBottom={28}>\n            <Column width=\"full\" maxWidth={contentMaxWidth} centerX minHeight={height - padTop - 28} justify=\"space-between\">\n              <Box alignSelf=\"start\" paddingX={10} paddingY={4} radius=\"full\" background={{ light: 'white@0.76', dark: 'black@0.38' }}>\n                <NativeSlot name=\"back\" />\n              </Box>\n              <Row width=\"full\" gap={24} align=\"end\">\n                <Column grow={1} basis={0} minWidth={0} gap={10}>\n                  <Text text={game.name} size={34} weight=\"bold\" color={{ light: 'textStrong', dark: 'white' }} />\n                  {game.company ? <Text text={game.company} size=\"sm\" color={{ light: 'textMuted', dark: 'white@0.8' }} /> : null}\n                  <NativeSlot name=\"toolbar\" maxWidth={Math.max(320, contentMaxWidth - 220)} />\n                </Column>\n                <Box shrink={0} radius={10} overflow=\"hidden\">\n                  <NativeSlot name=\"cover\" width={196} />\n                </Box>\n              </Row>\n            </Column>\n          </Column>\n        </Box>\n      )\n    },\n  })\n}",
     "layout-and-hooks": "import {\n  Button, Column, ErrorBoundary, Grid, Popover, Row, ScrollArea, Split, Text,\n  createContext, useCallback, useContext, useReducer, type Context,\n} from 'lunabox'\n\nconst chapters = Array.from({ length: 24 }, (_, i) => i + 1)\nconst Chapter = createContext(1)\n\nfunction Preview() {\n  const chapter = useContext(Chapter)\n  if (chapter === 3) throw new Error('Chapter 3 is missing from this guide.')\n  return (\n    <Grid\n      columns={['1fr', '1fr']}\n      gap=\"md\"\n      transition={{ duration: 180, enter: { opacity: 0, y: 8 } }}\n    >\n      <Text colSpan={2} text={`Chapter ${chapter} · Field notes`} size=\"xl\" weight=\"bold\" />\n      <Text text={`Pages ${chapter * 4 - 3}–${chapter * 4}`} />\n      <Text text={`${chapters.length - chapter} chapters left`} tone=\"muted\" />\n    </Grid>\n  )\n}\n\nfunction Guide({ safeTop = 0 }: { safeTop?: number }) {\n  const [chapter, select] = useReducer((_: number, next: number) => next, 1)\n  const advance = useCallback(() => select(chapter + 1), [chapter, select])\n  return (\n    <Chapter.Provider value={chapter}>\n      <Split height=\"full\" paddingTop={safeTop} defaultSize={220} minFirst={160} minSecond={260}>\n        <ScrollArea gap=\"sm\" padding=\"md\">\n          <Row position=\"sticky\" top={0} zIndex={1} background=\"panelBg\" padding=\"sm\" align=\"center\" justify=\"between\">\n            <Text text=\"Contents\" weight=\"bold\" />\n            <Popover trigger={<Button label=\"Help\" size=\"sm\" />} width={210}>\n              <Text text=\"Open chapter 3 to try recovery. Drag the divider to resize.\" />\n            </Popover>\n          </Row>\n          {chapters.map(n => (\n            <Button key={String(n)} label={`Chapter ${n}`} variant={n === chapter ? 'primary' : 'ghost'} onPress={() => select(n)} />\n          ))}\n        </ScrollArea>\n        <Column padding=\"lg\" gap=\"lg\">\n          <ErrorBoundary resetKeys={[chapter]} fallback={(error, reset) => (\n            <Column gap=\"sm\">\n              <Text text={error.message} tone=\"danger\" />\n              <Button label=\"Return to chapter 1\" onPress={() => { select(1); reset() }} />\n            </Column>\n          )}>\n            <Preview />\n          </ErrorBoundary>\n          <Button label=\"Next chapter\" disabled={chapter === chapters.length} onPress={advance} />\n        </Column>\n      </Split>\n    </Chapter.Provider>\n  )\n}\n\nexport function apply(ctx: Context) {\n  ctx.ui.slot('sidebar.page', { id: 'guide', title: 'Field guide', render: Guide })\n}",
     "library": "import { Column, ScrollArea, Text, createPagination, type Context } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  const useGames = createPagination(async ({ page, pageSize, query }) => {\n    const offset = (page - 1) * pageSize\n    const { games, total } = await ctx.games.list({ query, limit: pageSize, offset })\n    return { items: games, hasMore: offset + games.length < total }\n  })\n  function Library() {\n    const { items, error, hasMore, loading, loadMore } = useGames('')\n    return (\n      <Column height=\"full\" padding=\"lg\">\n        <ScrollArea grow={1} gap=\"sm\" onReachBottom={() => {\n          if (hasMore && !loading && !error) loadMore()\n        }}>\n          {items.map(game => <Text key={game.id} text={game.name} />)}\n          {loading && <Text text=\"Loading…\" tone=\"muted\" />}\n          {error && <Text text={error} tone=\"danger\" />}\n        </ScrollArea>\n      </Column>\n    )\n  }\n  ctx.ui.slot('sidebar.page', { id: 'games', title: 'Games', render: Library })\n}",
     "metadata-source": "import type { Context, MetadataResult } from 'lunabox'\n\nexport function apply(ctx: Context) {\n  // Replace this local catalog with a provider API.\n  const catalog = new Map<string, MetadataResult>([['demo', { game: { name: 'Demo Game', source_id: 'demo' } }]])\n  ctx.metadata.registerSource({\n    id: 'catalog',\n    name: 'Local catalog',\n    normalizeId: id => id.trim().toLowerCase(),\n    async fetch(id) {\n      const result = catalog.get(id)\n      if (!result) throw new Error('Unknown game')\n      return result\n    },\n    async search(query, { limit }) {\n      return [...catalog.values()].filter(item =>\n        item.game.name?.toLowerCase().includes(query.toLowerCase())\n      ).slice(0, limit)\n    },\n  })\n}",

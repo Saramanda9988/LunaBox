@@ -32,7 +32,6 @@ export const notes = {
   SVG: 'Renders inline SVG markup natively with dark/light theme support. Pass color or tone to tint as a monochrome icon; omit both to render multicolor artwork.',
   Table: 'Data table with proportional or fixed column widths, alignment, sortable headers, sticky maxHeight scrolling, striped rows, and custom column.render cell VNodes.',
   NativeSlot: 'Embed a native region provided by the host. Game details expose back, cover, toolbar, tags and summary.',
-  HeroBanner: 'Use in game.detail.hero. Forward safeTop and respect blurNsfw when displaying artwork.',
   PluginManifest: 'For Umbra, omit icon or bundle an SVG, PNG or WebP file up to 512 KiB. Built-in names work locally.',
   'ctx.window.open': 'Returns a window handle. Call handle.close() to close early. The host closes plugin windows on unload.',
   'ctx.ui.slot': 'Use list slots and info <slot> for definitions, render arguments and manifest requirements.',

@@ -1199,23 +1199,26 @@ export interface NativeSlotProps {
   [prop: string]: unknown;
 }
 
+/** @deprecated Used only by the deprecated HeroBanner template. Compose hero sections with layout primitives instead. */
 export interface HeroBannerMetaItem {
   icon?: string;
   text: string;
 }
 
+/** @deprecated Used only by the deprecated HeroBanner template. Compose hero sections with layout primitives instead. */
 export interface HeroBannerRating {
   score: number;
   total?: number;
   played?: number;
 }
 
+/** @deprecated Used only by the deprecated HeroBanner template. Compose hero sections with layout primitives instead. */
 export interface HeroBannerPager {
   current: number;
   total: number;
 }
 
-/** SDK 内置基于底层原语组合的标准 Hero 头图模板属性 */
+/** @deprecated Rigid page template with fixed height and layout limits. Compose custom hero sections with Box, Column, Row, Image, Text, Icon, and NativeSlot instead. */
 export interface HeroBannerProps {
   height?: number;
   contentMaxWidth?: number;
