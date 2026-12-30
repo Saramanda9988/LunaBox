@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -43,16 +42,9 @@ func enableSteamOS() error {
 	if err != nil {
 		return err
 	}
-	config, err := os.UserConfigDir()
-	if err != nil {
-		return err
-	}
 	bin := filepath.Dir(target)
-	units := filepath.Join(config, "systemd/user")
-	for _, dir := range []string{bin, units} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			return err
-		}
+	if err := os.MkdirAll(bin, 0700); err != nil {
+		return err
 	}
 	in, err := os.Open(cli)
 	if err != nil {
@@ -77,51 +69,5 @@ func enableSteamOS() error {
 	if err := os.Rename(link, filepath.Join(bin, "LunaBox")); err != nil {
 		return err
 	}
-	for name, body := range steamUnits {
-		if err := atomic.WriteFile(filepath.Join(units, name), strings.NewReader(body)); err != nil {
-			return err
-		}
-	}
-	for _, args := range [][]string{{"--user", "daemon-reload"}, {"--user", "enable", "--now", "lunabox-game.socket", "lunabox-game-retry.timer"}} {
-		cmd := exec.Command("systemctl", args...)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-var steamUnits = map[string]string{
-	"lunabox-game.socket": `[Unit]
-Description=LunaBox Steam game sessions
-[Socket]
-ListenStream=%t/lunabox-game.sock
-SocketMode=0600
-RemoveOnStop=true
-[Install]
-WantedBy=sockets.target
-`,
-	"lunabox-game.service": `[Unit]
-Description=LunaBox headless Steam session host
-[Service]
-ExecStart="%h/.local/share/lunabox-steamos/LunaBox" --headless
-StandardInput=socket
-StandardOutput=journal
-`,
-	"lunabox-game-retry.service": `[Unit]
-Description=Retry pending LunaBox play records and saves
-ConditionDirectoryNotEmpty=%E/LunaBox/backups/.steamos-pending
-[Service]
-Type=oneshot
-ExecStart="%h/.local/share/lunabox-steamos/lunacli" steamos retry
-`,
-	"lunabox-game-retry.timer": `[Unit]
-Description=Retry offline LunaBox sessions
-[Timer]
-OnCalendar=*:0/5
-Persistent=true
-[Install]
-WantedBy=timers.target
-`,
+	return steamutils.InstallTimingUnits()
 }

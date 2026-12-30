@@ -1,5 +1,9 @@
 {
   "@@locale": "ja-JP",
+  "native_steamTimingRemove": "Steam ゲームの計測を解除",
+  "native_steamTimingRemoveHint": "現在の Steam アカウントから LunaBox の計測コマンドのみを削除します。ほかに使用する設定がなければ、バックグラウンドサービスと再送タイマーも無効にします。",
+  "native_steamTimingRemoveSummary": "計測コマンドの削除：{removed} 件、失敗：{failed} 件",
+  "native_steamTimingRetained": "ほかのアカウントや未処理の起動オプションで使用中の可能性があるため、計測用ファイルとサービスは残しました。",
   "native_steamTimingReimport": "計測設定を再インポート",
   "native_steamTimingReimportHint": "ライブラリの再構築やクラウド同期後に計測設定を修復します。独自の引数を残し、LunaBox の計測コマンドのみを更新します。ライブラリから削除したゲームの計測コマンドも取り除きます。",
   "native_steamTimingReimportSummary": "更新：{updated} 件、削除：{removed} 件、スキップ：{skipped} 件、失敗：{failed} 件",

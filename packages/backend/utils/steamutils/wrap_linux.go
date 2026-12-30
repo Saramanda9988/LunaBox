@@ -62,6 +62,16 @@ func WrapOptions(cli, id, options string) string {
 	return line
 }
 
+// Keep Steam's command outside the script: sh receives it as positional
+// arguments and execs exactly once, even if the game returns a non-zero code.
+// A distinct $0 records whether we added the placeholder to an argument-only
+// launch option, so removal can restore the original input without a sidecar.
+const (
+	timingMarker    = "lunabox-steamos-v1"
+	timingGuard     = `/bin/sh -c 'd="$HOME/.local/share/lunabox-steamos"; if [ -f "$d/lunacli" ] && [ -x "$d/lunacli" ] && [ -f "$d/LunaBox" ] && [ -x "$d/LunaBox" ]; then exec "$d/lunacli" wrap -- "$@"; fi; exec "$@"' ` + timingMarker
+	timingGuardArgs = timingGuard + "-args"
+)
+
 // Incremental setup keeps a working legacy binding. Newly installed wrappers
 // resolve the Steam identity at launch, never embedding a database ID.
 func EnsureWrapOptions(cli, id, options string) (string, error) {
@@ -75,7 +85,7 @@ func ReimportWrapOptions(cli, options string, remove bool) (string, error) {
 }
 
 func editWrapOptions(cli, id, options string, rebuild, remove bool) (string, error) {
-	if remove && !strings.Contains(options, "wrap") {
+	if remove && !strings.Contains(options, "lunacli") && !strings.Contains(options, timingMarker) {
 		return options, nil
 	}
 	words, err := launchOptionWords(options)
@@ -92,9 +102,26 @@ func editWrapOptions(cli, id, options string, rebuild, remove bool) (string, err
 			command = i
 		}
 	}
-	prefix := "'" + strings.ReplaceAll(cli, "'", `'\''`) + "' wrap -- "
 	start := command
-	for start >= 3 && words[start-1].text == "--" {
+	implicit := false
+	for start >= 3 {
+		// The marker alone is not ownership: an edited script may contain
+		// user commands, so require the exact, versioned template as well.
+		if strings.HasPrefix(words[start-1].text, timingMarker) {
+			if start < 4 {
+				return options, unsafe
+			}
+			guard := options[words[start-4].start:words[start-1].end]
+			if guard != timingGuard && guard != timingGuardArgs {
+				return options, unsafe
+			}
+			implicit = implicit || guard == timingGuardArgs
+			start -= 4
+			continue
+		}
+		if words[start-1].text != "--" {
+			break
+		}
 		index := start - 3
 		legacy := ""
 		if start >= 5 && words[start-4].text == "wrap" && words[start-3].text == "--game" {
@@ -121,22 +148,29 @@ func editWrapOptions(cli, id, options string, rebuild, remove bool) (string, err
 		if start >= 0 && i >= start {
 			break
 		}
-		if w.text == "wrap" && i > 0 && (sameTimingCLI(cli, words[i-1].text) || i+1 < len(words) && words[i+1].text == "--game") {
+		if strings.Contains(w.text, timingMarker) || w.text == "wrap" && i > 0 && (sameTimingCLI(cli, words[i-1].text) || i+1 < len(words) && words[i+1].text == "--game") {
 			return options, unsafe
 		}
 	}
+	prefix := timingGuard + " "
 	if start != command {
 		if !rebuild {
 			return options, nil
 		}
+		before, after := options[:words[start].start], options[words[command].end:]
 		if remove {
-			prefix = ""
+			if implicit && before == "" {
+				return strings.TrimPrefix(after, " "), nil
+			}
+			if !implicit && before == "" && after == "" && !strings.Contains(options, timingMarker) {
+				return "", nil
+			}
+			return before + "%command%" + after, nil
 		}
-		line := options[:words[start].start] + prefix + options[words[command].start:]
-		if remove && strings.TrimSpace(line) == "%command%" {
-			return "", nil
+		if implicit {
+			prefix = timingGuardArgs + " "
 		}
-		return line, nil
+		return before + prefix + "%command%" + after, nil
 	}
 	if remove {
 		return options, nil
@@ -146,9 +180,9 @@ func editWrapOptions(cli, id, options string, rebuild, remove bool) (string, err
 		return options[:pos] + prefix + options[pos:], nil
 	}
 	if options == "" {
-		return prefix + "%command%", nil
+		return timingGuardArgs + " %command%", nil
 	}
-	return prefix + "%command% " + options, nil
+	return timingGuardArgs + " %command% " + options, nil
 }
 
 func sameTimingCLI(expected, actual string) bool {

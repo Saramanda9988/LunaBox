@@ -18,6 +18,14 @@ func (s *IntegrationService) ReimportSteamTiming(allowRestart bool) (SteamTiming
 	return s.configureTiming(true, allowRestart)
 }
 
+func (s *IntegrationService) RemoveSteamTiming(allowRestart bool) (SteamTimingResult, error) {
+	if !s.timingMu.TryLock() {
+		return SteamTimingResult{}, fmt.Errorf("Steam timing setup already in progress")
+	}
+	defer s.timingMu.Unlock()
+	return integrator.RemoveSteamTiming(s.ctx, allowRestart)
+}
+
 func (s *IntegrationService) configureTiming(rebuild, allowRestart bool) (SteamTimingResult, error) {
 	var result SteamTimingResult
 	if !apputils.IsAppImageMode() {

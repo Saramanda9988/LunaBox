@@ -11,11 +11,17 @@
 
 ## 重建游戏库、云同步或从旧版升级
 
-等游戏库同步完成后，打开新版 AppImage，在同一分区点 **重新导入计时配置**。这会刷新后台、把旧的 `wrap --game '旧 UUID' -- %command%` 换成 `wrap -- %command%`，并移除已删除游戏的 LunaBox 计时命令。它不会重新导入游戏、清空库或改写存档。Steam 正在运行时，确认一次重启即可。
+等游戏库同步完成后，打开新版 AppImage，在同一分区点 **重新导入计时配置**。这会刷新后台，把旧版带 UUID 和直接调用 `lunacli` 的命令升级为带卸载保护的格式，并移除已删除游戏的 LunaBox 计时命令。它不会重新导入游戏、清空库或改写存档。Steam 正在运行时，确认一次重启即可。**仅替换 AppImage 文件不会更新 Steam 已保存的启动选项。**
 
-例如，`LANG=C gamemoderun '/home/deck/.local/share/lunabox-steamos/lunacli' wrap --game '旧 UUID' -- %command% -fullscreen` 只会去掉 `--game '旧 UUID'`。程序读取 Steam 中最新的参数，保留前后命令、引号和选项，无法安全识别的命令会原样保留并报告。变更前备份到当前 Steam 用户目录 `config` 下的 `localconfig.vdf.lunabox.bak` 和 `shortcuts.vdf.lunabox.bak`，只备份有改动的文件。
+程序读取 Steam 中最新的参数，保留前后命令、引号和选项，无法安全识别的命令会原样保留并报告。变更前备份到当前 Steam 用户目录 `config` 下的 `localconfig.vdf.lunabox.bak` 和 `shortcuts.vdf.lunabox.bak`，只备份有改动的文件。
 
-deb/rpm 或手动配置时，可用 `lunacli steamos enable` 安装后台（不会修改游戏的启动选项）。手动设置 Steam 属性时将 `'/home/deck/.local/share/lunabox-steamos/lunacli' wrap -- ` 加到 `%command%` 前，按实际用户目录调整路径。AppImage 可用 `./LunaBox-版本-linux-amd64.AppImage cli` 代替 `lunacli`。
+deb/rpm 或手动配置时，可用 `lunacli steamos enable` 安装后台（不会修改游戏的启动选项）。用 `lunacli steamos options 游戏ID '原启动选项'` 生成带保护的启动命令并粘到 Steam 属性中。AppImage 可用 `./LunaBox-版本-linux-amd64.AppImage cli` 代替 `lunacli`。
+
+## 停用或卸载
+
+先退出游戏，打开 **设置 → 本地集成设置 → Steam 游戏模式计时 → 移除 Steam 游戏计时**。即使 LunaBox 游戏库已清空，也会扫描当前 Steam 账号的游戏和快捷方式，只移除可确认属于 LunaBox 的命令。例如原来的 `LANG=C gamemoderun %command% -fullscreen` 会保留。其他账号仍有依赖或有无法处理的启动项时会保留共享组件；否则停用用户级后台和补传定时器，移除对应服务文件、辅助 CLI 和链接。AppImage、游戏存档及待补传的备份不会被删除。
+
+新版启动项包含 `lunabox-steamos-v1` 标记。启动时由 `/bin/sh` 检查 `lunacli` 和指向 LunaBox 的链接；如果任一文件缺失或不可执行，直接执行 Steam 原命令，不计时或同步。游戏或计时后台返回错误不会导致游戏被重复启动。尚未迁移的旧版启动项仍依赖 `lunacli`，请在卸载前重新导入或移除计时。
 
 ## 计时与同步
 
@@ -31,4 +37,4 @@ deb/rpm 或手动配置时，可用 `lunacli steamos enable` 安装后台（不�
 2. 再启动一次，中途让 Deck 休眠几分钟。唤醒并退出，确认这几分钟没有计入，且没有重复记录。
 3. 断网运行，**一分钟内**修改存档并退出。确认游戏能结束、有新的本地备份；联网后在另一台设备确认存档已更新，没有新增短游玩记录。
 
-查看服务日志：`journalctl --user -u lunabox-game.service -u lunabox-game-retry.service`，详细业务日志在 LunaBox 数据目录的 `logs/`。停用时先退出游戏，再执行 `systemctl --user disable --now lunabox-game.socket lunabox-game-retry.timer`；在 Steam 中恢复原启动选项后即可移除用户目录下的 `lunabox-steamos` 辅助程序。
+查看服务日志：`journalctl --user -u lunabox-game.service -u lunabox-game-retry.service`，详细业务日志在 LunaBox 数据目录的 `logs/`。仅临时停用服务可执行 `systemctl --user disable --now lunabox-game.socket lunabox-game-retry.timer`，它不会清除 Steam 的启动选项。

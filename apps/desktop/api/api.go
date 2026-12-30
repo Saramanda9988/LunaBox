@@ -228,6 +228,7 @@ type StartService interface {
 type IntegrationService interface {
 	EnableSteamTiming(allowRestart bool) (service.SteamTimingResult, error)
 	ReimportSteamTiming(allowRestart bool) (service.SteamTimingResult, error)
+	RemoveSteamTiming(allowRestart bool) (service.SteamTimingResult, error)
 	GetGameSteamStatus(gameID string) (service.SteamLaunchStatus, error)
 	BatchImportGamesToSteam(gameIDs []string) (service.SteamBatchImportResult, error)
 	ImportGameToSteamWithOptions(gameID string, launchOptions string, compatibilityTool string) (service.SteamImportResult, error)

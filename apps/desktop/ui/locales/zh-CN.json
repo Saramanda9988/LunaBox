@@ -1,5 +1,13 @@
 {
   "@@locale": "zh-CN",
+  "native_steamTimingRemove": "移除 Steam 游戏计时",
+  "@native_steamTimingRemove": {"description": "Remove Steam timing from the current account"},
+  "native_steamTimingRemoveHint": "移除当前 Steam 账号的 LunaBox 计时命令，保留自定义参数。没有其他配置依赖时，同时停用后台和补传定时器。",
+  "@native_steamTimingRemoveHint": {"description": "Explain which Steam timing settings and helpers are removed"},
+  "native_steamTimingRemoveSummary": "已移除 {removed} 个计时命令，失败 {failed} 个",
+  "@native_steamTimingRemoveSummary": {"description": "Steam timing removal results", "placeholders": {"removed": {"type": "String"}, "failed": {"type": "String"}}},
+  "native_steamTimingRetained": "其他账号或未处理的启动项可能仍在使用计时组件，已保留。",
+  "@native_steamTimingRetained": {"description": "Steam timing helpers kept because some references may remain"},
   "native_steamTimingReimport": "重新导入计时配置",
   "@native_steamTimingReimport": {"description": "Rebuild Steam timing integration"},
   "native_steamTimingReimportHint": "重建游戏库或云同步后，可重新导入以修复失效的计时关联。仅替换 LunaBox 计时命令，保留自定义参数，并移除已从库中删除的游戏的计时命令。",

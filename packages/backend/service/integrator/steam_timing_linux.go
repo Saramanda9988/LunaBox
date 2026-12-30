@@ -170,9 +170,13 @@ type timingFile struct {
 }
 
 func planTimingFiles(root, user, cli string, games []models.Game, result *SteamTimingResult, rebuild bool) ([]timingFile, error) {
-	installed, err := listNativeSteamGames(root)
-	if err != nil {
-		return nil, err
+	var installed []steamNativeGame
+	if len(games) > 0 {
+		var err error
+		installed, err = listNativeSteamGames(root)
+		if err != nil {
+			return nil, err
+		}
 	}
 	shortPath := steamShortcutsPath(root, user)
 	shortcuts, original, _, err := readSteamShortcutFile(shortPath)
@@ -297,14 +301,49 @@ func applyTimingFiles(files []timingFile, running func() bool) error {
 }
 
 type timingSteamClient struct {
-	rebuild     bool
-	running     func() bool
-	stop, start func(context.Context, string) error
+	rebuild       bool
+	removeHelpers func(context.Context) error
+	running       func() bool
+	stop, start   func(context.Context, string) error
 }
 
 func ConfigureSteamTiming(ctx context.Context, games []models.Game, rebuild, allowRestart bool, enable func() error) (SteamTimingResult, error) {
 	client := timingSteamClient{rebuild: rebuild, running: isSteamRunning, stop: stopSteamClient, start: startSteamClient}
 	return client.configure(ctx, games, allowRestart, enable)
+}
+
+// An empty target set makes every managed entry an orphan, including records
+// no longer present in the database. Only edit the active Steam account.
+func RemoveSteamTiming(ctx context.Context, allowRestart bool) (SteamTimingResult, error) {
+	client := timingSteamClient{rebuild: true, removeHelpers: steamutils.RemoveTimingHelpers, running: isSteamRunning, stop: stopSteamClient, start: startSteamClient}
+	return client.configure(ctx, nil, allowRestart, nil)
+}
+
+// The helper directory and units are shared by all Steam accounts. Check the
+// actual files, including entries our parser skipped, before uninstalling them.
+func timingReferencesRemain(root string) (bool, error) {
+	users, err := os.ReadDir(filepath.Join(root, "userdata"))
+	if err != nil {
+		return true, err
+	}
+	for _, user := range users {
+		if _, err := strconv.ParseUint(user.Name(), 10, 32); err != nil {
+			continue
+		}
+		for _, name := range []string{"localconfig.vdf", "shortcuts.vdf"} {
+			data, err := os.ReadFile(filepath.Join(root, "userdata", user.Name(), "config", name))
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return true, err
+			}
+			if bytes.Contains(data, []byte("lunabox-steamos")) || bytes.Contains(data, []byte("lunacli")) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // The first call is non-disruptive. When Steam is running, ask once and
@@ -343,11 +382,28 @@ func (client timingSteamClient) configure(ctx context.Context, games []models.Ga
 			return SteamTimingResult{}, err
 		}
 	}
-	if err := enable(); err != nil {
-		return SteamTimingResult{}, err
+	if client.removeHelpers == nil {
+		if err := enable(); err != nil {
+			return SteamTimingResult{}, err
+		}
 	}
 	if err := applyTimingFiles(files, client.running); err != nil {
 		return SteamTimingResult{}, err
+	}
+	if client.removeHelpers != nil {
+		result.HelpersRetained, err = timingReferencesRemain(root)
+		if err != nil {
+			return result, err
+		}
+		if len(result.Failures) > 0 {
+			result.HelpersRetained = true
+		}
+		if !result.HelpersRetained {
+			if err = client.removeHelpers(ctx); err != nil {
+				result.HelpersRetained = true
+				return result, err
+			}
+		}
 	}
 	return result, nil
 }

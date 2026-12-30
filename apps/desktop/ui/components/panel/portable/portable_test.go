@@ -188,6 +188,15 @@ type fakeTiming struct {
 	api.IntegrationService
 	approvals []bool
 	reimports []bool
+	removals  []bool
+}
+
+func (f *fakeTiming) RemoveSteamTiming(approved bool) (service.SteamTimingResult, error) {
+	f.removals = append(f.removals, approved)
+	if !approved {
+		return service.SteamTimingResult{NeedsRestart: true}, nil
+	}
+	return service.SteamTimingResult{Removed: 79, HelpersRetained: true}, nil
 }
 
 func (f *fakeTiming) ReimportSteamTiming(approved bool) (service.SteamTimingResult, error) {
@@ -230,6 +239,17 @@ func TestAppImageBatchTimingConfirmation(t *testing.T) {
 	if len(f.reimports) != 2 || f.reimports[0] || !f.reimports[1] || len(f.approvals) != 3 {
 		t.Fatalf("wrong operation on restart: %+v", f)
 	}
+	h.click(t, locales.NativeSteamTimingRemove())
+	h.click(t, locales.CommonCancel())
+	if len(f.removals) != 1 || f.removals[0] {
+		t.Fatalf("cancel triggered cleanup: %v", f.removals)
+	}
+	h.click(t, locales.NativeSteamTimingRemove())
+	h.click(t, locales.GameLaunchSteamApplyConfirmAction())
+	h.expect(t, locales.NativeSteamTimingRemoveSummary("79", "0"), locales.NativeSteamTimingRetained())
+	if len(f.removals) != 3 || f.removals[1] || !f.removals[2] || len(f.reimports) != 2 || len(f.approvals) != 3 {
+		t.Fatalf("wrong removal action: %+v", f)
+	}
 	setup.status.BuildMode = "portable"
-	newHarness(t, setup).absent(t, locales.NativeSteamTimingEnable(), locales.NativeSteamTimingReimport())
+	newHarness(t, setup).absent(t, locales.NativeSteamTimingEnable(), locales.NativeSteamTimingReimport(), locales.NativeSteamTimingRemove())
 }

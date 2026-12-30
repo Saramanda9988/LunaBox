@@ -37,6 +37,64 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// NativeSteamTimingRemove says "移除 Steam 游戏计时"
+// in the language the app shows.
+//
+// Remove Steam timing from the current account
+func NativeSteamTimingRemove() string { return In(i18n.Locale()).NativeSteamTimingRemove() }
+
+// NativeSteamTimingRemove says "移除 Steam 游戏计时"
+// in the language of msgs.
+//
+// Remove Steam timing from the current account
+func (msgs Messages) NativeSteamTimingRemove() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingRemove", nil)
+}
+
+// NativeSteamTimingRemoveHint says "移除当前 Steam 账号的 LunaBox …"
+// in the language the app shows.
+//
+// Explain which Steam timing settings and helpers are removed
+func NativeSteamTimingRemoveHint() string { return In(i18n.Locale()).NativeSteamTimingRemoveHint() }
+
+// NativeSteamTimingRemoveHint says "移除当前 Steam 账号的 LunaBox …"
+// in the language of msgs.
+//
+// Explain which Steam timing settings and helpers are removed
+func (msgs Messages) NativeSteamTimingRemoveHint() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingRemoveHint", nil)
+}
+
+// NativeSteamTimingRemoveSummary says "已移除 {removed} 个计时命令，失败 {failed} 个"
+// in the language the app shows.
+//
+// Steam timing removal results
+func NativeSteamTimingRemoveSummary(removed string, failed string) string {
+	return In(i18n.Locale()).NativeSteamTimingRemoveSummary(removed, failed)
+}
+
+// NativeSteamTimingRemoveSummary says "已移除 {removed} 个计时命令，失败 {failed} 个"
+// in the language of msgs.
+//
+// Steam timing removal results
+func (msgs Messages) NativeSteamTimingRemoveSummary(removed string, failed string) string {
+	return Catalog.Format(msgs.locale, "native_steamTimingRemoveSummary", map[string]any{"removed": removed, "failed": failed})
+}
+
+// NativeSteamTimingRetained says "其他账号或未处理的启动项可能仍在使用计时组件，已保留。"
+// in the language the app shows.
+//
+// Steam timing helpers kept because some references may remain
+func NativeSteamTimingRetained() string { return In(i18n.Locale()).NativeSteamTimingRetained() }
+
+// NativeSteamTimingRetained says "其他账号或未处理的启动项可能仍在使用计时组件，已保留。"
+// in the language of msgs.
+//
+// Steam timing helpers kept because some references may remain
+func (msgs Messages) NativeSteamTimingRetained() string {
+	return Catalog.Format(msgs.locale, "native_steamTimingRetained", nil)
+}
+
 // NativeSteamTimingReimport says "重新导入计时配置"
 // in the language the app shows.
 //

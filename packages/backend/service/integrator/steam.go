@@ -44,6 +44,7 @@ type SteamBatchResult struct {
 
 type SteamTimingResult struct {
 	NeedsRestart              bool
+	HelpersRetained           bool
 	Enabled, Removed, Skipped int
 	Failures                  []string
 }

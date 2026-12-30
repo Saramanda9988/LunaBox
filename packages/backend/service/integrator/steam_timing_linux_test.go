@@ -104,7 +104,7 @@ func TestSteamTimingUpdatesOnlyCurrentAccountAndInstalledGames(t *testing.T) {
 		t.Fatalf("first application: %+v", r)
 	}
 	first := read(local)
-	for _, piece := range []string{`"LaunchOptions" "leave me alone"`, `"LaunchOptions" "unrelated"`, `"LastPlayed" "123"`, escapeSteamVDFString(steamutils.WrapOptions(cli, "g1", `LANG=C %command% -fresh "a b"`)), steamutils.WrapOptions(cli, "g2", "")} {
+	for _, piece := range []string{`"LaunchOptions" "leave me alone"`, `"LaunchOptions" "unrelated"`, `"LastPlayed" "123"`, escapeSteamVDFString(steamutils.WrapOptions(cli, "g1", `LANG=C %command% -fresh "a b"`)), escapeSteamVDFString(steamutils.WrapOptions(cli, "g2", ""))} {
 		if !bytes.Contains(first, []byte(piece)) {
 			t.Fatalf("missing %q in %s", piece, first)
 		}
@@ -148,7 +148,7 @@ func TestSteamTimingRejectsDamagedConfigAndBuildsMissingBlocks(t *testing.T) {
 	}
 	targets[0].game.ID = "other"
 	r = SteamTimingResult{}
-	legacy := strings.Replace(updated, "wrap -- %command%", "wrap --game 'test' -- %command%", 1)
+	legacy := strings.Replace(updated, escapeSteamVDFString(steamutils.WrapOptions("/cli", "test", "")), "'/cli' wrap --game 'test' -- %command%", 1)
 	_, _, err = editNativeTiming(legacy, "/cli", targets, &r, nil)
 	if err != nil || len(r.Failures) != 1 || !strings.Contains(r.Failures[0], "wrapper") {
 		t.Fatalf("mismatched wrapper: %+v, %v", r, err)
@@ -186,7 +186,7 @@ func TestRepeatTimingRecognizesExistingWrapper(t *testing.T) {
 	}
 	report = SteamTimingResult{}
 	got, changed, err = editNativeTiming(config.String(), cli, targets, &report, protected)
-	if err != nil || report.Enabled != 79 || len(changed) != 79 || len(report.Failures) > 0 || strings.Contains(got, "--game") || strings.Count(got, "wrap -- %command%") != 79 || strings.Count(got, "MANGOHUD=1") != 26 || strings.Count(got, "-fullscreen") != 26 {
+	if err != nil || report.Enabled != 79 || len(changed) != 79 || len(report.Failures) > 0 || strings.Contains(got, "--game") || strings.Count(got, "lunabox-steamos-v1 %command%") != 79 || strings.Count(got, "MANGOHUD=1") != 26 || strings.Count(got, "-fullscreen") != 26 {
 		t.Fatalf("migration: %+v %v", report, err)
 	}
 	report = SteamTimingResult{}
@@ -260,7 +260,8 @@ func TestReimportSteamTimingPreservesPlayerOptionsAndCleansOrphans(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Replace(strings.Replace(before, old+old, newPrefix, 1), old, "", 1)
+	guarded := steamutils.WrapOptions(cli, "new-cloud", "%command%")
+	want := strings.Replace(strings.Replace(before, old+old+"%command%", escapeSteamVDFString(guarded), 1), old, "", 1)
 	if string(got) != want {
 		t.Fatalf("localconfig: %s", got)
 	}
@@ -272,7 +273,7 @@ func TestReimportSteamTimingPreservesPlayerOptionsAndCleansOrphans(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if line, _ := s.LaunchOptionsByID(active); line != newPrefix+"%command% --slot 3" {
+	if line, _ := s.LaunchOptionsByID(active); line != guarded+" --slot 3" {
 		t.Fatal(line)
 	}
 	if line, _ := s.LaunchOptionsByID(deleted); line != "ENV=1 %command% --foo" {
@@ -285,6 +286,91 @@ func TestReimportSteamTimingPreservesPlayerOptionsAndCleansOrphans(t *testing.T)
 		if b, e := os.ReadFile(path + ".lunabox.bak"); e != nil || !bytes.Equal(b, want) {
 			t.Fatal("missing or damaged backup", path, e)
 		}
+	}
+}
+
+func TestRemoveTimingWithoutLibrary(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("STEAM_DIR", root)
+	cli, err := steamutils.TimingCLIPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(path string, data []byte) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	if err := os.MkdirAll(filepath.Join(root, "steamapps"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(root, "config/loginusers.vdf"), []byte(`"users" { "76561197960265729" { "MostRecent" "1" } }`))
+	const profile = `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+		"10" { "LaunchOptions" "MANGOHUD=1 gamemoderun %command% --keep" }
+		"20" { "LaunchOptions" "ENV=1 %command% -arg \"a b\"" }
+		"30" { "LaunchOptions" "--other" }
+	} } } } }`
+	legacy := "'" + cli + "' wrap --game 'deleted' -- "
+	before := strings.Replace(profile, "gamemoderun ", "gamemoderun "+legacy, 1)
+	before = strings.Replace(before, "ENV=1 %command%", escapeSteamVDFString(steamutils.WrapOptions(cli, "", "ENV=1 %command%")), 1)
+	local := filepath.Join(root, "userdata/1/config/localconfig.vdf")
+	write(local, []byte(before))
+	other := filepath.Join(root, "userdata/2/config/localconfig.vdf")
+	write(other, []byte(before))
+	short := steamutils.NewShortcutFile()
+	sid, err := short.Add("Test", "/games/a.exe", "'"+cli+"' wrap -- %command% --slot 3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := short.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := steamShortcutsPath(root, "1")
+	write(sp, raw)
+	running := true
+	stops, starts, removals := 0, 0, 0
+	client := timingSteamClient{rebuild: true, running: func() bool { return running }, stop: func(context.Context, string) error { stops++; running = false; return nil }, start: func(context.Context, string) error { starts++; running = true; return nil }, removeHelpers: func(context.Context) error { removals++; return nil }}
+	run := func(approved bool) SteamTimingResult {
+		t.Helper()
+		r, err := client.configure(context.Background(), nil, approved, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := run(false); !r.NeedsRestart || removals != 0 || stops != 0 || string(read(local)) != before {
+		t.Fatalf("preview wrote data: %+v", r)
+	}
+	if r := run(true); !r.HelpersRetained || r.Removed != 3 || len(r.Failures) != 0 || removals != 0 || stops != 1 || starts != 1 {
+		t.Fatalf("unsafe cleanup: %+v", r)
+	}
+	if string(read(local)) != profile || string(read(other)) != before || string(read(local+".lunabox.bak")) != before || !bytes.Equal(read(sp+".lunabox.bak"), raw) {
+		t.Fatal("profile or backup changed unexpectedly")
+	}
+	cleaned, err := steamutils.ParseShortcutFile(read(sp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := cleaned.LaunchOptionsByID(sid); !ok || got != "%command% --slot 3" {
+		t.Fatal(got)
+	}
+	write(other, []byte(profile))
+	if r := run(false); r.NeedsRestart || r.HelpersRetained || r.Removed != 0 || removals != 1 || stops != 1 {
+		t.Fatalf("expected only helper cleanup: %+v", r)
 	}
 }
 
