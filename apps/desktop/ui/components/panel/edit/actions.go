@@ -371,7 +371,7 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 		pending[source] = p.id
 	}
 	clear(s.sourceSaves)
-	name := strings.TrimSpace(e.g.Name)
+	name, path := strings.TrimSpace(e.g.Name), e.g.Path
 	s.searching, s.searchingMode = true, mode
 	ctx := s.search.Start()
 	e.p.Env.Async(func() func() {
@@ -384,7 +384,7 @@ func (e *editor) searchByName(c *ui.Context, mode searchMode) {
 		var searchRes vo.MetadataNameSearchResult
 		var err error
 		if saveErr == nil {
-			searchRes, err = svc.Game.FetchMetadataByNameWithListsContext(ctx, name)
+			searchRes, err = svc.Game.FetchMetadataByNameWithListsContext(ctx, name, path)
 		}
 		return func() {
 			if s.gameID != id {
@@ -448,11 +448,7 @@ func (e *editor) applySearchResult(c *ui.Context, result vo.GameMetadataFromWebV
 	}
 	var links []link
 	seen := map[enums.SourceType]bool{}
-	items := associated
-	if result.Alternative {
-		items = []vo.GameMetadataFromWebVO{result}
-	}
-	for _, item := range items {
+	for _, item := range associated {
 		itemID := strings.TrimSpace(item.Game.SourceID)
 		if itemID == "" {
 			continue

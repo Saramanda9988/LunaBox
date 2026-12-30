@@ -575,7 +575,7 @@ func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ str
 	return f.results, nil
 }
 
-func (f *fakeMetadataGame) FetchMetadataByNameWithListsContext(ctx context.Context, _ string) (vo.MetadataNameSearchResult, error) {
+func (f *fakeMetadataGame) FetchMetadataByNameWithListsContext(ctx context.Context, _ string, executable ...string) (vo.MetadataNameSearchResult, error) {
 	f.ctx = ctx
 	if f.during != nil {
 		f.during()

@@ -27,10 +27,9 @@ type CategoryPreviewGameVO struct {
 }
 
 type GameMetadataFromWebVO struct {
-	Alternative bool `json:"-"` // separate searches must not be saved as links to a single work
-	Source      enums.SourceType
-	Game        models.Game
-	Tags        []metadata.TagItem
+	Source enums.SourceType
+	Game   models.Game
+	Tags   []metadata.TagItem
 }
 
 // MetadataSearchListItem 是单数据源列表搜索返回的一条轻量候选，供“浏览全部结果”界面展示。

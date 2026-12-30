@@ -727,38 +727,26 @@ func (s *ImportService) FetchMetadataForCandidateWithPreference(searchName strin
 
 // FetchMetadataForCandidateWithPreferenceContext 同 FetchMetadataForCandidateWithPreference，ctx 取消时中断各来源的请求，
 // 返回 ctx 的错误（这时的结果不完整，不应当作匹配结果）。
+// 传入本地 executable 路径时，按源执行「快路径 → 零网络消歧 → 慢路径补搜」。
 func (s *ImportService) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, searchName string, preferredSource enums.SourceType, executable ...string) (vo.BatchImportMetadataMatchResult, error) {
-	if len(executable) > 0 && executable[0] != "" {
-		h := s.gameService.searchClues(ctx, executable[0])
-		h.verified = "" // Only override early stop for interactive searches.
-		return smartLookup(ctx, searchName, h, preferredSource, func(q string) (vo.BatchImportMetadataMatchResult, error) {
-			if preferredSource == "" && q != strings.TrimSpace(searchName) {
-				var r vo.BatchImportMetadataMatchResult
-				for _, src := range backupSources(s.getConfiguredMetadataSearchSources(ctx)) {
-					hits, fail := fetchImportMetadataSource(src, q)
-					r.Candidates = hits
-					if fail != nil {
-						r.SourceErrors = append(r.SourceErrors, *fail)
-					}
-				}
-				return r, ctx.Err()
-			}
-			return s.fetchMetadataForCandidateWithPreference(ctx, q, preferredSource)
-		})
+	var lazy *lazyClues
+	if len(executable) > 0 && strings.TrimSpace(executable[0]) != "" {
+		lazy = newLazyClues(executable[0])
 	}
-	result, err := s.fetchMetadataForCandidateWithPreference(ctx, searchName, preferredSource)
+	result, err := s.fetchMetadataForCandidateWithPreference(ctx, searchName, preferredSource, lazy)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return result, ctxErr
 	}
 	return result, err
 }
 
-func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Context, searchName string, preferredSource enums.SourceType) (vo.BatchImportMetadataMatchResult, error) {
+func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Context, searchName string, preferredSource enums.SourceType, lazy *lazyClues) (vo.BatchImportMetadataMatchResult, error) {
 	searchName = strings.TrimSpace(searchName)
 	result := vo.BatchImportMetadataMatchResult{
 		SearchName:      searchName,
 		PreferredSource: gamehelper.NormalizeMetadataSourceType(preferredSource),
 		Matches:         []vo.GameMetadataFromWebVO{},
+		Candidates:      []vo.GameMetadataFromWebVO{},
 		SourceErrors:    []vo.BatchImportMetadataSourceError{},
 	}
 	if searchName == "" {
@@ -772,19 +760,72 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 		return result, nil
 	}
 
+	var steamByID func(appID string) (vo.GameMetadataFromWebVO, bool)
+	if s.gameService != nil {
+		steamByID = s.gameService.steamLookupByID(ctx)
+	}
+
+	// 无偏好数据源：按源并行执行第 1/2 阶段（快路径 + 零网络开发商消歧）。
+	// 任一来源已获得高置信唯一命中时立即结束；全未命中时才按用户配置的来源顺序逐源补搜，命中即停。
 	if result.PreferredSource == "" || result.PreferredSource == enums.Local {
-		fetched := fetchImportMetadataSources(sources, searchName)
-		selected := make([]vo.GameMetadataFromWebVO, 0, len(fetched))
-		for _, sourceResult := range fetched {
-			result.Candidates = append(result.Candidates, sourceResult.matches...)
-			if sourceResult.sourceErr != nil {
-				result.SourceErrors = append(result.SourceErrors, *sourceResult.sourceErr)
-				applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: source %s failed for %s: %s", sourceResult.source, searchName, sourceResult.sourceErr.Error)
-				continue
+		sessions := make([]*sourceLookupSession, len(sources))
+		outcomes := make([]sourceLookupOutcome, len(sources))
+		var wg sync.WaitGroup
+		wg.Add(len(sources))
+		for i, src := range sources {
+			src := src
+			opts := sourceLookupOptions{
+				allowFallback:  lazy != nil,
+				fetchSteamByID: steamByID,
 			}
-			match, ok := selectBestImportMetadataMatch(sourceResult.matches, []string{searchName}, importMetadataNameSimilarityThreshold)
-			if ok {
-				selected = append(selected, match)
+			sessions[i] = newSourceLookupSession(src.source, searchName, lazy, opts, func(q string) sourceFetchResult {
+				matches, sourceErr := fetchImportMetadataSource(src, q)
+				return sourceFetchResult{matches: matches, sourceErr: sourceErr}
+			})
+			go func(i int) {
+				defer wg.Done()
+				outcomes[i] = sessions[i].runFastAndDisambiguate(ctx)
+			}(i)
+		}
+		wg.Wait()
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return result, ctxErr
+		}
+
+		hasMatch := false
+		for _, o := range outcomes {
+			if o.best != nil {
+				hasMatch = true
+				break
+			}
+		}
+		if !hasMatch && lazy != nil {
+			for i, session := range sessions {
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return result, ctxErr
+				}
+				if outcomes[i].ambiguous || !session.canFallback() {
+					continue
+				}
+				outcomes[i] = session.runFallback(ctx)
+				if ctxErr := ctx.Err(); ctxErr != nil {
+					return result, ctxErr
+				}
+				if outcomes[i].best != nil {
+					break
+				}
+			}
+		}
+
+		selected := make([]vo.GameMetadataFromWebVO, 0, len(outcomes))
+		for _, o := range outcomes {
+			result.Candidates = append(result.Candidates, o.candidates...)
+			if o.sourceErr != nil {
+				result.SourceErrors = append(result.SourceErrors, *o.sourceErr)
+				applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: source %s failed for %s: %s", o.source, searchName, o.sourceErr.Error)
+			}
+			if o.best != nil {
+				selected = append(selected, *o.best)
 			}
 		}
 		result.Matches = attachImportMetadataSources(selected)
@@ -797,26 +838,44 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 		return result, nil
 	}
 
-	preferredMatches, preferredErr := fetchImportMetadataSource(preferredGetter, searchName)
-	result.Candidates = append(result.Candidates, preferredMatches...)
-	if preferredErr != nil {
-		result.PreferredError = preferredErr.Error
-		result.PreferredRateLimited = preferredErr.RateLimited
-		result.SourceErrors = append(result.SourceErrors, *preferredErr)
-		applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: preferred source %s failed for %s: %s", result.PreferredSource, searchName, preferredErr.Error)
+	// 有偏好数据源：先仅对偏好源执行「快路径 → 零网络消歧 → 慢路径补搜」。
+	preferredOutcome := resolveSource(ctx, result.PreferredSource, searchName, lazy, sourceLookupOptions{
+		authoritative:  true,
+		allowFallback:  lazy != nil,
+		fetchSteamByID: steamByID,
+	}, func(q string) sourceFetchResult {
+		matches, sourceErr := fetchImportMetadataSource(preferredGetter, q)
+		return sourceFetchResult{matches: matches, sourceErr: sourceErr}
+	})
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return result, ctxErr
+	}
+	result.Candidates = append(result.Candidates, preferredOutcome.candidates...)
+	if preferredOutcome.sourceErr != nil && preferredOutcome.best == nil {
+		result.PreferredError = preferredOutcome.sourceErr.Error
+		result.PreferredRateLimited = preferredOutcome.sourceErr.RateLimited
+		result.SourceErrors = append(result.SourceErrors, *preferredOutcome.sourceErr)
+		applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: preferred source %s failed for %s: %s", result.PreferredSource, searchName, preferredOutcome.sourceErr.Error)
 		return result, nil
 	}
-
-	preferredMatch, ok := selectBestImportMetadataMatch(preferredMatches, []string{searchName}, 0)
-	if !ok {
+	if preferredOutcome.best == nil {
 		result.PreferredNoResult = true
-		result.PreferredError = "偏好数据源未找到匹配结果"
+		if preferredOutcome.ambiguous {
+			result.PreferredError = "偏好数据源存在多个同名候选，请手动选择"
+		} else {
+			result.PreferredError = "偏好数据源未找到匹配结果"
+		}
 		return result, nil
 	}
 
+	preferredMatch := *preferredOutcome.best
 	result.PreferredMatched = true
 	selected := []vo.GameMetadataFromWebVO{preferredMatch}
 	referenceNames := importMetadataMatchNames(preferredMatch)
+	remainingQuery := searchName
+	if preferredOutcome.winningQuery != "" && preferredOutcome.winningQuery != preferredMatch.Game.SourceID {
+		remainingQuery = preferredOutcome.winningQuery
+	}
 	remainingSources := make([]metadataSearchSource, 0, len(sources)-1)
 	for _, src := range sources {
 		if gamehelper.NormalizeMetadataSourceType(src.source) != result.PreferredSource {
@@ -825,7 +884,10 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 	}
 
 	// 内置 ID 对照表能由基底的 ID 查出其他来源的 ID 时，以它为准挑选同一个游戏，比按名称相似度可靠。
-	mappedIDs := s.gameService.mappedMetadataSourceIDs(map[enums.SourceType]string{result.PreferredSource: preferredMatch.Game.SourceID})
+	var mappedIDs map[enums.SourceType]string
+	if s.gameService != nil {
+		mappedIDs = s.gameService.mappedMetadataSourceIDs(map[enums.SourceType]string{result.PreferredSource: preferredMatch.Game.SourceID})
+	}
 	// 高级组合策略要用到的来源：按名称没匹配上但查得到 ID 时按 ID 获取。
 	var strategySources []enums.SourceType
 	if s.config != nil {
@@ -834,13 +896,13 @@ func (s *ImportService) fetchMetadataForCandidateWithPreference(ctx context.Cont
 		}
 	}
 
-	for _, sourceResult := range fetchImportMetadataSources(remainingSources, searchName) {
+	for _, sourceResult := range fetchImportMetadataSources(remainingSources, remainingQuery) {
 		result.Candidates = append(result.Candidates, sourceResult.matches...)
 		source := gamehelper.NormalizeMetadataSourceType(sourceResult.source)
 		mappedID := mappedIDs[source]
 		if sourceResult.sourceErr != nil {
 			result.SourceErrors = append(result.SourceErrors, *sourceResult.sourceErr)
-			applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: source %s failed for %s: %s", sourceResult.source, searchName, sourceResult.sourceErr.Error)
+			applog.LogWarningf(s.ctx, "FetchMetadataForCandidateWithPreference: source %s failed for %s: %s", sourceResult.source, remainingQuery, sourceResult.sourceErr.Error)
 		}
 		match, matched := selectImportMetadataMatchByID(sourceResult.matches, mappedID)
 		if !matched && (mappedID == "" || !slices.Contains(strategySources, source)) {

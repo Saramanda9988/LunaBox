@@ -1729,25 +1729,26 @@ func (s *GameService) FetchMetadataByName(name string) ([]vo.GameMetadataFromWeb
 }
 
 // FetchMetadataByNameContext 同 FetchMetadataByName，ctx 取消时中断各来源的请求并返回 ctx 的错误。
+// 传入本地 executable 路径时，按每个数据源独立执行「快路径 → 零网络消歧 → 慢路径补搜」。
 func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
-	if len(executable) > 0 && executable[0] != "" {
-		h := s.searchClues(ctx, executable[0])
-		sources := s.getConfiguredMetadataSearchSources(ctx)
-		r, err := smartLookup(ctx, name, h, "", func(q string) (vo.BatchImportMetadataMatchResult, error) {
-			active := sources
-			if q != strings.TrimSpace(name) {
-				active = backupSources(sources)
-			}
-			return s.searchTitles(ctx, q, active)
+	if len(executable) > 0 && strings.TrimSpace(executable[0]) != "" {
+		searchSources := s.getConfiguredMetadataSearchSources(ctx)
+		lazy := newLazyClues(executable[0])
+		outcomes, err := resolveSourcesInteractive(ctx, searchSources, name, lazy, s.steamLookupByID(ctx), func(src metadataSearchSource, q string) sourceFetchResult {
+			return s.fetchSourceCandidates(ctx, src, q, 0)
 		})
-		return searchResults(r, err)
+		if err != nil {
+			return nil, err
+		}
+		return collectInteractiveCandidates(outcomes)
 	}
 	return s.FetchMetadataByNameFromSourcesContext(ctx, name, nil)
 }
 
 // FetchMetadataByNameWithListsContext 按名称并发搜索全部启用来源，在一次搜索请求中同时返回
 // 候选卡片详情与各来源接口返回的完整轻量列表，供“浏览全部结果”直接继承避免重复请求。
-func (s *GameService) FetchMetadataByNameWithListsContext(ctx context.Context, name string) (vo.MetadataNameSearchResult, error) {
+// 传入本地 executable 路径时，每个来源独立执行「快路径 → 零网络消歧 → 慢路径补搜」。
+func (s *GameService) FetchMetadataByNameWithListsContext(ctx context.Context, name string, executable ...string) (vo.MetadataNameSearchResult, error) {
 	const defaultBrowseListLimit = 25
 
 	out := vo.MetadataNameSearchResult{
@@ -1755,57 +1756,93 @@ func (s *GameService) FetchMetadataByNameWithListsContext(ctx context.Context, n
 		SourceLists: make(map[enums2.SourceType][]vo.MetadataSearchListItem),
 	}
 	searchSources := s.getConfiguredMetadataSearchSources(ctx)
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-
-	wg.Add(len(searchSources))
-	for _, searchSource := range searchSources {
-		src := searchSource
-		go func() {
-			defer wg.Done()
-			queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
-			var results []metadata.MetadataResult
-			var listItems []metadata.SearchListItem
-			var hasList bool
-
-			if src.fetchCandidatesWithList != nil {
-				var err error
-				results, listItems, err = src.fetchCandidatesWithList(queryName, defaultBrowseListLimit)
-				if err == nil {
-					hasList = true
-				}
-			} else {
-				results, _ = src.fetchCandidates(queryName)
-			}
-
-			var convertedList []vo.MetadataSearchListItem
-			if hasList {
-				convertedList = s.convertSearchListItems(ctx, src.source, listItems)
-			}
-
-			processed := make([]vo.GameMetadataFromWebVO, 0, len(results))
-			for _, result := range results {
-				result = s.runMetadataAfterFetchHook(ctx, src.source, result)
-				if gamehelper.IsEmptyGame(result.Game) {
-					continue
-				}
-				processed = append(processed, vo.GameMetadataFromWebVO{Source: src.source, Game: result.Game, Tags: result.Tags})
-			}
-
-			mu.Lock()
-			if hasList {
-				out.SourceLists[src.source] = convertedList
-			}
-			out.Candidates = append(out.Candidates, processed...)
-			mu.Unlock()
-		}()
+	var lazy *lazyClues
+	if len(executable) > 0 && strings.TrimSpace(executable[0]) != "" {
+		lazy = newLazyClues(executable[0])
 	}
 
-	wg.Wait()
-	if err := ctx.Err(); err != nil {
+	outcomes, err := resolveSourcesInteractive(ctx, searchSources, name, lazy, s.steamLookupByID(ctx), func(src metadataSearchSource, q string) sourceFetchResult {
+		return s.fetchSourceCandidates(ctx, src, q, defaultBrowseListLimit)
+	})
+	if err != nil {
 		return vo.MetadataNameSearchResult{}, err
 	}
+
+	for _, outcome := range outcomes {
+		if outcome.hasList {
+			out.SourceLists[outcome.source] = outcome.listItems
+		}
+		out.Candidates = append(out.Candidates, outcome.interactiveCandidates()...)
+	}
 	return out, nil
+}
+
+func (s *GameService) steamLookupByID(ctx context.Context) func(appID string) (vo.GameMetadataFromWebVO, bool) {
+	if s == nil || !s.isMetadataSourceEnabled(enums2.Steam) {
+		return nil
+	}
+	return func(appID string) (vo.GameMetadataFromWebVO, bool) {
+		item, err := s.FetchMetadataFromWebContext(ctx, vo.MetadataRequest{Source: enums2.Steam, ID: appID})
+		if err != nil || gamehelper.IsEmptyGame(item.Game) {
+			return vo.GameMetadataFromWebVO{}, false
+		}
+		return item, true
+	}
+}
+
+func (s *GameService) fetchSourceCandidates(ctx context.Context, src metadataSearchSource, name string, listLimit int) sourceFetchResult {
+	queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
+	var results []metadata.MetadataResult
+	var listItems []metadata.SearchListItem
+	var hasList bool
+	var err error
+
+	if listLimit > 0 && src.fetchCandidatesWithList != nil {
+		results, listItems, err = src.fetchCandidatesWithList(queryName, listLimit)
+		if err == nil {
+			hasList = true
+		}
+	} else {
+		results, err = src.fetchCandidates(queryName)
+	}
+
+	res := sourceFetchResult{hasList: hasList}
+	if err != nil && !isMetadataNoResultError(err) {
+		res.sourceErr = &vo.BatchImportMetadataSourceError{
+			Source:      src.source,
+			RateLimited: metadata.IsRateLimitError(err),
+			Error:       err.Error(),
+		}
+	}
+	if hasList {
+		res.listItems = s.convertSearchListItems(ctx, src.source, listItems)
+	}
+	if len(results) > 0 {
+		res.matches = make([]vo.GameMetadataFromWebVO, 0, len(results))
+		for _, hit := range results {
+			hit = s.runMetadataAfterFetchHook(ctx, src.source, hit)
+			if gamehelper.IsEmptyGame(hit.Game) {
+				continue
+			}
+			res.matches = append(res.matches, vo.GameMetadataFromWebVO{Source: src.source, Game: hit.Game, Tags: hit.Tags})
+		}
+	}
+	return res
+}
+
+func collectInteractiveCandidates(outcomes []sourceLookupOutcome) ([]vo.GameMetadataFromWebVO, error) {
+	candidates := make([]vo.GameMetadataFromWebVO, 0)
+	var firstErr *vo.BatchImportMetadataSourceError
+	for _, outcome := range outcomes {
+		candidates = append(candidates, outcome.interactiveCandidates()...)
+		if firstErr == nil && outcome.sourceErr != nil {
+			firstErr = outcome.sourceErr
+		}
+	}
+	if len(candidates) == 0 && firstErr != nil {
+		return nil, fmt.Errorf("%s: %s", firstErr.Source, firstErr.Error)
+	}
+	return candidates, nil
 }
 
 // FetchMetadataByNameFromSourcesContext 按名称搜索元数据；sources 非空时只搜索指定的已启用来源。
@@ -1839,18 +1876,6 @@ func (s *GameService) FetchMetadataByNameFromSourcesContext(ctx context.Context,
 	}
 	// Preserve the plugin API: individual source failures are best-effort.
 	r, err := s.searchTitles(ctx, name, searchSources)
-	return r.Candidates, err
-}
-
-// Keep partial results usable, but never report a failed search as an empty library.
-func searchResults(r vo.BatchImportMetadataMatchResult, err error) ([]vo.GameMetadataFromWebVO, error) {
-	if err == nil && len(r.Candidates) == 0 && len(r.SourceErrors) > 0 {
-		failure := r.SourceErrors[0]
-		err = fmt.Errorf("%s: %s", failure.Source, failure.Error)
-	}
-	if err == nil && r.Candidates == nil {
-		return make([]vo.GameMetadataFromWebVO, 0), nil
-	}
 	return r.Candidates, err
 }
 
