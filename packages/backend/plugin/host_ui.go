@@ -10,6 +10,8 @@ import (
 
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/engine"
+
+	"lunabox/backend/appruntime"
 )
 
 func slotCallbackKey(slotName, id string) string {
@@ -146,6 +148,12 @@ func (p *Plugin) buildUIAPI() map[string]any {
 				Level:    level,
 			})
 			return moejs.Undefined(), nil
+		}),
+		"getRoute": p.safeNative("ui.getRoute", func(_ *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+			return p.rt.FromGo(p.manager.CurrentRoute())
+		}),
+		"onNavigate": p.onHostChange("ui.onNavigate", func(emit func(any)) func() {
+			return p.manager.SubscribeRoute(func(route string) { emit(route) })
 		}),
 		"navigate": p.safeNative("ui.navigate", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			path := strings.TrimSpace(argString(args, 0))
@@ -366,7 +374,7 @@ func (p *Plugin) CheckSlotWhen(slotName, regID string, payload any) bool {
 	return true
 }
 
-// ─────────────────────────── ctx.ui.confirm / select ───────────────────────────
+// ─────────────────────────── ctx.ui.confirm / select / prompt ───────────────────────────
 
 // openDialog 请求界面显示对话框，返回在用户作答（或插件卸载）时 settle 的 Promise。
 // cancelValue 是取消或卸载时的结果；toResult 把界面回传的 JSON 转成 JS 返回值。
@@ -409,14 +417,18 @@ func (p *Plugin) openDialog(spec DialogSpec, cancelValue any, toResult func(raw 
 	}
 	p.mu.Unlock()
 
+	p.showDialogParent()
+	p.manager.ui.EmitAction(UIAction{Type: "dialog", PluginID: p.ID, DialogID: id, Dialog: &spec})
+	return promise
+}
+
+func (p *Plugin) showDialogParent() {
 	// 主窗口隐藏时（如从快捷方式启动游戏、启动拦截器弹出账号选择）先把它显示出来
 	if visible := p.manager.mainWindowVisible; visible != nil && !visible() {
 		if rt := p.manager.deps.Runtime; rt != nil {
 			rt.ShowWindow()
 		}
 	}
-	p.manager.ui.EmitAction(UIAction{Type: "dialog", PluginID: p.ID, DialogID: id, Dialog: &spec})
-	return promise
 }
 
 func (p *Plugin) resolveDialog(id string, result json.RawMessage) {
@@ -430,6 +442,9 @@ func (p *Plugin) resolveDialog(id string, result json.RawMessage) {
 
 func (p *Plugin) parseDialogSpec(r *moejs.Realm, v moejs.Value, kind string) (DialogSpec, error) {
 	var spec DialogSpec
+	if kind == "prompt" && v.IsUndefined() {
+		return DialogSpec{Kind: kind, Title: p.Manifest.DisplayName(p.manager.currentLanguage())}, nil
+	}
 	if !v.IsObject() {
 		return spec, throwJSError(r, "ui."+kind+" 需要选项对象")
 	}
@@ -449,6 +464,16 @@ func (p *Plugin) parseDialogSpec(r *moejs.Realm, v moejs.Value, kind string) (Di
 
 func (p *Plugin) buildDialogAPI() map[string]any {
 	return map[string]any{
+		"openFile":      p.fileDialog("openFile"),
+		"openDirectory": p.fileDialog("openDirectory"),
+		"saveFile":      p.fileDialog("saveFile"),
+		"prompt": p.safeNative("ui.prompt", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			spec, err := p.parseDialogSpec(r, moejs.Arg(args, 0), "prompt")
+			if err != nil {
+				return moejs.Undefined(), err
+			}
+			return p.openDialog(spec, json.RawMessage("null"), dialogStringResult), nil
+		}),
 		"confirm": p.safeNative("ui.confirm", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			spec, err := p.parseDialogSpec(r, moejs.Arg(args, 0), "confirm")
 			if err != nil {
@@ -469,13 +494,81 @@ func (p *Plugin) buildDialogAPI() map[string]any {
 				return moejs.Undefined(), throwJSError(r, "ui.select 至少需要一个选项")
 			}
 			// 取消时返回 null（Go 的 nil 会变成 undefined）
-			return p.openDialog(spec, json.RawMessage("null"), func(raw json.RawMessage) any {
-				var value string
-				if json.Unmarshal(raw, &value) != nil {
-					return nil
-				}
-				return value
-			}), nil
+			return p.openDialog(spec, json.RawMessage("null"), dialogStringResult), nil
 		}),
 	}
+}
+
+func dialogStringResult(raw json.RawMessage) any {
+	var value string
+	if json.Unmarshal(raw, &value) != nil {
+		return json.RawMessage("null")
+	}
+	return value
+}
+
+type fileDialogOptions struct {
+	Title           string             `json:"title"`
+	Directory       string             `json:"directory"`
+	Filename        string             `json:"filename"`
+	ShowHiddenFiles bool               `json:"showHiddenFiles"`
+	Filters         []ConfigFileFilter `json:"filters"`
+}
+
+func normalizeConfigFileFilters(raw []ConfigFileFilter) []appruntime.FileFilter {
+	var filters []appruntime.FileFilter
+	for _, f := range raw {
+		var patterns []string
+		for _, ext := range f.Extensions {
+			ext = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(ext), "*."), ".")
+			if ext != "" {
+				patterns = append(patterns, "*."+ext)
+			}
+		}
+		if len(patterns) > 0 {
+			filters = append(filters, appruntime.FileFilter{DisplayName: f.Name, Pattern: strings.Join(patterns, ";")})
+		}
+	}
+	return filters
+}
+
+func (opts fileDialogOptions) filters() []appruntime.FileFilter {
+	return normalizeConfigFileFilters(opts.Filters)
+}
+
+func (p *Plugin) fileDialog(kind string) moejs.NativeFunc {
+	return p.asyncNative("ui."+kind, func(_ context.Context, args []json.RawMessage) (any, error) {
+		opts, err := jsonArg[fileDialogOptions](args, 0)
+		if err != nil {
+			return nil, err
+		}
+		rt := p.manager.deps.Runtime
+		if rt == nil {
+			return nil, appruntime.ErrUnavailable
+		}
+		p.showDialogParent()
+		var path string
+		switch kind {
+		case "openFile":
+			path, err = rt.OpenFile(appruntime.OpenDialogOptions{
+				Title: opts.Title, Directory: opts.Directory, ShowHiddenFiles: opts.ShowHiddenFiles, Filters: opts.filters(),
+			})
+		case "openDirectory":
+			path, err = rt.OpenDirectory(appruntime.OpenDialogOptions{
+				Title: opts.Title, Directory: opts.Directory, ShowHiddenFiles: opts.ShowHiddenFiles,
+			})
+		case "saveFile":
+			path, err = rt.SaveFile(appruntime.SaveDialogOptions{
+				Title: opts.Title, Directory: opts.Directory, Filename: opts.Filename,
+				ShowHiddenFiles: opts.ShowHiddenFiles, Filters: opts.filters(),
+			})
+		}
+		if err != nil {
+			return nil, err
+		}
+		if path == "" {
+			return json.RawMessage("null"), nil
+		}
+		return path, nil
+	})
 }

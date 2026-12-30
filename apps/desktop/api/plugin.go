@@ -34,6 +34,8 @@ type PluginService interface {
 	Uninstall(id string, deleteData bool) error
 	SelectPluginZip() (string, error)
 	SelectDevDir() (string, error)
+	OpenConfigFileDialog(title, currentPath string, filters []plugin.ConfigFileFilter) (string, error)
+	OpenConfigDirectoryDialog(title, currentPath string) (string, error)
 	AddDevPath(dir string) error
 	RemoveDevPath(dir string) error
 	DevPaths() []string
@@ -61,6 +63,9 @@ type PluginService interface {
 	CheckActionWhen(pluginID, slotName, regID string, payload any) bool
 	NotifyWindowEvent(pluginID, windowID, event string, payload map[string]any)
 	UpdateMainWindowSize(size plugin.MainWindowSize)
+	UpdateHostTheme(dark bool)
+	SetThemeModeBridge(bridge plugin.ThemeModeBridge)
+	UpdateHostRoute(route string)
 	// ResolveDialog 把用户对插件对话框的回答交还插件；result 为 nil 表示取消。
 	ResolveDialog(pluginID, dialogID string, result any)
 

@@ -26,7 +26,9 @@ import (
 	"lunabox/backend/utils/processutils"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -61,9 +63,10 @@ type CoverImageDownloadItem struct {
 }
 
 type metadataSearchSource struct {
-	source                enums2.SourceType
-	fetchByName           func(string) (metadata.MetadataResult, error)
-	fetchCandidatesByName func(string) ([]metadata.MetadataResult, error)
+	source                  enums2.SourceType
+	fetchByName             func(string) (metadata.MetadataResult, error)
+	fetchCandidatesByName   func(string) ([]metadata.MetadataResult, error)
+	fetchCandidatesWithList func(string, int) ([]metadata.MetadataResult, []metadata.SearchListItem, error)
 }
 
 func (s metadataSearchSource) fetchCandidates(name string) ([]metadata.MetadataResult, error) {
@@ -285,6 +288,7 @@ func (s *GameService) addGameWithTags(game models.Game, tags []metadata.TagItem,
 	if strings.TrimSpace(game.GameDirectory) == "" {
 		game.GameDirectory = gamehelper.DefaultGameDirectory(game.Path)
 	}
+	game.LocalExists = gamehelper.InitialLocalExists(game)
 	if gamehelper.IsDownloadableCoverURL(game.CoverURL) && strings.TrimSpace(game.CoverSourceURL) == "" {
 		game.CoverSourceURL = strings.TrimSpace(game.CoverURL)
 	}
@@ -303,8 +307,8 @@ func (s *GameService) addGameWithTags(game models.Game, tags []metadata.TagItem,
 		id, name, aliases, cover_url, cover_source_url, company, summary, rating, release_date, path, game_directory,
 		save_path, process_name, launch_mode, steam_launch_id, steam_launch_kind, steam_user_id, steam_launch_options,
 		status, source_type, cached_at, source_id, created_at, updated_at,
-		use_locale_emulator, use_magpie, is_nsfw, metadata_locked, wine_runner, wine_args, wine_prefix
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		use_locale_emulator, use_magpie, is_nsfw, metadata_locked, local_exists, wine_runner, wine_args, wine_prefix
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	err := dbutils.WithDuckDBWriteLock(s.db, func() error {
 		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
@@ -343,6 +347,7 @@ func (s *GameService) addGameWithTags(game models.Game, tags []metadata.TagItem,
 				game.UseMagpie,
 				game.IsNSFW,
 				game.MetadataLocked,
+				game.LocalExists,
 				game.WineRunner,
 				game.WineArgs,
 				game.WinePrefix,
@@ -746,18 +751,131 @@ func (s *GameService) GetGames(req vo.GameListRequest) (vo.GameListResponse, err
 	return resp, nil
 }
 
-// FindGamesWithMissingPath 检查库中每个游戏的启动路径是否还存在（如改了文件夹名后重新入库，留下的旧条目）。
-// 所在磁盘不可用的游戏单独列出，不算作失效。
+const gameLocalExistsChangedEvent = "game:local-exists-changed"
+
+// FindGamesWithMissingPath 检查库中每个游戏的启动路径是否还存在（如改了文件夹名后重新入库，留下的旧条目），
+// 同时将所有可判定游戏的 local_exists 写回本地数据库（不改动 updated_at，不影响云同步）。
+// 所在磁盘不可用的游戏单独列出，不算作失效，也不修改其 local_exists。
 func (s *GameService) FindGamesWithMissingPath() (vo.MissingPathScanResult, error) {
 	games, err := s.listAllGamesInternal()
 	if err != nil {
 		applog.LogErrorf(s.ctx, "FindGamesWithMissingPath: failed to list games: %v", err)
 		return vo.MissingPathScanResult{}, err
 	}
-	result := gamehelper.CheckGamePaths(s.ctx, games)
-	applog.LogInfof(s.ctx, "FindGamesWithMissingPath: checked %d, missing %d, volume unavailable %d",
-		result.Checked, len(result.Missing), len(result.Unavailable))
+	result, existsByID := gamehelper.CheckGamePathsDetailed(s.ctx, games)
+	changed := make(map[string]bool)
+	for _, g := range games {
+		if exists, ok := existsByID[g.ID]; ok && exists != g.LocalExists {
+			changed[g.ID] = exists
+		}
+	}
+	if len(changed) > 0 {
+		if err := s.batchUpdateLocalExists(changed); err != nil {
+			applog.LogErrorf(s.ctx, "FindGamesWithMissingPath: failed to persist local_exists: %v", err)
+			return vo.MissingPathScanResult{}, err
+		}
+		s.emitLocalExistsChanged()
+	}
+	applog.LogInfof(s.ctx, "FindGamesWithMissingPath: checked %d, missing %d, volume unavailable %d, local_exists updated %d",
+		result.Checked, len(result.Missing), len(result.Unavailable), len(changed))
 	return result, nil
+}
+
+// CheckGameLocalExists 检查单个游戏的本地启动路径是否存在，若与数据库记录不同则写回 local_exists（不改动 updated_at）。
+// 所在磁盘或挂载点不可用时保留原值并返回 changed=false。
+func (s *GameService) CheckGameLocalExists(gameID string) (bool, bool, error) {
+	game, err := s.GetGameByID(gameID)
+	if err != nil {
+		return false, false, err
+	}
+	var desired bool
+	switch gamehelper.CheckGamePath(game) {
+	case gamehelper.LocalPathExists:
+		desired = true
+	case gamehelper.LocalPathMissing, gamehelper.LocalPathUnconfigured:
+		desired = false
+	default:
+		return game.LocalExists, false, nil
+	}
+	if desired == game.LocalExists {
+		return desired, false, nil
+	}
+	changed, err := s.SetGameLocalExists(gameID, desired)
+	if err != nil {
+		return game.LocalExists, false, err
+	}
+	return desired, changed, nil
+}
+
+// SetGameLocalExists 更新单个游戏的设备本地路径存在状态（不改动 updated_at，不触发云同步覆盖）。
+//
+//wails:ignore
+func (s *GameService) SetGameLocalExists(gameID string, exists bool) (bool, error) {
+	gameID = strings.TrimSpace(gameID)
+	if gameID == "" {
+		return false, nil
+	}
+	var changed bool
+	err := dbutils.WithDuckDBWriteLock(s.db, func() error {
+		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
+			res, execErr := s.db.ExecContext(
+				s.ctx,
+				`UPDATE games SET local_exists = ? WHERE id = ? AND COALESCE(local_exists, TRUE) IS DISTINCT FROM ?`,
+				exists, gameID, exists,
+			)
+			if execErr != nil {
+				return fmt.Errorf("update local_exists for game %s: %w", gameID, execErr)
+			}
+			if n, err := res.RowsAffected(); err == nil && n > 0 {
+				changed = true
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return false, err
+	}
+	if changed {
+		s.emitLocalExistsChanged()
+	}
+	return changed, nil
+}
+
+func (s *GameService) batchUpdateLocalExists(updates map[string]bool) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	return dbutils.WithDuckDBWriteLock(s.db, func() error {
+		return dbutils.RetryDuckDBWriteConflict(s.ctx, func() error {
+			tx, err := s.db.BeginTx(s.ctx, nil)
+			if err != nil {
+				return fmt.Errorf("begin local_exists update tx: %w", err)
+			}
+			defer tx.Rollback()
+
+			stmt, err := tx.PrepareContext(s.ctx, `UPDATE games SET local_exists = ? WHERE id = ?`)
+			if err != nil {
+				return fmt.Errorf("prepare local_exists update: %w", err)
+			}
+			defer stmt.Close()
+
+			for id, exists := range updates {
+				if _, err := stmt.ExecContext(s.ctx, exists, id); err != nil {
+					return fmt.Errorf("update local_exists for game %s: %w", id, err)
+				}
+			}
+			if err := tx.Commit(); err != nil {
+				return fmt.Errorf("commit local_exists update tx: %w", err)
+			}
+			return nil
+		})
+	})
+}
+
+func (s *GameService) emitLocalExistsChanged() {
+	if s.ctx != nil && s.emitEvent != nil {
+		s.emitEvent(gameLocalExistsChangedEvent)
+	}
 }
 
 // ListAllGames 返回库中全部游戏（自动分页取完）
@@ -820,7 +938,8 @@ func (s *GameService) GetGameByID(id string) (models.Game, error) {
 		COALESCE(g.use_locale_emulator, FALSE) as use_locale_emulator,
 		COALESCE(g.use_magpie, FALSE) as use_magpie,
 		COALESCE(g.is_nsfw, FALSE) as is_nsfw,
-		COALESCE(g.metadata_locked, FALSE) as metadata_locked
+		COALESCE(g.metadata_locked, FALSE) as metadata_locked,
+		COALESCE(g.local_exists, TRUE) as local_exists
 	FROM games g
 	LEFT JOIN (
 		SELECT game_id, MAX(start_time) as last_played_at
@@ -869,6 +988,7 @@ func (s *GameService) GetGameByID(id string) (models.Game, error) {
 		&game.UseMagpie,
 		&game.IsNSFW,
 		&game.MetadataLocked,
+		&game.LocalExists,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
@@ -1040,6 +1160,18 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 	if strings.TrimSpace(game.GameDirectory) == "" {
 		game.GameDirectory = gamehelper.DefaultGameDirectory(game.Path)
 	}
+	nextLocalExists := previousGame.LocalExists
+	if strings.TrimSpace(game.Path) != strings.TrimSpace(previousGame.Path) ||
+		game.LaunchMode != previousGame.LaunchMode ||
+		strings.TrimSpace(game.SteamLaunchID) != strings.TrimSpace(previousGame.SteamLaunchID) {
+		switch gamehelper.CheckGamePath(game) {
+		case gamehelper.LocalPathExists:
+			nextLocalExists = true
+		case gamehelper.LocalPathMissing, gamehelper.LocalPathUnconfigured:
+			nextLocalExists = false
+		}
+	}
+	game.LocalExists = nextLocalExists
 	if gamehelper.IsDownloadableCoverURL(game.CoverURL) {
 		game.CoverSourceURL = strings.TrimSpace(game.CoverURL)
 	}
@@ -1072,7 +1204,8 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 		use_locale_emulator = ?,
 		use_magpie = ?,
 		is_nsfw = ?,
-		metadata_locked = ?
+		metadata_locked = ?,
+		local_exists = ?
 	WHERE id = ?`
 
 	result, err := s.db.ExecContext(s.ctx, query,
@@ -1105,6 +1238,7 @@ func (s *GameService) updateGameRecord(game models.Game) (models.Game, error) {
 		game.UseMagpie,
 		game.IsNSFW,
 		game.MetadataLocked,
+		game.LocalExists,
 		game.ID,
 	)
 
@@ -1595,38 +1729,442 @@ func (s *GameService) FetchMetadataByName(name string) ([]vo.GameMetadataFromWeb
 }
 
 // FetchMetadataByNameContext 同 FetchMetadataByName，ctx 取消时中断各来源的请求并返回 ctx 的错误。
-func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string) ([]vo.GameMetadataFromWebVO, error) {
-	var games []vo.GameMetadataFromWebVO
+// 传入本地 executable 路径时，按每个数据源独立执行「快路径 → 零网络消歧 → 慢路径补搜」。
+func (s *GameService) FetchMetadataByNameContext(ctx context.Context, name string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
+	if len(executable) > 0 && strings.TrimSpace(executable[0]) != "" {
+		searchSources := s.getConfiguredMetadataSearchSources(ctx)
+		lazy := newLazyClues(executable[0])
+		outcomes, err := resolveSourcesInteractive(ctx, searchSources, name, lazy, s.steamLookupByID(ctx), func(src metadataSearchSource, q string) sourceFetchResult {
+			return s.fetchSourceCandidates(ctx, src, q, 0)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return collectInteractiveCandidates(outcomes)
+	}
+	return s.FetchMetadataByNameFromSourcesContext(ctx, name, nil)
+}
+
+// FetchMetadataByNameWithListsContext 按名称并发搜索全部启用来源，在一次搜索请求中同时返回
+// 候选卡片详情与各来源接口返回的完整轻量列表，供“浏览全部结果”直接继承避免重复请求。
+// 传入本地 executable 路径时，每个来源独立执行「快路径 → 零网络消歧 → 慢路径补搜」。
+func (s *GameService) FetchMetadataByNameWithListsContext(ctx context.Context, name string, executable ...string) (vo.MetadataNameSearchResult, error) {
+	const defaultBrowseListLimit = 25
+
+	out := vo.MetadataNameSearchResult{
+		Candidates:  make([]vo.GameMetadataFromWebVO, 0),
+		SourceLists: make(map[enums2.SourceType][]vo.MetadataSearchListItem),
+	}
+	searchSources := s.getConfiguredMetadataSearchSources(ctx)
+	var lazy *lazyClues
+	if len(executable) > 0 && strings.TrimSpace(executable[0]) != "" {
+		lazy = newLazyClues(executable[0])
+	}
+
+	outcomes, err := resolveSourcesInteractive(ctx, searchSources, name, lazy, s.steamLookupByID(ctx), func(src metadataSearchSource, q string) sourceFetchResult {
+		return s.fetchSourceCandidates(ctx, src, q, defaultBrowseListLimit)
+	})
+	if err != nil {
+		return vo.MetadataNameSearchResult{}, err
+	}
+
+	for _, outcome := range outcomes {
+		if outcome.hasList {
+			out.SourceLists[outcome.source] = outcome.listItems
+		}
+		out.Candidates = append(out.Candidates, outcome.interactiveCandidates()...)
+	}
+	return out, nil
+}
+
+func (s *GameService) steamLookupByID(ctx context.Context) func(appID string) (vo.GameMetadataFromWebVO, bool) {
+	if s == nil || !s.isMetadataSourceEnabled(enums2.Steam) {
+		return nil
+	}
+	return func(appID string) (vo.GameMetadataFromWebVO, bool) {
+		item, err := s.FetchMetadataFromWebContext(ctx, vo.MetadataRequest{Source: enums2.Steam, ID: appID})
+		if err != nil || gamehelper.IsEmptyGame(item.Game) {
+			return vo.GameMetadataFromWebVO{}, false
+		}
+		return item, true
+	}
+}
+
+func (s *GameService) fetchSourceCandidates(ctx context.Context, src metadataSearchSource, name string, listLimit int) sourceFetchResult {
+	queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
+	var results []metadata.MetadataResult
+	var listItems []metadata.SearchListItem
+	var hasList bool
+	var err error
+
+	if listLimit > 0 && src.fetchCandidatesWithList != nil {
+		results, listItems, err = src.fetchCandidatesWithList(queryName, listLimit)
+		if err == nil {
+			hasList = true
+		}
+	} else {
+		results, err = src.fetchCandidates(queryName)
+	}
+
+	res := sourceFetchResult{hasList: hasList}
+	if err != nil && !isMetadataNoResultError(err) {
+		res.sourceErr = &vo.BatchImportMetadataSourceError{
+			Source:      src.source,
+			RateLimited: metadata.IsRateLimitError(err),
+			Error:       err.Error(),
+		}
+	}
+	if hasList {
+		res.listItems = s.convertSearchListItems(ctx, src.source, listItems)
+	}
+	if len(results) > 0 {
+		res.matches = make([]vo.GameMetadataFromWebVO, 0, len(results))
+		for _, hit := range results {
+			hit = s.runMetadataAfterFetchHook(ctx, src.source, hit)
+			if gamehelper.IsEmptyGame(hit.Game) {
+				continue
+			}
+			res.matches = append(res.matches, vo.GameMetadataFromWebVO{Source: src.source, Game: hit.Game, Tags: hit.Tags})
+		}
+	}
+	return res
+}
+
+func collectInteractiveCandidates(outcomes []sourceLookupOutcome) ([]vo.GameMetadataFromWebVO, error) {
+	candidates := make([]vo.GameMetadataFromWebVO, 0)
+	var firstErr *vo.BatchImportMetadataSourceError
+	for _, outcome := range outcomes {
+		candidates = append(candidates, outcome.interactiveCandidates()...)
+		if firstErr == nil && outcome.sourceErr != nil {
+			firstErr = outcome.sourceErr
+		}
+	}
+	if len(candidates) == 0 && firstErr != nil {
+		return nil, fmt.Errorf("%s: %s", firstErr.Source, firstErr.Error)
+	}
+	return candidates, nil
+}
+
+// FetchMetadataByNameFromSourcesContext 按名称搜索元数据；sources 非空时只搜索指定的已启用来源。
+func (s *GameService) FetchMetadataByNameFromSourcesContext(ctx context.Context, name string, sources []enums2.SourceType) ([]vo.GameMetadataFromWebVO, error) {
+	searchSources := s.getConfiguredMetadataSearchSources(ctx)
+	if len(sources) > 0 {
+		wanted := make(map[enums2.SourceType]struct{}, len(sources))
+		wantedLabels := make([]string, 0, len(sources))
+		for _, src := range sources {
+			norm := gamehelper.NormalizeMetadataSourceType(src)
+			if norm == "" {
+				continue
+			}
+			if _, ok := wanted[norm]; !ok {
+				wanted[norm] = struct{}{}
+				wantedLabels = append(wantedLabels, string(norm))
+			}
+		}
+		if len(wanted) > 0 {
+			filtered := make([]metadataSearchSource, 0, len(searchSources))
+			for _, src := range searchSources {
+				if _, ok := wanted[gamehelper.NormalizeMetadataSourceType(src.source)]; ok {
+					filtered = append(filtered, src)
+				}
+			}
+			if len(filtered) == 0 {
+				return nil, fmt.Errorf("元数据源未启用或不受支持: %s", strings.Join(wantedLabels, ", "))
+			}
+			searchSources = filtered
+		}
+	}
+	// Preserve the plugin API: individual source failures are best-effort.
+	r, err := s.searchTitles(ctx, name, searchSources)
+	return r.Candidates, err
+}
+
+func (s *GameService) searchTitles(ctx context.Context, name string, searchSources []metadataSearchSource) (vo.BatchImportMetadataMatchResult, error) {
+	r := vo.BatchImportMetadataMatchResult{
+		Candidates: make([]vo.GameMetadataFromWebVO, 0),
+	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-
-	searchSources := s.getConfiguredMetadataSearchSources(ctx)
-	// 这里暂不处理任何错误，直接尝试从多个来源并发获取数据，空就是网络问题或未找到，不管它
 	wg.Add(len(searchSources))
-	for _, searchSource := range searchSources {
-		src := searchSource
+	for _, src := range searchSources {
 		go func() {
 			defer wg.Done()
-			queryName := s.runMetadataBeforeSearchHook(ctx, name, src.source)
-			results, _ := src.fetchCandidates(queryName)
-			for _, result := range results {
-				result = s.runMetadataAfterFetchHook(ctx, src.source, result)
-				if gamehelper.IsEmptyGame(result.Game) {
+			q := s.runMetadataBeforeSearchHook(ctx, name, src.source)
+			results, err := src.fetchCandidates(q)
+			if err != nil && !isMetadataNoResultError(err) {
+				mu.Lock()
+				r.SourceErrors = append(r.SourceErrors, vo.BatchImportMetadataSourceError{Source: src.source, RateLimited: metadata.IsRateLimitError(err), Error: err.Error()})
+				mu.Unlock()
+			}
+			for _, hit := range results {
+				hit = s.runMetadataAfterFetchHook(ctx, src.source, hit)
+				if gamehelper.IsEmptyGame(hit.Game) {
 					continue
 				}
 				mu.Lock()
-				games = append(games, vo.GameMetadataFromWebVO{Source: src.source, Game: result.Game, Tags: result.Tags})
+				r.Candidates = append(r.Candidates, vo.GameMetadataFromWebVO{Source: src.source, Game: hit.Game, Tags: hit.Tags})
 				mu.Unlock()
 			}
 		}()
 	}
-
 	wg.Wait()
+	if ctx.Err() != nil {
+		return vo.BatchImportMetadataMatchResult{}, ctx.Err()
+	}
+	return r, nil
+}
+
+var (
+	bangumiSubjectURLPattern = regexp.MustCompile(`(?i)^https?://(?:bgm\.tv|bangumi\.tv|chii\.in)/subject/(\d+)(?:[/?#].*)?$`)
+	vndbIDPattern            = regexp.MustCompile(`(?i)^v(\d+)$`)
+	vndbURLPattern           = regexp.MustCompile(`(?i)^https?://(?:www\.)?vndb\.org/(v\d+)(?:[/?#].*)?$`)
+	ymgalIDPattern           = regexp.MustCompile(`(?i)^ga(\d+)$`)
+	ymgalURLPattern          = regexp.MustCompile(`(?i)^https?://(?:www\.)?ymgal\.games/(?:ga/?)(\d+)(?:[/?#].*)?$`)
+	steamURLOrAppPattern     = regexp.MustCompile(`(?i)^(?:steam://rungameid/|https?://store\.steampowered\.com/app/|app/)(\d+)(?:[/?#].*)?$`)
+	touchGalURLPattern       = regexp.MustCompile(`(?i)^https?://(?:www\.)?touchgal\.[a-z]+/([0-9A-Za-z]{8})(?:[/?#].*)?$`)
+	hikarinagiURLPattern     = regexp.MustCompile(`(?i)^https?://(?:www\.)?hikarinagi\.org/galgames/(\d+)(?:[/?#].*)?$`)
+)
+
+func parsePositiveDigits(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+	for _, r := range trimmed {
+		if r < '0' || r > '9' {
+			return "", false
+		}
+	}
+	parsed, err := strconv.ParseInt(trimmed, 10, 64)
+	if err != nil || parsed <= 0 {
+		return "", false
+	}
+	return strconv.FormatInt(parsed, 10), true
+}
+
+// normalizeMetadataRequestID 规范化按 ID 精确拉取时传入的 ID 或详情页链接。
+func normalizeMetadataRequestID(source enums2.SourceType, raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", false
+	}
+
+	switch source {
+	case enums2.Bangumi:
+		if match := bangumiSubjectURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return parsePositiveDigits(match[1])
+		}
+		return strings.ToLower(trimmed), true
+	case enums2.VNDB:
+		if match := vndbURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return strings.ToLower(match[1]), true
+		}
+		lower := strings.ToLower(trimmed)
+		if match := vndbIDPattern.FindStringSubmatch(lower); len(match) == 2 {
+			if id, valid := parsePositiveDigits(match[1]); valid {
+				return "v" + id, true
+			}
+		}
+		if gamehelper.IsVndbID(lower) {
+			return lower, true
+		}
+		return "", false
+	case enums2.Ymgal:
+		if match := ymgalURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			if id, valid := parsePositiveDigits(match[1]); valid {
+				return "ga" + id, true
+			}
+		}
+		lower := strings.ToLower(trimmed)
+		if match := ymgalIDPattern.FindStringSubmatch(lower); len(match) == 2 {
+			if id, valid := parsePositiveDigits(match[1]); valid {
+				return "ga" + id, true
+			}
+		}
+		if gamehelper.IsYmgalID(lower) {
+			return lower, true
+		}
+		if id, valid := parsePositiveDigits(lower); valid {
+			return id, true
+		}
+		return "", false
+	case enums2.Steam:
+		if match := steamURLOrAppPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return parsePositiveDigits(match[1])
+		}
+		if gamehelper.IsSteamAppID(trimmed) {
+			return trimmed, true
+		}
+		return "", false
+	case enums2.DLsite:
+		return metadata.NormalizeDLsiteID(trimmed)
+	case enums2.ErogameScape:
+		return metadata.NormalizeErogameScapeID(trimmed)
+	case enums2.TouchGal:
+		if match := touchGalURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return match[1], true
+		}
+		return metadata.NormalizeTouchGalID(trimmed)
+	case enums2.Hikarinagi:
+		if match := hikarinagiURLPattern.FindStringSubmatch(trimmed); len(match) == 2 {
+			return parsePositiveDigits(match[1])
+		}
+		return metadata.NormalizeHikarinagiID(trimmed)
+	case enums2.Kungal:
+		return metadata.NormalizeKungalID(trimmed)
+	default:
+		if ext, ok := metadata.LookupExternal(source); ok {
+			normalizedID, valid := ext.NormalizeID(trimmed)
+			if valid && strings.TrimSpace(normalizedID) != "" {
+				return strings.TrimSpace(normalizedID), true
+			}
+		}
+		return "", false
+	}
+}
+
+// SearchMetadataListBySourceContext 按单个数据源返回接口的轻量候选列表（不逐条拉详情，不截断成单条）。
+// 仅在必要时（Bangumi/VNDB/Kungal/插件源）携带 Full 完整元数据以便选中时复用。
+func (s *GameService) SearchMetadataListBySourceContext(ctx context.Context, source enums2.SourceType, name string, limit int) ([]vo.MetadataSearchListItem, error) {
+	source = gamehelper.NormalizeMetadataSourceType(source)
+	keyword := strings.TrimSpace(name)
+	if source == "" || source == enums2.Local {
+		return nil, fmt.Errorf("unsupported source type: %s", source)
+	}
+	if keyword == "" {
+		return nil, errors.New("search keyword is empty")
+	}
+
+	queryName := s.runMetadataBeforeSearchHook(ctx, keyword, source)
+	rawItems, err := s.searchMetadataListRaw(ctx, source, queryName, limit)
+	if err != nil {
+		return nil, err
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 
-	return games, nil
+	return s.convertSearchListItems(ctx, source, rawItems), nil
+}
+
+func (s *GameService) convertSearchListItems(ctx context.Context, source enums2.SourceType, rawItems []metadata.SearchListItem) []vo.MetadataSearchListItem {
+	out := make([]vo.MetadataSearchListItem, 0, len(rawItems))
+	for _, item := range rawItems {
+		entry := vo.MetadataSearchListItem{
+			Source:      source,
+			SourceID:    strings.TrimSpace(item.SourceID),
+			Name:        strings.TrimSpace(item.Name),
+			SubName:     strings.TrimSpace(item.SubName),
+			Company:     strings.TrimSpace(item.Company),
+			ReleaseDate: strings.TrimSpace(item.ReleaseDate),
+			CoverURL:    strings.TrimSpace(item.CoverURL),
+		}
+		if entry.SourceID == "" || entry.Name == "" {
+			continue
+		}
+		if item.Full != nil {
+			processed := s.runMetadataAfterFetchHook(ctx, source, *item.Full)
+			if !gamehelper.IsEmptyGame(processed.Game) {
+				full := vo.GameMetadataFromWebVO{
+					Source: source,
+					Game:   processed.Game,
+					Tags:   processed.Tags,
+				}
+				entry.Full = &full
+				if strings.TrimSpace(processed.Game.Name) != "" {
+					entry.Name = strings.TrimSpace(processed.Game.Name)
+				}
+				if strings.TrimSpace(processed.Game.Company) != "" {
+					entry.Company = strings.TrimSpace(processed.Game.Company)
+				}
+				if strings.TrimSpace(processed.Game.ReleaseDate) != "" {
+					entry.ReleaseDate = strings.TrimSpace(processed.Game.ReleaseDate)
+				}
+				if strings.TrimSpace(processed.Game.CoverURL) != "" {
+					entry.CoverURL = strings.TrimSpace(processed.Game.CoverURL)
+				}
+			}
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+func (s *GameService) searchMetadataListRaw(ctx context.Context, source enums2.SourceType, name string, limit int) ([]metadata.SearchListItem, error) {
+	getterOptions := gamehelper.MetadataGetterOptionsContext(ctx, s.config)
+	vndbToken := ""
+	language := ""
+	if s.config != nil {
+		vndbToken = s.config.VNDBAccessToken
+		language = s.config.Language
+	}
+
+	switch source {
+	case enums2.Bangumi:
+		if s.bangumiService == nil {
+			return nil, fmt.Errorf("Bangumi 服务未初始化")
+		}
+		return s.bangumiService.searchMetadataList(ctx, name, limit)
+	case enums2.VNDB:
+		getter := metadata.NewVNDBInfoGetterWithLanguage(language, getterOptions...)
+		return getter.SearchMetadataList(name, vndbToken, limit)
+	case enums2.Ymgal:
+		getter := metadata.NewYmgalInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.Steam:
+		getter := metadata.NewSteamInfoGetterWithLanguage(language, getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.DLsite:
+		getter := metadata.NewDLsiteInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.ErogameScape:
+		getter := metadata.NewErogameScapeInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.TouchGal:
+		getter := metadata.NewTouchGalInfoGetter(getterOptions...)
+		return getter.SearchMetadataList(name, "", limit)
+	case enums2.Hikarinagi:
+		if s.hikarinagiService == nil {
+			return nil, fmt.Errorf("Hikarinagi 服务未初始化")
+		}
+		return s.hikarinagiService.searchMetadataList(ctx, name, limit)
+	case enums2.Kungal:
+		if s.kungalService == nil {
+			return nil, fmt.Errorf("鲲 Galgame 服务未初始化")
+		}
+		return s.kungalService.searchMetadataList(ctx, name, limit)
+	default:
+		if ext, ok := metadata.LookupExternal(source); ok {
+			if err := metadata.AcquireExternalRateLimit(ctx, source); err != nil {
+				return nil, err
+			}
+			if limit <= 0 {
+				limit = 25
+			}
+			results, err := ext.SearchContext(ctx, name, language, limit)
+			if err != nil {
+				return nil, err
+			}
+			items := make([]metadata.SearchListItem, 0, len(results))
+			for _, res := range results {
+				if gamehelper.IsEmptyGame(res.Game) || strings.TrimSpace(res.Game.SourceID) == "" {
+					continue
+				}
+				r := res
+				items = append(items, metadata.SearchListItem{
+					Source:      source,
+					SourceID:    strings.TrimSpace(res.Game.SourceID),
+					Name:        strings.TrimSpace(res.Game.Name),
+					Company:     strings.TrimSpace(res.Game.Company),
+					ReleaseDate: strings.TrimSpace(res.Game.ReleaseDate),
+					CoverURL:    strings.TrimSpace(res.Game.CoverURL),
+					Full:        &r,
+				})
+			}
+			return items, nil
+		}
+		return nil, fmt.Errorf("unsupported source type: %s", source)
+	}
 }
 
 func (s *GameService) FetchMetadata(req vo.MetadataRequest) (models.Game, error) {
@@ -1661,64 +2199,15 @@ func (s *GameService) fetchMetadataResultByRequest(ctx context.Context, req vo.M
 		return metadata.MetadataResult{}, errors.New("metadata id is empty")
 	}
 
-	switch req.Source {
-	case enums2.Bangumi:
-		return s.fetchMetadataResultBySource(ctx, req.Source, strings.ToLower(sourceID))
-	case enums2.VNDB:
-		if !gamehelper.IsVndbID(strings.ToLower(sourceID)) {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid VNDB ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, strings.ToLower(sourceID))
-	case enums2.Ymgal:
-		if !gamehelper.IsYmgalID(strings.ToLower(sourceID)) {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Ymgal ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, strings.ToLower(sourceID))
-	case enums2.Steam:
-		if !gamehelper.IsSteamAppID(sourceID) {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Steam app ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, sourceID)
-	case enums2.DLsite:
-		normalizedID, ok := metadata.NormalizeDLsiteID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid DLsite ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.ErogameScape:
-		normalizedID, ok := metadata.NormalizeErogameScapeID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid ErogameScape ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.TouchGal:
-		normalizedID, ok := metadata.NormalizeTouchGalID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid TouchGAL uniqueId format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.Hikarinagi:
-		normalizedID, ok := metadata.NormalizeHikarinagiID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Hikarinagi ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	case enums2.Kungal:
-		normalizedID, ok := metadata.NormalizeKungalID(sourceID)
-		if !ok {
-			return metadata.MetadataResult{}, fmt.Errorf("invalid Kungal ID format: %s", req.ID)
-		}
-		return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-	default:
-		if ext, ok := metadata.LookupExternal(req.Source); ok {
-			normalizedID, valid := ext.NormalizeID(sourceID)
-			if !valid || strings.TrimSpace(normalizedID) == "" {
-				return metadata.MetadataResult{}, fmt.Errorf("invalid %s ID format: %s", req.Source, req.ID)
-			}
-			return s.fetchMetadataResultBySource(ctx, req.Source, normalizedID)
-		}
+	source := gamehelper.NormalizeMetadataSourceType(req.Source)
+	if source == "" || source == enums2.Local || !gamehelper.IsSupportedMetadataSource(source) {
 		return metadata.MetadataResult{}, fmt.Errorf("unsupported source type: %s", req.Source)
 	}
+	normalizedID, ok := normalizeMetadataRequestID(source, sourceID)
+	if !ok {
+		return metadata.MetadataResult{}, fmt.Errorf("invalid %s ID format: %s", source, req.ID)
+	}
+	return s.fetchMetadataResultBySource(ctx, source, normalizedID)
 }
 
 func (s *GameService) fetchMetadataResultBySource(ctx context.Context, source enums2.SourceType, sourceID string) (metadata.MetadataResult, error) {
@@ -1849,6 +2338,12 @@ func (s *GameService) UpdateGameFromRemoteBySource(gameID string, source enums2.
 // UpdateGameFromRemoteBySourceContext 同 UpdateGameFromRemoteBySource，ctx 在拉取完成前取消时不修改游戏。
 func (s *GameService) UpdateGameFromRemoteBySourceContext(ctx context.Context, gameID string, source enums2.SourceType) error {
 	_, err := s.updateGameMetadataFromRemoteBySource(ctx, gameID, source, true, nil, false)
+	return err
+}
+
+// UpdateGameFromRemoteBySourceWithFieldsContext 从指定已关联来源仅更新选定元数据字段。
+func (s *GameService) UpdateGameFromRemoteBySourceWithFieldsContext(ctx context.Context, gameID string, source enums2.SourceType, fields []enums2.MetadataUpdateField) error {
+	_, err := s.updateGameMetadataFromRemoteBySource(ctx, gameID, source, true, fields, false)
 	return err
 }
 
@@ -2394,9 +2889,19 @@ func (s *GameService) getGameStatusSyncSnapshot(gameID string) (models.Game, err
 	var snapshot models.Game
 	var sourceType string
 	var status string
+	var launchMode string
 
 	err := s.db.QueryRowContext(s.ctx, `
-		SELECT id, name, COALESCE(status, 'not_started'), COALESCE(source_type, ''), COALESCE(source_id, '')
+		SELECT
+			id,
+			name,
+			COALESCE(status, 'not_started'),
+			COALESCE(source_type, ''),
+			COALESCE(source_id, ''),
+			COALESCE(path, ''),
+			COALESCE(launch_mode, 'normal'),
+			COALESCE(steam_launch_id, ''),
+			COALESCE(local_exists, TRUE)
 		FROM games
 		WHERE id = ?
 	`, gameID).Scan(
@@ -2405,6 +2910,10 @@ func (s *GameService) getGameStatusSyncSnapshot(gameID string) (models.Game, err
 		&status,
 		&sourceType,
 		&snapshot.SourceID,
+		&snapshot.Path,
+		&launchMode,
+		&snapshot.SteamLaunchID,
+		&snapshot.LocalExists,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return models.Game{}, fmt.Errorf("game not found with id: %s", gameID)
@@ -2415,6 +2924,7 @@ func (s *GameService) getGameStatusSyncSnapshot(gameID string) (models.Game, err
 
 	snapshot.Status = enums2.GameStatus(status)
 	snapshot.SourceType = enums2.SourceType(sourceType)
+	snapshot.LaunchMode = enums2.NormalizeLaunchMode(enums2.LaunchMode(launchMode))
 	return snapshot, nil
 }
 
@@ -2696,6 +3206,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return s.bangumiService.fetchMetadataCandidatesByName(ctx, name)
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return s.bangumiService.fetchMetadataCandidatesWithList(ctx, name, listLimit)
+				},
 			})
 		case enums2.VNDB:
 			getter := metadata.NewVNDBInfoGetterWithLanguage(language, getterOptions...)
@@ -2706,6 +3219,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, vndbToken)
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, vndbToken, listLimit)
 				},
 			})
 		case enums2.Ymgal:
@@ -2729,6 +3245,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
+				},
 			})
 		case enums2.DLsite:
 			getter := metadata.NewDLsiteInfoGetter(getterOptions...)
@@ -2739,6 +3258,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
 				},
 			})
 		case enums2.ErogameScape:
@@ -2751,6 +3273,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
+				},
 			})
 		case enums2.TouchGal:
 			getter := metadata.NewTouchGalInfoGetter(getterOptions...)
@@ -2761,6 +3286,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return metadata.FetchMetadataCandidatesByName(getter, name, "")
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return getter.FetchMetadataCandidatesWithList(name, "", listLimit)
 				},
 			})
 		case enums2.Hikarinagi:
@@ -2775,6 +3303,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return s.hikarinagiService.fetchMetadataCandidatesByName(ctx, name)
 				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return s.hikarinagiService.fetchMetadataCandidatesWithList(ctx, name, listLimit)
+				},
 			})
 		case enums2.Kungal:
 			if s.kungalService == nil {
@@ -2787,6 +3318,9 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 				},
 				fetchCandidatesByName: func(name string) ([]metadata.MetadataResult, error) {
 					return s.kungalService.fetchMetadataCandidatesByName(ctx, name)
+				},
+				fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+					return s.kungalService.fetchMetadataCandidatesWithList(ctx, name, listLimit)
 				},
 			})
 		default:
@@ -2813,6 +3347,38 @@ func (s *GameService) getConfiguredMetadataSearchSources(ctx context.Context) []
 							return nil, err
 						}
 						return extSource.SearchContext(ctx, name, language, 5)
+					},
+					fetchCandidatesWithList: func(name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+						if err := metadata.AcquireExternalRateLimit(ctx, srcType); err != nil {
+							return nil, nil, err
+						}
+						if listLimit <= 0 {
+							listLimit = 25
+						}
+						results, err := extSource.SearchContext(ctx, name, language, listLimit)
+						if err != nil {
+							return nil, nil, err
+						}
+						listItems := make([]metadata.SearchListItem, 0, len(results))
+						for _, res := range results {
+							if gamehelper.IsEmptyGame(res.Game) || strings.TrimSpace(res.Game.SourceID) == "" {
+								continue
+							}
+							r := res
+							listItems = append(listItems, metadata.SearchListItem{
+								Source:      srcType,
+								SourceID:    strings.TrimSpace(res.Game.SourceID),
+								Name:        strings.TrimSpace(res.Game.Name),
+								Company:     strings.TrimSpace(res.Game.Company),
+								ReleaseDate: strings.TrimSpace(res.Game.ReleaseDate),
+								CoverURL:    strings.TrimSpace(res.Game.CoverURL),
+								Full:        &r,
+							})
+						}
+						if len(results) > 5 {
+							results = results[:5]
+						}
+						return results, listItems, nil
 					},
 				})
 			}

@@ -29,11 +29,12 @@ func NewBackend(n int) *Backend {
 	names := []string{"橘光柠水随想曲", "Summer Pockets", "星空鉄道とシロの旅"}
 	for i := range n {
 		b.Games = append(b.Games, models.Game{
-			ID:        fmt.Sprint(i),
-			Name:      names[i%len(names)],
-			Company:   "ゆずソフト",
-			CreatedAt: time.Date(2026, 9, 11, 12, 0, 0, 0, time.Local),
-			Status:    []enums.GameStatus{enums.StatusNotStarted, enums.StatusCompleted}[i%2],
+			ID:          fmt.Sprint(i),
+			Name:        names[i%len(names)],
+			Company:     "ゆずソフト",
+			CreatedAt:   time.Date(2026, 9, 11, 12, 0, 0, 0, time.Local),
+			Status:      []enums.GameStatus{enums.StatusNotStarted, enums.StatusCompleted}[i%2],
+			LocalExists: true,
 		})
 	}
 	return b

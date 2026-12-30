@@ -740,10 +740,79 @@ func TestSearchModalEmpty(t *testing.T) {
 	h := newHarness(t, testGame())
 	h.state.searchOpen = true
 	h.frames(2)
-	h.expectTexts(t, "没有找到匹配的元数据")
+	h.expectTexts(t, "没有找到匹配的元数据", locales.NativeBrowseAllSearchResults())
 	h.click(t, "←返回")
 	if h.state.searchOpen {
 		t.Fatal("still open")
+	}
+}
+
+// 详情页重新搜索弹窗支持“浏览全部结果”：继承首次搜索结果、标记“已在候选”、加入候选后留在当前页，
+// 返回卡片页后统一选择并应用来源。
+func TestSearchModalBrowseAllResults(t *testing.T) {
+	h := newHarness(t, testGame())
+	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB)}
+	vndbFull := vo.GameMetadataFromWebVO{
+		Source: enums.VNDB,
+		Game:   models.Game{Name: "Senren * Banka (Correct)", SourceID: "v19073", SourceType: enums.VNDB},
+	}
+	fake := &remoteGame{
+		GameService: h.env.Svc.Game,
+		listResults: map[enums.SourceType][]vo.MetadataSearchListItem{
+			enums.VNDB: {
+				{Source: enums.VNDB, SourceID: "v19073", Name: "Senren * Banka (Correct)", SubName: "千恋＊万花", Company: "Yuzusoft", ReleaseDate: "2016-07-29", Full: &vndbFull},
+				{Source: enums.VNDB, SourceID: "v14231", Name: "冲破万里晴空之上", SubName: "あの晴れわたる空より高く", Company: "ChuableSoft", ReleaseDate: "2014-09-26"},
+				{Source: enums.VNDB, SourceID: "v16044", Name: "魔女的夜宴", SubName: "サノバウィッチ", Company: "Yuzusoft", ReleaseDate: "2015-02-27"},
+			},
+		},
+	}
+	h.env.Svc.Game = fake
+	h.state.results = []vo.GameMetadataFromWebVO{
+		{Source: enums.Bangumi, Game: models.Game{Name: "千恋＊万花", SourceID: "160559"}},
+	}
+	h.state.browser.Seed(h.game.Name, fake.listResults)
+	h.state.searchMode, h.state.searchOpen = searchSourceRelations, true
+	h.frames(2)
+
+	// 点击“浏览全部结果”：自动选中尚未命中的 VNDB，直接展示继承列表（零额外请求）。
+	h.click(t, locales.NativeBrowseAllSearchResults())
+	if !h.state.browseOpen || h.state.browser.Source() != enums.VNDB {
+		t.Fatalf("browseOpen %v, source %q", h.state.browseOpen, h.state.browser.Source())
+	}
+	h.expectTexts(t, "Senren * Banka (Correct)", "v19073")
+	h.click(t, "Senren * Banka (Correct)")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if !h.state.browseOpen || len(h.state.results) != 2 {
+		t.Fatalf("after add candidate should stay in browse: browseOpen %v, results %+v", h.state.browseOpen, h.state.results)
+	}
+	h.expectTexts(t, locales.NativeBrowseSearchResultsInCandidates())
+
+	// 选中另一行（v14231），此时上面一行 v19073 显示“已在候选”徽章，底部按钮为“+ 加入候选”。
+	h.click(t, "冲破万里晴空之上")
+	if dir := os.Getenv("DESKTOP_MYGO_PNG"); dir != "" {
+		f, err := os.Create(filepath.Join(dir, "browse-all-results-dark.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, h.tt.Image()); err != nil {
+			f.Close()
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+
+	// 返回候选卡片页，选择 VNDB 卡片应用关联。
+	h.click(t, locales.AddGameModalGoBack())
+	if h.state.browseOpen {
+		t.Fatal("expected back to candidate cards")
+	}
+	h.expectTexts(t, "Senren * Banka (Correct)", "千恋＊万花")
+	h.click(t, "Senren * Banka (Correct)")
+	if h.state.searchOpen {
+		t.Fatal("modal should close after selecting candidate card")
+	}
+	if h.game.SourceType != enums.VNDB || h.game.SourceID != "v19073" || !configured(&h.game, enums.Bangumi) {
+		t.Fatalf("game default source = %q %q, sources = %+v", h.game.SourceType, h.game.SourceID, h.game.MetadataSources)
 	}
 }
 
@@ -846,6 +915,29 @@ type remoteGame struct {
 
 	sourceUpdates, strategyUpdates int              // 选中搜索结果后的从远端更新（按来源 / 按组合策略）
 	strategySource                 enums.SourceType // 按组合策略更新时的基底
+
+	listResults map[enums.SourceType][]vo.MetadataSearchListItem
+	fetchCalls  []vo.MetadataRequest
+}
+
+func (r *remoteGame) SearchMetadataListBySourceContext(ctx context.Context, source enums.SourceType, _ string, _ int) ([]vo.MetadataSearchListItem, error) {
+	r.ctx = ctx
+	if r.during != nil {
+		r.during()
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return r.listResults[source], nil
+}
+
+func (r *remoteGame) FetchMetadataFromWebContext(ctx context.Context, req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error) {
+	r.ctx = ctx
+	r.fetchCalls = append(r.fetchCalls, req)
+	return vo.GameMetadataFromWebVO{
+		Source: req.Source,
+		Game:   models.Game{Name: "Fetched " + req.ID, SourceID: req.ID, SourceType: req.Source},
+	}, nil
 }
 
 func (r *remoteGame) UpdateGameFromRemoteBySourceContext(context.Context, string, enums.SourceType) error {
@@ -859,12 +951,26 @@ func (r *remoteGame) UpdateGameFromRemoteWithStrategyContext(_ context.Context, 
 	return nil
 }
 
-func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string) ([]vo.GameMetadataFromWebVO, error) {
+func (r *remoteGame) FetchMetadataByNameContext(ctx context.Context, _ string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
 	r.ctx = ctx
 	if r.during != nil {
 		r.during()
 	}
 	return searchResults(), nil
+}
+
+func (r *remoteGame) FetchMetadataByNameWithListsContext(ctx context.Context, _ string, executable ...string) (vo.MetadataNameSearchResult, error) {
+	r.ctx = ctx
+	if r.during != nil {
+		r.during()
+	}
+	if ctx.Err() != nil {
+		return vo.MetadataNameSearchResult{}, ctx.Err()
+	}
+	return vo.MetadataNameSearchResult{
+		Candidates:  searchResults(),
+		SourceLists: r.listResults,
+	}, nil
 }
 
 func (r *remoteGame) UpdateGameFromRemoteWithFieldsContext(ctx context.Context, _ string, _ []enums.MetadataUpdateField) error {
@@ -919,6 +1025,14 @@ func TestCancelRemoteRequests(t *testing.T) {
 	}
 	h.state.searchOpen, h.state.drawerOpen = false, false
 	h.waitAnimation()
+
+	// 底部“重新搜索游戏”按钮与抽屉里的“根据当前游戏名称重新搜索（更新元数据）”等价。
+	h.click(t, locales.NativeGameEditResearchGame())
+	if !h.state.searchOpen || h.state.searchMode != searchUpdateMetadata || len(h.state.results) != len(searchResults()) {
+		t.Fatalf("footer research: open %v, mode %v, results %d", h.state.searchOpen, h.state.searchMode, len(h.state.results))
+	}
+	h.state.searchOpen = false
+	h.frames(2)
 
 	fake.during = h.state.cancelUpdate
 	h.click(t, "从远端更新信息")

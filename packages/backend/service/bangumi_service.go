@@ -368,6 +368,48 @@ func (s *BangumiService) fetchMetadataCandidatesByName(ctx context.Context, name
 	return getter.FetchMetadataCandidatesByName(name, refreshedToken)
 }
 
+func (s *BangumiService) searchMetadataList(ctx context.Context, name string, limit int) ([]metadata.SearchListItem, error) {
+	getter := metadata.NewBangumiInfoGetter(gamehelper.MetadataGetterOptionsContext(ctx, s.config)...)
+
+	token, err := s.getValidAccessToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	items, err := getter.SearchMetadataList(name, token, limit)
+	if err == nil || !metadata.IsBangumiUnauthorizedError(err) {
+		return items, err
+	}
+
+	refreshedToken, refreshErr := s.refreshAccessToken(ctx)
+	if refreshErr != nil {
+		return nil, refreshErr
+	}
+
+	return getter.SearchMetadataList(name, refreshedToken, limit)
+}
+
+func (s *BangumiService) fetchMetadataCandidatesWithList(ctx context.Context, name string, listLimit int) ([]metadata.MetadataResult, []metadata.SearchListItem, error) {
+	getter := metadata.NewBangumiInfoGetter(gamehelper.MetadataGetterOptionsContext(ctx, s.config)...)
+
+	token, err := s.getValidAccessToken(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	results, listItems, err := getter.FetchMetadataCandidatesWithList(name, token, listLimit)
+	if err == nil || !metadata.IsBangumiUnauthorizedError(err) {
+		return results, listItems, err
+	}
+
+	refreshedToken, refreshErr := s.refreshAccessToken(ctx)
+	if refreshErr != nil {
+		return nil, nil, refreshErr
+	}
+
+	return getter.FetchMetadataCandidatesWithList(name, refreshedToken, listLimit)
+}
+
 func (s *BangumiService) syncGameStatus(ctx context.Context, game models.Game) error {
 	if !s.isGameEligibleForStatusPush(game) {
 		return nil

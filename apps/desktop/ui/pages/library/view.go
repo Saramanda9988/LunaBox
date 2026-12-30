@@ -48,7 +48,6 @@ func (l *Page) View(c *ui.Context) {
 					components.TextMargin(c, l.filters.CountText(l.pages.Total), theme.TextBase, theme.WeightNormal, t.TextMuted, 8, 0, 0, 0)
 				})
 				bar.FilterBar(c, t, fp)
-				l.missingPathsBanner(c, t)
 				l.content(c, t, winH)
 			})
 		})

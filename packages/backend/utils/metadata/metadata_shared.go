@@ -29,6 +29,19 @@ type MetadataResult struct {
 	Tags []TagItem
 }
 
+// SearchListItem 是单源列表搜索返回的一条轻量候选（不逐条拉详情，不截断成单条）。
+// 对于搜索接口本身就返回完整元数据的源，Full 会携带完整结果以便选中时直接复用。
+type SearchListItem struct {
+	Source      enums2.SourceType
+	SourceID    string
+	Name        string
+	SubName     string
+	Company     string
+	ReleaseDate string
+	CoverURL    string
+	Full        *MetadataResult
+}
+
 // Getter 获取元数据。
 type Getter interface {
 	FetchMetadata(id string, token string) (MetadataResult, error)
@@ -40,6 +53,18 @@ type CandidateGetter interface {
 	FetchMetadataCandidatesByName(name string, token string) ([]MetadataResult, error)
 }
 
+// ListSearcher 可选实现：数据源支持按名称返回单源搜索的全部候选列表。
+type ListSearcher interface {
+	SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error)
+}
+
+// CandidateListGetter 可选实现：在一次名称搜索请求中同时返回候选卡片详情与完整轻量列表，
+// 供“浏览全部结果”直接继承首次搜索结果而无需重复请求。
+// 若搜索成功但无命中，返回 (nil, []SearchListItem{}, nil)；仅在搜索本身失败时返回 error。
+type CandidateListGetter interface {
+	FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error)
+}
+
 // BatchGetter 可选实现：数据源支持按 ID 批量拉取详情时使用。
 type BatchGetter interface {
 	FetchMetadataBatch(ids []string, token string) (map[string]MetadataResult, error)
@@ -48,6 +73,26 @@ type BatchGetter interface {
 const metadataHTTPTimeout = 10 * time.Second
 const defaultMetadataTagLimit = 10
 const metadataSearchCandidateLimit = 5
+const defaultMetadataSearchListLimit = 25
+const maxMetadataSearchListLimit = 50
+
+func clampSearchListLimit(limit int) int {
+	if limit <= 0 {
+		return defaultMetadataSearchListLimit
+	}
+	if limit > maxMetadataSearchListLimit {
+		return maxMetadataSearchListLimit
+	}
+	return limit
+}
+
+func distinctSubName(displayName string, candidate string) string {
+	candidate = strings.TrimSpace(candidate)
+	if candidate == "" || strings.EqualFold(strings.TrimSpace(displayName), candidate) {
+		return ""
+	}
+	return candidate
+}
 
 // FetchMetadataCandidatesByName 返回数据源的同名候选；旧数据源仍以单个结果兼容。
 func FetchMetadataCandidatesByName(getter Getter, name string, token string) ([]MetadataResult, error) {

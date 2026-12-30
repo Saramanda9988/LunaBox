@@ -283,9 +283,6 @@ func TestMissingPathsSelectsAndFilters(t *testing.T) {
 	if l.filters.Debounced != "" || l.pages.Total != 2 || len(l.selected) != 2 || !l.selected["1"] || !l.selected["4"] {
 		t.Fatalf("search %q, total %d, selected %v", l.filters.Debounced, l.pages.Total, l.selected)
 	}
-	if !tt.HasText(locales.NativeMissingPathFilter("2")) {
-		t.Errorf("missing banner in %q", tt.Texts())
-	}
 	toasts := tt.Announcements()
 	if !slices.Contains(toasts, locales.NativeMissingPathFound("2")) || !slices.Contains(toasts, locales.NativeMissingPathUnavailable("1")) {
 		t.Errorf("toasts %q", toasts)
@@ -299,7 +296,7 @@ func TestMissingPathsSelectsAndFilters(t *testing.T) {
 	for range 3 {
 		tt.Frame()
 	}
-	if !slices.Equal(f.deleted, []string{"1", "4"}) || l.missing.active() || l.filters.Batch || l.pages.Total != 4 {
+	if !slices.Equal(slices.Sorted(slices.Values(f.deleted)), []string{"1", "4"}) || l.missing.active() || l.filters.Batch || l.pages.Total != 4 {
 		t.Fatalf("deleted %v, missing %v, batch %v, total %d", f.deleted, l.missing.ids, l.filters.Batch, l.pages.Total)
 	}
 }

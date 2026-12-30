@@ -2,6 +2,7 @@ package importer
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -216,7 +217,7 @@ type fakeImport struct {
 	samePath   string
 }
 
-func (f *fakeImport) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, name string, _ enums.SourceType) (vo.BatchImportMetadataMatchResult, error) {
+func (f *fakeImport) FetchMetadataForCandidateWithPreferenceContext(ctx context.Context, name string, _ enums.SourceType, executable ...string) (vo.BatchImportMetadataMatchResult, error) {
 	f.matchCtx = ctx
 	return f.match(name)
 }
@@ -556,17 +557,57 @@ func TestAddGameLocalNeedsExecutable(t *testing.T) {
 // fakeMetadataGame 替换真实服务的按名称获取元数据：during 在请求返回之前调用（模拟用户在等待时点了取消）。
 type fakeMetadataGame struct {
 	api.GameService
-	during  func()
-	ctx     context.Context
-	results []vo.GameMetadataFromWebVO
+	during      func()
+	ctx         context.Context
+	results     []vo.GameMetadataFromWebVO
+	sourceLists map[enums.SourceType][]vo.MetadataSearchListItem
+	listCalls   []struct{ source enums.SourceType; name string }
+	listResults map[enums.SourceType][]vo.MetadataSearchListItem
+	fetchCalls  []vo.MetadataRequest
+	fetchResult func(req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error)
 }
 
-func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ string) ([]vo.GameMetadataFromWebVO, error) {
+func (f *fakeMetadataGame) FetchMetadataByNameContext(ctx context.Context, _ string, executable ...string) ([]vo.GameMetadataFromWebVO, error) {
 	f.ctx = ctx
 	if f.during != nil {
 		f.during()
 	}
 	return f.results, nil
+}
+
+func (f *fakeMetadataGame) FetchMetadataByNameWithListsContext(ctx context.Context, _ string, executable ...string) (vo.MetadataNameSearchResult, error) {
+	f.ctx = ctx
+	if f.during != nil {
+		f.during()
+	}
+	if ctx.Err() != nil {
+		return vo.MetadataNameSearchResult{}, ctx.Err()
+	}
+	return vo.MetadataNameSearchResult{
+		Candidates:  f.results,
+		SourceLists: f.sourceLists,
+	}, nil
+}
+
+func (f *fakeMetadataGame) SearchMetadataListBySourceContext(ctx context.Context, source enums.SourceType, name string, _ int) ([]vo.MetadataSearchListItem, error) {
+	f.ctx = ctx
+	f.listCalls = append(f.listCalls, struct{ source enums.SourceType; name string }{source, name})
+	if f.during != nil {
+		f.during()
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return f.listResults[source], nil
+}
+
+func (f *fakeMetadataGame) FetchMetadataFromWebContext(ctx context.Context, req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error) {
+	f.ctx = ctx
+	f.fetchCalls = append(f.fetchCalls, req)
+	if f.fetchResult != nil {
+		return f.fetchResult(req)
+	}
+	return meta(req.Source, "Fetched "+req.ID, req.ID), nil
 }
 
 // 按名称搜索时可以取消：取消按钮复位搜索状态并取消请求；请求返回前取消的，结果被丢弃，不进入结果步骤。
@@ -709,4 +750,301 @@ func TestAddGameManualFullForm(t *testing.T) {
 	if !slices.Equal(user, []string{"新标签", "纯爱"}) {
 		t.Fatalf("user tags %q", user)
 	}
+}
+
+func TestBatchSearchFailureIsNotEmpty(t *testing.T) {
+	f := flowWith(&fakeImport{match: func(string) (vo.BatchImportMetadataMatchResult, error) {
+		return vo.BatchImportMetadataMatchResult{SourceErrors: []vo.BatchImportMetadataSourceError{{Source: enums.VNDB, Error: "EOF"}}}, nil
+	}}, "Sky")
+	runMatch(t, f, matchSettings{all: []enums.SourceType{enums.VNDB}})
+	if c := f.Candidates[0]; c.MatchStatus != MatchError || c.MatchError != "EOF" {
+		t.Fatal(c)
+	}
+}
+
+// 浏览全部搜索结果面板：
+// 1) 直接继承首次搜索的各源列表，打开与切换已继承数据源零额外请求；
+// 2) 切到无缓存的数据源（如月幕gal）不自动请求，手动点“搜索”后才请求并缓存，再次切回零请求；
+// 3) 已在候选卡片里的条目显示“已在候选”，点“加入候选”留在当前页方便连选多个源，点返回回到候选页复用多源关联与组合策略。
+func TestAddGameBrowseAllSearchResults(t *testing.T) {
+	var a *AddGame
+	h := newHarness(t)
+	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB), string(enums.Ymgal)}
+	bgmFull := meta(enums.Bangumi, "千恋＊万花", "160559")
+	vndbFull := meta(enums.VNDB, "冲破万里晴空之上", "v14231")
+	fake := &fakeMetadataGame{
+		GameService: h.env.Svc.Game,
+		results:     []vo.GameMetadataFromWebVO{vndbFull},
+		sourceLists: map[enums.SourceType][]vo.MetadataSearchListItem{
+			enums.Bangumi: {
+				{Source: enums.Bangumi, SourceID: "160559", Name: "千恋＊万花", SubName: "Senren * Banka", Company: "ゆずソフト", ReleaseDate: "2016-07-29", Full: &bgmFull},
+				{Source: enums.Bangumi, SourceID: "160560", Name: "千恋＊万花 体验版", Company: "ゆずソフト", ReleaseDate: "2016-06-01"},
+			},
+			enums.VNDB: {
+				{Source: enums.VNDB, SourceID: "v14231", Name: "冲破万里晴空之上", Company: "Chuablesoft", ReleaseDate: "2014-09-26", Full: &vndbFull},
+			},
+		},
+		listResults: map[enums.SourceType][]vo.MetadataSearchListItem{
+			enums.Ymgal: {
+				{Source: enums.Ymgal, SourceID: "15832", Name: "千恋万花", Company: "柚子社", ReleaseDate: "2016-07-29"},
+			},
+		},
+	}
+	h.env.Svc.Game = fake
+	view := func(h *harness, c *ui.Context, th *theme.Theme) { a.View(c, th, func() { h.completed++ }) }
+	a = NewAddGame(h.env)
+	h.run(view)
+	a.Open()
+	h.frames(2)
+
+	// 远程游戏按名称搜索，首次搜索卡片命中 VNDB，同时继承 Bangumi 与 VNDB 的列表。
+	h.click(t, locales.AddGameModalRemoteGame())
+	a.name = "千恋"
+	h.frames(1)
+	h.click(t, locales.AddGameModalSearchMeta())
+	h.expect(t, "冲破万里晴空之上", locales.NativeBrowseAllSearchResults())
+
+	// 点击“浏览全部结果”：自动选中尚未命中的 Bangumi，直接展示继承列表（零额外请求）。
+	h.click(t, locales.NativeBrowseAllSearchResults())
+	if a.step != "id" || a.browser.Source() != enums.Bangumi || len(fake.listCalls) != 0 {
+		t.Fatalf("open browse: step %q, source %q, listCalls %d", a.step, a.browser.Source(), len(fake.listCalls))
+	}
+	h.expect(t, "千恋＊万花", "千恋＊万花 体验版", "160559", "ゆずソフト")
+
+	// 点选 Bangumi 条目并“加入候选”：命中 Full 缓存不发详情请求，且留在当前页显示“已在候选”。
+	h.click(t, "千恋＊万花")
+	if a.browser.SelectedID() != "160559" {
+		t.Fatalf("selectedID = %q", a.browser.SelectedID())
+	}
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if a.step != "id" || len(a.results) != 2 || len(fake.fetchCalls) != 0 {
+		t.Fatalf("after add Bangumi: step %q, results %d, fetchCalls %d", a.step, len(a.results), len(fake.fetchCalls))
+	}
+	h.expect(t, locales.NativeBrowseSearchResultsInCandidates())
+
+	// 切到 VNDB：直接展示继承结果（零请求）且已有条目带“已在候选”。
+	h.click(t, "Bangumi")
+	h.click(t, SourceLabel(enums.VNDB))
+	if len(fake.listCalls) != 0 {
+		t.Fatalf("switching to inherited source triggered network search: %+v", fake.listCalls)
+	}
+	h.expect(t, "冲破万里晴空之上", locales.NativeBrowseSearchResultsInCandidates())
+
+	// 切到未缓存的月幕gal：不自动搜索（显示 idle），手动点“搜索”后才搜一次并缓存。
+	h.click(t, "VNDB")
+	h.click(t, SourceLabel(enums.Ymgal))
+	if len(fake.listCalls) != 0 {
+		t.Fatalf("switching to uncached source must not auto-search: %+v", fake.listCalls)
+	}
+	h.expect(t, locales.NativeBrowseSearchResultsIdle())
+	h.click(t, locales.CommonSearch())
+	if len(fake.listCalls) != 1 || fake.listCalls[0].source != enums.Ymgal {
+		t.Fatalf("manual search listCalls = %+v", fake.listCalls)
+	}
+	h.expect(t, "千恋万花", "15832")
+
+	// 再切走又切回月幕gal：命中缓存，不再重搜。
+	h.click(t, SourceLabel(enums.Ymgal))
+	h.click(t, SourceLabel(enums.VNDB))
+	h.click(t, SourceLabel(enums.VNDB))
+	h.click(t, SourceLabel(enums.Ymgal))
+	if len(fake.listCalls) != 1 {
+		t.Fatalf("switching back to cached source re-searched: %+v", fake.listCalls)
+	}
+
+	// 选中月幕gal 并加入候选（留在当前页），再点“←返回”回到卡片页看到全部 3 个来源并点击导入。
+	h.click(t, "千恋万花")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if a.step != "id" || len(a.results) != 3 || len(fake.fetchCalls) != 1 || fake.fetchCalls[0].Source != enums.Ymgal {
+		t.Fatalf("after add Ymgal: step %q, results %d, fetchCalls %+v", a.step, len(a.results), fake.fetchCalls)
+	}
+	h.click(t, locales.AddGameModalGoBack())
+	if a.step != "results" {
+		t.Fatalf("expected back to results, got %q", a.step)
+	}
+	h.expect(t, "冲破万里晴空之上", "千恋＊万花", "Fetched 15832")
+	h.click(t, "千恋＊万花")
+	if h.completed != 1 || a.IsOpen() {
+		t.Fatalf("completed %d, open %v", h.completed, a.IsOpen())
+	}
+	if names := h.gameNames(t); !slices.Equal(names, []string{"千恋＊万花"}) {
+		t.Fatalf("saved games = %q", names)
+	}
+}
+
+func TestUpsertMetadataCandidateReplacesExistingSource(t *testing.T) {
+	in := []vo.GameMetadataFromWebVO{
+		meta(enums.VNDB, "Wrong VNDB", "v1"),
+		meta(enums.Bangumi, "Good BGM", "b1"),
+		meta(enums.VNDB, "Dup VNDB", "v2"),
+	}
+	got := UpsertMetadataCandidate(in, meta(enums.VNDB, "Right VNDB", "v9"))
+	if len(got) != 2 || got[0].Game.SourceID != "v9" || got[1].Game.SourceID != "b1" {
+		t.Fatalf("unexpected upsert result: %+v", got)
+	}
+	appended := UpsertMetadataCandidate(got, meta(enums.Steam, "Steam Game", "100"))
+	if len(appended) != 3 || appended[2].Game.SourceID != "100" {
+		t.Fatalf("unexpected append result: %+v", appended)
+	}
+}
+
+// 列表外层高度在空状态、单条结果、超长可滚动列表之间保持一致，内容在内部滚动。
+func TestSourceBrowserKeepsFixedTableHeight(t *testing.T) {
+	h := newHarness(t)
+	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB), string(enums.Ymgal)}
+	many := make([]vo.MetadataSearchListItem, 15)
+	for i := range many {
+		id := strings.Repeat("1", i+1)
+		many[i] = vo.MetadataSearchListItem{
+			Source:      enums.Ymgal,
+			SourceID:    id,
+			Name:        "Game " + id,
+			Company:     "Studio",
+			ReleaseDate: "2024-01-01",
+		}
+	}
+	fake := &fakeMetadataGame{
+		GameService: h.env.Svc.Game,
+		listResults: map[enums.SourceType][]vo.MetadataSearchListItem{
+			enums.Bangumi: {},
+			enums.VNDB: {
+				{Source: enums.VNDB, SourceID: "v1", Name: "Single Game", Company: "Dev", ReleaseDate: "2020-01-01"},
+			},
+			enums.Ymgal: many,
+		},
+	}
+	h.env.Svc.Game = fake
+
+	var a *AddGame
+	view := func(h *harness, c *ui.Context, th *theme.Theme) { a.View(c, th, nil) }
+	a = NewAddGame(h.env)
+	h.run(view)
+	a.Open()
+	a.step = "id"
+	a.name = "Game"
+	h.frames(2)
+
+	footerY := func(stage string) float32 {
+		r, ok := h.tt.Find(locales.NativeBrowseSearchResultsAddToCandidates())
+		if !ok {
+			t.Fatalf("%s: missing add-to-candidates button", stage)
+		}
+		return r.Y
+	}
+
+	// 空结果态（Bangumi 0 条）
+	a.browser.items, a.browser.searched, a.browser.source = nil, true, enums.Bangumi
+	h.frames(3)
+	emptyY := footerY("empty")
+
+	// 单条结果态（VNDB 1 条）
+	a.browser.items, a.browser.searched, a.browser.source = fake.listResults[enums.VNDB], true, enums.VNDB
+	h.frames(3)
+	singleY := footerY("single")
+
+	// 多条溢出态（Ymgal 15 条，内部滚动）
+	a.browser.items, a.browser.searched, a.browser.source = fake.listResults[enums.Ymgal], true, enums.Ymgal
+	h.frames(3)
+	manyY := footerY("many")
+
+	if emptyY != singleY || emptyY != manyY {
+		t.Fatalf("table height shifted across states: emptyY=%v singleY=%v manyY=%v", emptyY, singleY, manyY)
+	}
+	if !a.browser.scroll.Overflowing() {
+		t.Fatalf("expected 15 items to scroll internally inside fixed table height, MaxY=%v", a.browser.scroll.State.MaxY)
+	}
+	if _, hasSeparateID := h.tt.Find(locales.AddGameModalGameId()); hasSeparateID {
+		t.Fatal("separate game ID input section should be merged into the search bar")
+	}
+}
+
+// 下拉切换“按名称 / 按 ID”：
+// 1) 切到“按 ID”后输入框与空状态切为 ID 引导，按 ID 精确搜索走 FetchMetadataFromWebContext 并在列表中展示；
+// 2) 选中后点“加入候选”直接复用 Full 缓存（零二次拉取），切到其他数据源继续按 ID 搜并加入候选；
+// 3) 切回“按名称”自动恢复原来的游戏名关键词与已继承/缓存列表；返回候选页看到全部多源结果。
+func TestSourceBrowserSearchByIDAndSwitchSource(t *testing.T) {
+	h := newHarness(t)
+	h.svc.Config.MetadataSources = []string{string(enums.Bangumi), string(enums.VNDB)}
+	bgmExact := meta(enums.Bangumi, "あの晴れわたる空より高く", "102203")
+	bgmExact.Game.Aliases = []string{"冲破万里晴空之上"}
+	vndbExact := meta(enums.VNDB, "冲破万里晴空之上", "v14231")
+	fake := &fakeMetadataGame{
+		GameService: h.env.Svc.Game,
+		fetchResult: func(req vo.MetadataRequest) (vo.GameMetadataFromWebVO, error) {
+			switch {
+			case req.Source == enums.Bangumi && req.ID == "102203":
+				return bgmExact, nil
+			case req.Source == enums.VNDB && req.ID == "v14231":
+				return vndbExact, nil
+			default:
+				return vo.GameMetadataFromWebVO{}, fmt.Errorf("unexpected fetch %+v", req)
+			}
+		},
+	}
+	h.env.Svc.Game = fake
+
+	var a *AddGame
+	view := func(h *harness, c *ui.Context, th *theme.Theme) { a.View(c, th, nil) }
+	a = NewAddGame(h.env)
+	h.run(view)
+	a.Open()
+	a.step = "id"
+	a.browser.Seed("晴空", map[enums.SourceType][]vo.MetadataSearchListItem{
+		enums.VNDB: {
+			{Source: enums.VNDB, SourceID: "v99999", Name: "Inherited VNDB Item"},
+		},
+	})
+	a.browser.Open(enums.Bangumi, "晴空")
+	h.frames(2)
+
+	// 默认是“按名称”模式，点前置下拉切到“按 ID”。
+	h.expect(t, locales.NativeBrowseSearchModeName(), locales.NativeBrowseSearchResultsIdle())
+	h.click(t, locales.NativeBrowseSearchModeName())
+	h.click(t, locales.NativeBrowseSearchModeId())
+	h.expect(t, locales.NativeBrowseSearchModeId(), locales.NativeBrowseSearchResultsIdIdle())
+
+	// 在 Bangumi 下输入 ID 搜索，搜到后选中并加入候选（仅 1 次 FetchMetadataFromWebContext，加入候选零额外请求）。
+	a.browser.idQuery = "102203"
+	h.frames(1)
+	h.click(t, locales.CommonSearch())
+	h.expect(t, "あの晴れわたる空より高く", "102203")
+	if len(fake.fetchCalls) != 1 || len(fake.listCalls) != 0 {
+		t.Fatalf("Bangumi ID search calls: fetch=%+v list=%+v", fake.fetchCalls, fake.listCalls)
+	}
+	h.click(t, "あの晴れわたる空より高く")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if len(a.results) != 1 || a.results[0].Source != enums.Bangumi || len(fake.fetchCalls) != 1 {
+		t.Fatalf("after Bangumi ID add: results=%+v fetchCalls=%d", a.results, len(fake.fetchCalls))
+	}
+
+	// 切换到 VNDB，保持“按 ID”模式继续按 ID 搜并加入候选。
+	h.click(t, "Bangumi")
+	h.click(t, SourceLabel(enums.VNDB))
+	if a.browser.SelectedID() != "" {
+		t.Fatalf("switching source should clear selection, got %q", a.browser.SelectedID())
+	}
+	a.browser.idQuery = "v14231"
+	h.frames(1)
+	h.click(t, locales.CommonSearch())
+	h.expect(t, "冲破万里晴空之上", "v14231")
+	h.click(t, "冲破万里晴空之上")
+	h.click(t, locales.NativeBrowseSearchResultsAddToCandidates())
+	if len(a.results) != 2 || a.results[1].Source != enums.VNDB || len(fake.fetchCalls) != 2 {
+		t.Fatalf("after VNDB ID add: results=%+v fetchCalls=%d", a.results, len(fake.fetchCalls))
+	}
+
+	// 切回“按名称”，应立刻恢复原名称关键词与 VNDB 已继承的列表缓存（零额外请求）。
+	h.click(t, locales.NativeBrowseSearchModeId())
+	h.click(t, locales.NativeBrowseSearchModeName())
+	h.expect(t, "Inherited VNDB Item")
+	if len(fake.listCalls) != 0 {
+		t.Fatalf("switching back to name mode should hit cache, listCalls=%+v", fake.listCalls)
+	}
+
+	// 返回候选卡片页，两个来源都在候选列表里。
+	h.click(t, locales.AddGameModalGoBack())
+	if a.step != "results" {
+		t.Fatalf("expected results step, got %q", a.step)
+	}
+	h.expect(t, "あの晴れわたる空より高く", "冲破万里晴空之上")
 }

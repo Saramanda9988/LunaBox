@@ -34,6 +34,8 @@ func NewDLsiteInfoGetter(options ...GetterOption) *DLsiteInfoGetter {
 }
 
 var _ Getter = (*DLsiteInfoGetter)(nil)
+var _ ListSearcher = (*DLsiteInfoGetter)(nil)
+var _ CandidateListGetter = (*DLsiteInfoGetter)(nil)
 
 const (
 	dlsiteManiaxWorkURL = "https://www.dlsite.com/maniax/work/=/product_id/%s.html"
@@ -44,8 +46,10 @@ const (
 var dlsiteIDRegex = regexp.MustCompile(`(?i)\b(RJ|RE|VJ)\d{4,}\b`)
 
 type dlsiteSearchItem struct {
-	ID   string
-	Name string
+	ID       string
+	Name     string
+	Company  string
+	CoverURL string
 }
 
 func (d DLsiteInfoGetter) FetchMetadata(id string, token string) (MetadataResult, error) {
@@ -130,6 +134,97 @@ func (d DLsiteInfoGetter) FetchMetadataCandidatesByName(name string, token strin
 	return nil, errors.New("no results found")
 }
 
+func (d DLsiteInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("dlsite search name is empty")
+	}
+	limit = clampSearchListLimit(limit)
+
+	rawItems, err := d.searchByName(keyword)
+	if err != nil {
+		return nil, err
+	}
+	return dlsiteSearchListItems(rawItems, limit), nil
+}
+
+func (d DLsiteInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("dlsite search name is empty")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	rawItems, err := d.searchByName(keyword)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := dlsiteSearchListItems(rawItems, listLimit)
+	if len(rawItems) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(rawItems), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for index := 0; index < top; index++ {
+		candidateNames[index] = []string{rawItems[index].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		best := pickBestDLsiteSearchItem(rawItems[:top], keyword)
+		for index := 0; index < top; index++ {
+			if rawItems[index].ID == best.ID {
+				indexes = []int{index}
+				break
+			}
+		}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[string]struct{}, len(indexes))
+	for _, index := range indexes {
+		id := rawItems[index].ID
+		if id == "" {
+			continue
+		}
+		if _, exists := seenIDs[id]; exists {
+			continue
+		}
+		result, fetchErr := d.FetchMetadata(id, "")
+		if fetchErr != nil {
+			continue
+		}
+		seenIDs[id] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func dlsiteSearchListItems(rawItems []dlsiteSearchItem, limit int) []SearchListItem {
+	items := make([]SearchListItem, 0, min(len(rawItems), limit))
+	seen := make(map[string]struct{}, len(rawItems))
+	for _, item := range rawItems {
+		if item.ID == "" || item.Name == "" {
+			continue
+		}
+		if _, ok := seen[item.ID]; ok {
+			continue
+		}
+		seen[item.ID] = struct{}{}
+		items = append(items, SearchListItem{
+			Source:   enums.DLsite,
+			SourceID: item.ID,
+			Name:     item.Name,
+			Company:  item.Company,
+			CoverURL: item.CoverURL,
+		})
+		if len(items) >= limit {
+			break
+		}
+	}
+	return items
+}
+
 func NormalizeDLsiteID(raw string) (string, bool) {
 	match := dlsiteIDRegex.FindString(strings.TrimSpace(raw))
 	if match == "" {
@@ -175,7 +270,23 @@ func (d DLsiteInfoGetter) searchByName(keyword string) ([]dlsiteSearchItem, erro
 			return
 		}
 
-		items = append(items, dlsiteSearchItem{ID: normalizedID, Name: name})
+		company := cleanMetadataText(selection.Find(".maker_name a").First().Text())
+		coverURL := ""
+		if img := selection.Find("img").First(); img.Length() > 0 {
+			for _, candidate := range []string{img.AttrOr("data-src", ""), img.AttrOr("src", "")} {
+				if normalized := normalizeSourceURL(candidate, "https://www.dlsite.com"); normalized != "" {
+					coverURL = normalized
+					break
+				}
+			}
+		}
+
+		items = append(items, dlsiteSearchItem{
+			ID:       normalizedID,
+			Name:     name,
+			Company:  company,
+			CoverURL: coverURL,
+		})
 	})
 
 	return items, nil

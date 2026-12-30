@@ -6,6 +6,8 @@
 
 </div>
 
+> 图中角色为游戏《近月少女的礼仪》中的樱小路露娜
+
 <p align="center">
   <a href="https://github.com/Saramanda9988/LunaBox/releases">
     <img src="https://img.shields.io/github/downloads/Saramanda9988/LunaBox/total?color=369eff&labelColor=black&logo=github&style=flat-square&label=Downloads" /></a>
@@ -194,8 +196,28 @@
 
 ## 🙌 赞助商
 
-| [![SignPath](screenshot/signpath-icon.png)](https://about.signpath.io/product/open-source) | Windows 上的免费代码签名由 [SignPath.io](https://about.signpath.io/product/open-source) 提供，证书由 [SignPath Foundation](https://signpath.org/) 提供。 |
-| --- | --- |
+<table>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://about.signpath.io/product/open-source">
+        <img src="screenshot/signpath-icon.png" alt="SignPath" height="44" />
+      </a>
+    </td>
+    <td>
+      Windows 上的免费代码签名由 <a href="https://about.signpath.io/product/open-source">SignPath.io</a> 提供，证书由 <a href="https://signpath.org/">SignPath Foundation</a> 提供。
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://www.repoflow.io">
+        <img src="screenshot/repoflow-logo.svg" alt="RepoFlow" width="140" />
+      </a>
+    </td>
+    <td>
+      <a href="https://www.repoflow.io">RepoFlow</a> – 简洁而强大的软件包管理平台，致力于支持开源项目。
+    </td>
+  </tr>
+</table>
 
 ## 📄 开源协议
 

@@ -32,6 +32,27 @@ type GameMetadataFromWebVO struct {
 	Tags   []metadata.TagItem
 }
 
+// MetadataSearchListItem 是单数据源列表搜索返回的一条轻量候选，供“浏览全部结果”界面展示。
+// Full 非空时表示搜索接口已直接返回完整元数据，选中时可复用而无需再次请求详情接口。
+type MetadataSearchListItem struct {
+	Source      enums.SourceType       `json:"source"`
+	SourceID    string                 `json:"source_id"`
+	Name        string                 `json:"name"`
+	SubName     string                 `json:"sub_name,omitempty"`
+	Company     string                 `json:"company,omitempty"`
+	ReleaseDate string                 `json:"release_date,omitempty"`
+	CoverURL    string                 `json:"cover_url,omitempty"`
+	Full        *GameMetadataFromWebVO `json:"full,omitempty"`
+}
+
+// MetadataNameSearchResult 是按名称并发搜索全部启用来源的完整结果：
+// Candidates 为各来源选出的候选卡片详情；SourceLists 保留各源在本次搜索中返回的完整轻量列表，
+// 供“浏览全部结果”直接继承而无需重复请求。
+type MetadataNameSearchResult struct {
+	Candidates  []GameMetadataFromWebVO                       `json:"candidates"`
+	SourceLists map[enums.SourceType][]MetadataSearchListItem `json:"source_lists,omitempty"`
+}
+
 type BatchImportMetadataSourceError struct {
 	Source      enums.SourceType `json:"source"`
 	Error       string           `json:"error"`
@@ -39,6 +60,7 @@ type BatchImportMetadataSourceError struct {
 }
 
 type BatchImportMetadataMatchResult struct {
+	Candidates           []GameMetadataFromWebVO          `json:"-"` // raw alternatives for the desktop session
 	SearchName           string                           `json:"search_name"`
 	PreferredSource      enums.SourceType                 `json:"preferred_source"`
 	PreferredMatched     bool                             `json:"preferred_matched"`

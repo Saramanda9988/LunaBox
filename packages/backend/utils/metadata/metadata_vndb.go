@@ -47,6 +47,8 @@ func NewVNDBInfoGetterWithLanguage(language string, options ...GetterOption) *VN
 
 var _ Getter = (*VNDBInfoGetter)(nil)
 var _ BatchGetter = (*VNDBInfoGetter)(nil)
+var _ ListSearcher = (*VNDBInfoGetter)(nil)
+var _ CandidateListGetter = (*VNDBInfoGetter)(nil)
 
 const vndbAPIURL = "https://api.vndb.org/kana/vn"
 const vndbSearchSort = "searchrank"
@@ -183,6 +185,93 @@ func (v VNDBInfoGetter) FetchMetadataCandidatesByName(name string, token string)
 		})
 	}
 	return metadataResults, nil
+}
+
+func (v VNDBInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("VNDB search keyword is empty")
+	}
+	limit = clampSearchListLimit(limit)
+	results, err := v.queryVNDBResults([]interface{}{"search", "=", keyword}, vndbSearchSort, limit)
+	if err != nil {
+		return nil, err
+	}
+	return v.searchListItemsFromResults(results), nil
+}
+
+func (v VNDBInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("VNDB search keyword is empty")
+	}
+	limit := clampSearchListLimit(listLimit)
+	results, err := v.queryVNDBResults([]interface{}{"search", "=", keyword}, vndbSearchSort, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := v.searchListItemsFromResults(results)
+	if len(results) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(results), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for index := 0; index < top; index++ {
+		result := results[index]
+		names := make([]string, 0, len(result.Aliases)+len(result.Titles)*2+1)
+		names = append(names, result.Title)
+		names = append(names, result.Aliases...)
+		for _, title := range result.Titles {
+			names = append(names, title.Title, title.Latin)
+		}
+		candidateNames[index] = names
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	metadataResults := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		result := results[index]
+		metadataResults = append(metadataResults, MetadataResult{
+			Game: v.convertResultToGame(result),
+			Tags: extractVNDBTags(result.Tags, v.tagLimit),
+		})
+	}
+	return metadataResults, listItems, nil
+}
+
+func (v VNDBInfoGetter) searchListItemsFromResults(results []vndbQueryResult) []SearchListItem {
+	items := make([]SearchListItem, 0, len(results))
+	seen := make(map[string]struct{}, len(results))
+	for _, result := range results {
+		id := strings.TrimSpace(result.ID)
+		if id == "" {
+			continue
+		}
+		key := strings.ToLower(id)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		res := MetadataResult{
+			Game: v.convertResultToGame(result),
+			Tags: extractVNDBTags(result.Tags, v.tagLimit),
+		}
+		items = append(items, SearchListItem{
+			Source:      enums.VNDB,
+			SourceID:    res.Game.SourceID,
+			Name:        res.Game.Name,
+			SubName:     distinctSubName(res.Game.Name, result.Title),
+			Company:     res.Game.Company,
+			ReleaseDate: res.Game.ReleaseDate,
+			CoverURL:    res.Game.CoverURL,
+			Full:        &res,
+		})
+	}
+	return items
 }
 
 func (v VNDBInfoGetter) queryVNDB(filters []interface{}, sort string) (MetadataResult, error) {

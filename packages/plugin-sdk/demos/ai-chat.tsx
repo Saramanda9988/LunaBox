@@ -1,19 +1,41 @@
 // Demo: createAIChatStore, workspace.drawer, Markdown, useEffect, Input
-import { Column, Input, Markdown, Text, createAIChatStore, useEffect, useState, type Context } from 'lunabox'
+import { Column, Input, Markdown, Text, createAIChatStore, useEffect, useState, type Context, type GameListQuery, type GameStatus } from 'lunabox'
 
 export function apply(ctx: Context) {
   const chat = createAIChatStore(ctx, {
     tools: [{
       type: 'function',
       function: {
-        name: 'search_games', description: 'Find games by title',
-        parameters: { type: 'object', properties: { query: { type: 'string' } } },
+        name: 'search_games',
+        description: 'Filter library games by title, metadata source, tags, status, developer, rating, or release year',
+        parameters: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            metadata_source: { type: 'string' },
+            tags: { type: 'array', items: { type: 'string' } },
+            status: { type: 'string', enum: ['not_started', 'want_to_play', 'playing', 'completed', 'on_hold', 'dropped'] },
+            company: { type: 'string' },
+            min_rating: { type: 'number' },
+            release_year: { type: 'number' },
+          },
+        },
       },
     }],
     async onToolCall({ name, arguments: args }) {
       if (name !== 'search_games') throw new Error('Unknown tool')
-      const { games } = await ctx.games.list({ query: String(args.query ?? ''), limit: 10 })
-      return games.map(game => game.name)
+      const req: GameListQuery = {
+        query: typeof args.query === 'string' ? args.query : undefined,
+        metadata_source: typeof args.metadata_source === 'string' ? args.metadata_source : undefined,
+        tags: Array.isArray(args.tags) ? args.tags.map(String) : undefined,
+        status: typeof args.status === 'string' ? (args.status as GameStatus) : undefined,
+        company: typeof args.company === 'string' ? args.company : undefined,
+        min_rating: typeof args.min_rating === 'number' ? args.min_rating : undefined,
+        release_year: typeof args.release_year === 'number' ? args.release_year : undefined,
+        limit: 10,
+      }
+      const { games } = await ctx.games.list(req)
+      return games.map(game => ({ name: game.name, company: game.company, rating: game.rating, release_date: game.release_date, status: game.status }))
     },
     onError: err => ctx.ui.toast(err.message, 'error'),
   })

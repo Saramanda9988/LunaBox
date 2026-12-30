@@ -147,7 +147,7 @@ func (s *SessionService) GetPlaySessions(gameID string) ([]models.PlaySession, e
 	}
 	defer rows.Close()
 
-	var sessions []models.PlaySession
+	sessions := make([]models.PlaySession, 0)
 	for rows.Next() {
 		var session models.PlaySession
 		if err := rows.Scan(&session.ID, &session.GameID, &session.StartTime, &session.EndTime, &session.Duration, &session.UpdatedAt); err != nil {

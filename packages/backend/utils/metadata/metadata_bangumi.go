@@ -35,6 +35,8 @@ func NewBangumiInfoGetter(options ...GetterOption) *BangumiInfoGetter {
 }
 
 var _ Getter = (*BangumiInfoGetter)(nil)
+var _ ListSearcher = (*BangumiInfoGetter)(nil)
+var _ CandidateListGetter = (*BangumiInfoGetter)(nil)
 
 const bangumiIDQueryAPIURL = "https://api.bgm.tv/v0/subjects"
 
@@ -148,6 +150,101 @@ func (b BangumiInfoGetter) FetchMetadataByName(name string, token string) (Metad
 }
 
 func (b BangumiInfoGetter) FetchMetadataCandidatesByName(name string, token string) ([]MetadataResult, error) {
+	gameCandidates, err := b.searchSubjects(name, token, metadataSearchCandidateLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(gameCandidates) == 0 {
+		return nil, errors.New("no results found")
+	}
+
+	candidateNames := make([][]string, len(gameCandidates))
+	for i, item := range gameCandidates {
+		candidateNames[i] = []string{item.NameCN, item.Name}
+	}
+	indexes := exactMetadataCandidateIndexes(name, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		results = append(results, b.metadataResultFromResponse(gameCandidates[index]))
+	}
+	return results, nil
+}
+
+func (b BangumiInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("bangumi search keyword is empty")
+	}
+	limit = clampSearchListLimit(limit)
+	gameCandidates, err := b.searchSubjects(keyword, token, limit)
+	if err != nil {
+		return nil, err
+	}
+	return b.searchListItemsFromSubjects(gameCandidates), nil
+}
+
+func (b BangumiInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("bangumi search keyword is empty")
+	}
+	limit := clampSearchListLimit(listLimit)
+	gameCandidates, err := b.searchSubjects(keyword, token, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := b.searchListItemsFromSubjects(gameCandidates)
+	if len(gameCandidates) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(gameCandidates), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for i := 0; i < top; i++ {
+		candidateNames[i] = []string{gameCandidates[i].NameCN, gameCandidates[i].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+	results := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		results = append(results, b.metadataResultFromResponse(gameCandidates[index]))
+	}
+	return results, listItems, nil
+}
+
+func (b BangumiInfoGetter) searchListItemsFromSubjects(gameCandidates []bangumiResponse) []SearchListItem {
+	items := make([]SearchListItem, 0, len(gameCandidates))
+	seen := make(map[int]struct{}, len(gameCandidates))
+	for _, subject := range gameCandidates {
+		if subject.ID <= 0 {
+			continue
+		}
+		if _, ok := seen[subject.ID]; ok {
+			continue
+		}
+		seen[subject.ID] = struct{}{}
+		res := b.metadataResultFromResponse(subject)
+		items = append(items, SearchListItem{
+			Source:      enums.Bangumi,
+			SourceID:    res.Game.SourceID,
+			Name:        res.Game.Name,
+			SubName:     distinctSubName(res.Game.Name, subject.Name),
+			Company:     res.Game.Company,
+			ReleaseDate: res.Game.ReleaseDate,
+			CoverURL:    res.Game.CoverURL,
+			Full:        &res,
+		})
+	}
+	return items
+}
+
+func (b BangumiInfoGetter) searchSubjects(name string, token string, limit int) ([]bangumiResponse, error) {
 	if token == "" {
 		return nil, errors.New("bangumi API requires Bearer token")
 	}
@@ -155,7 +252,7 @@ func (b BangumiInfoGetter) FetchMetadataCandidatesByName(name string, token stri
 	searchURL := "https://api.bgm.tv/v0/search/subjects"
 
 	params := url.Values{}
-	params.Add("limit", strconv.Itoa(metadataSearchCandidateLimit))
+	params.Add("limit", strconv.Itoa(limit))
 	params.Add("offset", "0")
 	fullURL := fmt.Sprintf("%s?%s", searchURL, params.Encode())
 
@@ -202,35 +299,17 @@ func (b BangumiInfoGetter) FetchMetadataCandidatesByName(name string, token stri
 		return nil, err
 	}
 
-	if len(searchResp.Data) == 0 {
-		return nil, errors.New("no results found")
-	}
-
-	candidateNames := make([][]string, 0, metadataSearchCandidateLimit)
-	gameCandidates := make([]bangumiResponse, 0, metadataSearchCandidateLimit)
+	gameCandidates := make([]bangumiResponse, 0, min(len(searchResp.Data), limit))
 	for _, item := range searchResp.Data {
-		if len(gameCandidates) >= metadataSearchCandidateLimit {
+		if len(gameCandidates) >= limit {
 			break
 		}
 		if item.Type != 4 {
 			continue
 		}
 		gameCandidates = append(gameCandidates, item)
-		candidateNames = append(candidateNames, []string{item.NameCN, item.Name})
 	}
-	if len(gameCandidates) == 0 {
-		return nil, errors.New("no results found")
-	}
-	indexes := exactMetadataCandidateIndexes(name, candidateNames)
-	if len(indexes) == 0 {
-		indexes = []int{0}
-	}
-
-	results := make([]MetadataResult, 0, len(indexes))
-	for _, index := range indexes {
-		results = append(results, b.metadataResultFromResponse(gameCandidates[index]))
-	}
-	return results, nil
+	return gameCandidates, nil
 }
 
 func (b BangumiInfoGetter) metadataResultFromResponse(bangumiResp bangumiResponse) MetadataResult {

@@ -172,7 +172,7 @@ func resultCard(c *ui.Context, t *theme.Theme, p SearchResultsProps, item vo.Gam
 			ui.Box(c).FillWidth().AspectRatio(3.0 / 4).Radius(6).Clip().Center().Background(t.Pick(theme.Brand200, theme.Brand700)).Children(func() {
 				coverImage(c, p.Covers, item.Game, 36)
 			})
-			components.TextMargin(c, item.Game.Name, theme.TextSM, theme.WeightBold, t.TextStrong, 8, 0, 0, 0).SingleLine()
+			components.MarqueeTextMargin(c, "title", item.Game.Name, theme.TextSM, theme.WeightBold, t.TextStrong, btn.Hovered() && !p.Disabled, 8, 0, 0, 0)
 			components.Text(c, locales.AddGameModalFromSource(source), theme.TextXS, theme.WeightNormal, t.Pick(theme.Brand500, theme.Brand400)).SingleLine()
 		})
 		// group absolute -right-3 -top-3 z-10 flex h-11 w-11：里面 h-8 w-8 rounded-full border-2 border-white bg-brand-300/85
@@ -206,8 +206,9 @@ func resultCard(c *ui.Context, t *theme.Theme, p SearchResultsProps, item vo.Gam
 func leadCard(c *ui.Context, t *theme.Theme, p SearchResultsProps, width float32) {
 	lead := p.Lead
 	card := ui.Column(c).Width(width).Shrink(0).Radius(12).Background(t.Pick(theme.Sky50, theme.Sky900.Alpha(0.3)))
+	hovered := card.Hovered()
 	border := t.Pick(theme.Sky300, theme.Sky700)
-	if card.Hovered() {
+	if hovered {
 		border = t.Pick(theme.Sky500, theme.Sky500)
 		card.Shadow(0, 4, 6, -1, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 2, 4, -2, ui.RGBA(0, 0, 0, 0.1))
 	} else {
@@ -230,7 +231,7 @@ func leadCard(c *ui.Context, t *theme.Theme, p SearchResultsProps, width float32
 			ui.Box(c).FillWidth().AspectRatio(3.0 / 4).Radius(6).Clip().Center().Background(t.Pick(theme.Brand200, theme.Brand700)).Children(func() {
 				coverImage(c, p.Covers, g, 36)
 			})
-			components.TextMargin(c, g.Name, theme.TextSM, theme.WeightBold, t.TextStrong, 8, 0, 0, 0).SingleLine()
+			components.MarqueeTextMargin(c, "title", g.Name, theme.TextSM, theme.WeightBold, t.TextStrong, hovered && !p.Disabled, 8, 0, 0, 0)
 		})
 		if lead.Fields != "" {
 			better.TooltipWrap(c, t, btn, lead.Fields)

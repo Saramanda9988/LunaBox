@@ -2,6 +2,7 @@ package pluginui
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -63,6 +64,17 @@ func (m *Manager) renderText(c *ui.Context, t *theme.Theme, inst *Instance, key 
 	}
 	if maxLines := int(propFloat(p, "maxLines")); maxLines == 1 {
 		el.SingleLine()
+	} else if maxLines > 1 {
+		el.MaxLines(maxLines)
+	}
+	if a, ok := mapAlign(propStr(p, "align")); ok {
+		el.TextAlign(a)
+	}
+	switch p["truncate"] {
+	case "middle":
+		el.TruncateMiddle()
+	case "start":
+		el.TruncateStart()
 	}
 	if propBool(p, "selectable") {
 		el.Selectable()
@@ -70,7 +82,7 @@ func (m *Manager) renderText(c *ui.Context, t *theme.Theme, inst *Instance, key 
 	if lbl := propStr(p, "label"); lbl != "" {
 		el.Label(lbl)
 	}
-	applyMarginProps(el, p)
+	applyFlexItemProps(el, p)
 	return el
 }
 
@@ -107,28 +119,19 @@ func (m *Manager) renderBadge(c *ui.Context, t *theme.Theme, inst *Instance, key
 			})
 		}
 	})
+	applyFlexItemProps(el, p)
 	return el
 }
 
 func (m *Manager) renderCard(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots, parentHovered bool) ui.Element {
 	p := n.Props
 	pressID := eventID(n, "press")
-	pad := mapSpacing(propStr(p, "padding"))
-	if pad == 0 {
-		pad = 12
-	}
 	bg, border := t.GlassCard(t.CardBg, t.CardBorder)
 	card := ui.Column(c.Key(key)).Radius(12).Clip().Background(bg).Border(t.HL, border)
-	if w := propFloat(p, "width"); w > 0 {
-		card.Width(w)
-	} else {
+	if p["width"] == nil {
 		card.FillWidth()
 	}
-	if h := propFloat(p, "height"); h > 0 {
-		card.Height(h)
-	} else if propStr(p, "height") == "full" {
-		card.FillHeight()
-	}
+	applyFlexItemProps(card, p)
 	if propBool(p, "dragWindow") {
 		card.DragWindow()
 	}
@@ -167,7 +170,12 @@ func (m *Manager) renderCard(c *ui.Context, t *theme.Theme, inst *Instance, key 
 				ui.Box(c).FillWidth().Height(160).Background(t.CoverBg)
 			}
 		}
-		ui.Column(c).FillWidth().Padding(pad).Gap(8).Children(func() {
+		body := ui.Column(c).FillWidth().Padding(12).Gap(8)
+		applyPaddingProps(body, p)
+		if _, ok := p["gap"]; ok {
+			body.Gap(propSpacing(p, "gap"))
+		}
+		body.Children(func() {
 			if title := propStr(p, "title"); title != "" {
 				components.Text(c, title, theme.TextBase, theme.WeightSemibold, t.TextStrong)
 			}
@@ -203,7 +211,7 @@ func (m *Manager) renderCollapsible(c *ui.Context, t *theme.Theme, inst *Instanc
 			icon = "chevron-right"
 		}
 	}
-	return components.CollapsibleSection(c, t, key, components.CollapsibleSectionProps{
+	el := components.CollapsibleSection(c, t, key, components.CollapsibleSectionProps{
 		Title: propStr(p, "title"),
 		Icon:  icon,
 		Open:  open,
@@ -212,17 +220,21 @@ func (m *Manager) renderCollapsible(c *ui.Context, t *theme.Theme, inst *Instanc
 			m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderProgress(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
 	lbl := propStr(p, "label")
 	if propBool(p, "indeterminate") {
-		return ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
+		el := ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
 			components.Spinner(c, 16, t.Accent)
 			if lbl != "" {
 				components.Text(c, lbl, theme.TextSM, theme.WeightNormal, t.TextMuted)
 			}
 		})
+		applyFlexItemProps(el, p)
+		return el
 	}
 	val := float64(propFloat(p, "value"))
 	if val > 1 {
@@ -240,12 +252,14 @@ func (m *Manager) renderProgress(c *ui.Context, t *theme.Theme, key string, p ma
 	case "danger":
 		barColor = theme.Error500
 	}
-	return ui.Column(c.Key(key)).FillWidth().Gap(4).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Gap(4).Children(func() {
 		if lbl != "" {
 			components.Text(c, lbl, theme.TextXS, theme.WeightMedium, t.TextMuted)
 		}
 		components.ProgressBar(c, t, val, barColor)
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderAvatar(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
@@ -263,12 +277,13 @@ func (m *Manager) renderAvatar(c *ui.Context, t *theme.Theme, key string, p map[
 			components.Text(c, fb, theme.TextXS, theme.WeightSemibold, t.TextStrong)
 		}
 	})
+	applyFlexItemProps(box, p)
 	return box
 }
 
 func (m *Manager) renderEmpty(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
 	icon := assets.SafeIcon(propStr(p, "icon"), "package-variant")
-	return ui.Column(c.Key(key)).FillWidth().Padding(24).Gap(8).Center().Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Padding(24).Gap(8).Center().Children(func() {
 		components.Icon(c, icon, 36, t.TextFaint)
 		if title := propStr(p, "title"); title != "" {
 			components.Text(c, title, theme.TextBase, theme.WeightMedium, t.TextMuted)
@@ -277,6 +292,8 @@ func (m *Manager) renderEmpty(c *ui.Context, t *theme.Theme, key string, p map[s
 			components.Text(c, desc, theme.TextSM, theme.WeightNormal, t.TextFaint)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderSkeleton(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
@@ -284,15 +301,24 @@ func (m *Manager) renderSkeleton(c *ui.Context, t *theme.Theme, key string, p ma
 	if lines <= 0 {
 		lines = 3
 	}
-	h := propFloat(p, "height")
-	if h <= 0 {
-		h = 16
+	gap := float32(8)
+	if h := propFloat(p, "height"); h > 0 {
+		// 较矮的占位区域也要为每行保留绘制空间。
+		gap = min(gap, h/(2*float32(lines)))
 	}
-	return ui.Column(c.Key(key)).FillWidth().Gap(8).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Gap(gap)
+	el.Children(func() {
 		for i := 0; i < lines; i++ {
-			ui.Box(c.Key(fmt.Sprintf("%s-sk%d", key, i))).FillWidth().Height(h).Radius(6).Background(t.ChipBg)
+			line := ui.Box(c.Key(fmt.Sprintf("%s-sk%d", key, i))).FillWidth().Radius(6).Background(t.ChipBg)
+			if p["height"] == nil {
+				line.Height(16)
+			} else {
+				line.Grow(1)
+			}
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderTooltip(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
@@ -311,10 +337,22 @@ func (m *Manager) renderDivider(c *ui.Context, t *theme.Theme, key string, p map
 	if propBool(p, "subtle") {
 		col = t.Divider.Alpha(0.45)
 	}
-	el := ui.Box(c.Key(key)).FillWidth().Height(t.HL).Background(col)
-	if my := propSpacing(p, "marginY"); my > 0 {
-		el.Margin(my, 0)
+	if custom, ok := resolveColor(t, p["color"]); ok {
+		col = custom
 	}
+	el := ui.Box(c.Key(key)).Background(col)
+	if propStr(p, "direction") == "vertical" || propBool(p, "vertical") {
+		el.Width(t.HL)
+		if p["height"] == nil {
+			el.FillHeight()
+		}
+	} else {
+		el.Height(t.HL)
+		if p["width"] == nil {
+			el.FillWidth()
+		}
+	}
+	applyFlexItemProps(el, p)
 	return el
 }
 
@@ -357,6 +395,7 @@ func (m *Manager) renderIcon(c *ui.Context, t *theme.Theme, key string, p map[st
 			el.TextColor(hc)
 		}
 	}
+	applyFlexItemProps(el, p)
 	return el
 }
 
@@ -376,7 +415,7 @@ func (m *Manager) renderSpringPressBox(
 	parentHovered bool,
 ) ui.Element {
 	btn := ui.ButtonBase(c.Key(key)).FocusRing(false).Cursor(ui.CursorPointer)
-	m.applyLayoutPropsWithHover(btn, t, p, events, inst, parentHovered)
+	m.applyLayoutPropsWithHover(c, btn, t, p, events, inst, parentHovered)
 	if events["press"] == "" {
 		btn.OnClick(func() {})
 	}
@@ -468,7 +507,6 @@ func (m *Manager) renderImageWithHover(
 	h := propFloat(p, "height")
 	maxW := propFloat(p, "maxWidth")
 	maxH := propFloat(p, "maxHeight")
-	rad := propRadius(p, "radius")
 	pressID := eventID(n, "press")
 	loadID := eventID(n, "load")
 	errorID := eventID(n, "error")
@@ -477,27 +515,25 @@ func (m *Manager) renderImageWithHover(
 	hoverBorder := propBool(p, "hoverBorder")
 	hideWhenEmpty := propBool(p, "hideWhenEmpty")
 	blurRadius := propBlur(p, "blur")
-	fit := ui.Cover
-	if propStr(p, "fit") == "contain" {
-		fit = ui.Contain
-	}
+	fit := mapImageFit(propStr(p, "fit"))
 
 	isAbsolute := propStr(p, "position") == "absolute"
 	box := ui.Box(c.Key(key))
 
-	// 在 ScrollArea 内时自动懒加载：完全位于视口（含上下缓冲）之外的图片不触发磁盘/网络解码，
+	// 在 ScrollArea 内时自动懒加载：完全位于视口（含缓冲）之外的图片不触发磁盘/网络解码，
 	// 仅读取已命中内存缓存的位图，滚近视口后再按需加载。
 	deferLoad := false
 	if m.viewport.active && !hideWhenEmpty && !propBool(p, "eager") {
 		bb := box.Bounds()
-		if m.viewport.measuring || bb.H <= 0 {
+		if m.viewport.measuring || (bb.W <= 0 && bb.H <= 0) {
 			deferLoad = true
 			asked := ui.Local(box, "lazy-measured", func() bool { return false })
 			if !*asked {
 				*asked = true
 				c.Invalidate()
 			}
-		} else if bb.Y+bb.H < m.viewport.top || bb.Y > m.viewport.bottom {
+		} else if (m.viewport.hasY && (bb.Y+bb.H < m.viewport.top || bb.Y > m.viewport.bottom)) ||
+			(m.viewport.hasX && (bb.X+bb.W < m.viewport.left || bb.X > m.viewport.right)) {
 			deferLoad = true
 		}
 	}
@@ -566,9 +602,10 @@ func (m *Manager) renderImageWithHover(
 	}
 
 	if !transparent {
-		box.Clip().Background(t.CoverBg)
-	} else if rad > 0 {
-		box.Clip()
+		box.Background(t.CoverBg)
+		if propStr(p, "overflow") == "" && propBoolDefault(p, "clip", true) {
+			box.Clip()
+		}
 	}
 
 	var imgLayoutEvents map[string]string
@@ -583,28 +620,32 @@ func (m *Manager) renderImageWithHover(
 			imgLayoutEvents[k] = v
 		}
 	}
-	m.applyLayoutPropsWithHover(box, t, p, imgLayoutEvents, inst, parentHovered)
+	m.applyLayoutPropsWithHover(c, box, t, p, imgLayoutEvents, inst, parentHovered)
 
 	if !isAbsolute {
+		_, hasWPct := propPercent(p, "width")
+		_, hasHPct := propPercent(p, "height")
+		ar := propFloat(p, "aspectRatio")
 		if w > 0 {
 			box.Width(w)
-		} else if propStr(p, "width") == "full" || !naturalFit {
+		} else if !hasWPct && (propStr(p, "width") == "full" || !naturalFit) {
 			box.FillWidth()
 		}
 		if h > 0 {
 			box.Height(h)
 		} else if propStr(p, "height") == "full" {
 			box.FillHeight()
-		} else if ar := propFloat(p, "aspectRatio"); ar > 0 && w > 0 {
-			box.Height(w / ar)
+		} else if hasHPct {
+			// 已由 applySizeProps 设定 HeightPercent
+		} else if ar > 0 {
+			if w > 0 {
+				box.Height(w / ar)
+			}
 		} else if !naturalFit {
 			box.Height(160)
 		}
 	}
 
-	if rad > 0 {
-		box.Radius(rad)
-	}
 	if previewable || pressID != "" {
 		box.Cursor(ui.CursorPointer)
 		if hoverBorder {
@@ -627,6 +668,9 @@ func (m *Manager) renderImageWithHover(
 	box.Children(func() {
 		if imgSrc != nil {
 			img := ui.Image(c, imgSrc).Fill().Fit(fit)
+			if ox, oy, ok := parseObjectPosition(p["objectPosition"]); ok {
+				img.ObjectPosition(ox, oy)
+			}
 			if blurRadius > 0 {
 				img.Blur(blurRadius)
 			}
@@ -635,65 +679,221 @@ func (m *Manager) renderImageWithHover(
 	return box
 }
 
-func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key string, p map[string]any, rowPressID string) ui.Element {
+func (m *Manager) renderTable(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
+	p := n.Props
+	rowPressID := eventID(n, "rowPress")
+	sortID := eventID(n, "sort")
+	sortBy := propStr(p, "sortBy")
+	sortOrder := propStr(p, "sortOrder")
+	striped := propBool(p, "striped")
+	emptyText := propStr(p, "emptyText")
+	maxHeight := propFloat(p, "maxHeight")
+
 	type colDef struct {
-		Key   string
-		Label string
+		Key        string
+		Label      string
+		Width      float32
+		FixedWidth float32
+		Align      string
+		Sortable   bool
 	}
 	var cols []colDef
 	if rawCols, ok := p["columns"].([]any); ok {
 		for _, item := range rawCols {
 			if mp, ok := item.(map[string]any); ok {
-				cols = append(cols, colDef{Key: strVal(mp["key"]), Label: strVal(mp["label"])})
+				cols = append(cols, colDef{
+					Key:        strVal(mp["key"]),
+					Label:      strVal(mp["label"]),
+					Width:      propFloat(mp, "width"),
+					FixedWidth: propFloat(mp, "fixedWidth"),
+					Align:      propStr(mp, "align"),
+					Sortable:   propBool(mp, "sortable"),
+				})
 			} else if s, ok := item.(string); ok {
 				cols = append(cols, colDef{Key: s, Label: s})
 			}
 		}
 	}
 	rawRows, _ := p["rows"].([]any)
-	bg, border := t.GlassPanel(t.PanelBg, t.PanelBorder)
-	return ui.Column(c.Key(key)).FillWidth().Radius(10).Clip().Background(bg).Border(t.HL, border).Children(func() {
-		if len(cols) > 0 {
-			ui.Row(c.Key(key+"-hdr")).FillWidth().Padding(8, 12).Gap(8).
-				Background(t.ChipBg).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
-				for _, col := range cols {
-					ui.Box(c.Key(key + "-h-" + col.Key)).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						components.Text(c, col.Label, theme.TextXS, theme.WeightSemibold, t.TextMuted).SingleLine()
-					})
-				}
-			})
-		}
-		for i, rawRow := range rawRows {
-			rowMap, _ := rawRow.(map[string]any)
-			rIdx := i
-			row := ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, i))).FillWidth().Padding(8, 12).Gap(8).
-				BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider)
-			if rowPressID != "" {
-				if row.Hovered() {
-					row.Background(t.MenuHover)
-				}
-				row.OnClick(func() { m.dispatch(inst, rowPressID, map[string]any{"index": rIdx, "row": rowMap}) })
+
+	// Custom cell VNodes keyed by "cell:<rowIdx>:<colKey>"
+	var cellMap map[string]*plugin.UINode
+	if len(n.Children) > 0 {
+		cellMap = make(map[string]*plugin.UINode, len(n.Children))
+		for _, ch := range n.Children {
+			if ch != nil && ch.Key != "" {
+				cellMap[ch.Key] = ch
 			}
-			row.Children(func() {
+		}
+	}
+
+	box := ui.Column(c.Key(key)).FillWidth().Radius(t.PanelRadius(8)).Clip().Border(t.HL, t.PanelBorder).
+		Background(t.IfGlass(
+			t.Themed("cardBg", t.CardBg, t.Pick(theme.White.Alpha(0.8), theme.Brand900.Alpha(0.5))),
+			theme.White.Alpha(0.1), theme.Black.Alpha(0.1),
+		))
+	sb := ui.Local(box, "table-scroll", func() components.ScrollBar { return components.ScrollBar{} })
+
+	sizeCell := func(e ui.Element, col colDef) ui.Element {
+		if col.FixedWidth > 0 {
+			return e.Width(col.FixedWidth).Shrink(0)
+		}
+		g := col.Width
+		if g <= 0 {
+			g = 1
+		}
+		return e.Grow(g).Basis(0).MinWidth(0)
+	}
+	alignCell := func(e ui.Element, align string) ui.Element {
+		switch align {
+		case "center":
+			return e.Justify(ui.Center)
+		case "end":
+			return e.Justify(ui.End)
+		default:
+			return e.Justify(ui.Start)
+		}
+	}
+
+	gutter := float32(0)
+	if maxHeight > 0 && sb.Overflowing() {
+		gutter = t.Gutter()
+	}
+
+	theadBg := t.IfGlass(
+		t.Themed("panelBg", t.PanelBg, t.Pick(theme.Brand50.Alpha(0.95), theme.Brand800.Alpha(0.95))),
+		theme.White.Alpha(0.2), theme.Black.Alpha(0.3),
+	)
+	headColor := t.Themed("textMuted", t.TextMuted, t.Pick(theme.Brand600, theme.Brand300))
+	headBorder := t.PanelBorder
+	rowHoverBg := t.Themed("listFocus", t.ListFocus, t.Pick(theme.Brand50.Alpha(0.8), theme.Brand800.Alpha(0.7)))
+	stripeBg := t.Pick(theme.Brand50.Alpha(0.6), theme.White.Alpha(0.03))
+
+	box.Children(func() {
+		if len(cols) > 0 {
+			ui.Row(c.Key(key+"-hdr")).FillWidth().Padding(0, gutter, 0, 0).AlignItems(ui.Stretch).Background(theadBg).Children(func() {
 				for _, col := range cols {
-					val := ""
-					if rowMap != nil {
-						val = strVal(rowMap[col.Key])
+					colCopy := col
+					th := alignCell(sizeCell(ui.Row(c.Key(key+"-h-"+col.Key)), col), col.Align).
+						Padding(8, 12).Gap(4).AlignItems(ui.Center).
+						BorderWidth(0, 0, t.HL, 0).BorderColor(headBorder)
+					if col.Sortable {
+						th.Cursor(ui.CursorPointer)
+						if th.Hovered() {
+							th.Background(t.Text.Alpha(0.04))
+						}
+						th.OnClick(func() {
+							if sortID == "" {
+								return
+							}
+							nextOrder := "asc"
+							if sortBy == colCopy.Key && sortOrder == "asc" {
+								nextOrder = "desc"
+							}
+							m.dispatch(inst, sortID, map[string]any{"key": colCopy.Key, "order": nextOrder})
+						})
 					}
-					ui.Box(c.Key(fmt.Sprintf("%s-r%d-%s", key, i, col.Key))).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						components.Text(c, val, theme.TextSM, theme.WeightNormal, t.Text).SingleLine()
+					th.Children(func() {
+						txtColor := headColor
+						if col.Sortable && sortBy == col.Key {
+							txtColor = t.TextStrong
+						}
+						components.Text(c, col.Label, theme.TextXS, theme.WeightSemibold, txtColor).SingleLine()
+						if col.Sortable {
+							iconName := "chevron-down"
+							iconCol := t.TextFaint.Alpha(0.55)
+							if sortBy == col.Key {
+								iconCol = t.AccentText
+								if sortOrder == "asc" {
+									iconName = "chevron-up"
+								} else {
+									iconName = "chevron-down"
+								}
+							}
+							components.Icon(c, iconName, 14, iconCol)
+						}
 					})
 				}
 			})
 		}
+
+		if len(rawRows) == 0 {
+			if emptyText != "" {
+				ui.Column(c.Key(key+"-empty")).FillWidth().Padding(24).AlignItems(ui.Center).Children(func() {
+					components.Text(c, emptyText, theme.TextSM, theme.WeightNormal, t.TextFaint)
+				})
+			}
+			return
+		}
+
+		body := func() {
+			for i, rawRow := range rawRows {
+				rowMap, _ := rawRow.(map[string]any)
+				rIdx := i
+				row := ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, i))).FillWidth().AlignItems(ui.Stretch).
+					BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider.Alpha(0.5))
+				if striped && i%2 == 1 {
+					row.Background(stripeBg)
+				}
+				if row.Hovered() {
+					row.Background(rowHoverBg)
+				}
+				if rowPressID != "" {
+					row.Cursor(ui.CursorPointer)
+					row.OnClick(func() {
+						m.dispatch(inst, rowPressID, map[string]any{"index": rIdx, "row": rowMap})
+					})
+				}
+				row.Transition(theme.ColorsTransition(150 * time.Millisecond)).Children(func() {
+					for _, col := range cols {
+						cellKey := fmt.Sprintf("cell:%d:%s", i, col.Key)
+						td := alignCell(sizeCell(ui.Row(c.Key(fmt.Sprintf("%s-r%d-%s", key, i, col.Key))), col), col.Align).
+							Padding(8, 12).AlignItems(ui.Center)
+						td.Children(func() {
+							if custom, ok := cellMap[cellKey]; ok && custom != nil {
+								if custom.Type == "Box" && propBool(custom.Props, "__cellSlot") {
+									for ci, ch := range custom.Children {
+										m.renderNode(c, t, inst, ch, fmt.Sprintf("%s-r%d-%s-%d", key, i, col.Key, ci), natives)
+									}
+								} else {
+									m.renderNode(c, t, inst, custom, fmt.Sprintf("%s-r%d-%s-v", key, i, col.Key), natives)
+								}
+								return
+							}
+							val := ""
+							if rowMap != nil {
+								val = strVal(rowMap[col.Key])
+							}
+							components.Text(c, val, theme.TextSM, theme.WeightNormal, t.Text).SingleLine()
+						})
+					}
+				})
+			}
+		}
+
+		if maxHeight <= 0 {
+			body()
+			return
+		}
+		maxH := max(0, maxHeight-34-3*t.HL)
+		components.ScrollArea(c, t, key+"-scroll", sb, func(w ui.Element) { w.FillWidth().MaxHeight(maxH) }, func(sc ui.Element) {
+			sc.Children(func() {
+				ui.Column(c).FillWidth().Padding(0, gutter, 0, 0).Children(body)
+			})
+		})
 	})
+
+	applyFlexItemProps(box, p)
+	return box
 }
 
-func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key, code, lang string, copyable bool) ui.Element {
+func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key string, p map[string]any) ui.Element {
+	code, lang := propStr(p, "code"), propStr(p, "language")
+	copyable := propBool(p, "copyable")
 	services := c.Services()
 	bg := t.Pick(theme.Brand100, theme.Brand900)
 	border := t.Divider
-	return ui.Column(c.Key(key)).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
+	el := ui.Column(c.Key(key)).FillWidth().Radius(8).Clip().Background(bg).Border(t.HL, border).Children(func() {
 		if lang != "" || copyable {
 			ui.Row(c).FillWidth().Padding(4, 10).AlignItems(ui.Center).Justify(ui.SpaceBetween).
 				BorderWidth(0, 0, t.HL, 0).BorderColor(border).Children(func() {
@@ -718,4 +918,189 @@ func (m *Manager) renderCodeBlock(c *ui.Context, t *theme.Theme, key, code, lang
 			}
 		})
 	})
+	applyFlexItemProps(el, p)
+	return el
+}
+
+type marqueeState struct {
+	offset        float32
+	lastTick      time.Time
+	wasRunning    bool
+	askedFrame    bool
+	emittedOV     bool
+	lastOverflow  bool
+	lastContainer int
+	lastContent   int
+	measuredW     float32
+}
+
+// renderMarquee 提供原生 60fps 溢出感知无缝循环滚动容器：
+// 默认 auto=true，内容未超出容器宽度时静态排布（支持 idleJustify 对齐），超出后自动无缝循环滚动；
+// 默认 pauseOnHover=true，悬停时原地平滑暂停且不回跳，所有时间推进基于帧时钟 c.Now()。
+func (m *Manager) renderMarquee(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots, parentHovered bool) ui.Element {
+	p := n.Props
+	wrap := ui.Row(c.Key(key))
+	if p["width"] == nil && propFloat(p, "grow") <= 0 {
+		wrap.FillWidth()
+	}
+	if p["minWidth"] == nil {
+		wrap.MinWidth(0)
+	}
+	m.applyLayoutPropsWithHover(c, wrap, t, p, n.Events, inst, parentHovered)
+	// gap 属于内部条目行，不作用在外层包装器上。
+	wrap.Gap(0)
+	if propStr(p, "overflow") == "" {
+		if clipVal, hasClip := p["clip"]; !hasClip || clipVal != false {
+			wrap.ClipX()
+		}
+	}
+
+	gap := propSpacing(p, "gap")
+	if p["gapX"] != nil {
+		gap = propSpacing(p, "gapX")
+	}
+	repeatGap := propSpacing(p, "repeatGap")
+	if p == nil || p["repeatGap"] == nil {
+		if gap > 0 {
+			repeatGap = gap
+		} else {
+			repeatGap = 24
+		}
+	}
+	auto := propBoolDefault(p, "auto", true)
+	pauseOnHover := propBoolDefault(p, "pauseOnHover", true)
+	pausedProp := propBool(p, "paused")
+	dirRight := propStr(p, "direction") == "right"
+	speed := propFloat(p, "speed")
+	if speed <= 0 {
+		speed = 48
+	}
+	durationMs := propFloat(p, "duration")
+	idleJustify := ui.Start
+	if j, ok := mapJustify(propStr(p, "idleJustify")); ok {
+		idleJustify = j
+	} else if j, ok := mapJustify(propStr(p, "justify")); ok {
+		idleJustify = j
+	}
+	itemAlign, hasItemAlign := mapAlign(propStr(p, "align"))
+
+	st := ui.Local(wrap, "marquee-state", func() marqueeState { return marqueeState{} })
+	if len(n.Children) == 0 {
+		st.measuredW = 0
+	}
+
+	_, padR, _, padL, _ := resolvePaddingValues(p)
+	wrapLB := wrap.LayoutBounds()
+	containerW := max(float32(0), wrapLB.W-padL-padR)
+	contentW := st.measuredW
+
+	if (wrapLB.W <= 0 || (len(n.Children) > 0 && contentW <= 0)) && !st.askedFrame {
+		st.askedFrame = true
+		c.Invalidate()
+	}
+
+	measured := wrapLB.W > 0 && (len(n.Children) == 0 || contentW > 0)
+	overflow := measured && contentW > containerW+1
+
+	if ovID := eventID(n, "overflowChange", "OverflowChange"); ovID != "" && measured {
+		cw := int(math.Round(float64(containerW)))
+		ctw := int(math.Round(float64(contentW)))
+		if !st.emittedOV || overflow != st.lastOverflow || cw != st.lastContainer || ctw != st.lastContent {
+			st.emittedOV = true
+			st.lastOverflow = overflow
+			st.lastContainer = cw
+			st.lastContent = ctw
+			m.dispatch(inst, ovID, map[string]any{
+				"overflow":       overflow,
+				"containerWidth": containerW,
+				"contentWidth":   contentW,
+			})
+		}
+	}
+
+	cycle := contentW + repeatGap
+	shouldScroll := measured && len(n.Children) > 0 && cycle > 0 && (!auto || overflow)
+	isPaused := pausedProp || (pauseOnHover && wrap.Hovered())
+
+	var translateX float32
+	copies := 1
+	if !shouldScroll {
+		st.offset = 0
+		st.wasRunning = false
+		wrap.Justify(idleJustify)
+	} else {
+		wrap.Justify(ui.Start)
+		now := c.Now()
+		if !isPaused {
+			if st.wasRunning && !st.lastTick.IsZero() {
+				dt := float32(now.Sub(st.lastTick).Seconds())
+				if dt < 0 {
+					dt = 0
+				} else if dt > 0.1 {
+					dt = 0.1
+				}
+				pxPerSec := speed
+				if durationMs > 0 {
+					pxPerSec = cycle / (durationMs / 1000)
+				}
+				st.offset = float32(math.Mod(float64(st.offset+dt*pxPerSec), float64(cycle)))
+			}
+			st.lastTick = now
+			st.wasRunning = true
+			_ = wrap.Loop("marquee-drive", time.Second, ui.Linear)
+		} else {
+			st.wasRunning = false
+			st.lastTick = now
+		}
+		if dirRight {
+			translateX = -(cycle - st.offset)
+		} else {
+			translateX = -st.offset
+		}
+		copies = max(2, int(math.Ceil(float64(containerW)/float64(cycle)))+1)
+		if copies > 16 {
+			copies = 16
+		}
+	}
+
+	renderCopy := func(copyKey string) ui.Element {
+		row := ui.Row(c.Key(copyKey)).Gap(gap).Shrink(0)
+		if hasItemAlign {
+			row.AlignItems(itemAlign)
+		}
+		row.Children(func() {
+			for i, child := range n.Children {
+				m.renderNodeWithHover(c, t, inst, child, fmt.Sprintf("%s-%d", copyKey, i), natives, parentHovered)
+			}
+		})
+		return row
+	}
+
+	wrap.Children(func() {
+		track := ui.Row(c.Key(key + "-track")).Shrink(0)
+		if hasItemAlign {
+			track.AlignItems(itemAlign)
+		}
+		if shouldScroll {
+			track.Translate(translateX, 0)
+		}
+		track.Children(func() {
+			first := renderCopy(key + "-a")
+			if fw := first.LayoutBounds().W; fw > 0 {
+				prevW := st.measuredW
+				st.measuredW = fw
+				if prevW == 0 || (math.Abs(float64(fw-prevW)) > 0.5 && (fw > containerW+1) != overflow) {
+					c.Invalidate()
+				}
+			}
+			for copyIdx := 1; copyIdx < copies; copyIdx++ {
+				if repeatGap > 0 {
+					ui.Box(c.Key(fmt.Sprintf("%s-sp-%d", key, copyIdx))).Width(repeatGap).Shrink(0)
+				}
+				renderCopy(fmt.Sprintf("%s-copy-%d", key, copyIdx))
+			}
+		})
+	})
+
+	return wrap
 }

@@ -197,9 +197,9 @@ type DialogOption struct {
 	Icon        string `json:"icon,omitempty"`
 }
 
-// DialogSpec 是插件请求宿主显示的对话框（ctx.ui.confirm / ctx.ui.select）。
+// DialogSpec 是插件请求宿主显示的对话框（ctx.ui.confirm、select、prompt）。
 type DialogSpec struct {
-	Kind        string         `json:"kind"` // confirm | select
+	Kind        string         `json:"kind"` // confirm | select | prompt
 	Title       string         `json:"title"`
 	Message     string         `json:"message,omitempty"`
 	ConfirmText string         `json:"confirmText,omitempty"`
@@ -207,6 +207,8 @@ type DialogSpec struct {
 	Danger      bool           `json:"danger,omitempty"`
 	Options     []DialogOption `json:"options,omitempty"`
 	Default     string         `json:"default,omitempty"`
+	Placeholder string         `json:"placeholder,omitempty"`
+	Password    bool           `json:"password,omitempty"`
 }
 
 // UIAction 是插件发起的宿主界面操作（toast / navigate / drawer / importModal / dialog）。

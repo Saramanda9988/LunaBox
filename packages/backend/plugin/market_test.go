@@ -477,3 +477,100 @@ func TestMarketPlatformSupport(t *testing.T) {
 		t.Fatalf("expected platform-unsupported member: %+v", previews[1])
 	}
 }
+
+func TestMarketMergedPagination(t *testing.T) {
+	allPlugins := make([]umbra.PublicPlugin, 13)
+	for i := range allPlugins {
+		allPlugins[i] = umbra.PublicPlugin{
+			ID:        fmt.Sprintf("p%02d", i+1),
+			Market:    "lunabox",
+			UpdatedAt: fmt.Sprintf("2026-12-%02dT10:00:00Z", 25-i),
+		}
+	}
+	allCollections := []umbra.PublicCollection{
+		{ID: "c-mid", Market: "lunabox", UpdatedAt: "2026-12-20T12:00:00Z"},
+		{ID: "c-old-1", Market: "lunabox", UpdatedAt: "2026-12-10T10:00:00Z"},
+		{ID: "c-old-2", Market: "lunabox", UpdatedAt: "2026-12-09T10:00:00Z"},
+	}
+	var failCollections atomic.Bool
+	var maxServerPageSize atomic.Int32
+	maxServerPageSize.Store(100)
+
+	serveSlice := func(w http.ResponseWriter, r *http.Request, total int, write func(start, end, page, pageSize int)) {
+		page := 1
+		pageSize := 12
+		_, _ = fmt.Sscanf(r.URL.Query().Get("page"), "%d", &page)
+		_, _ = fmt.Sscanf(r.URL.Query().Get("page_size"), "%d", &pageSize)
+		if capSize := int(maxServerPageSize.Load()); pageSize > capSize {
+			pageSize = capSize
+		}
+		start := min((page-1)*pageSize, total)
+		end := min(start+pageSize, total)
+		write(start, end, page, pageSize)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/market/lunabox/plugins":
+			serveSlice(w, r, len(allPlugins), func(start, end, page, pageSize int) {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"code": 0,
+					"data": umbra.PluginPage{Items: allPlugins[start:end], Total: int64(len(allPlugins)), Page: page, PageSize: pageSize},
+				})
+			})
+		case "/api/v1/market/lunabox/collections":
+			if failCollections.Load() {
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			serveSlice(w, r, len(allCollections), func(start, end, page, pageSize int) {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"code": 0,
+					"data": umbra.CollectionPage{Items: allCollections[start:end], Total: int64(len(allCollections)), Page: page, PageSize: pageSize},
+				})
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	m := marketTestManager(t, server.URL)
+
+	// 13 个插件 + 3 个合集（含插在中间的合集），按每页 12 条合并分页：第 1 页满 12 条，第 2 页剩余 4 条，无重复无遗漏。
+	p1, err := m.ListMarket(t.Context(), MarketQuery{Sort: "updated", Page: 1, PageSize: 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p1.Page != 1 || p1.PageSize != 12 || p1.Total != 13 || p1.CollectionTotal != 3 {
+		t.Fatalf("page 1 meta: %+v", p1)
+	}
+	if len(p1.Items) != 11 || len(p1.Collections) != 1 || p1.Collections[0].ID != "c-mid" {
+		t.Fatalf("page 1 split: items=%d collections=%+v", len(p1.Items), p1.Collections)
+	}
+
+	// 服务端限制单次最大 page_size=10 时，第 2 页仍能完整拉齐前 24 条并精确切出第 13..16 条。
+	maxServerPageSize.Store(10)
+	p2, err := m.ListMarket(t.Context(), MarketQuery{Sort: "updated", Page: 2, PageSize: 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p2.Page != 2 || p2.PageSize != 12 || p2.Total != 13 || p2.CollectionTotal != 3 {
+		t.Fatalf("page 2 meta: %+v", p2)
+	}
+	if len(p2.Items) != 2 || p2.Items[0].ID != "p12" || p2.Items[1].ID != "p13" {
+		t.Fatalf("page 2 plugins: %+v", p2.Items)
+	}
+	if len(p2.Collections) != 2 || p2.Collections[0].ID != "c-old-1" || p2.Collections[1].ID != "c-old-2" {
+		t.Fatalf("page 2 collections: %+v", p2.Collections)
+	}
+
+	// 合集接口失败时平滑降级为仅分页插件。
+	failCollections.Store(true)
+	p2Only, err := m.ListMarket(t.Context(), MarketQuery{Sort: "updated", Page: 2, PageSize: 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p2Only.Total != 13 || p2Only.CollectionTotal != 0 || len(p2Only.Items) != 1 || p2Only.Items[0].ID != "p13" || len(p2Only.Collections) != 0 {
+		t.Fatalf("degraded page 2: %+v", p2Only)
+	}
+}

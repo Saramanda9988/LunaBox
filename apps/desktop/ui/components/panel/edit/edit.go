@@ -91,6 +91,8 @@ type State struct {
 	applying   bool             // isApplyingMetadataResult
 	apply      env.Request      // 应用搜索结果时从远端更新的请求，可以取消
 	resultsUI  importer.SearchResults
+	browseOpen bool
+	browser    importer.SourceBrowser
 
 	deleteOpen bool
 
@@ -104,6 +106,7 @@ func (s *State) init(g *models.Game) {
 	}
 	// 搜索结果属于原来的游戏，换游戏时不再需要；更新与应用结果照常在后台完成（不能再取消）。
 	s.search.Cancel()
+	s.browser.Reset()
 	*s = State{
 		gameID:          g.ID,
 		rating:          gamefield.FormatRating(g.Rating),
@@ -386,7 +389,7 @@ func (e *editor) savePathField(c *ui.Context) {
 	})
 }
 
-// summaryField 是“简介”：<textarea rows={6} className="glass-input w-full px-3 py-2 border rounded-md resize-none">。
+// summaryField 是“简介”：<textarea rows={6} className="glass-input w-full px-3 py-2 border rounded-md">，右下角可垂直拖动调高。
 func (e *editor) summaryField(c *ui.Context) {
 	t := e.t
 	ui.Column(c.Key("summary")).Children(func() {
@@ -500,11 +503,26 @@ func (e *editor) switchCard(c *ui.Context, key, label, desc string, checked bool
 		})
 }
 
-// footerButtons：flex justify-end gap-4 pt-4，“从远端更新信息”（锁定时禁用）与“删除”。
+// footerButtons：flex justify-end gap-4 pt-4，“重新搜索游戏”、“从远端更新信息”（锁定时禁用）与“删除”。
 func (e *editor) footerButtons(c *ui.Context) {
 	t, s := e.t, e.s
 	locked := e.g.MetadataLocked
 	ui.Row(c.Key("footer")).Padding(16, 0, 0, 0).Gap(16).Justify(ui.End).Children(func() {
+		// 与元数据来源抽屉里的“根据当前游戏名称重新搜索（更新元数据）”等价。
+		searchLabel := locales.NativeGameEditResearchGame()
+		if s.searching {
+			searchLabel = locales.CommonSearching()
+		}
+		searchProps := better.ButtonProps{
+			Variant: better.ButtonSecondary, Icon: "database-refresh-outline", Label: searchLabel,
+			Loading: s.searching,
+			OnClick: func() { e.searchByName(c, searchUpdateMetadata) },
+		}
+		if s.searching && s.searchingMode == searchUpdateMetadata && s.search.Active() {
+			searchProps.OnCancel, searchProps.CancelLabel = s.cancelSearch, locales.NativeClickToCancel()
+		}
+		better.Button(c, t, "research-game", searchProps)
+
 		// 更新进行中时按钮显示旋转图标与“点击取消”，点击取消更新。
 		p := better.ButtonProps{
 			Variant: better.ButtonPrimary, Icon: "cloud-sync", Label: locales.GameEditUpdateFromRemote(), Disabled: locked,

@@ -107,7 +107,7 @@ func TestUITreeDecodeAndLimits(t *testing.T) {
 	big := strings.Repeat("a", MaxUITreeStringSize+1)
 	raw, _ := json.Marshal(map[string]any{"t": "Text", "p": map[string]any{"text": big}})
 	if _, err := DecodeAndValidateUITree(raw); err == nil {
-		t.Fatalf("expected error for >64KiB string")
+		t.Fatalf("expected error for >512KiB string")
 	}
 }
 

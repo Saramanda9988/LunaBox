@@ -11,6 +11,7 @@ import (
 	"lunabox/backend/version"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -31,6 +32,8 @@ func NewTouchGalInfoGetter(options ...GetterOption) *TouchGalInfoGetter {
 }
 
 var _ Getter = (*TouchGalInfoGetter)(nil)
+var _ ListSearcher = (*TouchGalInfoGetter)(nil)
+var _ CandidateListGetter = (*TouchGalInfoGetter)(nil)
 
 const (
 	touchGalAPIBaseURL   = "https://developer.touchgal.com/api/v1"
@@ -53,8 +56,11 @@ type touchGalSearchResponse struct {
 }
 
 type touchGalSearchItem struct {
-	Name     string `json:"name"`
-	UniqueID string `json:"uniqueId"`
+	Name        string            `json:"name"`
+	UniqueID    string            `json:"uniqueId"`
+	BannerURL   string            `json:"bannerUrl"`
+	ReleaseDate string            `json:"releaseDate"`
+	Companies   []touchGalCompany `json:"companies"`
 }
 
 type touchGalDetailResponse struct {
@@ -174,10 +180,163 @@ func (t TouchGalInfoGetter) FetchMetadataCandidatesByName(name string, token str
 		return nil, errors.New("TouchGAL API requires Bearer token")
 	}
 
+	rawItems, err := t.searchItems(keyword, token, metadataSearchCandidateLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(rawItems) == 0 {
+		return nil, errors.New("no results found")
+	}
+
+	limit := len(rawItems)
+	if limit > metadataSearchCandidateLimit {
+		limit = metadataSearchCandidateLimit
+	}
+	candidateNames := make([][]string, limit)
+	for index := 0; index < limit; index++ {
+		candidateNames[index] = []string{rawItems[index].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[string]struct{}, len(indexes))
+	var lastErr error
+	for _, index := range indexes {
+		id := strings.TrimSpace(rawItems[index].UniqueID)
+		if id == "" {
+			continue
+		}
+		if _, exists := seenIDs[id]; exists {
+			continue
+		}
+		result, fetchErr := t.FetchMetadata(id, token)
+		if fetchErr != nil {
+			lastErr = fetchErr
+			continue
+		}
+		seenIDs[id] = struct{}{}
+		results = append(results, result)
+	}
+	if len(results) > 0 {
+		return results, nil
+	}
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, errors.New("no results found")
+}
+
+func (t TouchGalInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("TouchGAL search keyword is empty")
+	}
+	token = resolveTouchGalAPIToken(token)
+	if token == "" {
+		return nil, errors.New("TouchGAL API requires Bearer token")
+	}
+	limit = clampSearchListLimit(limit)
+
+	rawItems, err := t.searchItems(keyword, token, limit)
+	if err != nil {
+		return nil, err
+	}
+	return touchGalSearchListItems(rawItems, limit), nil
+}
+
+func (t TouchGalInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("TouchGAL search keyword is empty")
+	}
+	token = resolveTouchGalAPIToken(token)
+	if token == "" {
+		return nil, nil, errors.New("TouchGAL API requires Bearer token")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	rawItems, err := t.searchItems(keyword, token, listLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := touchGalSearchListItems(rawItems, listLimit)
+	if len(rawItems) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(rawItems), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for index := 0; index < top; index++ {
+		candidateNames[index] = []string{rawItems[index].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[string]struct{}, len(indexes))
+	for _, index := range indexes {
+		id := strings.TrimSpace(rawItems[index].UniqueID)
+		if id == "" {
+			continue
+		}
+		if _, exists := seenIDs[id]; exists {
+			continue
+		}
+		result, fetchErr := t.FetchMetadata(id, token)
+		if fetchErr != nil {
+			continue
+		}
+		seenIDs[id] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func touchGalSearchListItems(rawItems []touchGalSearchItem, limit int) []SearchListItem {
+	items := make([]SearchListItem, 0, min(len(rawItems), limit))
+	seen := make(map[string]struct{}, len(rawItems))
+	for _, entry := range rawItems {
+		id := strings.TrimSpace(entry.UniqueID)
+		title := strings.TrimSpace(entry.Name)
+		if id == "" || title == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		company := ""
+		for _, c := range entry.Companies {
+			if n := strings.TrimSpace(c.Name); n != "" {
+				company = n
+				break
+			}
+		}
+		items = append(items, SearchListItem{
+			Source:      enums.TouchGal,
+			SourceID:    id,
+			Name:        title,
+			Company:     company,
+			ReleaseDate: strings.TrimSpace(entry.ReleaseDate),
+			CoverURL:    strings.TrimSpace(entry.BannerURL),
+		})
+		if len(items) >= limit {
+			break
+		}
+	}
+	return items
+}
+
+func (t TouchGalInfoGetter) searchItems(keyword string, token string, limit int) ([]touchGalSearchItem, error) {
 	params := url.Values{}
 	params.Set("keyword", keyword)
 	params.Set("page", "1")
-	params.Set("limit", touchGalSearchLimit)
+	params.Set("limit", strconv.Itoa(limit))
 	params.Set("allowNsfw", touchGalAllowNSFW)
 
 	req, err := http.NewRequestWithContext(metadataContext(t.ctx), http.MethodGet, fmt.Sprintf("%s/games/search?%s", touchGalAPIBaseURL, params.Encode()), nil)
@@ -207,49 +366,7 @@ func (t TouchGalInfoGetter) FetchMetadataCandidatesByName(name string, token str
 	if !searchResp.Success {
 		return nil, touchGalAPIError("TouchGAL search API", searchResp.Error)
 	}
-	if len(searchResp.Data.Items) == 0 {
-		return nil, errors.New("no results found")
-	}
-
-	limit := len(searchResp.Data.Items)
-	if limit > metadataSearchCandidateLimit {
-		limit = metadataSearchCandidateLimit
-	}
-	candidateNames := make([][]string, limit)
-	for index := 0; index < limit; index++ {
-		candidateNames[index] = []string{searchResp.Data.Items[index].Name}
-	}
-	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
-	if len(indexes) == 0 {
-		indexes = []int{0}
-	}
-
-	results := make([]MetadataResult, 0, len(indexes))
-	seenIDs := make(map[string]struct{}, len(indexes))
-	var lastErr error
-	for _, index := range indexes {
-		id := strings.TrimSpace(searchResp.Data.Items[index].UniqueID)
-		if id == "" {
-			continue
-		}
-		if _, exists := seenIDs[id]; exists {
-			continue
-		}
-		result, fetchErr := t.FetchMetadata(id, token)
-		if fetchErr != nil {
-			lastErr = fetchErr
-			continue
-		}
-		seenIDs[id] = struct{}{}
-		results = append(results, result)
-	}
-	if len(results) > 0 {
-		return results, nil
-	}
-	if lastErr != nil {
-		return nil, lastErr
-	}
-	return nil, errors.New("no results found")
+	return searchResp.Data.Items, nil
 }
 
 func (t TouchGalInfoGetter) setHeaders(req *http.Request, token string) {

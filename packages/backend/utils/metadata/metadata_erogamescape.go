@@ -46,14 +46,18 @@ func newErogameScapeInfoGetterWithBaseURL(baseURL string, options ...GetterOptio
 }
 
 var _ Getter = (*ErogameScapeInfoGetter)(nil)
+var _ ListSearcher = (*ErogameScapeInfoGetter)(nil)
+var _ CandidateListGetter = (*ErogameScapeInfoGetter)(nil)
 
 const DefaultErogameScapeBaseURL = "https://erogamescape.org/~ap2/ero/toukei_kaiseki"
 
 var erogamescapeGameQueryRegex = regexp.MustCompile(`(?i)(?:\?|&|#|/)game=(\d+)`)
 
 type erogamescapeSearchItem struct {
-	ID   string
-	Name string
+	ID          string
+	Name        string
+	Company     string
+	ReleaseDate string
 }
 
 func (e ErogameScapeInfoGetter) FetchMetadata(id string, token string) (MetadataResult, error) {
@@ -136,6 +140,97 @@ func (e ErogameScapeInfoGetter) FetchMetadataCandidatesByName(name string, token
 		return nil, lastErr
 	}
 	return nil, errors.New("no results found")
+}
+
+func (e ErogameScapeInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("erogamescape search name is empty")
+	}
+	limit = clampSearchListLimit(limit)
+
+	rawItems, err := e.searchByName(keyword)
+	if err != nil {
+		return nil, err
+	}
+	return erogamescapeSearchListItems(rawItems, limit), nil
+}
+
+func (e ErogameScapeInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("erogamescape search name is empty")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	rawItems, err := e.searchByName(keyword)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := erogamescapeSearchListItems(rawItems, listLimit)
+	if len(rawItems) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(rawItems), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for index := 0; index < top; index++ {
+		candidateNames[index] = []string{rawItems[index].Name}
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		best := pickBestErogameScapeSearchItem(rawItems[:top], keyword)
+		for index := 0; index < top; index++ {
+			if rawItems[index].ID == best.ID {
+				indexes = []int{index}
+				break
+			}
+		}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[string]struct{}, len(indexes))
+	for _, index := range indexes {
+		id := rawItems[index].ID
+		if id == "" {
+			continue
+		}
+		if _, exists := seenIDs[id]; exists {
+			continue
+		}
+		result, fetchErr := e.FetchMetadata(id, "")
+		if fetchErr != nil {
+			continue
+		}
+		seenIDs[id] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func erogamescapeSearchListItems(rawItems []erogamescapeSearchItem, limit int) []SearchListItem {
+	items := make([]SearchListItem, 0, min(len(rawItems), limit))
+	seen := make(map[string]struct{}, len(rawItems))
+	for _, item := range rawItems {
+		if item.ID == "" || item.Name == "" {
+			continue
+		}
+		if _, ok := seen[item.ID]; ok {
+			continue
+		}
+		seen[item.ID] = struct{}{}
+		items = append(items, SearchListItem{
+			Source:      enums.ErogameScape,
+			SourceID:    item.ID,
+			Name:        item.Name,
+			Company:     item.Company,
+			ReleaseDate: item.ReleaseDate,
+		})
+		if len(items) >= limit {
+			break
+		}
+	}
+	return items
 }
 
 func NormalizeErogameScapeID(raw string) (string, bool) {
@@ -256,14 +351,22 @@ func parseErogameScapeSearchDocument(doc *goquery.Document) []erogamescapeSearch
 			return
 		}
 
-		nameCell := row.Find("td").Eq(positionMap["name"])
+		cells := row.Find("td")
+		nameCell := cells.Eq(positionMap["name"])
 		nameLink := nameCell.Find("a").First()
 		name := cleanMetadataText(nameLink.Text() + nameCell.Find("span").First().Text())
 		id, ok := NormalizeErogameScapeID(nameLink.AttrOr("href", ""))
 		if !ok || name == "" {
 			return
 		}
-		items = append(items, erogamescapeSearchItem{ID: id, Name: name})
+		company := cleanMetadataText(cells.Eq(positionMap["brand"]).Text())
+		releaseDate := normalizeErogameScapeDate(cells.Eq(positionMap["releaseDate"]).Text())
+		items = append(items, erogamescapeSearchItem{
+			ID:          id,
+			Name:        name,
+			Company:     company,
+			ReleaseDate: releaseDate,
+		})
 	})
 
 	return items

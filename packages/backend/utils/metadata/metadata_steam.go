@@ -50,6 +50,8 @@ func NewSteamInfoGetterWithLanguage(language string, options ...GetterOption) *S
 }
 
 var _ Getter = (*SteamInfoGetter)(nil)
+var _ ListSearcher = (*SteamInfoGetter)(nil)
+var _ CandidateListGetter = (*SteamInfoGetter)(nil)
 
 const (
 	steamAppDetailsAPIURL   = "https://store.steampowered.com/api/appdetails"
@@ -105,8 +107,9 @@ type steamStoreSearchResp struct {
 }
 
 type steamSearchItem struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	TinyImage string `json:"tiny_image"`
 }
 
 type steamReviewQuerySummary struct {
@@ -298,6 +301,140 @@ func (s SteamInfoGetter) FetchMetadataCandidatesByName(name string, token string
 		return nil, lastErr
 	}
 	return nil, errors.New("no results found")
+}
+
+func (s SteamInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("steam search name is empty")
+	}
+	limit = clampSearchListLimit(limit)
+
+	var lastErr error
+	succeeded := false
+	for _, lang := range s.preferredLangs {
+		rawItems, err := s.searchByName(keyword, lang)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		succeeded = true
+		if len(rawItems) == 0 {
+			continue
+		}
+
+		items := make([]SearchListItem, 0, min(len(rawItems), limit))
+		seen := make(map[int]struct{}, len(rawItems))
+		for _, item := range rawItems {
+			if item.ID <= 0 || strings.TrimSpace(item.Name) == "" {
+				continue
+			}
+			if _, ok := seen[item.ID]; ok {
+				continue
+			}
+			seen[item.ID] = struct{}{}
+			items = append(items, SearchListItem{
+				Source:   enums.Steam,
+				SourceID: strconv.Itoa(item.ID),
+				Name:     strings.TrimSpace(item.Name),
+				CoverURL: strings.TrimSpace(item.TinyImage),
+			})
+			if len(items) >= limit {
+				break
+			}
+		}
+		if len(items) > 0 {
+			return items, nil
+		}
+	}
+
+	if !succeeded && lastErr != nil {
+		return nil, lastErr
+	}
+	return []SearchListItem{}, nil
+}
+
+func (s SteamInfoGetter) FetchMetadataCandidatesWithList(name string, token string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("steam search name is empty")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	var lastErr error
+	succeeded := false
+	for _, lang := range s.preferredLangs {
+		rawItems, err := s.searchByName(keyword, lang)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		succeeded = true
+		if len(rawItems) == 0 {
+			continue
+		}
+
+		listItems := make([]SearchListItem, 0, min(len(rawItems), listLimit))
+		seenList := make(map[int]struct{}, len(rawItems))
+		for _, item := range rawItems {
+			if item.ID <= 0 || strings.TrimSpace(item.Name) == "" {
+				continue
+			}
+			if _, ok := seenList[item.ID]; ok {
+				continue
+			}
+			seenList[item.ID] = struct{}{}
+			listItems = append(listItems, SearchListItem{
+				Source:   enums.Steam,
+				SourceID: strconv.Itoa(item.ID),
+				Name:     strings.TrimSpace(item.Name),
+				CoverURL: strings.TrimSpace(item.TinyImage),
+			})
+			if len(listItems) >= listLimit {
+				break
+			}
+		}
+
+		top := min(len(rawItems), metadataSearchCandidateLimit)
+		candidateNames := make([][]string, top)
+		for index := 0; index < top; index++ {
+			candidateNames[index] = []string{rawItems[index].Name}
+		}
+		indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+		if len(indexes) == 0 {
+			best := pickBestSteamSearchItem(rawItems[:top], keyword)
+			for index := 0; index < top; index++ {
+				if rawItems[index].ID == best.ID {
+					indexes = []int{index}
+					break
+				}
+			}
+		}
+
+		results := make([]MetadataResult, 0, len(indexes))
+		seenIDs := make(map[int]struct{}, len(indexes))
+		for _, index := range indexes {
+			item := rawItems[index]
+			if item.ID <= 0 {
+				continue
+			}
+			if _, exists := seenIDs[item.ID]; exists {
+				continue
+			}
+			result, fetchErr := s.fetchByAppIDAndLang(item.ID, lang)
+			if fetchErr != nil {
+				continue
+			}
+			seenIDs[item.ID] = struct{}{}
+			results = append(results, result)
+		}
+		return results, listItems, nil
+	}
+
+	if !succeeded && lastErr != nil {
+		return nil, nil, lastErr
+	}
+	return nil, []SearchListItem{}, nil
 }
 
 func (s SteamInfoGetter) fetchByAppID(appID int) (MetadataResult, error) {

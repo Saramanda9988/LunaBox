@@ -55,8 +55,15 @@ type Instance struct {
 	Inputs        map[string]*InputState
 	Scrolls       map[string]*components.ScrollBar
 	ScrollAuto    map[string]*scrollAutoState
+	Splits        map[string]*splitState
+	Popovers      map[string]*popoverState
 	Collapsibles  map[string]*bool
 	Menus         map[string]*bool
+	Sliders       map[string]*sliderState
+	RangeSliders  map[string]*rangeSliderState
+	DatePickers   map[string]*datePickerState
+	ColorPickers  map[string]*colorPickerState
+	Comboboxes    map[string]*comboboxState
 	Markdowns     map[string]*markdownState
 	ImageNotified map[string]string
 	PreviewSrc    string
@@ -104,13 +111,17 @@ type HostCallbacks struct {
 	OnMainWindowCmd   func(action string)
 }
 
-// activeViewport 记录当前正在渲染的 ScrollArea 视口纵坐标范围（含缓冲），
+// activeViewport 记录当前正在渲染的 ScrollArea 视口坐标范围（含缓冲），
 // 用于让视口外的图片跳过磁盘/网络解码，直到滚动靠近视口再按需加载。
 type activeViewport struct {
 	active    bool
 	measuring bool
+	hasY      bool
 	top       float32
 	bottom    float32
+	hasX      bool
+	left      float32
+	right     float32
 }
 
 // Manager 持有所有插件 UI 实例、独立子窗口与图片缓存，随 ui.App 存活。
@@ -339,8 +350,15 @@ func newInstance(id, pluginID, slotName, regID, propsKey string) *Instance {
 		Inputs:        make(map[string]*InputState),
 		Scrolls:       make(map[string]*components.ScrollBar),
 		ScrollAuto:    make(map[string]*scrollAutoState),
+		Splits:        make(map[string]*splitState),
+		Popovers:      make(map[string]*popoverState),
 		Collapsibles:  make(map[string]*bool),
 		Menus:         make(map[string]*bool),
+		Sliders:       make(map[string]*sliderState),
+		RangeSliders:  make(map[string]*rangeSliderState),
+		DatePickers:   make(map[string]*datePickerState),
+		ColorPickers:  make(map[string]*colorPickerState),
+		Comboboxes:    make(map[string]*comboboxState),
 		ImageNotified: make(map[string]string),
 	}
 }

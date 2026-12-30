@@ -38,6 +38,7 @@ type Game struct {
 	UseMagpie          bool                 `json:"use_magpie"`               // 是否使用 Magpie 超分辨率缩放
 	IsNSFW             bool                 `json:"is_nsfw"`                  // 是否为 NSFW 游戏
 	MetadataLocked     bool                 `json:"metadata_locked"`          // 是否锁定远程元数据更新
+	LocalExists        bool                 `json:"local_exists"`             // 本地启动路径是否存在（设备本地状态，不参与云同步）
 	LastPlayedAt       *time.Time           `json:"last_played_at,omitempty"` // 最近一次游玩开始时间（由 play_sessions 聚合）
 }
 

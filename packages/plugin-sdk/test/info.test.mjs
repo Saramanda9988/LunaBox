@@ -46,6 +46,11 @@ test('component fields resolve inheritance, aliases, omitted properties and toke
   assert.equal(image.props.filter(p => p.name === 'onPress').length, 1);
   assert.match(json(['info', 'SpacingToken']).signature, /'md'/);
   assert.match(run(['info', 'useEffect']), /deps\?/);
+  assert.match(json(['info', 'Stack']).deprecated, /Box/);
+  assert.match(run(['info', 'Card']), /Deprecated:.*surface="card"/);
+  const box = json(['info', 'Box']);
+  assert.match(box.props.find(p => p.name === 'modal').deprecated, /Modal/);
+  assert.match(run(['info', 'Box']), /modal\?: boolean  \[deprecated: .*Modal/);
 });
 
 test('discovery preserves namespaces, overloads, event payloads and window handles', () => {

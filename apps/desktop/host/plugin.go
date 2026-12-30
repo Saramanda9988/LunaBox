@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -37,10 +38,72 @@ func NewPluginBridge(mgr *plugin.Manager) *PluginBridge {
 	}
 	if mgr != nil {
 		mgr.SetAudioPlayer(ap)
+		mgr.SetFileWatcher(mygoFileWatcherBridge{})
+		mgr.SetClipboard(mygo.Clipboard)
+		mgr.SetNotifications(mygoNotifications{})
 		b.unsubDev = mgr.SubscribeDevDirs(b.syncDevWatchers)
 		b.syncDevWatchers(mgr.DevPaths())
 	}
 	return b
+}
+
+type mygoFileWatcherBridge struct{}
+
+func (mygoFileWatcherBridge) Watch(ctx context.Context, path string, opts plugin.FileWatchOptions) (<-chan []plugin.FileWatchEvent, error) {
+	options := mygo.FileWatchOptions{
+		Recursive: opts.Recursive,
+		Debounce:  time.Duration(opts.DebounceMs) * time.Millisecond,
+		Ignore:    opts.Ignores,
+	}
+	watcher, err := mygo.WatchFiles(ctx, path, options)
+	if err != nil && ctx.Err() == nil {
+		// 部分文件系统和受限环境无法启动系统事件监听。
+		options.Poll = true
+		options.PollInterval = 250 * time.Millisecond
+		watcher, err = mygo.WatchFiles(ctx, path, options)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make(chan []plugin.FileWatchEvent)
+	go func() {
+		defer close(out)
+		defer watcher.Close()
+		for {
+			events, err := watcher.Next(ctx)
+			if err != nil {
+				return
+			}
+			batch := make([]plugin.FileWatchEvent, len(events))
+			for i, event := range events {
+				// MyGo 的 FileOp 字符串与 SDK 的事件名称相同。
+				batch[i] = plugin.FileWatchEvent{Path: event.Path, Kind: string(event.Op), IsDir: event.IsDir}
+			}
+			select {
+			case out <- batch:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return out, nil
+}
+
+type mygoNotifications struct{}
+
+func (mygoNotifications) Send(spec plugin.NotificationSpec) error {
+	opts := mygo.NotificationOptions{
+		ID: spec.ID, Title: spec.Title, Subtitle: spec.Subtitle, Body: spec.Body,
+		Group: spec.Group, Silent: spec.Silent,
+	}
+	if spec.ImagePath != "" {
+		image, err := os.ReadFile(spec.ImagePath)
+		if err != nil {
+			return err
+		}
+		opts.Image = image
+	}
+	return mygo.NewNotification(opts).Show()
 }
 
 // Close 停止所有开发目录文件监听与插件音频播放。
@@ -178,6 +241,12 @@ func (b *PluginBridge) InstallFromZip(p string) (plugin.PluginInfo, error)  { re
 func (b *PluginBridge) Uninstall(id string, deleteData bool) error          { return b.mgr.Uninstall(id, deleteData) }
 func (b *PluginBridge) SelectPluginZip() (string, error)                    { return b.mgr.SelectPluginZip() }
 func (b *PluginBridge) SelectDevDir() (string, error)                       { return b.mgr.SelectDevDir() }
+func (b *PluginBridge) OpenConfigFileDialog(title, currentPath string, filters []plugin.ConfigFileFilter) (string, error) {
+	return b.mgr.OpenConfigFileDialog(title, currentPath, filters)
+}
+func (b *PluginBridge) OpenConfigDirectoryDialog(title, currentPath string) (string, error) {
+	return b.mgr.OpenConfigDirectoryDialog(title, currentPath)
+}
 func (b *PluginBridge) AddDevPath(dir string) error                         { return b.mgr.AddDevPath(dir) }
 func (b *PluginBridge) RemoveDevPath(dir string) error                      { return b.mgr.RemoveDevPath(dir) }
 func (b *PluginBridge) DevPaths() []string                                  { return slices.Clone(b.mgr.DevPaths()) }
@@ -215,6 +284,15 @@ func (b *PluginBridge) NotifyWindowEvent(pid, wid, ev string, payload map[string
 }
 func (b *PluginBridge) UpdateMainWindowSize(size plugin.MainWindowSize) {
 	b.mgr.UpdateMainWindowSize(size)
+}
+func (b *PluginBridge) UpdateHostTheme(dark bool) {
+	b.mgr.UpdateHostTheme(dark)
+}
+func (b *PluginBridge) SetThemeModeBridge(bridge plugin.ThemeModeBridge) {
+	b.mgr.SetThemeModeBridge(bridge)
+}
+func (b *PluginBridge) UpdateHostRoute(route string) {
+	b.mgr.UpdateHostRoute(route)
 }
 func (b *PluginBridge) ResolveDialog(pid, did string, result any) {
 	var raw json.RawMessage

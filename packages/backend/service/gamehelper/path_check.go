@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"lunabox/backend/common/enums"
 	"lunabox/backend/common/vo"
 	"lunabox/backend/models"
 )
@@ -20,16 +21,72 @@ const (
 	missingPathCheckSkip = "://"           // URL 形式的路径不是本地文件
 )
 
+// LocalPathStatus 表示单个游戏在本机上的启动路径存在状态。
+type LocalPathStatus uint8
+
+const (
+	LocalPathUnknown      LocalPathStatus = iota // 所在磁盘或挂载点不可用，无法判断，不改 local_exists
+	LocalPathExists                              // 本机存在（文件/目录存在，或 URL / 本机 Steam / 插件启动方式）
+	LocalPathMissing                             // 已配置本地路径但文件已不存在（且磁盘可用）
+	LocalPathUnconfigured                        // 未配置本地路径且非本机 Steam / 插件启动（如刚云同步下来的游戏）
+)
+
+// CheckGamePath 检查单个游戏在当前设备上的本地启动路径状态。
+func CheckGamePath(g models.Game) LocalPathStatus {
+	return checkGamePathWithVolumes(g, newVolumeChecker())
+}
+
+// InitialLocalExists 计算新建或导入游戏时的初始 local_exists：明确缺失或未配置路径时为 false，
+// 存在或磁盘不可用（无法判断）时为 true。
+func InitialLocalExists(g models.Game) bool {
+	switch CheckGamePath(g) {
+	case LocalPathMissing, LocalPathUnconfigured:
+		return false
+	default:
+		return true
+	}
+}
+
+func checkGamePathWithVolumes(g models.Game, volumes *volumeChecker) LocalPathStatus {
+	path := strings.TrimSpace(g.Path)
+	if path == "" {
+		if (g.LaunchMode == enums.LaunchModeSteam && strings.TrimSpace(g.SteamLaunchID) != "") ||
+			enums.IsPluginLaunchMode(g.LaunchMode) {
+			return LocalPathExists
+		}
+		return LocalPathUnconfigured
+	}
+	if strings.Contains(path, missingPathCheckSkip) {
+		return LocalPathExists
+	}
+	clean := filepath.Clean(path)
+	if !volumes.available(volumeRoot(clean)) {
+		return LocalPathUnknown
+	}
+	if _, err := os.Stat(clean); errors.Is(err, fs.ErrNotExist) {
+		return LocalPathMissing
+	}
+	return LocalPathExists
+}
+
 // CheckGamePaths 检查每个游戏的启动路径（game.Path）是否还存在。
 //
 // 路径为空或是 URL 的游戏跳过，不计入 Checked。所在磁盘或挂载点不可用（移动硬盘没插、网络共享断开）时
 // 无法判断文件是否真的不在了，归入 Unavailable 而不是 Missing，避免被当成失效游戏删掉。
 // 除“不存在”以外的错误（如没有权限）视为存在。
 func CheckGamePaths(ctx context.Context, games []models.Game) vo.MissingPathScanResult {
+	result, _ := CheckGamePathsDetailed(ctx, games)
+	return result
+}
+
+// CheckGamePathsDetailed 在 CheckGamePaths 基础上同时返回每个可判定游戏的 local_exists 结果
+// （key 为 game.ID；所在磁盘不可用的游戏不包含在 map 中，调用方应保留其原值）。
+func CheckGamePathsDetailed(ctx context.Context, games []models.Game) (vo.MissingPathScanResult, map[string]bool) {
 	result := vo.MissingPathScanResult{
 		Missing:     []vo.MissingPathGame{},
 		Unavailable: []vo.MissingPathGame{},
 	}
+	existsByID := make(map[string]bool, len(games))
 
 	type job struct {
 		index int
@@ -39,7 +96,17 @@ func CheckGamePaths(ctx context.Context, games []models.Game) vo.MissingPathScan
 	jobs := make([]job, 0, len(games))
 	for _, g := range games {
 		path := strings.TrimSpace(g.Path)
-		if path == "" || strings.Contains(path, missingPathCheckSkip) {
+		if path == "" {
+			if (g.LaunchMode == enums.LaunchModeSteam && strings.TrimSpace(g.SteamLaunchID) != "") ||
+				enums.IsPluginLaunchMode(g.LaunchMode) {
+				existsByID[g.ID] = true
+			} else {
+				existsByID[g.ID] = false
+			}
+			continue
+		}
+		if strings.Contains(path, missingPathCheckSkip) {
+			existsByID[g.ID] = true
 			continue
 		}
 		jobs = append(jobs, job{
@@ -50,7 +117,7 @@ func CheckGamePaths(ctx context.Context, games []models.Game) vo.MissingPathScan
 	}
 	result.Checked = len(jobs)
 	if len(jobs) == 0 {
-		return result
+		return result, existsByID
 	}
 
 	volumes := newVolumeChecker()
@@ -68,7 +135,9 @@ func CheckGamePaths(ctx context.Context, games []models.Game) vo.MissingPathScan
 				}
 				if _, err := os.Stat(j.clean); errors.Is(err, fs.ErrNotExist) {
 					states[j.index] = pathMissing
+					continue
 				}
+				states[j.index] = pathOK
 			}
 		}()
 	}
@@ -83,19 +152,23 @@ func CheckGamePaths(ctx context.Context, games []models.Game) vo.MissingPathScan
 
 	for _, j := range jobs {
 		switch states[j.index] {
+		case pathOK:
+			existsByID[j.game.GameID] = true
 		case pathMissing:
 			result.Missing = append(result.Missing, j.game)
+			existsByID[j.game.GameID] = false
 		case pathVolumeUnavailable:
 			result.Unavailable = append(result.Unavailable, j.game)
 		}
 	}
-	return result
+	return result, existsByID
 }
 
 type pathState uint8
 
 const (
-	pathOK pathState = iota
+	pathUnchecked pathState = iota
+	pathOK
 	pathMissing
 	pathVolumeUnavailable
 )

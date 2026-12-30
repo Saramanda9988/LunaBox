@@ -10,7 +10,7 @@ import (
 const (
 	MaxUITreeDepth      = 64
 	MaxUITreeNodes      = 2000
-	MaxUITreeStringSize = 64 * 1024 // 64 KiB
+	MaxUITreeStringSize = 512 * 1024 // 512 KiB
 )
 
 // UINode 是插件描述树的单个节点，字段名与 §9.2 协议一一对应。
@@ -47,9 +47,16 @@ var AllowedComponentTypes = map[string]struct{}{
 	"Row":         {},
 	"Box":         {},
 	"Stack":       {},
+	"Split":       {},
+	"Popover":     {},
 	"ScrollArea":  {},
+	"Marquee":     {},
 	"Grid":        {},
 	"Text":        {},
+	"RichText":    {},
+	"Link":        {},
+	"Chart":       {},
+	"SVG":         {},
 	"Markdown":    {},
 	"CodeBlock":   {},
 	"Button":      {},
@@ -60,6 +67,14 @@ var AllowedComponentTypes = map[string]struct{}{
 	"Checkbox":    {},
 	"Select":      {},
 	"NumberInput": {},
+	"Slider":      {},
+	"RangeSlider": {},
+	"Segmented":   {},
+	"RadioGroup":  {},
+	"DateInput":   {},
+	"ColorPicker": {},
+	"Combobox":    {},
+	"Modal":       {},
 	"Tabs":        {},
 	"Badge":       {},
 	"Card":        {},
@@ -138,7 +153,7 @@ func validatePropValue(val any, depth int) error {
 	switch v := val.(type) {
 	case string:
 		if len(v) > MaxUITreeStringSize {
-			return fmt.Errorf("描述树字符串长度超过 64 KiB 限制 (%d bytes)", len(v))
+			return fmt.Errorf("描述树字符串长度超过 512 KiB 限制 (%d bytes)", len(v))
 		}
 	case map[string]any:
 		for k, item := range v {
@@ -159,16 +174,22 @@ func validatePropValue(val any, depth int) error {
 	return nil
 }
 
-// ConfigFieldOption 是 enum 类型配置字段的选项。
+// ConfigFieldOption 是 enum / multi-enum 类型配置字段的选项。
 type ConfigFieldOption struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
 }
 
+// ConfigFileFilter 是 file 类型配置字段的文件选择器过滤项。
+type ConfigFileFilter struct {
+	Name       string   `json:"name"`
+	Extensions []string `json:"extensions"`
+}
+
 // ConfigFieldSchema 描述 ctx.config.define(schema) 的单个配置项。
 type ConfigFieldSchema struct {
 	Key         string              `json:"key"`
-	Type        string              `json:"type"` // string | boolean | number | enum | secret
+	Type        string              `json:"type"` // string | boolean | number | enum | secret | file | directory | textarea | color | multi-enum
 	Label       string              `json:"label"`
 	Description string              `json:"description,omitempty"`
 	Placeholder string              `json:"placeholder,omitempty"`
@@ -177,6 +198,9 @@ type ConfigFieldSchema struct {
 	Min         *float64            `json:"min,omitempty"`
 	Max         *float64            `json:"max,omitempty"`
 	Step        *float64            `json:"step,omitempty"`
+	Filters     []ConfigFileFilter  `json:"filters,omitempty"`
+	Rows        int                 `json:"rows,omitempty"`
+	Presets     []string            `json:"presets,omitempty"`
 }
 
 // ConfigSchema 是插件声明的设置项 schema，用于在设置页自动生成分区。

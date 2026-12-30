@@ -71,19 +71,32 @@ func (m *Manager) pressNode(inst *Instance, n *plugin.UINode, pressID string) {
 }
 
 type scrollViewportState struct {
-	emitted      bool
-	askedFrame   bool
-	scrollBucket int
-	lastY        float32
-	lastW        int
-	lastH        int
+	emitted       bool
+	askedFrame    bool
+	scrollBucketX int
+	scrollBucketY int
+	lastX         float32
+	lastY         float32
+	lastW         int
+	lastH         int
+	lastMaxX      int
+	lastMaxY      int
+	lastOverflowX bool
+	lastOverflowY bool
 }
 
 func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
 	p := n.Props
 	sb := m.getScrollBar(inst, key)
-	h := propFloat(p, "height")
-	autoBottom := propBool(p, "autoScrollBottom")
+	dir := propStr(p, "direction")
+	if dir == "" && propBool(p, "horizontal") {
+		dir = "horizontal"
+	}
+	isHorizontal := dir == "horizontal"
+	isBoth := dir == "both"
+	isVertical := !isHorizontal && !isBoth
+
+	autoBottom := !isHorizontal && propBool(p, "autoScrollBottom")
 	if autoBottom {
 		st := m.getScrollAuto(inst, key)
 		curY, curMaxY := sb.State.Y, sb.State.MaxY
@@ -103,38 +116,128 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 		st.lastVersion = inst.Version
 		st.lastMaxY = curMaxY
 	}
-	sc := ui.Scroll(c.Key(key)).TrackScroll(&sb.State)
-	sc.FillWidth()
-	if h > 0 {
-		sc.Height(h)
-	} else if g := propFloat(p, "grow"); g > 0 {
-		sc.Grow(g).Basis(0).MinHeight(0)
-	} else {
-		sc.Fill()
-	}
-	applyPaddingProps(sc, p)
 
-	bounds := sc.Bounds()
-	prevViewport := m.viewport
-	if bounds.H > 0 {
-		overscan := max(float32(240), bounds.H*0.5)
-		nextTop := bounds.Y - overscan
-		nextBottom := bounds.Y + bounds.H + overscan
-		if prevViewport.active && !prevViewport.measuring {
-			nextTop = max(nextTop, prevViewport.top)
-			nextBottom = min(nextBottom, prevViewport.bottom)
+	var sc ui.Element
+	switch {
+	case isHorizontal:
+		sc = ui.ScrollHorizontal(c.Key(key))
+	case isBoth:
+		sc = ui.ScrollBoth(c.Key(key))
+	default:
+		sc = ui.Scroll(c.Key(key))
+	}
+	sc.TrackScroll(&sb.State)
+	if snap, ok := mapScrollSnap(propStr(p, "scrollSnap")); ok {
+		sc.ScrollSnap(snap)
+	}
+	app := applyBoxAppearance(sc, t, p)
+	if app.hasOpacity && app.opacity < 1 {
+		sc.Opacity(app.opacity)
+	}
+	if !propBoolDefault(p, "showScrollbars", true) {
+		sc.Scrollbars(false)
+	}
+
+	sc.MinWidth(0)
+	if p["width"] == nil {
+		sc.FillWidth()
+	}
+	if p["height"] == nil {
+		if propFloat(p, "grow") > 0 {
+			sc.Basis(0).MinHeight(0)
+		} else if !isHorizontal {
+			sc.FillHeight()
 		}
-		m.viewport = activeViewport{active: true, top: nextTop, bottom: nextBottom}
+	}
+	applyFlexItemProps(sc, p)
+	padT, padR, padB, padL, hasPadding := resolvePaddingValues(p)
+	if hasPadding {
+		sc.Padding(padT, padR, padB, padL)
+	}
+
+	bounds := sc.LayoutBounds()
+	prevViewport := m.viewport
+	if bounds.W > 0 || bounds.H > 0 {
+		nextVP := activeViewport{active: true}
+		if bounds.H > 0 {
+			overscanY := max(float32(240), bounds.H*0.5)
+			nextTop := bounds.Y - overscanY
+			nextBottom := bounds.Y + bounds.H + overscanY
+			if prevViewport.active && !prevViewport.measuring && prevViewport.hasY {
+				nextTop = max(nextTop, prevViewport.top)
+				nextBottom = min(nextBottom, prevViewport.bottom)
+			}
+			nextVP.hasY = true
+			nextVP.top = nextTop
+			nextVP.bottom = nextBottom
+		}
+		if (isHorizontal || isBoth) && bounds.W > 0 {
+			overscanX := max(float32(240), bounds.W*0.5)
+			nextLeft := bounds.X - overscanX
+			nextRight := bounds.X + bounds.W + overscanX
+			if prevViewport.active && !prevViewport.measuring && prevViewport.hasX {
+				nextLeft = max(nextLeft, prevViewport.left)
+				nextRight = min(nextRight, prevViewport.right)
+			}
+			nextVP.hasX = true
+			nextVP.left = nextLeft
+			nextVP.right = nextRight
+		} else if prevViewport.active && !prevViewport.measuring && prevViewport.hasX {
+			nextVP.hasX = true
+			nextVP.left = prevViewport.left
+			nextVP.right = prevViewport.right
+		}
+		m.viewport = nextVP
 	} else {
 		m.viewport = activeViewport{active: true, measuring: true}
 	}
+
 	sc.Children(func() {
 		defer func() { m.viewport = prevViewport }()
-		ui.Column(c).FillWidth().Gap(propSpacing(p, "gap")).Children(func() {
-			for i, child := range n.Children {
-				m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+		switch {
+		case isHorizontal:
+			row := ui.Row(c).Gap(propSpacing(p, "gap"))
+			if a, ok := mapAlign(propStr(p, "align")); ok {
+				row.AlignItems(a)
 			}
-		})
+			if j, ok := mapJustify(propStr(p, "justify")); ok {
+				row.Justify(j)
+				if innerW := bounds.W - padL - padR - app.borderLeft - app.borderRight; innerW > 0 {
+					row.MinWidth(innerW)
+				}
+			}
+			row.Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
+			})
+		case isBoth:
+			inner := ui.Column(c).Gap(propSpacing(p, "gap"))
+			if a, ok := mapAlign(propStr(p, "align")); ok {
+				inner.AlignItems(a)
+			}
+			if j, ok := mapJustify(propStr(p, "justify")); ok {
+				inner.Justify(j)
+			}
+			inner.Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
+			})
+		default:
+			col := ui.Column(c).FillWidth().Gap(propSpacing(p, "gap"))
+			if a, ok := mapAlign(propStr(p, "align")); ok {
+				col.AlignItems(a)
+			}
+			if j, ok := mapJustify(propStr(p, "justify")); ok {
+				col.Justify(j)
+			}
+			col.Children(func() {
+				for i, child := range n.Children {
+					m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, i), natives)
+				}
+			})
+		}
 	})
 
 	if vpHandler := eventID(n, "viewportChange", "ViewportChange"); vpHandler != "" {
@@ -152,35 +255,74 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 			if step < 1 {
 				step = 1
 			}
+			maxX := max(float32(0), sb.State.MaxX)
+			maxY := max(float32(0), sb.State.MaxY)
+			curX := sb.State.X
+			if curX < 0 {
+				curX = 0
+			}
+			if curX > maxX {
+				curX = maxX
+			}
 			curY := sb.State.Y
 			if curY < 0 {
 				curY = 0
 			}
-			if sb.State.MaxY >= 0 && curY > sb.State.MaxY {
-				curY = sb.State.MaxY
+			if curY > maxY {
+				curY = maxY
 			}
-			bucket := int(math.Floor(float64(curY / step)))
+			bucketX := int(math.Floor(float64(curX / step)))
+			bucketY := int(math.Floor(float64(curY / step)))
 			w := int(math.Round(float64(bounds.W)))
 			vh := int(math.Round(float64(bounds.H)))
+			maxXI := int(math.Round(float64(maxX)))
+			maxYI := int(math.Round(float64(maxY)))
+			overflowX := maxX > 1
+			overflowY := maxY > 1
 			atTopEdge := curY <= 0.5 && vpState.lastY > 0.5
-			atBottomEdge := sb.State.MaxY > 0 && curY >= sb.State.MaxY-1 && vpState.lastY < sb.State.MaxY-1
-			if !vpState.emitted || bucket != vpState.scrollBucket || w != vpState.lastW || vh != vpState.lastH || atTopEdge || atBottomEdge {
+			atBottomEdge := maxY > 0 && curY >= maxY-1 && vpState.lastY < maxY-1
+			atLeftEdge := curX <= 0.5 && vpState.lastX > 0.5
+			atRightEdge := maxX > 0 && curX >= maxX-1 && vpState.lastX < maxX-1
+			if !vpState.emitted ||
+				bucketY != vpState.scrollBucketY ||
+				bucketX != vpState.scrollBucketX ||
+				w != vpState.lastW ||
+				vh != vpState.lastH ||
+				maxXI != vpState.lastMaxX ||
+				maxYI != vpState.lastMaxY ||
+				overflowX != vpState.lastOverflowX ||
+				overflowY != vpState.lastOverflowY ||
+				atTopEdge || atBottomEdge || atLeftEdge || atRightEdge {
 				vpState.emitted = true
-				vpState.scrollBucket = bucket
+				vpState.scrollBucketX = bucketX
+				vpState.scrollBucketY = bucketY
+				vpState.lastX = curX
 				vpState.lastY = curY
 				vpState.lastW = w
 				vpState.lastH = vh
+				vpState.lastMaxX = maxXI
+				vpState.lastMaxY = maxYI
+				vpState.lastOverflowX = overflowX
+				vpState.lastOverflowY = overflowY
 				m.dispatch(inst, vpHandler, map[string]any{
 					"scrollTop":      curY,
+					"scrollLeft":     curX,
 					"viewportHeight": bounds.H,
 					"viewportWidth":  bounds.W,
-					"maxScroll":      sb.State.MaxY,
+					"contentWidth":   bounds.W + maxX,
+					"contentHeight":  bounds.H + maxY,
+					"maxScroll":      maxY,
+					"maxScrollX":     maxX,
+					"maxScrollY":     maxY,
+					"overflowX":      overflowX,
+					"overflowY":      overflowY,
 				})
 			}
 		}
 	}
 
-	if reachHandler := eventID(n, "reachBottom", "ReachBottom"); reachHandler != "" {
+	if (isVertical || isBoth) && eventID(n, "reachBottom", "ReachBottom") != "" {
+		reachHandler := eventID(n, "reachBottom", "ReachBottom")
 		if sb.State.MaxY > 0 && sb.State.Y >= sb.State.MaxY-24 {
 			lastMax := ui.Local(sc, "reach-max", func() float32 { return -1 })
 			if *lastMax != sb.State.MaxY {
@@ -189,45 +331,19 @@ func (m *Manager) renderScrollArea(c *ui.Context, t *theme.Theme, inst *Instance
 			}
 		}
 	}
-	return sc
-}
+	if (isHorizontal || isBoth) && eventID(n, "reachEnd", "ReachEnd") != "" {
+		reachEnd := eventID(n, "reachEnd", "ReachEnd")
+		if sb.State.MaxX > 0 && sb.State.X >= sb.State.MaxX-24 {
+			lastMaxX := ui.Local(sc, "reach-max-x", func() float32 { return -1 })
+			if *lastMaxX != sb.State.MaxX {
+				*lastMaxX = sb.State.MaxX
+				m.dispatch(inst, reachEnd, nil)
+			}
+		}
+	}
 
-func (m *Manager) renderGrid(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode, natives NativeSlots) ui.Element {
-	p := n.Props
-	gap := propSpacing(p, "gap")
-	if gap == 0 {
-		gap = 12
-	}
-	cols := int(propFloat(p, "cols"))
-	minColW := propFloat(p, "minColWidth")
-	if cols <= 0 {
-		if minColW <= 0 {
-			minColW = 220
-		}
-		avail := m.env.MainWidth - 64
-		if avail < minColW {
-			avail = minColW
-		}
-		cols = max(1, int((avail+gap)/(minColW+gap)))
-	}
-	el := ui.Column(c.Key(key)).FillWidth().Gap(gap)
-	el.Children(func() {
-		for start := 0; start < len(n.Children); start += cols {
-			end := min(start+cols, len(n.Children))
-			rowChildren := n.Children[start:end]
-			ui.Row(c.Key(fmt.Sprintf("%s-r%d", key, start))).FillWidth().Gap(gap).AlignItems(ui.Stretch).Children(func() {
-				for j, child := range rowChildren {
-					ui.Column(c.Key(fmt.Sprintf("%s-c%d", key, start+j))).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						m.renderNode(c, t, inst, child, fmt.Sprintf("%s-%d", key, start+j), natives)
-					})
-				}
-				for pad := len(rowChildren); pad < cols; pad++ {
-					ui.Box(c.Key(fmt.Sprintf("%s-pad%d", key, start+pad))).Grow(1).Basis(0)
-				}
-			})
-		}
-	})
-	return el
+	m.reportElementLayout(c, sc, inst, n.Events)
+	return sc
 }
 
 func (m *Manager) renderButton(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -237,7 +353,7 @@ func (m *Manager) renderButton(c *ui.Context, t *theme.Theme, inst *Instance, ke
 	if ic != "" {
 		ic = assets.SafeIcon(ic, "")
 	}
-	return better.Button(c, t, key, better.ButtonProps{
+	el := better.Button(c, t, key, better.ButtonProps{
 		Label:    propStr(p, "label"),
 		Icon:     ic,
 		Variant:  mapButtonVariant(propStr(p, "variant")),
@@ -248,6 +364,8 @@ func (m *Manager) renderButton(c *ui.Context, t *theme.Theme, inst *Instance, ke
 			m.pressNode(inst, n, pressID)
 		},
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderIconButton(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -265,6 +383,7 @@ func (m *Manager) renderIconButton(c *ui.Context, t *theme.Theme, inst *Instance
 	if pressID != "" {
 		btn.OnClick(func() { m.dispatch(inst, pressID, nil) })
 	}
+	applyFlexItemProps(btn, p)
 	return btn
 }
 
@@ -339,6 +458,7 @@ func (m *Manager) renderDropdownMenu(c *ui.Context, t *theme.Theme, inst *Instan
 		Disabled:   disabled,
 		AlignStart: propStr(p, "align") == "start",
 	})
+	applyFlexItemProps(trigger, p)
 	return trigger
 }
 
@@ -363,6 +483,7 @@ func (m *Manager) renderInput(c *ui.Context, t *theme.Theme, inst *Instance, key
 		st.DirtyAt = time.Time{}
 		m.dispatch(inst, submitID, st.Value)
 	}
+	applyFlexItemProps(in, p)
 	return in
 }
 
@@ -372,17 +493,19 @@ func (m *Manager) renderTextarea(c *ui.Context, t *theme.Theme, inst *Instance, 
 	changeID := eventID(n, "change")
 	submitID := eventID(n, "submit")
 	rows := int(propFloat(p, "rows"))
-	if propBool(p, "autoResize") {
+	autoResize := propBool(p, "autoResize")
+	if autoResize {
 		lines := strings.Count(st.Value, "\n") + 1
 		if lines > rows {
 			rows = min(lines, 10)
 		}
 	}
-	ta := better.Textarea(c, t, key, &st.Value, better.TextareaProps{
+	ta, root := better.TextareaWithContainer(c, t, key, &st.Value, better.TextareaProps{
 		Placeholder: propStr(p, "placeholder"),
 		Rows:        rows,
 		Disabled:    propBool(p, "disabled"),
 		Borderless:  propBool(p, "borderless"),
+		NoResize:    autoResize || p["height"] != nil,
 	})
 	if ta.Changed() && changeID != "" {
 		st.Dirty = true
@@ -395,24 +518,27 @@ func (m *Manager) renderTextarea(c *ui.Context, t *theme.Theme, inst *Instance, 
 		st.DirtyAt = time.Time{}
 		m.dispatch(inst, submitID, st.Value)
 	}
-	return ta
+	applyFlexItemProps(root, p)
+	return root
 }
 
 func (m *Manager) renderSwitch(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	changeID := eventID(n, "change")
-	return better.Switch(c, t, key, propBool(p, "checked"), propBool(p, "disabled"), func(v bool) {
+	el := better.Switch(c, t, key, propBool(p, "checked"), propBool(p, "disabled"), func(v bool) {
 		if changeID != "" {
 			m.dispatch(inst, changeID, v)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderCheckbox(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	changeID := eventID(n, "change")
 	lbl := propStr(p, "label")
-	return ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
+	el := ui.Row(c.Key(key)).Gap(8).AlignItems(ui.Center).Children(func() {
 		components.Checkbox(c, key+"-box", components.CheckboxProps{
 			Checked:  propBool(p, "checked"),
 			Disabled: propBool(p, "disabled"),
@@ -427,6 +553,8 @@ func (m *Manager) renderCheckbox(c *ui.Context, t *theme.Theme, inst *Instance, 
 			components.Text(c, lbl, theme.TextSM, theme.WeightNormal, t.Text)
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderSelect(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -443,7 +571,7 @@ func (m *Manager) renderSelect(c *ui.Context, t *theme.Theme, inst *Instance, ke
 			}
 		}
 	}
-	return better.Select(c, t, key, better.SelectProps{
+	el := better.Select(c, t, key, better.SelectProps{
 		Value:       propStr(p, "value"),
 		Options:     opts,
 		Placeholder: propStr(p, "placeholder"),
@@ -454,6 +582,8 @@ func (m *Manager) renderSelect(c *ui.Context, t *theme.Theme, inst *Instance, ke
 			}
 		},
 	})
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderNumberInput(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
@@ -475,14 +605,16 @@ func (m *Manager) renderNumberInput(c *ui.Context, t *theme.Theme, inst *Instanc
 	if _, ok := p["max"]; ok {
 		np.Max = better.Bound(int(propFloat(p, "max")))
 	}
-	return better.NumberInput(c, t, key, val, np)
+	el := better.NumberInput(c, t, key, val, np)
+	applyFlexItemProps(el, p)
+	return el
 }
 
 func (m *Manager) renderTabs(c *ui.Context, t *theme.Theme, inst *Instance, key string, n *plugin.UINode) ui.Element {
 	p := n.Props
 	changeID := eventID(n, "change")
 	cur := propStr(p, "value")
-	return ui.Row(c.Key(key)).FillWidth().Gap(4).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
+	el := ui.Row(c.Key(key)).FillWidth().Gap(4).BorderWidth(0, 0, t.HL, 0).BorderColor(t.Divider).Children(func() {
 		if rawItems, ok := p["items"].([]any); ok {
 			for _, item := range rawItems {
 				mp, ok := item.(map[string]any)
@@ -519,4 +651,6 @@ func (m *Manager) renderTabs(c *ui.Context, t *theme.Theme, inst *Instance, key 
 			}
 		}
 	})
+	applyFlexItemProps(el, p)
+	return el
 }

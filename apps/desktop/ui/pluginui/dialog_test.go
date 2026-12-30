@@ -156,3 +156,61 @@ func TestModalBoxInsideScroll(t *testing.T) {
 		t.Fatalf("expected close events from Esc and backdrop, got %+v", stub.events)
 	}
 }
+
+func TestPluginPrompt(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		initial  string
+		typed    string
+		password bool
+		action   string
+		want     any
+	}{
+		{name: "confirm default", initial: "Alice", action: "confirm", want: "Alice"},
+		{name: "confirm empty", action: "confirm", want: ""},
+		{name: "confirm typed", typed: "  Bob  ", action: "confirm", want: "  Bob  "},
+		{name: "submit password", typed: "secret", password: true, action: "enter", want: "secret"},
+		{name: "cancel", initial: "Alice", action: "cancel"},
+		{name: "escape while typing", typed: "draft", action: "escape"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &dialogStub{}
+			m := New(&env.Env{Svc: &api.Services{Plugin: stub}}, HostCallbacks{})
+			m.handleAction(plugin.UIAction{Type: "dialog", PluginID: "steam-accounts", DialogID: "prompt", Dialog: &plugin.DialogSpec{
+				Kind: "prompt", Title: "Account", Placeholder: "Enter value", Default: tc.initial, Password: tc.password,
+			}})
+			th := theme.New(tc.password, 1)
+			tt := ui.NewTester(func(c *ui.Context) { m.DialogView(c, th, 0) }, 900, 700)
+			tt.Frame()
+			tt.Frame()
+			click := func(text string) {
+				t.Helper()
+				if err := tt.Click(text); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.typed != "" {
+				click("Enter value")
+				tt.Type(tc.typed)
+				tt.Frame()
+				if tc.password && tt.HasText(tc.typed) {
+					t.Fatal("password rendered as plain text")
+				}
+			}
+			switch tc.action {
+			case "confirm":
+				click(locales.CommonConfirm())
+			case "cancel":
+				click(locales.CommonCancel())
+			case "enter":
+				tt.Key(0, ui.KeyEnter)
+			case "escape":
+				tt.Key(0, ui.KeyEscape)
+			}
+			tt.Frame()
+			if len(m.dialogs) != 0 || len(stub.results) != 1 || stub.ids[0] != "prompt" || stub.results[0] != tc.want {
+				t.Fatalf("pending=%d ids=%v results=%#v, want %#v", len(m.dialogs), stub.ids, stub.results, tc.want)
+			}
+		})
+	}
+}

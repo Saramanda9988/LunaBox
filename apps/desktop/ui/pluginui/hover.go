@@ -10,10 +10,22 @@ import (
 )
 
 type hoverBaseState struct {
-	borderWidth float32
-	opacity     float32
-	hasOpacity  bool
-	rotate      float32
+	transition             ui.ElementTransition
+	hasTransition          bool
+	borderWidth            float32
+	hasBorderSides         bool
+	opacity                float32
+	hasOpacity             bool
+	rotate                 float32
+	scaleX, scaleY         float32
+	hasScale               bool
+	translateX, translateY float32
+	txPercent, tyPercent   bool
+	hasTranslate           bool
+	originX, originY       float32
+	hasOrigin              bool
+	fileDragActive         bool
+	itemDragActive         bool
 }
 
 func childNeedsParentHover(n *plugin.UINode) bool {
@@ -93,8 +105,13 @@ func (m *Manager) applyHoverEffects(
 	parentHovered bool,
 	base hoverBaseState,
 ) {
+	if raw := p["transition"]; raw != nil {
+		base.transition, base.hasTransition = parseTransitionSpec(raw, inst)
+	}
 	hoverMap := hoverStyleMap(p, "hover")
 	groupHoverMap := hoverStyleMap(p, "groupHover")
+	fileDragOverMap := hoverStyleMap(p, "fileDragOver")
+	dragOverMap := hoverStyleMap(p, "dragOver")
 	hoverBg, hasHoverBg := resolveColor(t, p["hoverBackground"])
 	hoverBorderCol, hasHoverBorderCol := resolveColor(t, p["hoverBorderColor"])
 	hoverChangeID := ""
@@ -111,7 +128,10 @@ func (m *Manager) applyHoverEffects(
 		m.notifyHoverChange(el, inst, hoverChangeID, selfHovered)
 	}
 
-	if hoverMap == nil && groupHoverMap == nil && !hasHoverBg && !hasHoverBorderCol {
+	if base.hasOrigin {
+		el.TransformOrigin(base.originX, base.originY)
+	}
+	if !base.hasTransition && hoverMap == nil && groupHoverMap == nil && fileDragOverMap == nil && dragOverMap == nil && !hasHoverBg && !hasHoverBorderCol && !base.hasScale && !base.hasTranslate {
 		if base.hasOpacity && base.opacity < 1 {
 			el.Opacity(base.opacity)
 		}
@@ -122,18 +142,29 @@ func (m *Manager) applyHoverEffects(
 	}
 
 	specHas := func(k string) bool {
-		return (hoverMap != nil && hoverMap[k] != nil) || (groupHoverMap != nil && groupHoverMap[k] != nil)
+		return (hoverMap != nil && hoverMap[k] != nil) ||
+			(groupHoverMap != nil && groupHoverMap[k] != nil) ||
+			(fileDragOverMap != nil && fileDragOverMap[k] != nil) ||
+			(dragOverMap != nil && dragOverMap[k] != nil)
 	}
 
 	hasColorHover := hasHoverBg || hasHoverBorderCol || specHas("background") || specHas("borderColor") || specHas("border")
 	hasShadowHover := specHas("shadow")
 	hasOpacityHover := specHas("opacity")
 	hasScaleHover := specHas("scale")
-	hasTranslateHover := specHas("translateX") || specHas("translateY")
+	hasTXHover, hasTYHover := specHas("translateX"), specHas("translateY")
 	hasRotateHover := specHas("rotate")
 
-	dur := hoverSpecDuration(groupHoverMap, hoverMap)
-	if dur > 0 && (hasColorHover || hasShadowHover) {
+	dur := hoverSpecDuration(groupHoverMap, hoverMap, dragOverMap, fileDragOverMap)
+	if base.hasTransition {
+		// 所有标志均为 false 时，MyGo 默认过渡全部属性。
+		tr := base.transition
+		if tr.Position || tr.Size || tr.Width || tr.Height || tr.Colors || tr.Shadows {
+			tr.Colors = tr.Colors || hasColorHover
+			tr.Shadows = tr.Shadows || hasShadowHover
+		}
+		el.Transition(tr)
+	} else if dur > 0 && (hasColorHover || hasShadowHover) {
 		el.Transition(ui.ElementTransition{
 			Duration: dur,
 			Colors:   hasColorHover,
@@ -143,14 +174,22 @@ func (m *Manager) applyHoverEffects(
 
 	groupActive := !disabled && parentHovered && groupHoverMap != nil
 	selfActive := !disabled && selfHovered
+	itemDragStyleActive := !disabled && base.itemDragActive && dragOverMap != nil
+	fileDragStyleActive := !disabled && base.fileDragActive && fileDragOverMap != nil
 
-	// 汇总当前激活的悬停覆盖层：先应用 groupHover，再由自身 hover 覆盖。
-	activeSpecs := make([]map[string]any, 0, 2)
+	// 汇总当前激活的覆写层：按 groupHover -> hover -> dragOver -> fileDragOver 依次叠加。
+	activeSpecs := make([]map[string]any, 0, 4)
 	if groupActive {
 		activeSpecs = append(activeSpecs, groupHoverMap)
 	}
 	if selfActive && hoverMap != nil {
 		activeSpecs = append(activeSpecs, hoverMap)
+	}
+	if itemDragStyleActive {
+		activeSpecs = append(activeSpecs, dragOverMap)
+	}
+	if fileDragStyleActive {
+		activeSpecs = append(activeSpecs, fileDragOverMap)
 	}
 
 	if selfActive && hasHoverBg {
@@ -167,6 +206,7 @@ func (m *Manager) applyHoverEffects(
 
 	// 悬停边框：未设基础边框但设了悬停边框色时，悬停前铺一层透明发丝线以便平滑过渡颜色。
 	hoverBW := base.borderWidth
+	keepSides := base.hasBorderSides
 	var activeBorderCol ui.Color
 	hasActiveBorder := false
 	if selfActive && hasHoverBorderCol {
@@ -174,20 +214,23 @@ func (m *Manager) applyHoverEffects(
 		hasActiveBorder = true
 	}
 	for _, s := range activeSpecs {
-		if bw := propBorderWidth(s, t.HL); bw > 0 {
+		if bw := resolveBorderWidth(s["border"], t.HL); bw > 0 {
 			hoverBW = bw
+			keepSides = false
 		}
 		if bc, ok := resolveColor(t, s["borderColor"]); ok {
 			activeBorderCol = bc
 			hasActiveBorder = true
 		}
 	}
-	if hasActiveBorder {
+	if hasActiveBorder && keepSides {
+		el.BorderColor(activeBorderCol)
+	} else if hasActiveBorder {
 		if hoverBW <= 0 {
 			hoverBW = t.HL
 		}
 		el.Border(hoverBW, activeBorderCol)
-	} else if base.borderWidth == 0 && (hasHoverBorderCol || specHas("borderColor")) {
+	} else if !base.hasBorderSides && base.borderWidth == 0 && (hasHoverBorderCol || specHas("borderColor")) {
 		el.Border(t.HL, ui.Transparent)
 	}
 
@@ -224,15 +267,16 @@ func (m *Manager) applyHoverEffects(
 		el.Opacity(base.opacity)
 	}
 
-	if hasScaleHover {
-		targetSX, targetSY := float32(1), float32(1)
+	if base.hasScale || hasScaleHover {
+		targetSX, targetSY := base.scaleX, base.scaleY
+		if !base.hasScale {
+			targetSX, targetSY = 1, 1
+		}
 		for _, s := range activeSpecs {
-			if sx, sy, ok := parseScaleProp(s["scale"]); ok {
-				targetSX, targetSY = sx, sy
-			}
+			targetSX, targetSY, _ = scaleWithDefaults(s["scale"], targetSX, targetSY)
 		}
 		sx, sy := targetSX, targetSY
-		if dur > 0 {
+		if hasScaleHover && dur > 0 {
 			sx = el.AnimateWith("hover-sx", targetSX, dur, ui.EaseOut)
 			sy = el.AnimateWith("hover-sy", targetSY, dur, ui.EaseOut)
 		}
@@ -241,23 +285,41 @@ func (m *Manager) applyHoverEffects(
 		}
 	}
 
-	if hasTranslateHover {
-		targetTX, targetTY := float32(0), float32(0)
+	if base.hasTranslate || hasTXHover || hasTYHover {
+		// 百分比与 DIP 分开插值，尺寸变化时仍由 MyGo 按本帧的布局计算位移。
+		tx, ty := base.translateX, base.translateY
+		var px, py float32
+		if base.txPercent {
+			px, tx = tx, 0
+		}
+		if base.tyPercent {
+			py, ty = ty, 0
+		}
 		for _, s := range activeSpecs {
-			if _, ok := s["translateX"]; ok {
-				targetTX = propFloat(s, "translateX")
+			if v, ok := numberValue(s["translateX"]); ok {
+				tx, px = v, 0
 			}
-			if _, ok := s["translateY"]; ok {
-				targetTY = propFloat(s, "translateY")
+			if v, ok := numberValue(s["translateY"]); ok {
+				ty, py = v, 0
 			}
 		}
-		tx, ty := targetTX, targetTY
-		if dur > 0 {
-			tx = el.AnimateWith("hover-tx", targetTX, dur, ui.EaseOut)
-			ty = el.AnimateWith("hover-ty", targetTY, dur, ui.EaseOut)
+		if hasTXHover && dur > 0 {
+			tx = el.AnimateWith("hover-tx", tx, dur, ui.EaseOut)
+			if base.txPercent {
+				px = el.AnimateWith("hover-tx-percent", px, dur, ui.EaseOut)
+			}
+		}
+		if hasTYHover && dur > 0 {
+			ty = el.AnimateWith("hover-ty", ty, dur, ui.EaseOut)
+			if base.tyPercent {
+				py = el.AnimateWith("hover-ty-percent", py, dur, ui.EaseOut)
+			}
 		}
 		if tx != 0 || ty != 0 {
 			el.Translate(tx, ty)
+		}
+		if px != 0 || py != 0 {
+			el.TranslatePercent(px, py)
 		}
 	}
 

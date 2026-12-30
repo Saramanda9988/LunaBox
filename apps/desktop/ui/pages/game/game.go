@@ -162,6 +162,13 @@ func (p *Page) Open(id string, now time.Time) {
 	p.env.Async(func() func() {
 		g, err := p.env.Svc.Game.GetGameByID(id)
 		tags, _ := p.env.Svc.Tag.GetTagsByGame(id)
+		var localExistsChanged bool
+		if err == nil {
+			if exists, changed, checkErr := p.env.Svc.Game.CheckGameLocalExists(id); checkErr == nil && changed {
+				g.LocalExists = exists
+				localExistsChanged = true
+			}
+		}
 		return func() {
 			if gen != p.gen {
 				return
@@ -173,6 +180,9 @@ func (p *Page) Open(id string, now time.Time) {
 			}
 			p.game, p.tags = &g, components.GroupTags(tags)
 			p.launchMode = defaultLaunchMode(g)
+			if localExistsChanged && p.links.LibraryChanged != nil {
+				p.links.LibraryChanged()
+			}
 		}
 	})
 	p.stats.load(p.env, id)

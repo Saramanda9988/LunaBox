@@ -553,7 +553,8 @@ func (c *Committer) addImportedItems(ctx context.Context, conn *sql.Conn, items 
 		updated_at TIMESTAMPTZ,
 		use_locale_emulator BOOLEAN,
 		use_magpie BOOLEAN,
-		is_nsfw BOOLEAN
+		is_nsfw BOOLEAN,
+		local_exists BOOLEAN
 	)`)
 	if err != nil {
 		return 0, fmt.Errorf("create temp_import_games: %w", err)
@@ -586,6 +587,7 @@ func (c *Committer) addImportedItems(ctx context.Context, conn *sql.Conn, items 
 				game.CoverSourceURL = strings.TrimSpace(game.CoverURL)
 			}
 			game.LaunchMode = enums.NormalizeLaunchMode(game.LaunchMode)
+			game.LocalExists = gamehelper.InitialLocalExists(game)
 			items[i].Game = game
 
 			if err := appender.AppendRow(
@@ -617,6 +619,7 @@ func (c *Committer) addImportedItems(ctx context.Context, conn *sql.Conn, items 
 				game.UseLocaleEmulator,
 				game.UseMagpie,
 				game.IsNSFW,
+				game.LocalExists,
 			); err != nil {
 				return fmt.Errorf("append imported game %s: %w", game.Name, err)
 			}
@@ -631,14 +634,14 @@ func (c *Committer) addImportedItems(ctx context.Context, conn *sql.Conn, items 
 		save_path, process_name, wine_runner, wine_args, wine_prefix, launch_mode,
 		steam_launch_id, steam_launch_kind, steam_user_id, steam_launch_options,
 		source_type, cached_at, source_id, created_at, updated_at,
-		use_locale_emulator, use_magpie, is_nsfw
+		use_locale_emulator, use_magpie, is_nsfw, local_exists
 	)
 	SELECT
 		id, name, cover_url, cover_source_url, company, summary, rating, release_date, path, game_directory,
 		save_path, process_name, wine_runner, wine_args, wine_prefix, launch_mode,
 		steam_launch_id, steam_launch_kind, steam_user_id, steam_launch_options,
 		source_type, cached_at, source_id, created_at, updated_at,
-		use_locale_emulator, use_magpie, is_nsfw
+		use_locale_emulator, use_magpie, is_nsfw, local_exists
 	FROM temp_import_games`); err != nil {
 		return 0, fmt.Errorf("insert imported games from staging: %w", err)
 	}
@@ -889,7 +892,8 @@ func (c *Committer) updateImportedItemLocalLaunchFields(ctx context.Context, con
 		launch_mode TEXT,
 		steam_launch_id TEXT,
 		steam_launch_kind TEXT,
-		steam_user_id TEXT
+		steam_user_id TEXT,
+		local_exists BOOLEAN
 	)`)
 	if err != nil {
 		return 0, fmt.Errorf("create temp_update_import_launch_fields: %w", err)
@@ -915,6 +919,7 @@ func (c *Committer) updateImportedItemLocalLaunchFields(ctx context.Context, con
 				game.SteamLaunchID,
 				game.SteamLaunchKind,
 				game.SteamUserID,
+				gamehelper.InitialLocalExists(game),
 			); err != nil {
 				return fmt.Errorf("append import launch field update %s: %w", game.Name, err)
 			}
@@ -938,7 +943,8 @@ func (c *Committer) updateImportedItemLocalLaunchFields(ctx context.Context, con
 			launch_mode = temp_update_import_launch_fields.launch_mode,
 			steam_launch_id = temp_update_import_launch_fields.steam_launch_id,
 			steam_launch_kind = temp_update_import_launch_fields.steam_launch_kind,
-			steam_user_id = temp_update_import_launch_fields.steam_user_id
+			steam_user_id = temp_update_import_launch_fields.steam_user_id,
+			local_exists = temp_update_import_launch_fields.local_exists
 		FROM temp_update_import_launch_fields
 		WHERE games.id = temp_update_import_launch_fields.id
 		  AND COALESCE(TRIM(games.path), '') = ''

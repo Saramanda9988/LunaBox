@@ -83,7 +83,15 @@ type Manager struct {
 	mainWindowVisible func() bool
 	mainWindowMu      sync.RWMutex
 	mainWindowSize    MainWindowSize
+	hostDarkSet       bool
+	hostDark          bool
+	hostThemeMode     string
+	hostRoute         string
+	clipboard         ClipboardBridge
+	notifications     NotificationBridge
+	themeModeBridge   ThemeModeBridge
 	audioPlayer       AudioPlayer
+	fileWatcher       FileWatcherBridge
 
 	started atomic.Bool // StartAsync 已加载完启动时启用的插件
 
@@ -92,6 +100,8 @@ type Manager struct {
 	stateSubs      map[uint64]func()
 	devDirSubs     map[uint64]func([]string)
 	mainResizeSubs map[uint64]func(MainWindowSize)
+	themeModeSubs  map[uint64]func(ThemeModeEvent)
+	routeSubs      map[uint64]func(string)
 }
 
 // NewManager 构造插件管理器，必须在 bootstrap 中调用 Init 注入服务。
@@ -102,6 +112,8 @@ func NewManager() *Manager {
 		stateSubs:      make(map[uint64]func()),
 		devDirSubs:     make(map[uint64]func([]string)),
 		mainResizeSubs: make(map[uint64]func(MainWindowSize)),
+		themeModeSubs:  make(map[uint64]func(ThemeModeEvent)),
+		routeSubs:      make(map[uint64]func(string)),
 	}
 	m.hooks = newHookBus(m)
 	m.ui = newUIRegistry()
@@ -160,41 +172,159 @@ func (m *Manager) UpdateMainWindowSize(size MainWindowSize) {
 	m.mainWindowSize = size
 	m.mainWindowMu.Unlock()
 
-	m.subMu.RLock()
-	if len(m.mainResizeSubs) == 0 {
-		m.subMu.RUnlock()
-		return
-	}
-	subs := make([]func(MainWindowSize), 0, len(m.mainResizeSubs))
-	for _, fn := range m.mainResizeSubs {
-		subs = append(subs, fn)
-	}
-	m.subMu.RUnlock()
-
-	for _, fn := range subs {
-		fn(size)
-	}
+	notifyHostChange(m, m.mainResizeSubs, size)
 }
 
 // SubscribeMainWindowResize 订阅主窗口尺寸变化事件，返回取消订阅函数。
 func (m *Manager) SubscribeMainWindowResize(fn func(MainWindowSize)) func() {
+	return subscribeHostChange(m, m.mainResizeSubs, fn)
+}
+
+// SetThemeModeBridge 注入桌面宿主的主题模式读写与实时切换能力。
+func (m *Manager) SetThemeModeBridge(bridge ThemeModeBridge) {
+	m.mu.Lock()
+	m.themeModeBridge = bridge
+	m.mu.Unlock()
+}
+
+// ThemeMode 返回当前应用主题模式（light / dark / system）。
+func (m *Manager) ThemeMode() string {
+	m.mu.RLock()
+	bridge := m.themeModeBridge
+	m.mu.RUnlock()
+	if bridge != nil {
+		if mode, ok := normalizeThemeMode(bridge.GetMode()); ok {
+			return mode
+		}
+		return "system"
+	}
+	if m.deps.ConfigService != nil {
+		if cfg, err := m.deps.ConfigService.GetAppConfig(); err == nil {
+			if mode, ok := normalizeThemeMode(cfg.Theme); ok {
+				return mode
+			}
+		}
+	}
+	if m.deps.Config != nil {
+		if mode, ok := normalizeThemeMode(m.deps.Config.Theme); ok {
+			return mode
+		}
+	}
+	return "system"
+}
+
+// SetThemeMode 切换应用主题模式（light / dark / system），优先走桌面桥接，无 GUI 时回退到配置服务。
+func (m *Manager) SetThemeMode(raw string) error {
+	mode, ok := normalizeThemeMode(raw)
+	if !ok {
+		return fmt.Errorf("无效的主题模式 %q，仅支持 light / dark / system", raw)
+	}
+	m.mu.RLock()
+	bridge := m.themeModeBridge
+	m.mu.RUnlock()
+	if bridge != nil {
+		return bridge.SetMode(mode)
+	}
+	if m.deps.ConfigService != nil {
+		cfg, err := m.deps.ConfigService.GetAppConfig()
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(cfg.Language) == "" {
+			cfg.Language = m.currentLanguage()
+		}
+		cfg.Theme = mode
+		if err := m.deps.ConfigService.UpdateAppConfig(cfg); err != nil {
+			return err
+		}
+	} else if m.deps.Config != nil {
+		m.deps.Config.Theme = mode
+	} else {
+		return appruntime.ErrUnavailable
+	}
+	switch mode {
+	case "dark":
+		m.UpdateHostTheme(true)
+	case "light":
+		m.UpdateHostTheme(false)
+	default:
+		m.UpdateHostTheme(m.IsDarkTheme())
+	}
+	return nil
+}
+
+// UpdateHostTheme 首次报告主题或明暗模式/主题模式变化时通知插件。
+func (m *Manager) UpdateHostTheme(dark bool) {
+	mode := m.ThemeMode()
+	m.mainWindowMu.Lock()
+	if m.hostDarkSet && m.hostDark == dark && m.hostThemeMode == mode {
+		m.mainWindowMu.Unlock()
+		return
+	}
+	m.hostDarkSet, m.hostDark, m.hostThemeMode = true, dark, mode
+	m.mainWindowMu.Unlock()
+	notifyHostChange(m, m.themeModeSubs, ThemeModeEvent{Dark: dark, Mode: mode})
+}
+
+func (m *Manager) IsDarkTheme() bool {
+	m.mainWindowMu.RLock()
+	defer m.mainWindowMu.RUnlock()
+	return m.hostDark
+}
+
+func (m *Manager) SubscribeThemeMode(fn func(ThemeModeEvent)) func() {
+	return subscribeHostChange(m, m.themeModeSubs, fn)
+}
+
+func (m *Manager) UpdateHostRoute(route string) {
+	m.mainWindowMu.Lock()
+	if m.hostRoute == route {
+		m.mainWindowMu.Unlock()
+		return
+	}
+	m.hostRoute = route
+	m.mainWindowMu.Unlock()
+	notifyHostChange(m, m.routeSubs, route)
+}
+
+func (m *Manager) CurrentRoute() string {
+	m.mainWindowMu.RLock()
+	defer m.mainWindowMu.RUnlock()
+	return m.hostRoute
+}
+
+func (m *Manager) SubscribeRoute(fn func(string)) func() {
+	return subscribeHostChange(m, m.routeSubs, fn)
+}
+
+// 在锁外调用订阅函数，允许回调自行取消订阅。
+func notifyHostChange[T any](m *Manager, listeners map[uint64]func(T), value T) {
+	m.subMu.RLock()
+	subs := make([]func(T), 0, len(listeners))
+	for _, fn := range listeners {
+		subs = append(subs, fn)
+	}
+	m.subMu.RUnlock()
+	for _, fn := range subs {
+		fn(value)
+	}
+}
+
+func subscribeHostChange[T any](m *Manager, listeners map[uint64]func(T), fn func(T)) func() {
 	if fn == nil {
 		return func() {}
 	}
 	m.subMu.Lock()
 	m.nextSubID++
 	id := m.nextSubID
-	m.mainResizeSubs[id] = fn
+	listeners[id] = fn
 	m.subMu.Unlock()
 
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			m.subMu.Lock()
-			delete(m.mainResizeSubs, id)
-			m.subMu.Unlock()
-		})
-	}
+	return sync.OnceFunc(func() {
+		m.subMu.Lock()
+		delete(listeners, id)
+		m.subMu.Unlock()
+	})
 }
 
 // SetAudioPlayer 注入桌面宿主音频播放器实现（由 apps/desktop/host 基于 mygo/audio 提供）。
@@ -211,7 +341,9 @@ func (m *Manager) LaunchRunnersRegistry() launcher.RunnerRegistry { return m.run
 
 func (m *Manager) LaunchRunners(goos string) []launcher.RunnerMeta { return m.runners.List(goos) }
 
-func (m *Manager) LaunchModes(goos string) []launcher.LaunchModeMeta { return m.runners.ListModes(goos) }
+func (m *Manager) LaunchModes(goos string) []launcher.LaunchModeMeta {
+	return m.runners.ListModes(goos)
+}
 
 func (m *Manager) CheckLaunchModeWhen(modeID string, game any) bool {
 	return m.runners.CheckModeWhen(modeID, game)
@@ -417,6 +549,37 @@ func (m *Manager) SelectPluginZip() (string, error) {
 func (m *Manager) SelectDevDir() (string, error) {
 	return m.deps.Runtime.OpenDirectory(appruntime.OpenDialogOptions{
 		Title: "选择插件开发目录",
+	})
+}
+
+// OpenConfigFileDialog 为插件配置表单中的 file 字段打开系统文件选择器。
+func (m *Manager) OpenConfigFileDialog(title, currentPath string, filters []ConfigFileFilter) (string, error) {
+	dir := ""
+	if p := strings.TrimSpace(currentPath); p != "" {
+		if st, err := os.Stat(p); err == nil && st.IsDir() {
+			dir = p
+		} else {
+			dir = filepath.Dir(p)
+		}
+	}
+	return m.deps.Runtime.OpenFile(appruntime.OpenDialogOptions{
+		Title:     strings.TrimSpace(title),
+		Directory: dir,
+		Filters:   normalizeConfigFileFilters(filters),
+	})
+}
+
+// OpenConfigDirectoryDialog 为插件配置表单中的 directory 字段打开系统目录选择器。
+func (m *Manager) OpenConfigDirectoryDialog(title, currentPath string) (string, error) {
+	dir := strings.TrimSpace(currentPath)
+	if dir != "" {
+		if st, err := os.Stat(dir); err == nil && !st.IsDir() {
+			dir = filepath.Dir(dir)
+		}
+	}
+	return m.deps.Runtime.OpenDirectory(appruntime.OpenDialogOptions{
+		Title:     strings.TrimSpace(title),
+		Directory: dir,
 	})
 }
 

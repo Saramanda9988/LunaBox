@@ -6,6 +6,8 @@
 
 </div>
 
+> 画像のキャラクターはゲーム『月に寄りそう乙女の作法』の桜小路ルナです。
+
 <p align="center">
   <a href="https://github.com/Saramanda9988/LunaBox/releases">
     <img src="https://img.shields.io/github/downloads/Saramanda9988/LunaBox/total?color=369eff&labelColor=black&logo=github&style=flat-square&label=Downloads" /></a>
@@ -194,8 +196,28 @@ Issue と Pull Request を歓迎します！開発環境の構築、ローカル
 
 ## 🙌 スポンサー
 
-| [![SignPath](screenshot/signpath-icon.png)](https://about.signpath.io/product/open-source) | Windows 向けの無償コード署名は [SignPath.io](https://about.signpath.io/product/open-source) により提供され、証明書は [SignPath Foundation](https://signpath.org/) により提供されています。 |
-| --- | --- |
+<table>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://about.signpath.io/product/open-source">
+        <img src="screenshot/signpath-icon.png" alt="SignPath" height="44" />
+      </a>
+    </td>
+    <td>
+      Windows 向けの無償コード署名は <a href="https://about.signpath.io/product/open-source">SignPath.io</a> により提供され、証明書は <a href="https://signpath.org/">SignPath Foundation</a> により提供されています。
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://www.repoflow.io">
+        <img src="screenshot/repoflow-logo.svg" alt="RepoFlow" width="140" />
+      </a>
+    </td>
+    <td>
+      <a href="https://www.repoflow.io">RepoFlow</a> – オープンソースプロジェクトを支援する、シンプルで強力なパッケージ管理プラットフォーム。
+    </td>
+  </tr>
+</table>
 
 ## 📄 ライセンス
 

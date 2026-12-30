@@ -102,15 +102,28 @@ func (e *editor) strategyModal(c *ui.Context) {
 }
 
 // searchModal 对应 MetadataSourceSearchModal：max-w-2xl rounded-xl bg-white p-6 shadow-2xl dark:bg-brand-800，
-// text-4xl 的标题与关闭按钮，下面是 MetadataSearchResultsStep。应用结果时（isApplying）按钮都禁用。
+// text-4xl 的标题与关闭按钮，下面是 MetadataSearchResultsStep 或单源浏览全部结果面板。应用结果时（isApplying）按钮都禁用。
 func (e *editor) searchModal(c *ui.Context) {
 	t, s := e.t, e.s
-	closeModal := func() { s.searchOpen = false; s.resultsUI.Reset() }
-	components.Modal(c, t, "metadata-search", components.ModalProps{Open: s.searchOpen, TopOffset: panel.TopOffset, MaxWidth: 672},
+	closeModal := func() {
+		s.browser.Cancel()
+		s.browseOpen = false
+		s.searchOpen = false
+		s.resultsUI.Reset()
+	}
+	width := float32(672)
+	if s.browseOpen {
+		width = importer.BrowseModalWidth
+	}
+	components.Modal(c, t, "metadata-search", components.ModalProps{Open: s.searchOpen, TopOffset: panel.TopOffset, MaxWidth: width},
 		func(pnl ui.Element) {
 			pnl.Radius(12).Padding(24).Background(t.PanelBg).Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25)).Children(func() {
 				// mb-2 flex items-center justify-between gap-4
-				ui.Row(c).Margin(0, 0, 8, 0).Gap(16).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				mb := float32(8)
+				if s.browseOpen {
+					mb = 16
+				}
+				ui.Row(c).Margin(0, 0, mb, 0).Gap(16).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 					components.Text(c, locales.GameEditMetadataSearchTitle(), theme.Text4XL, theme.WeightBold, t.TextStrong)
 					// i-mdi-close rounded-lg p-1 text-2xl：按钮本身就是图标，悬停只变色。
 					btn := ui.ButtonBase(c.Key("close")).Size(32, 32).Center().Shrink(0).FocusRing(false).Label(locales.CommonCancel())
@@ -122,9 +135,39 @@ func (e *editor) searchModal(c *ui.Context) {
 					}
 					btn.OnClick(closeModal).Children(func() { components.Icon(c, "close", 32, color) })
 				})
-				e.searchResultsStep(c, closeModal)
+				if s.browseOpen {
+					e.browseSearchStep(c)
+				} else {
+					e.searchResultsStep(c, closeModal)
+				}
 			})
 		})
+}
+
+func (e *editor) openBrowseSearch() {
+	s := e.s
+	preferred := importer.PreferredBrowseSource(e.config(), s.results, s.browser.Source())
+	s.browseOpen = true
+	s.browser.Open(preferred, e.g.Name)
+}
+
+func (e *editor) browseSearchStep(c *ui.Context) {
+	t, s := e.t, e.s
+	s.browser.View(c, t, importer.SourceBrowserProps{
+		Env:        e.p.Env,
+		Candidates: s.results,
+		Disabled:   s.applying,
+		TopOffset:  panel.TopOffset,
+		OnBack: func() {
+			s.browseOpen = false
+		},
+		OnAddCandidate: func(meta vo.GameMetadataFromWebVO) {
+			s.results = importer.UpsertMetadataCandidate(s.results, meta)
+			s.leadBase = ""
+			s.resultsUI.Reset()
+			e.toast(c, env.Success(locales.NativeBrowseSearchResultsToastAddedCandidate()))
+		},
+	})
 }
 
 // searchResultsStep 是 MetadataSearchResultsStep（importer.SearchResults）：没有结果时 min-h-64 的空状态，
@@ -177,11 +220,28 @@ func (e *editor) searchResultsStep(c *ui.Context, closeModal func()) {
 					cancel.OnClick(s.cancelApply).Children(func() {
 						components.Text(c, locales.CommonCancel(), theme.TextSM, theme.WeightNormal, color).NoWrap()
 					})
-				} else if update && e.config() != nil {
-					better.Button(c, t, "strategy", better.ButtonProps{
-						Variant: better.ButtonGhost, Size: better.ButtonSM, Icon: "layers-triple-outline",
-						Label: metadatapanel.StrategyButtonLabel(e.config().Strategy().Enabled), Disabled: s.applying,
-					}).Label(locales.NativeMetadataStrategySettingsLabel()).OnClick(func() { s.strategy.OpenFor(e.config(), metadatapanel.FocusScrape) })
+				} else {
+					ui.Row(c.Key("footer-actions")).Gap(12).AlignItems(ui.Center).Children(func() {
+						if update && e.config() != nil {
+							better.Button(c, t, "strategy", better.ButtonProps{
+								Variant: better.ButtonGhost, Size: better.ButtonSM, Icon: "layers-triple-outline",
+								Label: metadatapanel.StrategyButtonLabel(e.config().Strategy().Enabled), Disabled: s.applying,
+							}).Label(locales.NativeMetadataStrategySettingsLabel()).OnClick(func() { s.strategy.OpenFor(e.config(), metadatapanel.FocusScrape) })
+						}
+						browse := ui.ButtonBase(c.Key("browse-all")).FocusRing(false).Label(locales.NativeBrowseAllSearchResults())
+						fg := t.Pick(theme.Neutral600, theme.Neutral400)
+						if s.applying {
+							components.Disable(browse, 0.6)
+						} else {
+							if browse.Hovered() {
+								fg = t.Pick(theme.Neutral800, theme.Neutral300)
+							}
+							browse.OnClick(func() { e.openBrowseSearch() })
+						}
+						browse.Children(func() {
+							components.Text(c, locales.NativeBrowseAllSearchResults(), theme.TextSM, theme.WeightNormal, fg).NoWrap()
+						})
+					})
 				}
 			})
 		},

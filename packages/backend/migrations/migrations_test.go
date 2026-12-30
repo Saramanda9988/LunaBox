@@ -692,3 +692,46 @@ func TestMigration176AddsSecondarySortingToGameFilterPresets(t *testing.T) {
 		t.Fatalf("unexpected secondary sorting defaults: %q %q", secondarySortBy, secondarySortOrder)
 	}
 }
+
+func TestMigration177AddsLocalExistsToGames(t *testing.T) {
+	db, err := sql.Open("duckdb", "")
+	if err != nil {
+		t.Fatalf("open test database: %v", err)
+	}
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+
+	if _, err := db.Exec(`
+		CREATE TABLE games (
+			id TEXT PRIMARY KEY,
+			name TEXT
+		);
+		INSERT INTO games (id, name) VALUES ('existing', 'Existing');
+	`); err != nil {
+		t.Fatalf("create games fixture: %v", err)
+	}
+
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("begin migration transaction: %v", err)
+	}
+	if err := migration177(tx); err != nil {
+		tx.Rollback()
+		t.Fatalf("run migration177: %v", err)
+	}
+	if err := migration177(tx); err != nil {
+		tx.Rollback()
+		t.Fatalf("run migration177 a second time: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit migration177: %v", err)
+	}
+
+	var localExists bool
+	if err := db.QueryRow(`SELECT local_exists FROM games WHERE id = 'existing'`).Scan(&localExists); err != nil {
+		t.Fatalf("query migrated local_exists: %v", err)
+	}
+	if !localExists {
+		t.Fatalf("expected existing game local_exists = true, got false")
+	}
+}

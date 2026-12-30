@@ -22,27 +22,113 @@ function __scheduleRender(inst) {
   });
 }
 
-function __flattenChildren(raw, out) {
-  if (raw == null || raw === false || raw === true) return;
+export function createContext(defaultValue) {
+  const ctx = {
+    _defaultValue: defaultValue,
+    Provider({ value, children }) {
+      return { __contextProvider: true, ctx, value, children };
+    },
+  };
+  return ctx;
+}
+
+export function useContext(ctx) {
+  if (!__currentInst) throw new Error('useContext must be called inside a component render');
+  const stack = __currentInst.contextStack;
+  for (let i = stack.length - 1; i >= 0; i--) {
+    if (stack[i].ctx === ctx) return stack[i].value;
+  }
+  return ctx._defaultValue;
+}
+
+export function ErrorBoundary({ children, fallback, onError, resetKeys } = {}) {
+  const inst = __currentInst;
+  const ref = useRef(null);
+  if (!ref.current) {
+    const state = { error: null, keys: resetKeys, retry: false, hooks: [] };
+    ref.current = state;
+    ref.cleanup = () => __cleanupHooks(state.hooks);
+    state.reset = () => {
+      if (!state.error) return;
+      state.retry = true;
+      __scheduleRender(inst);
+    };
+  }
+  const state = ref.current;
+  if (state.error && (state.retry || (state.keys !== resetKeys && !__isEqualDeps(state.keys, resetKeys)))) {
+    __cleanupHooks(state.hooks);
+    state.error = null;
+    state.retry = false;
+  }
+  state.keys = resetKeys;
+  return { __errorBoundary: true, state, children, fallback, onError };
+}
+
+// Keep the scope active through the entire subtree, including native node children.
+function __renderScoped(node, render, handlers) {
+  const inst = __currentInst;
+  if (node.__contextProvider) {
+    inst.contextStack.push(node);
+    try {
+      return render(node.children);
+    } finally {
+      inst.contextStack.pop();
+    }
+  }
+
+  // A failed subtree and its fallback can use different numbers of hooks.
+  // Give them a local hook list so sibling hook indices never shift.
+  const { state, children, fallback, onError } = node;
+  const parentHooks = inst.hooks;
+  const parentIndex = __hookIndex;
+  const parentBoundary = inst.inBoundary;
+  inst.inBoundary = true;
+  inst.hooks = state.hooks;
+  __hookIndex = 0;
+  try {
+    if (!state.error) {
+      const effectCount = inst.pendingEffects.length;
+      const firstHandler = __handlerSeq + 1;
+      try {
+        return render(children);
+      } catch (err) {
+        inst.pendingEffects.length = effectCount;
+        for (let i = firstHandler; i <= __handlerSeq; i++) handlers.delete('h' + i);
+        __cleanupHooks(state.hooks);
+        __hookIndex = 0;
+        state.error = err instanceof Error ? err : new Error(String(err));
+        if (typeof onError === 'function') onError(state.error);
+      }
+    }
+    return render(typeof fallback === 'function' ? fallback(state.error, state.reset) : fallback);
+  } finally {
+    inst.inBoundary = parentBoundary;
+    inst.hooks = parentHooks;
+    __hookIndex = parentIndex;
+  }
+}
+
+function __serializeChildren(raw, handlers) {
+  const out = [];
+  __flattenChildren(raw, out, handlers);
+  return out;
+}
+
+function __flattenChildren(raw, out, handlers) {
+  if (raw == null || typeof raw === 'boolean') return;
   if (Array.isArray(raw)) {
-    for (let i = 0; i < raw.length; i++) __flattenChildren(raw[i], out);
-    return;
-  }
-  if (typeof raw === 'string' || typeof raw === 'number') {
-    out.push({ t: 'Text', p: { text: String(raw) } });
-    return;
-  }
-  if (typeof raw === 'object') {
-    if (raw.__fragment) {
-      __flattenChildren(raw.children, out);
-      return;
-    }
-    if (typeof raw.type === 'function') {
-      const rendered = raw.type(raw.props || {});
-      __flattenChildren(rendered, out);
-      return;
-    }
-    out.push(raw);
+    for (const child of raw) __flattenChildren(child, out, handlers);
+  } else if (raw.__fragment) {
+    __flattenChildren(raw.children, out, handlers);
+  } else if (typeof raw.type === 'function') {
+    __flattenChildren(raw.type(raw.props || {}), out, handlers);
+  } else if (raw.__contextProvider || raw.__errorBoundary) {
+    // Stage the result so a throw discards even previously serialized siblings.
+    const nodes = __renderScoped(raw, kids => __serializeChildren(kids, handlers), handlers);
+    for (const node of nodes) out.push(node);
+  } else {
+    const node = __serializeNode(raw, handlers);
+    if (node) out.push(node);
   }
 }
 
@@ -55,15 +141,11 @@ function __serializeNode(vnode, handlers) {
     const rendered = vnode.type(vnode.props || {});
     return __serializeNode(rendered, handlers);
   }
-  if (vnode.__fragment) {
-    const kids = [];
-    __flattenChildren(vnode.children, kids);
-    const serialized = [];
-    for (let i = 0; i < kids.length; i++) {
-      const n = __serializeNode(kids[i], handlers);
-      if (n) serialized.push(n);
-    }
-    return { t: 'Column', c: serialized };
+  if (vnode.__contextProvider || vnode.__errorBoundary) {
+    return __renderScoped(vnode, kids => __serializeNode(kids, handlers), handlers);
+  }
+  if (vnode.__fragment || Array.isArray(vnode)) {
+    return { t: 'Column', c: __serializeChildren(vnode, handlers) };
   }
   if (typeof vnode.t === 'string') {
     const node = { t: vnode.t };
@@ -71,6 +153,7 @@ function __serializeNode(vnode, handlers) {
     if (vnode.p && typeof vnode.p === 'object') {
       const props = {};
       let hasProps = false;
+      let complexProps = false;
       const evs = vnode.on ? Object.assign({}, vnode.on) : {};
       let hasEvs = Object.keys(evs).length > 0;
       for (const [key, val] of Object.entries(vnode.p)) {
@@ -89,26 +172,20 @@ function __serializeNode(vnode, handlers) {
           continue;
         }
         if (typeof val === 'function') continue;
+        if (typeof val === 'object' || typeof val === 'bigint') complexProps = true;
         props[key] = val;
         hasProps = true;
       }
-      if (hasProps) node.p = props;
+      // Resolve nested getters and toJSON while their boundary can catch failures.
+      if (hasProps) node.p = complexProps && __currentInst.inBoundary ? JSON.parse(JSON.stringify(props)) : props;
       if (hasEvs) node.on = evs;
     } else if (vnode.on && Object.keys(vnode.on).length > 0) {
       node.on = vnode.on;
     }
     const rawKids = vnode.c || (vnode.p ? vnode.p.children : null);
     if (rawKids != null) {
-      const flat = [];
-      __flattenChildren(rawKids, flat);
-      if (flat.length > 0) {
-        const serialized = [];
-        for (let i = 0; i < flat.length; i++) {
-          const n = __serializeNode(flat[i], handlers);
-          if (n) serialized.push(n);
-        }
-        if (serialized.length > 0) node.c = serialized;
-      }
+      const serialized = __serializeChildren(rawKids, handlers);
+      if (serialized.length > 0) node.c = serialized;
     }
     return node;
   }
@@ -199,6 +276,18 @@ export function useMemo(factory, deps) {
   return value;
 }
 
+export function useCallback(fn, deps) {
+  return useMemo(() => fn, deps);
+}
+
+export function useReducer(reducer, initialArg, init) {
+  const [state, setState] = useState(() => init ? init(initialArg) : initialArg);
+  const latest = useRef(reducer);
+  latest.current = reducer;
+  const dispatch = useCallback(action => setState(prev => latest.current(prev, action)), []);
+  return [state, dispatch];
+}
+
 export function useEffect(setup, deps) {
   const inst = __currentInst;
   if (!inst) throw new Error('useEffect must be called inside a component render');
@@ -256,9 +345,23 @@ export const Column = __makeFactory('Column');
 export const Row = __makeFactory('Row');
 export const Box = __makeFactory('Box');
 export const Stack = __makeFactory('Stack');
+export const Split = __makeFactory('Split');
+export function Popover(props) {
+  const { trigger, ...p } = props || {};
+  if (trigger != null) {
+    const children = p.children;
+    p.children = [trigger, ...(Array.isArray(children) ? children : children != null ? [children] : [])];
+  }
+  return jsx('Popover', p);
+}
 export const ScrollArea = __makeFactory('ScrollArea');
+export const Marquee = __makeFactory('Marquee');
 export const Grid = __makeFactory('Grid');
 export const Text = __makeFactory('Text');
+export const RichText = __makeFactory('RichText');
+export const Link = __makeFactory('Link');
+export const Chart = __makeFactory('Chart');
+export const SVG = __makeFactory('SVG');
 export const Markdown = __makeFactory('Markdown');
 export const CodeBlock = __makeFactory('CodeBlock');
 export const Button = __makeFactory('Button');
@@ -270,6 +373,14 @@ export const Switch = __makeFactory('Switch');
 export const Checkbox = __makeFactory('Checkbox');
 export const Select = __makeFactory('Select');
 export const NumberInput = __makeFactory('NumberInput');
+export const Slider = __makeFactory('Slider');
+export const RangeSlider = __makeFactory('RangeSlider');
+export const Segmented = __makeFactory('Segmented');
+export const RadioGroup = __makeFactory('RadioGroup');
+export const DateInput = __makeFactory('DateInput');
+export const ColorPicker = __makeFactory('ColorPicker');
+export const Combobox = __makeFactory('Combobox');
+export const Modal = __makeFactory('Modal');
 export const Tabs = __makeFactory('Tabs');
 export const Badge = __makeFactory('Badge');
 export const Card = __makeFactory('Card');
@@ -280,7 +391,41 @@ export const Avatar = __makeFactory('Avatar');
 export const Empty = __makeFactory('Empty');
 export const Skeleton = __makeFactory('Skeleton');
 export const Tooltip = __makeFactory('Tooltip');
-export const Table = __makeFactory('Table');
+export function Table(props) {
+  const p = props ? Object.assign({}, props) : {};
+  const rawCols = Array.isArray(p.columns) ? p.columns : [];
+  const rawRows = Array.isArray(p.rows) ? p.rows : [];
+  let hasCustomRender = false;
+  const renderers = [];
+  const cleanCols = rawCols.map((col) => {
+    if (col && typeof col === 'object' && typeof col.render === 'function') {
+      hasCustomRender = true;
+      const { render, ...rest } = col;
+      renderers.push({ key: String(col.key != null ? col.key : ''), render });
+      return rest;
+    }
+    return col;
+  });
+  if (hasCustomRender) {
+    p.columns = cleanCols;
+    const cellChildren = [];
+    for (let r = 0; r < rawRows.length; r++) {
+      const row = rawRows[r] && typeof rawRows[r] === 'object' ? rawRows[r] : {};
+      for (let c = 0; c < renderers.length; c++) {
+        const { key: colKey, render } = renderers[c];
+        const cellKey = `cell:${r}:${colKey}`;
+        const rendered = render(row[colKey], row, r);
+        const slot = { t: 'Box', k: cellKey, p: { __cellSlot: true } };
+        if (rendered != null && rendered !== false && rendered !== true) {
+          slot.c = [rendered];
+        }
+        cellChildren.push(slot);
+      }
+    }
+    p.children = cellChildren;
+  }
+  return jsx('Table', p);
+}
 export const Divider = __makeFactory('Divider');
 export const Spacer = __makeFactory('Spacer');
 export const Icon = __makeFactory('Icon');
@@ -693,6 +838,19 @@ function __resolveSpacing(v) {
   }
 }
 
+// 仅传递滚动容器的布局属性，避免将 items 等列表数据序列化到节点中。
+function __virtualScrollProps(p) {
+  return {
+    width: p.width, height: p.height,
+    minWidth: p.minWidth, maxWidth: p.maxWidth, minHeight: p.minHeight, maxHeight: p.maxHeight,
+    aspectRatio: p.aspectRatio, grow: p.grow, shrink: p.shrink, basis: p.basis, alignSelf: p.alignSelf,
+    margin: p.margin, marginX: p.marginX, marginY: p.marginY, centerX: p.centerX,
+    marginTop: p.marginTop, marginRight: p.marginRight, marginBottom: p.marginBottom, marginLeft: p.marginLeft,
+    padding: p.padding, paddingX: p.paddingX, paddingY: p.paddingY,
+    paddingTop: p.paddingTop, paddingRight: p.paddingRight, paddingBottom: p.paddingBottom, paddingLeft: p.paddingLeft,
+  };
+}
+
 // VirtualList 基于 ScrollArea.onViewportChange 与绝对定位占位容器，仅将视口附近（含 overscan）
 // 的列表项序列化进描述树，视口外的节点与图片不会构建或解码，可支撑数千项长列表。
 export function VirtualList(props) {
@@ -711,7 +869,8 @@ export function VirtualList(props) {
   const [vp, setVp] = useState(() => ({ scrollTop: 0, viewportHeight: initialH, viewportWidth: 0 }));
 
   const totalHeight = items.length > 0 ? Math.max(0, items.length * rowStride - gap) : 0;
-  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight);
+  const padTop = __resolveSpacing(p.paddingTop ?? p.paddingY ?? p.padding);
+  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight - padTop);
   const viewH = Math.max(itemHeight, Number(vp.viewportHeight) || initialH);
   const first = items.length > 0 ? Math.max(0, Math.floor(effectiveScroll / rowStride) - overscan) : 0;
   const last = items.length > 0 ? Math.min(items.length - 1, Math.ceil((effectiveScroll + viewH) / rowStride) + overscan) : -1;
@@ -758,9 +917,7 @@ export function VirtualList(props) {
 
   return jsx(ScrollArea, {
     k: key,
-    padding: p.padding,
-    height: p.height,
-    grow: p.grow,
+    ...__virtualScrollProps(p),
     viewportStep: Math.max(16, Math.floor(rowStride / 2)),
     onViewportChange: (next) => {
       if (!next) return;
@@ -781,7 +938,9 @@ export function VirtualGrid(props) {
   const p = props || {};
   const key = p.k != null ? String(p.k) : 'vgrid';
   const items = Array.isArray(p.items) ? p.items : [];
-  const gap = p.gap != null && Number.isFinite(Number(p.gap)) ? Math.max(0, Number(p.gap)) : 12;
+  const gap = p.gap ?? 12;
+  const gapX = __resolveSpacing(p.gapX ?? gap);
+  const gapY = __resolveSpacing(p.gapY ?? gap);
   const minColWidth = Math.max(40, Number(p.minColWidth) || 220);
   const overscan = p.overscan != null && Number.isFinite(Number(p.overscan))
     ? Math.max(0, Math.floor(Number(p.overscan)))
@@ -792,19 +951,22 @@ export function VirtualGrid(props) {
 
   const [vp, setVp] = useState(() => ({ scrollTop: 0, viewportHeight: initialH, viewportWidth: initialW }));
 
-  const pad = __resolveSpacing(p.padding);
+  const padX = p.paddingX ?? p.padding;
+  const padLeft = __resolveSpacing(p.paddingLeft ?? padX);
+  const padRight = __resolveSpacing(p.paddingRight ?? padX);
   const rawW = Number(vp.viewportWidth) > 0 ? Number(vp.viewportWidth) : initialW;
-  const innerW = Math.max(minColWidth, rawW - pad * 2);
+  const innerW = Math.max(1, rawW - padLeft - padRight);
   const fixedCols = Math.floor(Number(p.cols) || 0);
-  const cols = fixedCols > 0 ? fixedCols : Math.max(1, Math.floor((innerW + gap) / (minColWidth + gap)));
-  const colWidth = Math.max(1, (innerW - gap * (cols - 1)) / cols);
+  const cols = fixedCols > 0 ? fixedCols : Math.max(1, Math.floor((innerW + gapX) / (minColWidth + gapX)));
+  const colWidth = Math.max(1, (innerW - gapX * (cols - 1)) / cols);
   const rawItemH = typeof p.itemHeight === 'function' ? Number(p.itemHeight(colWidth)) : Number(p.itemHeight);
   const itemHeight = Math.max(1, Number.isFinite(rawItemH) && rawItemH > 0 ? rawItemH : 240);
-  const rowStride = itemHeight + gap;
+  const rowStride = itemHeight + gapY;
 
   const rowCount = Math.ceil(items.length / cols);
-  const totalHeight = rowCount > 0 ? Math.max(0, rowCount * rowStride - gap) : 0;
-  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight);
+  const totalHeight = rowCount > 0 ? Math.max(0, rowCount * rowStride - gapY) : 0;
+  const padTop = __resolveSpacing(p.paddingTop ?? p.paddingY ?? p.padding);
+  const effectiveScroll = Math.max(0, (Number(vp.scrollTop) || 0) - headerHeight - padTop);
   const viewH = Math.max(itemHeight, Number(vp.viewportHeight) || initialH);
   const firstRow = rowCount > 0 ? Math.max(0, Math.floor(effectiveScroll / rowStride) - overscan) : 0;
   const lastRow = rowCount > 0 ? Math.min(rowCount - 1, Math.ceil((effectiveScroll + viewH) / rowStride) + overscan) : -1;
@@ -850,7 +1012,7 @@ export function VirtualGrid(props) {
           left: 0,
           right: 0,
           height: itemHeight,
-          gap,
+          gap: gapX,
           align: 'stretch',
           children: cells,
         })
@@ -875,9 +1037,7 @@ export function VirtualGrid(props) {
 
   return jsx(ScrollArea, {
     k: key,
-    padding: p.padding,
-    height: p.height,
-    grow: p.grow,
+    ...__virtualScrollProps(p),
     viewportStep: Math.max(16, Math.floor(rowStride / 2)),
     onViewportChange: (next) => {
       if (!next) return;
@@ -1035,6 +1195,8 @@ globalThis.__lunabox_ui_mount = function(instanceId, renderFn, propsJson) {
     renderFn,
     props,
     hooks: [],
+    contextStack: [],
+    inBoundary: false,
     pendingEffects: [],
     handlers: new Map(),
     version: 0,
@@ -1061,14 +1223,19 @@ globalThis.__lunabox_ui_unmount = function(instanceId) {
   if (!inst) return;
   inst.disposed = true;
   __instances.delete(instanceId);
-  for (let i = inst.hooks.length - 1; i >= 0; i--) {
-    const h = inst.hooks[i];
+  __cleanupHooks(inst.hooks);
+  inst.handlers.clear();
+};
+
+function __cleanupHooks(hooks) {
+  for (let i = hooks.length - 1; i >= 0; i--) {
+    const h = hooks[i];
     if (h && typeof h.cleanup === 'function') {
       try { h.cleanup(); } catch (e) { console.error(e); }
     }
   }
-  inst.handlers.clear();
-};
+  hooks.length = 0;
+}
 
 globalThis.__lunabox_ui_dispatch = function(instanceId, version, handlerId, payloadJson) {
   const inst = __instances.get(instanceId);

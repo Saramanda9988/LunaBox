@@ -709,8 +709,8 @@ func (h *Helper) upsertGame(tx *sql.Tx, game models.Game) error {
 			id, name, aliases, cover_url, cover_source_url, company, summary, rating,
 			release_date, path, game_directory, save_path, process_name, status,
 			source_type, cached_at, source_id, wine_runner, wine_args, wine_prefix,
-			created_at, updated_at, use_locale_emulator, use_magpie, is_nsfw, metadata_locked
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, FALSE, FALSE, ?, ?)
+			created_at, updated_at, use_locale_emulator, use_magpie, is_nsfw, metadata_locked, local_exists
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, FALSE, FALSE, ?, ?, FALSE)
 		ON CONFLICT (id) DO UPDATE SET
 			name = EXCLUDED.name,
 			aliases = EXCLUDED.aliases,

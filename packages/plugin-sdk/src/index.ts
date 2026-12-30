@@ -5,30 +5,46 @@ import type {
   BoxProps,
   ButtonProps,
   CardProps,
+  ChartProps,
   CheckboxProps,
   CodeBlockProps,
   CollapsibleProps,
+  ColorPickerProps,
   ColumnProps,
+  ComboboxProps,
   Context,
+  DateInputProps,
   DividerProps,
   DropdownMenuProps,
   EmptyProps,
+  ErrorBoundaryProps,
   GridProps,
   HeroBannerProps,
   IconButtonProps,
   IconProps,
   ImageProps,
   InputProps,
+  LinkProps,
   MarkdownProps,
+  MarqueeProps,
+  ModalProps,
   NativeSlotProps,
   NumberInputProps,
+  PopoverProps,
   ProgressProps,
+  RadioGroupProps,
+  RangeSliderProps,
+  RichTextProps,
   RowProps,
   ScrollAreaProps,
+  SegmentedProps,
   SelectProps,
   SkeletonProps,
+  SliderProps,
   SpacerProps,
+  SplitProps,
   StackProps,
+  SVGProps,
   SwitchProps,
   TableProps,
   TabsProps,
@@ -36,6 +52,7 @@ import type {
   TextProps,
   ThemeTokens,
   TooltipProps,
+  UIContext,
   VirtualGridProps,
   VirtualListProps,
   VNode,
@@ -47,6 +64,13 @@ export declare function useState<T>(initial: T | (() => T)): [T, (next: T | ((pr
 export declare function useEffect(setup: () => void | (() => void), deps?: readonly unknown[]): void;
 export declare function useRef<T>(initial: T): { current: T };
 export declare function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T;
+export declare function useCallback<F extends (...args: any[]) => unknown>(fn: F, deps: readonly unknown[]): F;
+export declare function useReducer<S, A, I = S>(
+  reducer: (state: S, action: A) => S,
+  ...args: [initialArg: S, init?: undefined] | [initialArg: I, init: (arg: I) => S]
+): [S, (action: A) => void];
+export declare function createContext<T>(defaultValue: T): UIContext<T>;
+export declare function useContext<T>(context: UIContext<T>): T;
 
 export declare function h(type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): VNode;
 export declare function jsx(type: unknown, props?: Record<string, unknown> | null, key?: string): VNode;
@@ -54,13 +78,23 @@ export declare const jsxs: typeof jsx;
 
 export type ComponentFactory<P = Record<string, unknown>> = (props?: P & { k?: string; key?: string; children?: unknown }) => VNode;
 
+export declare const ErrorBoundary: ComponentFactory<ErrorBoundaryProps>;
 export declare const Column: ComponentFactory<ColumnProps>;
 export declare const Row: ComponentFactory<RowProps>;
 export declare const Box: ComponentFactory<BoxProps>;
+/** @deprecated Identical to Box. Use Box directly. */
 export declare const Stack: ComponentFactory<StackProps>;
+export declare const Modal: ComponentFactory<ModalProps>;
+export declare const Split: ComponentFactory<SplitProps>;
+export declare const Popover: ComponentFactory<PopoverProps>;
 export declare const ScrollArea: ComponentFactory<ScrollAreaProps>;
+export declare const Marquee: ComponentFactory<MarqueeProps>;
 export declare const Grid: ComponentFactory<GridProps>;
 export declare const Text: ComponentFactory<TextProps>;
+export declare const RichText: ComponentFactory<RichTextProps>;
+export declare const Link: ComponentFactory<LinkProps>;
+export declare const Chart: ComponentFactory<ChartProps>;
+export declare const SVG: ComponentFactory<SVGProps>;
 export declare const Markdown: ComponentFactory<MarkdownProps>;
 export declare const CodeBlock: ComponentFactory<CodeBlockProps>;
 export declare const Button: ComponentFactory<ButtonProps>;
@@ -72,8 +106,16 @@ export declare const Switch: ComponentFactory<SwitchProps>;
 export declare const Checkbox: ComponentFactory<CheckboxProps>;
 export declare const Select: ComponentFactory<SelectProps>;
 export declare const NumberInput: ComponentFactory<NumberInputProps>;
+export declare const Slider: ComponentFactory<SliderProps>;
+export declare const RangeSlider: ComponentFactory<RangeSliderProps>;
+export declare const Segmented: ComponentFactory<SegmentedProps>;
+export declare const RadioGroup: ComponentFactory<RadioGroupProps>;
+export declare const DateInput: ComponentFactory<DateInputProps>;
+export declare const ColorPicker: ComponentFactory<ColorPickerProps>;
+export declare const Combobox: ComponentFactory<ComboboxProps>;
 export declare const Tabs: ComponentFactory<TabsProps>;
 export declare const Badge: ComponentFactory<BadgeProps>;
+/** @deprecated Use Column or Box with surface="card" instead. */
 export declare const Card: ComponentFactory<CardProps>;
 export declare const Collapsible: ComponentFactory<CollapsibleProps>;
 export declare const Progress: ComponentFactory<ProgressProps>;

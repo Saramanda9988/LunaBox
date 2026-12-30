@@ -208,7 +208,18 @@ function useState<T>(initial: T | (() => T)): [T, (next: T | ((prev: T) => T)) =
 function useEffect(setup: () => void | (() => void), deps?: readonly unknown[]): void;
 function useRef<T>(initial: T): { current: T };
 function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T;
+function useCallback<F extends (...args: any[]) => unknown>(fn: F, deps: readonly unknown[]): F;
+function useReducer<S, A, I = S>(
+  reducer: (state: S, action: A) => S,
+  ...args: [initialArg: S, init?: undefined] | [initialArg: I, init: (arg: I) => S]
+): [S, (action: A) => void];
+function createContext<T>(defaultValue: T): UIContext<T>;
+function useContext<T>(context: UIContext<T>): T;
 ```
+
+在组件外调用 `createContext`。后代组件通过 `useContext` 读取最近一层 Provider 的值，缺少 Provider 时使用默认值。`useReducer` 返回的 `dispatch` 在多次渲染之间保持同一引用，调用时使用最新的 reducer。
+
+`ErrorBoundary` 捕获后代组件的渲染异常，每次捕获时调用一次 `onError`。`fallback` 接受节点或函数 `(error, reset) => VNode`，调用 `reset()` 或改变 `resetKeys` 中的值会重新尝试渲染子树。事件处理与副作用在边界之外执行。参见[布局与 Hooks 示例](../packages/plugin-sdk/demos/layout-and-hooks.tsx)。
 
 ### 3.3 高阶辅助工具
 
@@ -396,7 +407,7 @@ type ShadowSpec =
 
 ## 5. UI 原语组件白名单（32 个）
 
-描述树限制：最大深度 `64`、最大节点数 `2000`、单字符串上限 `64 KiB`（见 [uitree.go](../packages/backend/plugin/uitree.go)）。
+描述树限制：最大深度 `64`、最大节点数 `2000`、单字符串上限 `512 KiB`（见 [uitree.go](../packages/backend/plugin/uitree.go)）。
 
 ### 5.1 布局容器
 
@@ -650,12 +661,12 @@ ctx.config.onChange<T = Record<string, unknown>>(fn: (next: T) => void): Dispose
 类型 `Game`、`GamePatch`、`GameCreateInput`、`GameTag`、`PlaySession`、`GameProgress`、`GameReview`、`GameMetadataSource`、`LaunchOptions` 见 `src/types.ts`。
 
 - `ctx.games`
-  - 查询：`list(query?)`、`get(id)`、`findBySource(source, sourceId)`
+  - 查询：`list(query?: GameListQuery)`、`get(id)`、`findBySource(source, sourceId)`
   - 增删改：`create(input)`、`update(id, patch)`、`batchUpdate(patches)`（返回 `{ updated, failed }`）、`delete(id)`、`batchDelete(ids)`
   - 标签：`setTags(id, tags)`（只替换用户标签）、`tags.list/add/remove/search/gameIds`
   - 元数据：`sources.list/upsert/setDefault/remove`、`refreshMetadata(id, { source?, fields? })`、`setCoverFromURL(id, url)`
   - 游玩记录：`sessions.list/add/update/remove`；进度：`progress.get/list/save/clear`；评价：`review.get/save`
-  - 其他：`getLaunchPlan(id, options?)`、`start(id, options?)`、`onChanged(fn)`
+  - 其他：`getLaunchPlan(id, options?)`、`start(id, options?)`、`onChanged(fn: (event: GameChangedEvent) => void)`
 - `ctx.categories`：`list()`、`get(id)`、`listByGame(gameId)`、`games(categoryId)`、`create({ name, emoji? })`、`update(id, patch)`、`delete(id)`、`addGames(categoryId, gameIds)`、`removeGames(categoryId, gameIds)`
 
 可写字段与规则见 [plugin-system.md §7.5.1](plugin-system.md)：只读字段静默忽略，未知字段报错。写操作后游戏库页与首页自动刷新。
@@ -701,14 +712,14 @@ interface MetadataSourceDef {
 ```
 
 - `ctx.metadata.registerSource(def: MetadataSourceDef): Disposer`
-- `ctx.metadata.search(name, opts?): Promise<unknown[]>`
-- `ctx.metadata.fetch(source, sourceId, opts?): Promise<unknown>`
+- `ctx.metadata.search(name, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>`
+- `ctx.metadata.fetch(source, sourceId, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>`。宿主仅使用前两个参数。
 - `ctx.metadata.getAuthToken(source: string): Promise<string>`（由宿主代管应用凭证与用户 OAuth Token，不向插件暴露客户端密钥；当前内置支持 `"hikarinagi"` 与 `"kungal"`；`"kungal"` 在用户登录鲲 Galgame 时返回带 `catalog:read` 的用户令牌，未登录返回空串，此时匿名调用 NextMoe 目录即可）
 
 ### 7.6 下载与导入：`ctx.downloads` / `ctx.import`
 
 - `ctx.downloads.requestInstall(req: InstallRequestInput)`：走宿主确认弹窗 → 下载解压 → 自动入库流程
-- `ctx.downloads.list()`、`getImportStates(reqs)`、`onProgress(fn)`、`onImported(fn)`
+- `ctx.downloads.list(): Promise<DownloadTask[]>`、`getImportStates(reqs): Promise<DownloadImportState[]>`、`onProgress(fn: (event: DownloadProgressEvent) => void)`、`onImported(fn)`
 - `ctx.import.openModal(opts?)`、`fromPath(req)`
 
 `InstallRequestInput` 字段：`name`、`downloadUrl`、`fileName?`、`archiveFormat?`、`startupPath?`、`installSubdir?`、`stripTopLevel?`、`headers?`、`archivePassword?`、`coverUrl?`、`source?`、`sourceId?`、`size?`、`silent?`、`metadata?`。
@@ -739,7 +750,7 @@ interface MetadataSourceDef {
 ### 7.9 AI 与网络：`ctx.ai` / `ctx.http` / `fetch`
 
 - **全局 `fetch`**：遵循宿主代理配置，默认注入 LunaBox 统一 `User-Agent`；只限制等待响应头 30 秒，流式响应体不限时长，用 `AbortSignal` 中止。
-- **Web 兼容层**：宿主补齐了 `FinalizationRegistry`、`crypto.getRandomValues` / `crypto.randomUUID`、`Blob` / `File` / `FormData`（`fetch` 暂不支持 multipart 上传）。
+- **Web 兼容层**：宿主补齐了 `FinalizationRegistry`、`crypto.getRandomValues` / `crypto.randomUUID`、`Blob` / `File` / `FormData`。`fetch` 支持以 `FormData` 上传多部分表单，也支持 `Blob`、`File`、`Uint8Array` 和 `ArrayBuffer` 二进制请求体。使用表单时建议由宿主设置含边界参数的 `Content-Type`。
 - **`ctx.http.sse(url, init, handlers): Disposer`**：Server-Sent Events 流式订阅（`onEvent` / `onDone` / `onError`）。
 - **`ctx.ai`**：
   - `getConfig(): { configured, provider, model }`

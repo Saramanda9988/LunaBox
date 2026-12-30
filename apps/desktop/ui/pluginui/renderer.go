@@ -144,13 +144,13 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	switch n.Type {
 	case "Column":
 		el := ui.Column(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
 	case "Row":
 		el := ui.Row(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
@@ -163,26 +163,40 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 			return m.renderSpringPressBox(c, t, inst, key, p, n.Events, n.Children, natives, parentHovered)
 		}
 		el := ui.Box(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
 	case "Stack":
 		el := ui.Box(c.Key(key))
-		m.applyLayoutPropsWithHover(el, t, p, n.Events, inst, parentHovered)
+		m.applyLayoutPropsWithHover(c, el, t, p, n.Events, inst, parentHovered)
 		el.Children(func() { m.renderContainerChildren(c, t, inst, el, n, key, natives) })
 		return el
 
+	case "Split":
+		return m.renderSplit(c, t, inst, key, n, natives, parentHovered)
+	case "Popover":
+		return m.renderPopover(c, t, inst, key, n, natives, parentHovered)
 	case "ScrollArea":
 		return m.renderScrollArea(c, t, inst, key, n, natives)
+	case "Marquee":
+		return m.renderMarquee(c, t, inst, key, n, natives, parentHovered)
 	case "Grid":
-		return m.renderGrid(c, t, inst, key, n, natives)
+		return m.renderGrid(c, t, inst, key, n, natives, parentHovered)
 	case "Text":
 		return m.renderText(c, t, inst, key, n, parentHovered)
+	case "RichText":
+		return m.renderRichText(c, t, inst, key, n)
+	case "Link":
+		return m.renderLink(c, t, inst, key, n)
+	case "Chart":
+		return m.renderChart(c, t, key, p)
+	case "SVG":
+		return m.renderSVG(c, t, key, p)
 	case "Markdown":
-		return m.renderMarkdown(c, t, inst, key, propStr(p, "content"), eventID(n, "linkPress"), propBool(p, "streaming"))
+		return m.renderMarkdown(c, t, inst, key, p, eventID(n, "linkPress"))
 	case "CodeBlock":
-		return m.renderCodeBlock(c, t, key, propStr(p, "code"), propStr(p, "language"), propBool(p, "copyable"))
+		return m.renderCodeBlock(c, t, key, p)
 	case "Button":
 		return m.renderButton(c, t, inst, key, n)
 	case "IconButton":
@@ -201,6 +215,26 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 		return m.renderSelect(c, t, inst, key, n)
 	case "NumberInput":
 		return m.renderNumberInput(c, t, inst, key, n)
+	case "Slider":
+		return m.renderSlider(c, t, inst, key, n)
+	case "RangeSlider":
+		return m.renderRangeSlider(c, t, inst, key, n)
+	case "Segmented":
+		return m.renderSegmented(c, t, inst, key, n)
+	case "RadioGroup":
+		return m.renderRadioGroup(c, t, inst, key, n)
+	case "DateInput":
+		return m.renderDateInput(c, t, inst, key, n)
+	case "ColorPicker":
+		return m.renderColorPicker(c, t, inst, key, n)
+	case "Combobox":
+		return m.renderCombobox(c, t, inst, key, n)
+	case "Modal":
+		if !propBoolDefault(p, "open", true) {
+			return ui.Element{}
+		}
+		m.renderModal(c, t, inst, n, key, natives)
+		return ui.Element{}
 	case "Tabs":
 		return m.renderTabs(c, t, inst, key, n)
 	case "Badge":
@@ -222,11 +256,25 @@ func (m *Manager) renderNodeWithHover(c *ui.Context, t *theme.Theme, inst *Insta
 	case "Tooltip":
 		return m.renderTooltip(c, t, inst, key, n, natives)
 	case "Table":
-		return m.renderTable(c, t, inst, key, p, eventID(n, "rowPress"))
+		return m.renderTable(c, t, inst, key, n, natives)
 	case "Divider":
 		return m.renderDivider(c, t, key, p)
 	case "Spacer":
-		return ui.Spacer(c)
+		var el ui.Element
+		size := propSpacing(p, "size")
+		if p["size"] != nil && p["grow"] == nil {
+			el = ui.Box(c.Key(key)).Size(size, size).Shrink(0)
+		} else {
+			el = ui.Spacer(c.Key(key))
+			if size > 0 {
+				el.MinWidth(size).MinHeight(size)
+			}
+			if p["grow"] != nil && propFloat(p, "grow") == 0 {
+				el.Grow(0)
+			}
+		}
+		applyFlexItemProps(el, p)
+		return el
 	case "Icon":
 		return m.renderIcon(c, t, key, p, parentHovered)
 	case "NativeSlot":

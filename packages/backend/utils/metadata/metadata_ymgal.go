@@ -28,6 +28,7 @@ func NewYmgalInfoGetter(options ...GetterOption) *YmgalInfoGetter {
 }
 
 var _ Getter = (*YmgalInfoGetter)(nil)
+var _ ListSearcher = (*YmgalInfoGetter)(nil)
 
 const (
 	ymgalAPIURL       = "https://www.ymgal.games/open/archive"
@@ -69,6 +70,26 @@ type ymgalResponse struct {
 
 type ymgalData struct {
 	Game *ymgalGame `json:"game"`
+}
+
+type ymgalListItem struct {
+	ID          json.Number `json:"id"`
+	Name        string      `json:"name"`
+	ChineseName string      `json:"chineseName"`
+	ReleaseDate string      `json:"releaseDate"`
+	OrgName     string      `json:"orgName"`
+	MainImg     string      `json:"mainImg"`
+}
+
+type ymgalListData struct {
+	Result []ymgalListItem `json:"result"`
+}
+
+type ymgalListResponse struct {
+	Data    *ymgalListData `json:"data"`
+	Success *bool          `json:"success"`
+	Code    int            `json:"code"`
+	Msg     string         `json:"msg"`
 }
 
 func (y YmgalInfoGetter) getAccessToken() (string, error) {
@@ -202,6 +223,84 @@ func (y YmgalInfoGetter) FetchMetadataByName(name string, token string) (Metadat
 		return MetadataResult{}, err
 	}
 	return MetadataResult{Game: game}, nil
+}
+
+func (y YmgalInfoGetter) SearchMetadataList(name string, token string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, fmt.Errorf("ymgal search keyword is empty")
+	}
+	limit = clampSearchListLimit(limit)
+
+	accessToken, err := y.getAccessToken()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get access token: %w", err)
+	}
+
+	searchURL := fmt.Sprintf("%s/search-game", ymgalAPIURL)
+	params := url.Values{}
+	params.Add("mode", "list")
+	params.Add("keyword", keyword)
+	params.Add("pageNum", "1")
+	params.Add("pageSize", strconv.Itoa(limit))
+
+	req, err := http.NewRequestWithContext(metadataContext(y.ctx), "GET", fmt.Sprintf("%s?%s", searchURL, params.Encode()), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", version.UserAgent())
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("version", "1")
+	req.Header.Set("Accept", "application/json;charset=utf-8")
+
+	bodyBytes, err := y.doAuthorizedRequest(req)
+	if err != nil {
+		return nil, err
+	}
+
+	var listResp ymgalListResponse
+	if err := json.Unmarshal(bodyBytes, &listResp); err != nil {
+		return nil, err
+	}
+	if listResp.Success != nil && !*listResp.Success {
+		return nil, fmt.Errorf("ymgal API error: %s (code: %d)", listResp.Msg, listResp.Code)
+	}
+	if listResp.Data == nil || len(listResp.Data.Result) == 0 {
+		return []SearchListItem{}, nil
+	}
+
+	items := make([]SearchListItem, 0, len(listResp.Data.Result))
+	seen := make(map[string]struct{}, len(listResp.Data.Result))
+	for _, entry := range listResp.Data.Result {
+		id := strings.TrimSpace(entry.ID.String())
+		if id == "" || id == "0" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		displayName := strings.TrimSpace(entry.ChineseName)
+		if displayName == "" {
+			displayName = strings.TrimSpace(entry.Name)
+		}
+		if displayName == "" {
+			continue
+		}
+		items = append(items, SearchListItem{
+			Source:      enums.Ymgal,
+			SourceID:    id,
+			Name:        displayName,
+			SubName:     distinctSubName(displayName, entry.Name),
+			Company:     strings.TrimSpace(entry.OrgName),
+			ReleaseDate: strings.TrimSpace(entry.ReleaseDate),
+			CoverURL:    strings.TrimSpace(entry.MainImg),
+		})
+		if len(items) >= limit {
+			break
+		}
+	}
+	return items, nil
 }
 
 func (y YmgalInfoGetter) doAuthorizedRequest(req *http.Request) ([]byte, error) {

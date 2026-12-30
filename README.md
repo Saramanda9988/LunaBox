@@ -6,6 +6,8 @@
 
 </div>
 
+> The character appearing in the picture is Sakurakouji Luna from the game "Tsuki ni Yorisou Otome no Sahou"
+
 <p align="center">
   <a href="https://github.com/Saramanda9988/LunaBox/releases">
     <img src="https://img.shields.io/github/downloads/Saramanda9988/LunaBox/total?color=369eff&labelColor=black&logo=github&style=flat-square&label=Downloads" /></a>
@@ -198,8 +200,28 @@ Friendship links:
 
 ## 🙌 Sponsors
 
-| [![SignPath](screenshot/signpath-icon.png)](https://about.signpath.io/product/open-source) | Free code signing on Windows provided by [SignPath.io](https://about.signpath.io/product/open-source), certificate by [SignPath Foundation](https://signpath.org/). |
-| --- | --- |
+<table>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://about.signpath.io/product/open-source">
+        <img src="screenshot/signpath-icon.png" alt="SignPath" height="44" />
+      </a>
+    </td>
+    <td>
+      Free code signing on Windows provided by <a href="https://about.signpath.io/product/open-source">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://www.repoflow.io">
+        <img src="screenshot/repoflow-logo.svg" alt="RepoFlow" width="140" />
+      </a>
+    </td>
+    <td>
+      <a href="https://www.repoflow.io">RepoFlow</a> – A simple and powerful package management platform supporting open-source projects.
+    </td>
+  </tr>
+</table>
 
 ## 📄 License
 

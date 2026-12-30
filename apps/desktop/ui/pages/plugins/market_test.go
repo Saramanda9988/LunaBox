@@ -572,3 +572,51 @@ func TestMarketPlatformCompatibility(t *testing.T) {
 		t.Fatalf("unexpected unsupported button on matching platform, texts=%v", tt.Texts())
 	}
 }
+
+type combinedPaginationStub struct {
+	marketStub
+	pluginTotal     int64
+	collectionTotal int64
+}
+
+func (s *combinedPaginationStub) ListMarket(_ context.Context, q plugin.MarketQuery) (*plugin.MarketPage, error) {
+	s.query = q
+	var page plugin.MarketPage
+	err := json.Unmarshal([]byte(`{"page_size":12,"items":[{"id":"demo","name":{"en-US":"Demo"},"author":"LunaBox"}]}`), &page)
+	page.Page = q.Page
+	page.Total = s.pluginTotal
+	page.CollectionTotal = s.collectionTotal
+	return &page, err
+}
+
+func TestMarketPaginationUsesCombinedTotal(t *testing.T) {
+	// 10 个插件 + 5 个合集 = 15 条 > 12，必须显示分页且第 1 页“下一页”可点击，第 2 页禁用。
+	stub := &combinedPaginationStub{pluginTotal: 10, collectionTotal: 5}
+	page, tt := newMarketPage(t, &marketStub{})
+	page.env.Svc.Plugin = stub
+	page.loadMarket(1)
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsMarketNext()) {
+		t.Fatalf("expected pagination for combined total 15: %v", tt.Texts())
+	}
+	if err := tt.Click(locales.NativePluginsMarketNext()); err != nil {
+		t.Fatalf("next page should be enabled: %v", err)
+	}
+	tt.Frame()
+	if stub.query.Page != 2 {
+		t.Fatalf("expected page 2, got %d", stub.query.Page)
+	}
+	_ = tt.Click(locales.NativePluginsMarketNext())
+	tt.Frame()
+	if stub.query.Page != 2 {
+		t.Fatalf("next page should be disabled on last page, got page=%d", stub.query.Page)
+	}
+
+	// 10 个插件 + 2 个合集 = 12 条 <= 12，不显示分页。
+	stub.collectionTotal = 2
+	page.loadMarket(1)
+	tt.Frame()
+	if tt.HasText(locales.NativePluginsMarketNext()) {
+		t.Fatalf("unexpected pagination when combined total fits on one page: %v", tt.Texts())
+	}
+}

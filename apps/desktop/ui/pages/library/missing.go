@@ -7,10 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"lunabox/desktop/ui/components"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
-	"lunabox/desktop/ui/theme"
 )
 
 // missingPaths 是批量模式下“检查失效路径”的状态：扫描后游戏库只显示启动路径已不存在的游戏，并全部选中，
@@ -51,6 +49,7 @@ func (l *Page) scanMissingPaths(c *ui.Context) {
 				l.env.Toast(c, env.Info(locales.NativeMissingPathUnavailable(strconv.Itoa(n))))
 			}
 			if len(result.Missing) == 0 {
+				l.Reload()
 				l.env.Toast(c, env.Info(locales.NativeMissingPathNone()))
 				return
 			}
@@ -75,29 +74,4 @@ func (l *Page) exitMissingPaths() {
 	}
 	l.missing.ids = nil
 	l.Reload()
-}
-
-// missingPathsBanner 是“失效路径”视图的提示条：说明当前只显示哪些游戏，右侧回到全部游戏。
-func (l *Page) missingPathsBanner(c *ui.Context, t *theme.Theme) {
-	if !l.missing.active() {
-		return
-	}
-	color := t.Pick(theme.Warning800, theme.Warning200)
-	banner := ui.Row(c.Key("missing-paths")).AlignItems(ui.Center).Gap(8).Padding(8, 12).Radius(8).
-		Border(t.HL, t.Pick(theme.Warning300, theme.Warning700.Alpha(0.6))).
-		Background(t.Pick(theme.Warning50, theme.Warning900.Alpha(0.35)))
-	banner.Children(func() {
-		components.Icon(c, "folder-alert-outline", 18, color)
-		components.Text(c, locales.NativeMissingPathFilter(strconv.Itoa(len(l.missing.ids))), theme.TextSM, theme.WeightMedium, color).Grow(1)
-		label := locales.NativeMissingPathFilterExit()
-		btn := ui.ButtonBase(c.Key("exit")).Padding(4, 10).Radius(t.ControlRadius(6)).Gap(4).AlignItems(ui.Center).FocusRing(false).Label(label).
-			Border(t.HL, t.Pick(theme.Warning300, theme.Warning700))
-		if btn.Hovered() {
-			btn.Background(t.Pick(theme.Warning100, theme.Warning800.Alpha(0.5)))
-		}
-		btn.OnClick(l.exitMissingPaths).Children(func() {
-			components.Icon(c, "close", 14, color)
-			components.Text(c, label, theme.TextXS, theme.WeightMedium, color).NoWrap()
-		})
-	})
 }

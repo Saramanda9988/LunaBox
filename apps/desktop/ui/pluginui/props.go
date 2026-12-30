@@ -2,6 +2,7 @@ package pluginui
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -15,25 +16,10 @@ import (
 // ─────────────────────────── 主题令牌与属性解析 ───────────────────────────
 
 func propSpacing(p map[string]any, key string) float32 {
-	if p == nil {
-		return 0
+	if token, ok := p[key].(string); ok {
+		return mapSpacing(token)
 	}
-	v, ok := p[key]
-	if !ok || v == nil {
-		return 0
-	}
-	switch x := v.(type) {
-	case string:
-		return mapSpacing(x)
-	case float64:
-		return float32(x)
-	case int:
-		return float32(x)
-	case int64:
-		return float32(x)
-	default:
-		return 0
-	}
+	return propFloat(p, key)
 }
 
 func mapSpacing(v string) float32 {
@@ -94,36 +80,47 @@ func mapFontStepProp(p map[string]any) theme.FontStep {
 	return step
 }
 
-func propRadius(p map[string]any, key string) float32 {
-	if p == nil {
-		return 0
+func resolveRadius(raw any) float32 {
+	switch raw {
+	case "sm":
+		return 6
+	case "md":
+		return 10
+	case "lg":
+		return 14
+	case "full":
+		return 999
 	}
-	switch x := p[key].(type) {
-	case float64:
-		if x > 0 {
-			return float32(x)
-		}
-	case float32:
-		if x > 0 {
-			return x
-		}
-	case int:
-		if x > 0 {
-			return float32(x)
-		}
-	case string:
-		switch x {
-		case "sm":
-			return 6
-		case "md":
-			return 10
-		case "lg":
-			return 14
-		case "full":
-			return 999
-		}
+	v, _ := numberValue(raw)
+	return max(0, v)
+}
+
+func resolveRadii(p map[string]any) (tl, tr, br, bl float32) {
+	if values, ok := p["radius"].([]any); ok && len(values) == 4 {
+		tl, tr = resolveRadius(values[0]), resolveRadius(values[1])
+		br, bl = resolveRadius(values[2]), resolveRadius(values[3])
+	} else {
+		r := resolveRadius(p["radius"])
+		tl, tr, br, bl = r, r, r, r
 	}
-	return 0
+	// 上下边先覆盖基础值，左右边再覆盖相交的角。
+	if v, ok := p["radiusTop"]; ok {
+		tl = resolveRadius(v)
+		tr = tl
+	}
+	if v, ok := p["radiusBottom"]; ok {
+		bl = resolveRadius(v)
+		br = bl
+	}
+	if v, ok := p["radiusLeft"]; ok {
+		tl = resolveRadius(v)
+		bl = tl
+	}
+	if v, ok := p["radiusRight"]; ok {
+		tr = resolveRadius(v)
+		br = tr
+	}
+	return
 }
 
 func propBlur(p map[string]any, key string) float32 {
@@ -151,29 +148,12 @@ func propBlur(p map[string]any, key string) float32 {
 	return 0
 }
 
-func propBorderWidth(p map[string]any, hairline float32) float32 {
-	if p == nil {
-		return 0
+func resolveBorderWidth(raw any, hairline float32) float32 {
+	if raw == true {
+		return hairline
 	}
-	switch x := p["border"].(type) {
-	case bool:
-		if x {
-			return hairline
-		}
-	case float64:
-		if x > 0 {
-			return float32(x)
-		}
-	case float32:
-		if x > 0 {
-			return x
-		}
-	case int:
-		if x > 0 {
-			return float32(x)
-		}
-	}
-	return 0
+	v, _ := numberValue(raw)
+	return max(0, v)
 }
 
 // resolveColor 解析通用颜色值，支持：
@@ -495,32 +475,26 @@ func mapCursor(name string) (ui.Cursor, bool) {
 }
 
 func parseScaleProp(raw any) (sx, sy float32, ok bool) {
-	switch v := raw.(type) {
-	case float64:
-		if v > 0 {
-			return float32(v), float32(v), true
-		}
-	case float32:
-		if v > 0 {
-			return v, v, true
-		}
-	case int:
-		if v > 0 {
-			return float32(v), float32(v), true
-		}
-	case map[string]any:
-		sx, sy = 1, 1
-		if x := propFloat(v, "x"); x > 0 {
-			sx = x
-			ok = true
-		}
-		if y := propFloat(v, "y"); y > 0 {
-			sy = y
-			ok = true
-		}
-		return sx, sy, ok
+	return scaleWithDefaults(raw, 1, 1)
+}
+
+// 悬停样式仅指定一个轴时，另一轴沿用当前缩放比例。
+func scaleWithDefaults(raw any, sx, sy float32) (float32, float32, bool) {
+	if v, ok := numberValue(raw); ok && v > 0 {
+		return v, v, true
 	}
-	return 1, 1, false
+	axes, ok := raw.(map[string]any)
+	if !ok {
+		return sx, sy, false
+	}
+	x, y := propFloat(axes, "x"), propFloat(axes, "y")
+	if x > 0 {
+		sx = x
+	}
+	if y > 0 {
+		sy = y
+	}
+	return sx, sy, x > 0 || y > 0
 }
 
 func propStr(p map[string]any, key string) string {
@@ -547,18 +521,22 @@ func strVal(v any) string {
 }
 
 func propFloat(p map[string]any, key string) float32 {
-	if p == nil {
-		return 0
-	}
-	switch x := p[key].(type) {
+	v, _ := numberValue(p[key])
+	return v
+}
+
+func numberValue(raw any) (float32, bool) {
+	switch x := raw.(type) {
 	case float64:
-		return float32(x)
-	case int:
-		return float32(x)
+		return float32(x), true
 	case float32:
-		return x
+		return x, true
+	case int:
+		return float32(x), true
+	case int64:
+		return float32(x), true
 	default:
-		return 0
+		return 0, false
 	}
 }
 
@@ -568,6 +546,104 @@ func propBool(p map[string]any, key string) bool {
 	}
 	b, _ := p[key].(bool)
 	return b
+}
+
+func propBoolDefault(p map[string]any, key string, def bool) bool {
+	if p == nil {
+		return def
+	}
+	v, ok := p[key]
+	if !ok || v == nil {
+		return def
+	}
+	if b, ok := v.(bool); ok {
+		return b
+	}
+	return def
+}
+
+// propPercent 解析 Tailwind/CSS 风格的百分比字符串（如 "50%"、"100%"）。
+func propPercent(p map[string]any, key string) (float32, bool) {
+	v, ok := propSignedPercent(p, key)
+	if !ok || v < 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+func propSignedPercent(p map[string]any, key string) (float32, bool) {
+	if p == nil {
+		return 0, false
+	}
+	s, ok := p[key].(string)
+	if !ok {
+		return 0, false
+	}
+	s = strings.TrimSpace(s)
+	if !strings.HasSuffix(s, "%") {
+		return 0, false
+	}
+	numStr := strings.TrimSpace(strings.TrimSuffix(s, "%"))
+	if numStr == "" {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(numStr, 32)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, false
+	}
+	return float32(v), true
+}
+
+func mapAlign(v string) (ui.Align, bool) {
+	switch v {
+	case "start":
+		return ui.Start, true
+	case "center":
+		return ui.Center, true
+	case "end":
+		return ui.End, true
+	case "stretch":
+		return ui.Stretch, true
+	case "baseline":
+		return ui.Baseline, true
+	default:
+		return 0, false
+	}
+}
+
+func mapJustify(v string) (ui.Align, bool) {
+	switch v {
+	case "start":
+		return ui.Start, true
+	case "center":
+		return ui.Center, true
+	case "end":
+		return ui.End, true
+	case "between", "space-between":
+		return ui.SpaceBetween, true
+	case "around", "space-around":
+		return ui.SpaceAround, true
+	case "evenly", "space-evenly":
+		return ui.SpaceEvenly, true
+	default:
+		return 0, false
+	}
+}
+
+// 单边优先于轴，轴优先于整体。显式的 0 和 "none" 都会覆盖上一级。
+func resolvePaddingValues(p map[string]any) (top, right, bottom, left float32, ok bool) {
+	padding := func(key string, fallback float32) float32 {
+		if _, present := p[key]; present {
+			ok = true
+			return propSpacing(p, key)
+		}
+		return fallback
+	}
+	base := padding("padding", 0)
+	x, y := padding("paddingX", base), padding("paddingY", base)
+	top, right = padding("paddingTop", y), padding("paddingRight", x)
+	bottom, left = padding("paddingBottom", y), padding("paddingLeft", x)
+	return
 }
 
 func eventID(n *plugin.UINode, names ...string) string {

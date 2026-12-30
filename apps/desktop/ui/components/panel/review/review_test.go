@@ -201,6 +201,38 @@ func TestClampEdit(t *testing.T) {
 	}
 }
 
+func TestTextareaResize(t *testing.T) {
+	h := newHarness(t, models.Game{ID: "review-resize", Name: "缩放测试"})
+	r0, ok := h.tt.Find("评价内容")
+	if !ok {
+		t.Fatal("review textarea not found")
+	}
+	if r0.H != 240 {
+		t.Fatalf("default height = %v, want 240", r0.H)
+	}
+	x, y := r0.X+r0.W-4, r0.Y+r0.H-4
+	h.tt.Press(x, y)
+	h.tt.Move(x, y+70)
+	h.tt.Frame()
+	h.tt.Release(x, y+70)
+	h.tt.Frame()
+	r1, _ := h.tt.Find("评价内容")
+	if r1.H != 310 {
+		t.Fatalf("stretched height = %v, want 310", r1.H)
+	}
+	// min-h-60 限制最小高度为 240。
+	x, y = r1.X+r1.W-4, r1.Y+r1.H-4
+	h.tt.Press(x, y)
+	h.tt.Move(x, y-200)
+	h.tt.Frame()
+	h.tt.Release(x, y-200)
+	h.tt.Frame()
+	r2, _ := h.tt.Find("评价内容")
+	if r2.H != 240 {
+		t.Fatalf("clamped min height = %v, want 240", r2.H)
+	}
+}
+
 func TestGameHasProvider(t *testing.T) {
 	g := &models.Game{SourceType: enums.VNDB, SourceID: "v1", MetadataSources: []models.GameMetadataSource{
 		{SourceType: enums.Bangumi, SourceID: "123"}, {SourceType: enums.Hikarinagi, SourceID: " "},

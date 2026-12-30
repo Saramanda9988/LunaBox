@@ -1,6 +1,7 @@
 package bar
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"lunabox/backend/plugin"
+	"lunabox/desktop/api"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/theme"
@@ -244,5 +247,326 @@ func TestSidebarBrandOverride(t *testing.T) {
 	}
 	if _, ok := tt.Find(locales.SideBarToggle()); !ok {
 		t.Fatal("toggle button missing")
+	}
+}
+
+type stubSidebarPluginService struct {
+	api.PluginService
+	slots []plugin.SlotRegistration
+}
+
+func (s *stubSidebarPluginService) Slots(slotName string) []plugin.SlotRegistration {
+	var out []plugin.SlotRegistration
+	for _, sl := range s.slots {
+		if slotName == "" || sl.SlotName == slotName {
+			out = append(out, sl)
+		}
+	}
+	return out
+}
+
+func makeSidebarPluginSlots(n int) []plugin.SlotRegistration {
+	slots := make([]plugin.SlotRegistration, 0, n)
+	for i := range n {
+		slots = append(slots, plugin.SlotRegistration{
+			SlotName: plugin.SlotSidebarPage,
+			PluginID: fmt.Sprintf("plug-%02d", i),
+			ID:       "main",
+			Title:    fmt.Sprintf("Plugin %02d", i),
+			Icon:     "puzzle",
+		})
+	}
+	return slots
+}
+
+func TestSidebarPluginScrollAndFooterPinned(t *testing.T) {
+	const winH = 720
+	s := NewSidebar(true, 0)
+	router := ui.NewRouter(env.PathHome)
+	e := &env.Env{
+		Svc: &api.Services{Plugin: &stubSidebarPluginService{slots: makeSidebarPluginSlots(12)}},
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+			SideBar(c, theme.New(false, 1), SideBarProps{State: &s, Router: router, Env: e})
+		})
+	}, 1280, winH)
+	tt.Frame()
+	tt.Frame() // 第二帧应用首帧布局后的溢出状态
+
+	if s.pluginScroll.MaxY <= 0 {
+		t.Fatalf("expected plugin sidebar to overflow, got MaxY=%v", s.pluginScroll.MaxY)
+	}
+	settings, ok := tt.Find(locales.SettingsTitle())
+	if !ok {
+		t.Fatal("settings button not found")
+	}
+	if settings.Y+settings.H > winH {
+		t.Fatalf("footer pushed outside window: bottom=%.1f > %d", settings.Y+settings.H, winH)
+	}
+
+	homeBefore, ok := tt.Find(locales.SideBarHome())
+	if !ok {
+		t.Fatal("home nav item not found")
+	}
+	pluginsNav, ok := tt.Find(locales.NativeSideBarPlugins())
+	if !ok {
+		t.Fatal("plugins nav item not found")
+	}
+	p0Before, ok := tt.Find("Plugin 00")
+	if !ok {
+		t.Fatal("Plugin 00 not found")
+	}
+	if diff := p0Before.W - pluginsNav.W; diff < -1 || diff > 1 {
+		t.Fatalf("plugin nav width=%.1f, want same as built-in %.1f", p0Before.W, pluginsNav.W)
+	}
+
+	// 内置导航和插件区之间有一条 1px 分隔线。
+	divY := int(pluginsNav.Y + pluginsNav.H + 10)
+	divPx := tt.Image().RGBAAt(int(s.Width()/2), divY)
+	wantBorder := theme.New(false, 1).SidebarBorder
+	if divPx.R != wantBorder.R || divPx.G != wantBorder.G || divPx.B != wantBorder.B {
+		t.Fatalf("divider pixel at y=%d = %+v, want sidebar border %+v", divY, divPx, wantBorder)
+	}
+
+	// 向下滚动插件区：内置导航与底部保持不动，仍可见的插件项整体向上移动 120px。
+	p3Before, ok := tt.Find("Plugin 03")
+	if !ok {
+		t.Fatal("Plugin 03 not found")
+	}
+	s.pluginScroll.Y = 120
+	tt.Frame()
+	tt.Frame()
+	homeAfter, _ := tt.Find(locales.SideBarHome())
+	if homeAfter.Y != homeBefore.Y {
+		t.Fatalf("built-in nav shifted on plugin scroll: before=%.1f after=%.1f", homeBefore.Y, homeAfter.Y)
+	}
+	p3After, _ := tt.Find("Plugin 03")
+	if diff := (p3Before.Y - p3After.Y) - 120; diff < -1 || diff > 1 {
+		t.Fatalf("Plugin 03 scroll delta=%.1f (before=%.1f after=%.1f), want 120", p3Before.Y-p3After.Y, p3Before.Y, p3After.Y)
+	}
+
+	// 收起侧边栏后插件项仍与内置项保持相同宽度与水平居中。
+	s.pluginScroll.Y = 0
+	tt.Frame()
+	toggle(t, tt)
+	closedPlugins, _ := tt.Find(locales.NativeSideBarPlugins())
+	closedP0, _ := tt.Find("Plugin 00")
+	if diff := closedP0.W - closedPlugins.W; diff < -1 || diff > 1 {
+		t.Fatalf("collapsed plugin width=%.1f, want %.1f", closedP0.W, closedPlugins.W)
+	}
+	if diff := closedP0.X - closedPlugins.X; diff < -1 || diff > 1 {
+		t.Fatalf("collapsed plugin X=%.1f, want %.1f", closedP0.X, closedPlugins.X)
+	}
+}
+
+func TestSidebarPluginScrollFadeAndReveal(t *testing.T) {
+	const winH = 720
+	s := NewSidebar(true, 0)
+	slots := makeSidebarPluginSlots(12)
+	// 让一个跨过底边渐隐区的插件项处于选中态（浅灰底），方便直接观测边缘渐隐像素。
+	router := ui.NewRouter(env.PluginPagePath("plug-04", "main"))
+	e := &env.Env{
+		Svc: &api.Services{Plugin: &stubSidebarPluginService{slots: slots}},
+	}
+	th := theme.New(false, 1)
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+			SideBar(c, th, SideBarProps{State: &s, Router: router, Env: e})
+		})
+	}, 1280, winH)
+	tt.Frame()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+
+	// 找到落在底边渐隐区里的选中项（或按实际高度选对应的那一项）。
+	p0, _ := tt.Find("Plugin 00")
+	settings, _ := tt.Find(locales.SettingsTitle())
+	// 滚动区域底边大约在 footer 上边距之上（settings.Y - 16）。
+	scrollBottom := settings.Y - 16
+	scrollTop := p0.Y - 10
+
+	// 顶部未滚动（Y==0）：Plugin 00 顶部不应被渐隐。
+	router.Push(env.PluginPagePath("plug-00", "main"))
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	img := tt.Image()
+	topPx := img.RGBAAt(200, int(p0.Y+4))
+	midPx := img.RGBAAt(200, int(p0.Y+p0.H/2))
+	if topPx != midPx {
+		t.Fatalf("at Y=0 top edge should not fade: top=%+v mid=%+v", topPx, midPx)
+	}
+
+	// 向下滚 14px，让选中的 Plugin 00 跨过顶部渐隐区（范围 [scrollTop-4, scrollTop+44]）：
+	// 靠近视口顶部的像素应向白底渐隐，而渐隐区之下的部分保持完整选中底色。
+	s.pluginScroll.Y = 14
+	tt.Frame()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	img = tt.Image()
+	fadedTop := img.RGBAAt(200, int(scrollTop+4))
+	solidMid := img.RGBAAt(200, int(scrollTop+pluginNavFadeH+6))
+	if fadedTop.R <= solidMid.R || solidMid.R != th.NavActiveBg.R {
+		t.Fatalf("expected top edge to fade toward white when scrolled: fadedTop=%+v solidMid=%+v wantActive=%+v", fadedTop, solidMid, th.NavActiveBg)
+	}
+
+	// 滚到最底部（canDown == false）：最后一个选中项底部不应被渐隐。
+	lastIdx := len(slots) - 1
+	router.Push(env.PluginPagePath(slots[lastIdx].PluginID, slots[lastIdx].ID))
+	s.pluginScroll.Y = s.pluginScroll.MaxY
+	tt.Frame()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	pLast, ok := tt.Find(slots[lastIdx].Title)
+	if !ok {
+		t.Fatal("last plugin not found at bottom")
+	}
+	img = tt.Image()
+	botPx := img.RGBAAt(200, int(pLast.Y+pLast.H-4))
+	botMidPx := img.RGBAAt(200, int(pLast.Y+pLast.H/2))
+	if botPx != botMidPx || botPx.R != th.NavActiveBg.R {
+		t.Fatalf("at Y=MaxY bottom edge should not fade: bot=%+v mid=%+v wantActive=%+v", botPx, botMidPx, th.NavActiveBg)
+	}
+
+	// 点一个底边被渐隐遮住的项：路由切换并且滚动条自动把它滚出底边渐隐区。
+	s.pluginScroll.Y = 0
+	tt.Frame()
+	tt.Frame()
+	var edgeLabel, edgePath string
+	var edgeRect ui.Rect
+	for _, sl := range slots {
+		r, ok := tt.Find(sl.Title)
+		if !ok {
+			continue
+		}
+		if r.Y < scrollBottom-4 && r.Y+r.H > scrollBottom-pluginNavFadeH {
+			edgeLabel = sl.Title
+			edgePath = env.PluginPagePath(sl.PluginID, sl.ID)
+			edgeRect = r
+			break
+		}
+	}
+	if edgeLabel == "" {
+		t.Fatalf("could not find a plugin item overlapping bottom fade (scrollBottom=%.1f)", scrollBottom)
+	}
+	clickY := min(edgeRect.Y+edgeRect.H/2, scrollBottom-4)
+	tt.ClickAt(edgeRect.X+edgeRect.W/2, clickY)
+	tt.Advance(time.Second)
+	tt.Frame()
+	if router.Path() != edgePath {
+		t.Fatalf("clicked %s: route=%s, want %s", edgeLabel, router.Path(), edgePath)
+	}
+	if s.pluginScroll.Y <= 0 {
+		t.Fatalf("clicking bottom-faded item %s did not scroll it into view (Y=%v)", edgeLabel, s.pluginScroll.Y)
+	}
+
+	// 再点一个顶边被渐隐遮住的项：滚动条应向上把它滚出顶边渐隐区。
+	s.pluginScroll.Y = 20
+	tt.Frame()
+	tt.Frame()
+	p0Top, ok := tt.Find("Plugin 00")
+	if !ok {
+		t.Fatal("Plugin 00 not found when scrolled 20px")
+	}
+	tt.ClickAt(p0Top.X+p0Top.W/2, scrollTop+12)
+	tt.Advance(time.Second)
+	tt.Frame()
+	if s.pluginScroll.Y >= 20 {
+		t.Fatalf("clicking top-faded item did not scroll back up (Y=%v)", s.pluginScroll.Y)
+	}
+}
+
+func TestSidebarNoDividerWithoutMainPlugins(t *testing.T) {
+	s := NewSidebar(true, 0)
+	// 只有 bottom 组的插件时，主导航下方也不应画分隔线。
+	e := &env.Env{
+		Svc: &api.Services{Plugin: &stubSidebarPluginService{slots: []plugin.SlotRegistration{
+			{SlotName: plugin.SlotSidebarPage, PluginID: "bottom-plug", ID: "b", Title: "Bottom", Group: "bottom"},
+		}}},
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+			SideBar(c, theme.New(false, 1), SideBarProps{State: &s, Router: ui.NewRouter(env.PathHome), Env: e})
+		})
+	}, 1280, 720)
+	tt.Frame()
+	pluginsNav, _ := tt.Find(locales.NativeSideBarPlugins())
+	px := tt.Image().RGBAAt(int(s.Width()/2), int(pluginsNav.Y+pluginsNav.H+10))
+	if px.R != 0xff || px.G != 0xff || px.B != 0xff {
+		t.Fatalf("unexpected pixel below plugins nav without main plugins: %+v", px)
+	}
+}
+
+func TestSidebarCollapsedHoverTooltips(t *testing.T) {
+	s := NewSidebar(false, 0)
+	e := &env.Env{
+		Svc: &api.Services{Plugin: &stubSidebarPluginService{slots: makeSidebarPluginSlots(4)}},
+	}
+	tt := ui.NewTester(func(c *ui.Context) {
+		ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+			SideBar(c, theme.New(false, 1), SideBarProps{State: &s, Router: ui.NewRouter(env.PathHome), Env: e})
+		})
+	}, 1280, 720)
+	tt.Frame()
+
+	// 收起态：悬停插件图标 300ms 后在侧边栏右侧弹出 Tooltip。
+	p0, ok := tt.Find("Plugin 00")
+	if !ok {
+		t.Fatal("Plugin 00 not found")
+	}
+	tt.Move(p0.X+p0.W/2, p0.Y+p0.H/2)
+	tt.Frame()
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("Plugin 00") {
+		t.Fatalf("expected hover tooltip for Plugin 00 when collapsed, texts=%q", tt.Texts())
+	}
+	// 检查右侧 Tooltip 的底色像素出现在侧边栏右边缘之外。
+	tipBg := theme.New(false, 1).TooltipBg
+	img := tt.Image()
+	foundTipPx := false
+	for x := int(s.Width()) + 8; x < int(s.Width())+60; x++ {
+		px := img.RGBAAt(x, int(p0.Y+p0.H/2))
+		if px.R == tipBg.R && px.G == tipBg.G && px.B == tipBg.B {
+			foundTipPx = true
+			break
+		}
+	}
+	if !foundTipPx {
+		t.Fatalf("expected tooltip background %+v to the right of collapsed sidebar (width=%.0f)", tipBg, s.Width())
+	}
+
+	// 收起态：悬停底部设置图标也在右侧显示 Tooltip。
+	st, ok := tt.Find(locales.SettingsTitle())
+	if !ok {
+		t.Fatal("settings button not found")
+	}
+	tt.Move(st.X+st.W/2, st.Y+st.H/2)
+	tt.Frame()
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText(locales.SettingsTitle()) {
+		t.Fatalf("expected hover tooltip for settings when collapsed, texts=%q", tt.Texts())
+	}
+
+	// 展开态：导航项已显示文字，悬停插件项不再额外弹出 Tooltip（不出现 TooltipBg）。
+	s.SetOpen(true)
+	tt.Move(0, 0)
+	tt.Frame()
+	p0Open, _ := tt.Find("Plugin 00")
+	tt.Move(p0Open.X+p0Open.W/2, p0Open.Y+p0Open.H/2)
+	tt.Frame()
+	tt.Advance(350 * time.Millisecond)
+	tt.Frame()
+	img = tt.Image()
+	for x := int(s.Width()) + 8; x < int(s.Width())+60; x++ {
+		px := img.RGBAAt(x, int(p0Open.Y+p0Open.H/2))
+		if px.R == tipBg.R && px.G == tipBg.G && px.B == tipBg.B {
+			t.Fatalf("unexpected tooltip shown for expanded nav item at x=%d", x)
+		}
 	}
 }

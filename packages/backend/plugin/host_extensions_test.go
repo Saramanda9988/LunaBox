@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moejs"
+
 	"lunabox/backend/appconf"
 	"lunabox/backend/common/hooks"
 	"lunabox/backend/models"
@@ -401,12 +403,20 @@ func TestVirtualListAndVirtualGridUnloadOffscreenItems(t *testing.T) {
 	mgr := startTestManager(t, map[string]string{
 		"virt": `import { VirtualList, VirtualGrid, Box, Text } from 'lunabox';
 export function apply(ctx) {
+  const layout = {
+    width: '75%', minWidth: 80, maxWidth: '90%', minHeight: '20%', maxHeight: 400,
+    grow: 1, shrink: 0, basis: '30%', alignSelf: 'end', aspectRatio: 2,
+    margin: 'auto', marginX: 4, marginY: 'sm', marginTop: 'auto', marginRight: 0,
+    marginBottom: 6, marginLeft: 'auto', centerX: true,
+    padding: 'xl', paddingX: 'md', paddingY: 4, paddingTop: 0, paddingBottom: 'none',
+    paddingLeft: 0, paddingRight: 14,
+  };
   const items = Array.from({ length: 3000 }, (_, i) => ({ id: 'g-' + i, title: 'Game ' + i }));
   ctx.ui.slot('sidebar.page', {
     id: 'list',
     title: 'List',
     render: () => VirtualList({
-      k: 'vl',
+      ...layout, k: 'vl',
       items,
       itemHeight: 50,
       gap: 10,
@@ -421,12 +431,15 @@ export function apply(ctx) {
     id: 'grid',
     title: 'Grid',
     render: () => VirtualGrid({
-      k: 'vg',
+      ...layout, k: 'vg',
       items,
       minColWidth: 180,
       itemHeight: (w) => Math.ceil(w * 1.2),
       gap: 12,
-      height: 300,
+      gapX: 'sm',
+      gapY: 0,
+      height: 'full',
+      initialViewportHeight: 300,
       overscan: 1,
       initialViewportWidth: 600,
       keyExtractor: (it) => it.id,
@@ -471,6 +484,23 @@ export function apply(ctx) {
 	if u1.Tree.Type != "ScrollArea" || len(u1.Tree.Children) != 1 {
 		t.Fatalf("unexpected VirtualList root: %+v", u1.Tree)
 	}
+	checkLayout := func(tree *UINode, height any) {
+		t.Helper()
+		want := map[string]any{
+			"width": "75%", "height": height, "minWidth": 80.0, "maxWidth": "90%", "minHeight": "20%", "maxHeight": 400.0,
+			"grow": 1.0, "shrink": 0.0, "basis": "30%", "alignSelf": "end", "aspectRatio": 2.0,
+			"margin": "auto", "marginX": 4.0, "marginY": "sm", "marginTop": "auto", "marginRight": 0.0,
+			"marginBottom": 6.0, "marginLeft": "auto", "centerX": true,
+			"padding": "xl", "paddingX": "md", "paddingY": 4.0, "paddingTop": 0.0, "paddingBottom": "none",
+			"paddingLeft": 0.0, "paddingRight": 14.0,
+		}
+		for key, value := range want {
+			if got := tree.Props[key]; got != value {
+				t.Errorf("%s: %s = %v, want %v", tree.Key, key, got, value)
+			}
+		}
+	}
+	checkLayout(u1.Tree, 240.0)
 	canvas := u1.Tree.Children[0]
 	if got := len(canvas.Children); got == 0 || got > 12 {
 		t.Fatalf("expected only visible window items in canvas, got %d", got)
@@ -506,12 +536,18 @@ export function apply(ctx) {
 	if g1.Error != "" || g1.Tree == nil {
 		t.Fatalf("VirtualGrid initial render failed: err=%q", g1.Error)
 	}
+	checkLayout(g1.Tree, "full")
 	gCanvas := g1.Tree.Children[0]
 	if len(gCanvas.Children) == 0 || len(gCanvas.Children) > 8 {
 		t.Fatalf("expected only visible rows in VirtualGrid, got %d", len(gCanvas.Children))
 	}
 	if len(gCanvas.Children[0].Children) != 3 {
 		t.Fatalf("expected 3 columns at 600px width, got %d", len(gCanvas.Children[0].Children))
+	}
+	// (600 - 14 - 2*8) / 3 = 190, ceil(190 * 1.2) = 228.
+	if len(gCanvas.Children) < 2 || gCanvas.Children[0].Props["gap"] != 8.0 ||
+		gCanvas.Children[1].Props["top"] != 228.0 || gCanvas.Props["height"] != 228000.0 {
+		t.Fatalf("unexpected grid spacing: canvas=%v first row=%v", gCanvas.Props, gCanvas.Children[0].Props)
 	}
 }
 
@@ -521,5 +557,215 @@ func TestMergeJSONObject(t *testing.T) {
 	plan := dst["plan"].(map[string]any)
 	if plan["file"] != "a" || len(plan["args"].([]any)) != 1 || plan["args"].([]any)[0] != "y" || dst["keep"] != 1.0 || dst["cancel"] != true {
 		t.Fatalf("merge result: %#v", dst)
+	}
+}
+
+func TestToJSValueConvertsNilSlicesToEmptyArray(t *testing.T) {
+	rt := moejs.NewRuntime(moejs.Options{})
+	var nilSessions []models.PlaySession
+	val, err := toJSValue(rt, nilSessions)
+	if err != nil {
+		t.Fatalf("toJSValue(nil slice): %v", err)
+	}
+	raw, err := rt.AppendJSON(nil, val)
+	if err != nil {
+		t.Fatalf("AppendJSON: %v", err)
+	}
+	if string(raw) != "[]" {
+		t.Fatalf("nil slice serialized as %s, want []", raw)
+	}
+
+	undef, err := toJSValue(rt, nil)
+	if err != nil {
+		t.Fatalf("toJSValue(nil): %v", err)
+	}
+	if !undef.IsUndefined() {
+		t.Fatalf("nil interface expected undefined, got %v", undef)
+	}
+}
+
+func TestPopoverTriggerSerialization(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"containers": `import { jsx, Split, Popover, Button, Text, useState } from 'lunabox';
+export function apply(ctx) {
+  ctx.ui.slot('sidebar.page', {
+    id: 'page', title: 'Containers',
+    render() {
+      const [label, setLabel] = useState('Open');
+      return jsx(Split, { size: '30%', onResize: () => {}, children: [
+        jsx(Popover, {
+          placement: 'top-end', onOpenChange: () => {}, onClose: () => {},
+          trigger: jsx(Button, { label, onPress: () => setLabel('Pressed') }, 'button'),
+          children: [jsx(Text, { text: 'One' }), 'Two'],
+        }, 'menu'),
+        { t: 'Popover', k: 'raw', c: [Button({ label: 'Raw' }), Text({ text: 'Content' })] },
+      ] });
+    },
+  });
+}`,
+	}, []string{"containers"})
+	enableTestPlugin(t, mgr, "containers")
+	updates := make(chan UITreeUpdate, 4)
+	defer mgr.UI().SubscribeTreeUpdates(func(u UITreeUpdate) { updates <- u })()
+	next := func() UITreeUpdate {
+		t.Helper()
+		select {
+		case u := <-updates:
+			if u.Error != "" || u.Tree == nil || u.Tree.Type != "Split" || len(u.Tree.Children) != 2 {
+				t.Fatalf("unexpected split: %+v", u)
+			}
+			return u
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for container tree")
+			return UITreeUpdate{}
+		}
+	}
+
+	mgr.MountSlot("containers-page", "containers", SlotSidebarPage, "page", nil)
+	first := next()
+	menu, raw := first.Tree.Children[0], first.Tree.Children[1]
+	if first.Tree.Events["resize"] == "" || first.Tree.Props["size"] != "30%" ||
+		menu.Type != "Popover" || menu.Key != "menu" || menu.Props["placement"] != "top-end" ||
+		len(menu.Props) != 1 || menu.Events["openChange"] == "" || menu.Events["close"] == "" || len(menu.Children) != 3 {
+		t.Fatalf("unexpected popover props or events: %+v, %+v", first.Tree, menu)
+	}
+	button := menu.Children[0]
+	if button.Type != "Button" || button.Key != "button" || button.Events["press"] == "" || button.Props["label"] != "Open" ||
+		menu.Children[1].Props["text"] != "One" || menu.Children[2].Props["text"] != "Two" {
+		t.Fatalf("unexpected trigger or content: %+v", menu.Children)
+	}
+	if raw.Type != "Popover" || raw.Key != "raw" || len(raw.Children) != 2 ||
+		raw.Children[0].Type != "Button" || raw.Children[1].Props["text"] != "Content" {
+		t.Fatalf("unexpected raw popover: %+v", raw)
+	}
+	mgr.DispatchEvent(UIEvent{InstanceID: first.InstanceID, PluginID: first.PluginID, Version: first.Version, HandlerID: button.Events["press"]})
+	if label := next().Tree.Children[0].Children[0].Props["label"]; label != "Pressed" {
+		t.Fatalf("trigger did not update its label: %v", label)
+	}
+}
+
+func TestTableCustomColumnRenderAndRichPrimitivesSerialization(t *testing.T) {
+	mgr := startTestManager(t, map[string]string{
+		"rich-tbl": `import { jsx, Column, Table, Badge, Button, RichText, Link, Chart, SVG, useState } from 'lunabox';
+export function apply(ctx) {
+  ctx.ui.slot('sidebar.page', {
+    id: 'page', title: 'Rich & Table',
+    render() {
+      const [status, setStatus] = useState('idle');
+      return jsx(Column, {
+        children: [
+          jsx(RichText, { spans: [{ text: 'Hello ' }, { text: 'Docs', href: 'https://example.com' }] }),
+          jsx(Link, { label: 'Settings', href: '/settings' }),
+          jsx(Chart, { type: 'bar', labels: ['A'], series: [{ name: 'S', data: [10] }] }),
+          jsx(SVG, { content: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>' }),
+          jsx(Table, {
+            k: 'tbl',
+            columns: [
+              { key: 'name', label: 'Name', width: 2, sortable: true },
+              {
+                key: 'state',
+                label: 'State',
+                render: (val, row, idx) => jsx(Badge, { label: val + '#' + idx + ':' + row.name, tone: 'success' }),
+              },
+              {
+                key: 'action',
+                label: 'Action',
+                render: (_val, row) => jsx(Button, { label: status + '-' + row.name, onPress: () => setStatus('done') }),
+              },
+            ],
+            rows: [
+              { name: 'Alpha', state: 'ok' },
+              { name: 'Beta', state: 'new' },
+            ],
+            onSort: () => {},
+          }),
+        ],
+      });
+    },
+  });
+}`,
+	}, []string{"rich-tbl"})
+	enableTestPlugin(t, mgr, "rich-tbl")
+
+	updates := make(chan UITreeUpdate, 4)
+	defer mgr.UI().SubscribeTreeUpdates(func(u UITreeUpdate) { updates <- u })()
+	next := func() UITreeUpdate {
+		t.Helper()
+		select {
+		case u := <-updates:
+			if u.Error != "" || u.Tree == nil {
+				t.Fatalf("unexpected tree error: %+v", u)
+			}
+			return u
+		case <-time.After(3 * time.Second):
+			t.Fatal("timed out waiting for tree")
+			return UITreeUpdate{}
+		}
+	}
+
+	mgr.MountSlot("rich-tbl-page", "rich-tbl", SlotSidebarPage, "page", nil)
+	first := next()
+	if len(first.Tree.Children) != 5 {
+		t.Fatalf("expected 5 children, got %d", len(first.Tree.Children))
+	}
+	for i, wantType := range []string{"RichText", "Link", "Chart", "SVG", "Table"} {
+		if got := first.Tree.Children[i].Type; got != wantType {
+			t.Fatalf("child[%d].Type = %q, want %q", i, got, wantType)
+		}
+		if _, ok := AllowedComponentTypes[wantType]; !ok {
+			t.Fatalf("%q missing from AllowedComponentTypes", wantType)
+		}
+	}
+
+	tbl := first.Tree.Children[4]
+	if tbl.Events["sort"] == "" {
+		t.Fatalf("expected sort event on Table, got %+v", tbl.Events)
+	}
+	rawCols, ok := tbl.Props["columns"].([]any)
+	if !ok || len(rawCols) != 3 {
+		t.Fatalf("expected 3 serialized columns, got %#v", tbl.Props["columns"])
+	}
+	for i, rc := range rawCols {
+		cm, _ := rc.(map[string]any)
+		if _, hasRender := cm["render"]; hasRender {
+			t.Fatalf("column %d still contains render function", i)
+		}
+	}
+
+	// 2 rows * 2 columns with custom render = 4 keyed cell slots
+	if len(tbl.Children) != 4 {
+		t.Fatalf("expected 4 custom cell children, got %d", len(tbl.Children))
+	}
+	byKey := map[string]*UINode{}
+	for _, ch := range tbl.Children {
+		byKey[ch.Key] = ch
+	}
+	if slot := byKey["cell:0:state"]; slot == nil || len(slot.Children) != 1 || slot.Children[0].Type != "Badge" || slot.Children[0].Props["label"] != "ok#0:Alpha" {
+		t.Fatalf("unexpected cell:0:state: %+v", slot)
+	}
+	if slot := byKey["cell:1:state"]; slot == nil || len(slot.Children) != 1 || slot.Children[0].Props["label"] != "new#1:Beta" {
+		t.Fatalf("unexpected cell:1:state: %+v", slot)
+	}
+	actionSlot := byKey["cell:0:action"]
+	if actionSlot == nil || len(actionSlot.Children) != 1 || actionSlot.Children[0].Type != "Button" {
+		t.Fatalf("unexpected cell:0:action: %+v", actionSlot)
+	}
+	btn := actionSlot.Children[0]
+	if btn.Props["label"] != "idle-Alpha" || btn.Events["press"] == "" {
+		t.Fatalf("unexpected cell button: %+v", btn)
+	}
+
+	// Dispatch press inside custom cell Button -> triggers re-render with updated label
+	mgr.DispatchEvent(UIEvent{InstanceID: first.InstanceID, PluginID: first.PluginID, Version: first.Version, HandlerID: btn.Events["press"]})
+	second := next()
+	tbl2 := second.Tree.Children[4]
+	var updatedLabel any
+	for _, ch := range tbl2.Children {
+		if ch.Key == "cell:0:action" && len(ch.Children) == 1 {
+			updatedLabel = ch.Children[0].Props["label"]
+		}
+	}
+	if updatedLabel != "done-Alpha" {
+		t.Fatalf("expected updated button label 'done-Alpha', got %v", updatedLabel)
 	}
 }

@@ -149,7 +149,8 @@ func (f *Flow) manualMatches(c *ui.Context, t *theme.Theme) {
 			card := ui.ButtonBase(c.Key(fmt.Sprintf("%s-%s-%d", match.Source, match.Game.SourceID, i))).Column().Width(144).Padding(8).Radius(8).
 				AlignItems(ui.Stretch).FocusRing(false).Cursor(ui.CursorPointer).Label(match.Game.Name)
 			border := t.Pick(theme.Brand200, theme.Brand700)
-			if card.Hovered() {
+			hovered := card.Hovered()
+			if hovered {
 				border = theme.Neutral500
 				card.Shadow(0, 4, 6, -1, ui.RGBA(0, 0, 0, 0.1)).Shadow(0, 2, 4, -2, ui.RGBA(0, 0, 0, 0.1))
 			}
@@ -157,7 +158,7 @@ func (f *Flow) manualMatches(c *ui.Context, t *theme.Theme) {
 				ui.Box(c).FillWidth().AspectRatio(3.0 / 4).Radius(6).Clip().Center().Background(t.Pick(theme.Brand200, theme.Brand700)).Children(func() {
 					coverImage(c, f.env.Covers, match.Game, 30)
 				})
-				components.TextMargin(c, match.Game.Name, theme.TextXS, theme.WeightBold, t.TextStrong, 4, 0, 0, 0).SingleLine()
+				components.MarqueeTextMargin(c, "title", match.Game.Name, theme.TextXS, theme.WeightBold, t.TextStrong, hovered, 4, 0, 0, 0)
 				components.Text(c, string(match.Source), theme.TextXS, theme.WeightNormal, theme.Brand400)
 			})
 		}

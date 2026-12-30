@@ -47,6 +47,8 @@ func NewKungalInfoGetter(options ...GetterOption) *KungalInfoGetter {
 
 var _ Getter = (*KungalInfoGetter)(nil)
 var _ CandidateGetter = (*KungalInfoGetter)(nil)
+var _ ListSearcher = (*KungalInfoGetter)(nil)
+var _ CandidateListGetter = (*KungalInfoGetter)(nil)
 
 type kungalLocalizedTitle struct {
 	Value string `json:"value"`
@@ -182,10 +184,106 @@ func (k KungalInfoGetter) FetchMetadataCandidatesByName(name string, accessToken
 		return nil, errors.New("Kungal search keyword is empty")
 	}
 
+	works, err := k.searchWorks(keyword, accessToken, metadataSearchCandidateLimit)
+	if err != nil {
+		return nil, err
+	}
+	if len(works) == 0 {
+		return nil, errors.New("no results found")
+	}
+
+	candidateNames := make([][]string, len(works))
+	for i, work := range works {
+		candidateNames[i] = kungalWorkNames(work)
+	}
+
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+	results := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		results = append(results, k.convertToMetadataResult(works[index]))
+	}
+	return results, nil
+}
+
+func (k KungalInfoGetter) SearchMetadataList(name string, accessToken string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("Kungal search keyword is empty")
+	}
+	limit = clampSearchListLimit(limit)
+	works, err := k.searchWorks(keyword, accessToken, limit)
+	if err != nil {
+		return nil, err
+	}
+	return k.searchListItemsFromWorks(works), nil
+}
+
+func (k KungalInfoGetter) FetchMetadataCandidatesWithList(name string, accessToken string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("Kungal search keyword is empty")
+	}
+	limit := clampSearchListLimit(listLimit)
+	works, err := k.searchWorks(keyword, accessToken, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := k.searchListItemsFromWorks(works)
+	if len(works) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(works), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for i := 0; i < top; i++ {
+		candidateNames[i] = kungalWorkNames(works[i])
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+	results := make([]MetadataResult, 0, len(indexes))
+	for _, index := range indexes {
+		results = append(results, k.convertToMetadataResult(works[index]))
+	}
+	return results, listItems, nil
+}
+
+func (k KungalInfoGetter) searchListItemsFromWorks(works []kungalWork) []SearchListItem {
+	items := make([]SearchListItem, 0, len(works))
+	seen := make(map[string]struct{}, len(works))
+	for _, work := range works {
+		id := strings.TrimSpace(work.ID)
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		res := k.convertToMetadataResult(work)
+		items = append(items, SearchListItem{
+			Source:      enums.Kungal,
+			SourceID:    res.Game.SourceID,
+			Name:        res.Game.Name,
+			SubName:     distinctSubName(res.Game.Name, work.DisplayName),
+			Company:     res.Game.Company,
+			ReleaseDate: res.Game.ReleaseDate,
+			CoverURL:    res.Game.CoverURL,
+			Full:        &res,
+		})
+	}
+	return items
+}
+
+func (k KungalInfoGetter) searchWorks(keyword string, accessToken string, limit int) ([]kungalWork, error) {
 	// works?q= 的每条命中就是完整作品对象，不需要再逐条读详情。
 	params := url.Values{}
 	params.Set("q", keyword)
-	params.Set("limit", strconv.Itoa(metadataSearchCandidateLimit))
+	params.Set("limit", strconv.Itoa(limit))
 	params.Set("nsfw", "true")
 	params.Set("include", kungalIncludes)
 	statusCode, bodyBytes, err := k.doGet(fmt.Sprintf("%s/catalog/works?%s", kungalAPIBaseURL, params.Encode()), accessToken)
@@ -201,27 +299,13 @@ func (k KungalInfoGetter) FetchMetadataCandidatesByName(name string, accessToken
 		return nil, fmt.Errorf("decode Kungal search response: %w", err)
 	}
 	works := make([]kungalWork, 0, len(list.Items))
-	candidateNames := make([][]string, 0, len(list.Items))
 	for _, work := range list.Items {
 		if strings.TrimSpace(work.ID) == "" {
 			continue
 		}
 		works = append(works, work)
-		candidateNames = append(candidateNames, kungalWorkNames(work))
 	}
-	if len(works) == 0 {
-		return nil, errors.New("no results found")
-	}
-
-	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
-	if len(indexes) == 0 {
-		indexes = []int{0}
-	}
-	results := make([]MetadataResult, 0, len(indexes))
-	for _, index := range indexes {
-		results = append(results, k.convertToMetadataResult(works[index]))
-	}
-	return results, nil
+	return works, nil
 }
 
 func (k KungalInfoGetter) doGet(reqURL, accessToken string) (int, []byte, error) {

@@ -47,6 +47,8 @@ func NewHikarinagiInfoGetter(options ...GetterOption) *HikarinagiInfoGetter {
 }
 
 var _ Getter = (*HikarinagiInfoGetter)(nil)
+var _ ListSearcher = (*HikarinagiInfoGetter)(nil)
+var _ CandidateListGetter = (*HikarinagiInfoGetter)(nil)
 
 var hikarinagiTokenCache struct {
 	clientID     string
@@ -168,45 +170,21 @@ func (h HikarinagiInfoGetter) FetchMetadataCandidatesByName(name string, accessT
 		return nil, errors.New("Hikarinagi search keyword is empty")
 	}
 
-	params := url.Values{}
-	params.Set("q", keyword)
-	params.Add("types", "galgame")
-	params.Set("page", "1")
-	params.Set("page_size", strconv.Itoa(metadataSearchCandidateLimit))
-	bodyBytes, err := h.doAuthorizedGet(fmt.Sprintf("%s/search?%s", hikarinagiAPIBaseURL, params.Encode()), accessToken)
+	hits, err := h.searchGalgameHits(keyword, accessToken, metadataSearchCandidateLimit)
 	if err != nil {
 		return nil, err
 	}
-
-	var envelope hikarinagiEnvelope[hikarinagiSearchData]
-	if err := json.Unmarshal(bodyBytes, &envelope); err != nil {
-		return nil, fmt.Errorf("decode Hikarinagi search response: %w", err)
-	}
-	if !envelope.Success {
-		return nil, hikarinagiEnvelopeError("Hikarinagi search API", envelope.Message, envelope.Error, envelope.RequestID)
-	}
-	if len(envelope.Data.Items) == 0 {
+	if len(hits) == 0 {
 		return nil, errors.New("no results found")
 	}
 
-	hits := make([]hikarinagiSearchHit, 0, metadataSearchCandidateLimit)
-	candidateNames := make([][]string, 0, metadataSearchCandidateLimit)
-	for _, hit := range envelope.Data.Items {
-		if len(hits) >= metadataSearchCandidateLimit {
-			break
-		}
-		if hit.Type != "galgame" || hit.ID <= 0 {
-			continue
-		}
+	candidateNames := make([][]string, len(hits))
+	for i, hit := range hits {
 		names := []string{hit.Title}
 		if hit.Subtitle != nil {
 			names = append(names, *hit.Subtitle)
 		}
-		hits = append(hits, hit)
-		candidateNames = append(candidateNames, names)
-	}
-	if len(hits) == 0 {
-		return nil, errors.New("no results found")
+		candidateNames[i] = names
 	}
 	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
 	if len(indexes) == 0 {
@@ -242,6 +220,141 @@ func (h HikarinagiInfoGetter) FetchMetadataCandidatesByName(name string, accessT
 		return nil, lastErr
 	}
 	return nil, errors.New("no results found")
+}
+
+func (h HikarinagiInfoGetter) SearchMetadataList(name string, accessToken string, limit int) ([]SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, errors.New("Hikarinagi search keyword is empty")
+	}
+	limit = clampSearchListLimit(limit)
+
+	hits, err := h.searchGalgameHits(keyword, accessToken, limit)
+	if err != nil {
+		return nil, err
+	}
+	return hikarinagiSearchListItems(hits), nil
+}
+
+func (h HikarinagiInfoGetter) FetchMetadataCandidatesWithList(name string, accessToken string, listLimit int) ([]MetadataResult, []SearchListItem, error) {
+	keyword := strings.TrimSpace(name)
+	if keyword == "" {
+		return nil, nil, errors.New("Hikarinagi search keyword is empty")
+	}
+	listLimit = clampSearchListLimit(listLimit)
+
+	hits, err := h.searchGalgameHits(keyword, accessToken, listLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	listItems := hikarinagiSearchListItems(hits)
+	if len(hits) == 0 {
+		return nil, listItems, nil
+	}
+
+	top := min(len(hits), metadataSearchCandidateLimit)
+	candidateNames := make([][]string, top)
+	for i := 0; i < top; i++ {
+		names := []string{hits[i].Title}
+		if hits[i].Subtitle != nil {
+			names = append(names, *hits[i].Subtitle)
+		}
+		candidateNames[i] = names
+	}
+	indexes := exactMetadataCandidateIndexes(keyword, candidateNames)
+	if len(indexes) == 0 {
+		indexes = []int{0}
+	}
+
+	results := make([]MetadataResult, 0, len(indexes))
+	seenIDs := make(map[int64]struct{}, len(indexes))
+	for _, index := range indexes {
+		hit := hits[index]
+		if _, exists := seenIDs[hit.ID]; exists {
+			continue
+		}
+		result, fetchErr := h.FetchMetadata(strconv.FormatInt(hit.ID, 10), accessToken)
+		if fetchErr != nil {
+			continue
+		}
+		if result.Game.Company == "" && hit.Developer != nil {
+			result.Game.Company = strings.TrimSpace(*hit.Developer)
+		}
+		if result.Game.CoverURL == "" && hit.Cover != nil {
+			result.Game.CoverURL = strings.TrimSpace(hit.Cover.URL)
+		}
+		seenIDs[hit.ID] = struct{}{}
+		results = append(results, result)
+	}
+	return results, listItems, nil
+}
+
+func hikarinagiSearchListItems(hits []hikarinagiSearchHit) []SearchListItem {
+	items := make([]SearchListItem, 0, len(hits))
+	seen := make(map[int64]struct{}, len(hits))
+	for _, hit := range hits {
+		if _, ok := seen[hit.ID]; ok {
+			continue
+		}
+		seen[hit.ID] = struct{}{}
+		title := strings.TrimSpace(hit.Title)
+		if title == "" {
+			continue
+		}
+		subName := ""
+		if hit.Subtitle != nil {
+			subName = distinctSubName(title, *hit.Subtitle)
+		}
+		company := ""
+		if hit.Developer != nil {
+			company = strings.TrimSpace(*hit.Developer)
+		}
+		coverURL := ""
+		if hit.Cover != nil {
+			coverURL = strings.TrimSpace(hit.Cover.URL)
+		}
+		items = append(items, SearchListItem{
+			Source:   enums.Hikarinagi,
+			SourceID: strconv.FormatInt(hit.ID, 10),
+			Name:     title,
+			SubName:  subName,
+			Company:  company,
+			CoverURL: coverURL,
+		})
+	}
+	return items
+}
+
+func (h HikarinagiInfoGetter) searchGalgameHits(keyword string, accessToken string, limit int) ([]hikarinagiSearchHit, error) {
+	params := url.Values{}
+	params.Set("q", keyword)
+	params.Add("types", "galgame")
+	params.Set("page", "1")
+	params.Set("page_size", strconv.Itoa(limit))
+	bodyBytes, err := h.doAuthorizedGet(fmt.Sprintf("%s/search?%s", hikarinagiAPIBaseURL, params.Encode()), accessToken)
+	if err != nil {
+		return nil, err
+	}
+
+	var envelope hikarinagiEnvelope[hikarinagiSearchData]
+	if err := json.Unmarshal(bodyBytes, &envelope); err != nil {
+		return nil, fmt.Errorf("decode Hikarinagi search response: %w", err)
+	}
+	if !envelope.Success {
+		return nil, hikarinagiEnvelopeError("Hikarinagi search API", envelope.Message, envelope.Error, envelope.RequestID)
+	}
+
+	hits := make([]hikarinagiSearchHit, 0, min(len(envelope.Data.Items), limit))
+	for _, hit := range envelope.Data.Items {
+		if len(hits) >= limit {
+			break
+		}
+		if hit.Type != "galgame" || hit.ID <= 0 {
+			continue
+		}
+		hits = append(hits, hit)
+	}
+	return hits, nil
 }
 
 // GetAccessToken 获取应用级 Hikarinagi client_credentials 访问令牌（带内存缓存）。

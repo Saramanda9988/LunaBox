@@ -25,8 +25,9 @@ const (
 	eventDownloadImported     = "download:game-imported"
 	eventDownloadImportFailed = "download:game-import-failed"
 	eventDownloadMetaFailed   = "download:metadata-failed"
-	eventCoverImageDownload   = "cover-image:download"
-	eventPluginLibrary        = "plugin:library-changed" // 插件经 ctx.games / ctx.categories 改动了游戏库
+	eventCoverImageDownload     = "cover-image:download"
+	eventGameLocalExistsChanged = "game:local-exists-changed" // 检查失效路径、打开或启动游戏时本地路径存在状态变化
+	eventPluginLibrary          = "plugin:library-changed"    // 插件经 ctx.games / ctx.categories 改动了游戏库
 	eventUpdateProgress       = "update:progress"        // UpdateService.DownloadAndApplyUpdate，交给正在更新的 UpdateDialog
 )
 
@@ -109,6 +110,11 @@ func (a *App) subscribe() {
 		a.home.Refresh()
 	})
 	svc.Events.On(eventPluginLibrary, func(any) {
+		a.library.Reload()
+		a.category.Refresh()
+		a.home.Refresh()
+	})
+	svc.Events.On(eventGameLocalExistsChanged, func(any) {
 		a.library.Reload()
 		a.category.Refresh()
 		a.home.Refresh()

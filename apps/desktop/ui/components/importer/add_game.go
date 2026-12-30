@@ -34,6 +34,7 @@ type AddGame struct {
 	name      string // gameName
 	results   []vo.GameMetadataFromWebVO
 	resultsUI SearchResults
+	browser   SourceBrowser
 	leadBase  enums.SourceType // 组合卡片上选的基底；为空时用默认的（见 StrategyLead）
 	loading      bool
 	checkingExe  bool
@@ -60,6 +61,7 @@ func (a *AddGame) IsOpen() bool { return a.open }
 // close 对应 resetAndClose：同时取消进行中的元数据请求。
 func (a *AddGame) close() {
 	a.search.Cancel()
+	a.browser.Reset()
 	src := a.source
 	*a = AddGame{env: a.env, step: "type", source: src, gen: a.gen + 1}
 }
@@ -210,8 +212,17 @@ func (a *AddGame) cancelSearch() {
 // back 是各步骤的“返回”：先取消进行中的搜索，否则结果回来时会跳到结果步骤。
 func (a *AddGame) back(step string) {
 	a.cancelSearch()
+	a.browser.Cancel()
 	a.cancelExeCheck()
 	a.step = step
+}
+
+// openBrowse 打开单源“浏览全部结果 / ID 查找”面板，直接继承首次搜索结果与会话缓存。
+func (a *AddGame) openBrowse() {
+	a.cancelSearch()
+	preferred := PreferredBrowseSource(a.env.Config(), a.results, a.browser.Source())
+	a.step = "id"
+	a.browser.Open(preferred, a.name)
 }
 
 // searchByName 对应 handleSearchByName：按名称获取各来源的元数据，进入结果。可以用 cancelSearch 取消。
@@ -221,9 +232,13 @@ func (a *AddGame) searchByName(c *ui.Context) {
 	}
 	a.cancelExeCheck()
 	a.loading, a.searchBy = true, "name"
+	exe := a.exe
+	if a.remote {
+		exe = ""
+	}
 	svc, name, gen, ctx := a.env.Svc.Game, a.name, a.gen, a.search.Start()
 	a.env.Async(func() func() {
-		results, err := svc.FetchMetadataByNameContext(ctx, name)
+		res, err := svc.FetchMetadataByNameWithListsContext(ctx, name, exe)
 		return func() {
 			if gen != a.gen || !a.search.Finish(ctx) {
 				return
@@ -234,7 +249,9 @@ func (a *AddGame) searchByName(c *ui.Context) {
 				a.env.Toast(c, env.Error(locales.AddGameModalToastFetchMetaFailed()))
 				return
 			}
-			a.results, a.leadBase = results, ""
+			a.results, a.leadBase = res.Candidates, ""
+			a.browser.Reset()
+			a.browser.Seed(name, res.SourceLists)
 			a.resultsUI.Reset()
 			a.step = "results"
 		}
@@ -336,14 +353,20 @@ func (a *AddGame) searchByID(c *ui.Context, source enums.SourceType, onAdded fun
 // （结果步骤 mb-2，其余 mb-6）。onAdded 在保存后调用（onGameAdded）。要在页面最后构建。
 func (a *AddGame) View(c *ui.Context, t *theme.Theme, onAdded func()) {
 	width := float32(672)
-	if a.step == "manual" {
+	switch a.step {
+	case "manual":
 		width = manualWidth
+	case "id":
+		width = BrowseModalWidth
 	}
 	components.Modal(c, t, "add-game", components.ModalProps{Open: a.open, TopOffset: env.TopbarHeight, MaxWidth: width}, func(pnl ui.Element) {
 		pnl.Radius(12).Padding(24).Background(t.PanelBg).Shadow(0, 25, 50, -12, ui.RGBA(0, 0, 0, 0.25)).Children(func() {
 			mb := float32(24)
-			if a.step == "results" {
+			switch a.step {
+			case "results":
 				mb = 8
+			case "id":
+				mb = 16
 			}
 			ui.Row(c.Key("header")).Margin(0, 0, mb, 0).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				components.Text(c, locales.LibraryAddGame(), theme.Text4XL, theme.WeightBold, t.TextStrong)
@@ -365,7 +388,7 @@ func (a *AddGame) View(c *ui.Context, t *theme.Theme, onAdded func()) {
 			case "results":
 				a.resultsStep(c, t, onAdded)
 			case "id":
-				a.idStep(c, t, opts, source, onAdded)
+				a.idStep(c, t)
 			case "manual":
 				a.manualStep(c, t, onAdded)
 			}
@@ -718,12 +741,8 @@ func (a *AddGame) resultsStep(c *ui.Context, t *theme.Theme, onAdded func()) {
 				ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
 					components.Text(c, locales.AddGameModalNoneOfAbove(), theme.TextSM, theme.WeightNormal, t.Pick(theme.Brand500, theme.Brand400)).NoWrap()
 					linkButton(c, t, "fill", locales.AddGameModalFillManually(), false, a.toManual)
-					linkButton(c, t, "by-id", locales.AddGameModalSearchById(), true, func() {
-						if a.remote {
-							a.step = "remote"
-						} else {
-							a.step = "id"
-						}
+					linkButton(c, t, "by-id", locales.NativeBrowseAllSearchResults(), true, func() {
+						a.openBrowse()
 					})
 				})
 			})
@@ -744,17 +763,22 @@ func linkButton(c *ui.Context, t *theme.Theme, key, label string, accent bool, o
 	btn.OnClick(onClick).Children(func() { components.Text(c, label, theme.TextSM, theme.WeightNormal, fg).NoWrap() })
 }
 
-// idStep（space-y-6）：来源与 ID，右下角返回与确定。
-func (a *AddGame) idStep(c *ui.Context, t *theme.Theme, opts []better.SelectOption, source enums.SourceType, onAdded func()) {
-	ui.Column(c.Key("id-step")).Gap(24).Children(func() {
-		labeled(c, t, "source", locales.AddGameModalDataSource(), func() { a.sourceSelect(c, t, opts, source, false) })
-		labeled(c, t, "id", locales.AddGameModalGameId(), func() {
-			field(c, t, "id-input", &a.manualID, locales.AddGameModalGameId(), locales.AddGameModalGameIdPlaceholder())
-		})
-		ui.Row(c).Justify(ui.End).Gap(16).Children(func() {
-			outlineButton(c, t, "back", locales.CommonBack(), false, 20, 10).OnClick(func() { a.back("results") })
-			a.searchButton(c, t, "confirm", "id", locales.CommonConfirm(), a.manualID == "" || source == enums.Local || a.loading,
-				func() { a.searchByID(c, source, onAdded) })
-		})
+// idStep 是拓展后的“浏览全部结果 / ID 查找”步骤（单源列表浏览 + 手动填 ID，加入候选后留在当前页方便连选多个源，
+// 点返回回到候选卡片页复用多源关联与高级组合策略）。
+func (a *AddGame) idStep(c *ui.Context, t *theme.Theme) {
+	a.browser.View(c, t, SourceBrowserProps{
+		Env:        a.env,
+		Candidates: a.results,
+		Disabled:   a.loading,
+		TopOffset:  env.TopbarHeight,
+		OnBack: func() {
+			a.step = "results"
+		},
+		OnAddCandidate: func(meta vo.GameMetadataFromWebVO) {
+			a.results = UpsertMetadataCandidate(a.results, meta)
+			a.leadBase = ""
+			a.resultsUI.Reset()
+			a.env.Toast(c, env.Success(locales.NativeBrowseSearchResultsToastAddedCandidate()))
+		},
 	})
 }

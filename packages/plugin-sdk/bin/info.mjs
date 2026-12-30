@@ -47,6 +47,7 @@ function describe(query) {
 
 function formatInfo(info) {
   const lines = [`${info.name}  [${info.category}]`];
+  if (info.deprecated) lines.push(`Deprecated: ${info.deprecated}`);
   for (const text of [info.note, info.import, info.signature, info.registration]) {
     if (text) lines.push(text);
   }
@@ -56,7 +57,10 @@ function formatInfo(info) {
   for (const [label, fields] of [[info.definition || 'Fields', info.fields], [info.propsType || info.renderProps, info.props]]) {
     if (!fields?.length) continue;
     lines.push('', label);
-    for (const f of fields) lines.push(`  ${f.name}${f.optional ? '?' : ''}: ${f.type}`);
+    for (const f of fields) {
+      const dep = f.deprecated ? `  [deprecated: ${f.deprecated}]` : '';
+      lines.push(`  ${f.name}${f.optional ? '?' : ''}: ${f.type}${dep}`);
+    }
   }
   if (info.tokens) lines.push('', 'Tokens', ...Object.values(info.tokens));
   if (info.related?.length) lines.push('', `Related types: ${info.related.join(', ')}`);

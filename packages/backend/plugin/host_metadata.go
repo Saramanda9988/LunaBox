@@ -293,6 +293,25 @@ func (p *Plugin) buildMetadataAPI() map[string]any {
 			if len(args) > 0 {
 				_ = json.Unmarshal(args[0], &name)
 			}
+			var opts struct {
+				Source  string   `json:"source"`
+				Sources []string `json:"sources"`
+			}
+			if len(args) > 1 && len(args[1]) > 0 && string(args[1]) != "null" {
+				_ = json.Unmarshal(args[1], &opts)
+			}
+			var sources []enums.SourceType
+			if s := strings.TrimSpace(opts.Source); s != "" {
+				sources = append(sources, enums.SourceType(s))
+			}
+			for _, s := range opts.Sources {
+				if s = strings.TrimSpace(s); s != "" {
+					sources = append(sources, enums.SourceType(s))
+				}
+			}
+			if len(sources) > 0 {
+				return p.manager.deps.Game.FetchMetadataByNameFromSourcesContext(ctx, name, sources)
+			}
 			return p.manager.deps.Game.FetchMetadataByNameContext(ctx, name)
 		}),
 		"fetch": p.asyncNative("metadata.fetch", func(ctx context.Context, args []json.RawMessage) (any, error) {

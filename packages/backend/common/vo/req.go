@@ -53,12 +53,31 @@ type GameListRequest struct {
 	Limit                 int                  `json:"limit"`
 	Offset                int                  `json:"offset"`
 	SearchQuery           string               `json:"search_query"`
+	SearchSummary         bool                 `json:"search_summary,omitempty"`
 	Status                *enums.GameStatus    `json:"status,omitempty"`
+	Statuses              []enums.GameStatus   `json:"statuses,omitempty"`
 	ExcludeStatus         bool                 `json:"exclude_status,omitempty"`
 	MetadataSource        *enums.SourceType    `json:"metadata_source,omitempty"`
+	MetadataSources       []enums.SourceType   `json:"metadata_sources,omitempty"`
 	ExcludeMetadataSource bool                 `json:"exclude_metadata_source,omitempty"`
+	SourceID              string               `json:"source_id,omitempty"`
+	Company               string               `json:"company,omitempty"`
+	CategoryID            string               `json:"category_id,omitempty"`
+	CategoryIDs           []string             `json:"category_ids,omitempty"`
+	MinRating             *float64             `json:"min_rating,omitempty"`
+	MaxRating             *float64             `json:"max_rating,omitempty"`
+	ReleaseDateFrom       string               `json:"release_date_from,omitempty"`
+	ReleaseDateTo         string               `json:"release_date_to,omitempty"`
+	ReleaseYear           *int                 `json:"release_year,omitempty"`
+	IsNSFW                *bool                `json:"is_nsfw,omitempty"`
+	HasPath               *bool                `json:"has_path,omitempty"`
+	HasSavePath           *bool                `json:"has_save_path,omitempty"`
+	HasCover              *bool                `json:"has_cover,omitempty"`
+	Played                *bool                `json:"played,omitempty"`
+	LaunchMode            string               `json:"launch_mode,omitempty"`
 	Tags                  []string             `json:"tags"`
 	ExcludeTags           bool                 `json:"exclude_tags,omitempty"`
+	TagMatch              string               `json:"tag_match,omitempty"`
 	SortBy                enums.GameListSortBy `json:"sort_by"`
 	SortOrder             enums.SortOrder      `json:"sort_order"`
 	SecondarySortBy       enums.GameListSortBy `json:"secondary_sort_by"`

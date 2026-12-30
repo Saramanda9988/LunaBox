@@ -72,10 +72,47 @@ export interface PluginManifest {
 }
 
 export type SpacingToken = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number;
+export type MarginToken = SpacingToken | 'auto';
+export type BorderWidthToken = boolean | number;
+export type BorderStyleToken = 'solid' | 'dashed';
 export type RadiusToken = 'sm' | 'md' | 'lg' | 'full' | number;
+export type RadiusValue = RadiusToken | [RadiusToken, RadiusToken, RadiusToken, RadiusToken];
 export type SurfaceToken = 'glass' | 'glass-card' | 'panel' | 'card' | 'chip' | 'subtle';
-export type AlignToken = 'start' | 'center' | 'end' | 'stretch';
-export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between';
+export type AlignToken = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
+export type GridAlignToken = 'start' | 'center' | 'end' | 'stretch';
+export type GridFrValue = `${number}fr`;
+export type GridTrackSpec =
+  | number
+  | 'auto'
+  | 'fit-content'
+  | GridFrValue
+  | { fixed?: number; fr?: number; fitContent?: boolean; min?: number; minContent?: boolean };
+export type JustifyToken = 'start' | 'center' | 'end' | 'between' | 'space-between' | 'around' | 'space-around' | 'evenly' | 'space-evenly';
+export type AlignContentToken = JustifyToken | 'stretch';
+export type OverflowToken = 'visible' | 'hidden' | 'clip' | 'clip-x' | 'clip-y';
+export type ScrollDirection = 'vertical' | 'horizontal' | 'both';
+export type PercentValue = `${number}%`;
+export type SizeValue = number | 'full' | PercentValue;
+export type PositionToken = 'relative' | 'absolute' | 'sticky';
+export type OffsetValue = number | PercentValue;
+export type EasingToken = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
+export type SpringPresetToken = 'smooth' | 'snappy' | 'bouncy';
+export type TransitionPropertyToken = 'all' | 'position' | 'size' | 'width' | 'height' | 'colors' | 'shadows';
+export type TransformOriginValue = [number, number] | { x?: number; y?: number };
+export type ScrollSnapToken = 'none' | 'mandatory' | 'proximity';
+export type SnapAlignToken = 'start' | 'center' | 'end';
+export type ImageFitToken = 'cover' | 'contain' | 'fill' | 'scale-down' | 'none';
+export type ObjectPositionKeyword =
+  | 'center'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+export type ObjectPositionValue = ObjectPositionKeyword | [number, number] | { x?: number; y?: number };
 export type TextSizeToken = 'xs' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | number;
 export type FontWeightToken = 'normal' | 'medium' | 'semibold' | 'bold';
 export type ToneToken =
@@ -180,6 +217,70 @@ export type CursorToken =
   | 'nwse-resize'
   | 'nesw-resize';
 
+/** 弹簧可按时长和回弹量配置。指定物理参数时，优先使用物理参数。 */
+export type SpringSpec = SpringPresetToken | {
+  /** 预计到达目标的时间，单位为毫秒，默认 500。 */
+  duration?: number;
+  /** 回弹量介于 -1 与 1 之间，默认 0，负值使运动减缓。 */
+  bounce?: number;
+  mass?: number;
+  stiffness?: number;
+  damping?: number;
+};
+
+/** 元素入场时的起始状态或离场时的结束状态。 */
+export interface MotionSpec {
+  /** 水平偏移量，以 DIP 或自身宽度的百分比表示。 */
+  x?: OffsetValue;
+  /** 垂直偏移量，以 DIP 或自身高度的百分比表示。 */
+  y?: OffsetValue;
+  /** 透明度范围为 0 至 1，默认 0 表示完全透明，1 表示完全可见。 */
+  opacity?: number;
+  /** 沿父容器主轴折叠，列中高度归零，行中宽度归零。 */
+  collapse?: boolean;
+  /** 等比缩放倍数，0 和 1 均保持原尺寸。 */
+  scale?: number;
+  /** 顺时针旋转角度。 */
+  rotate?: number;
+  /** 模糊半径，单位为 DIP。 */
+  blur?: number;
+  /** 当附着元素因空间限制翻转时，镜像对应方向的偏移量。 */
+  flip?: boolean;
+}
+
+export interface TransitionConfig {
+  /** 时长以毫秒计，省略或传 0 时为 200，负值关闭过渡。 */
+  duration?: number;
+  /** 默认 ease-out。 */
+  ease?: EasingToken;
+  /** 弹簧动画取代 duration 和 ease。 */
+  spring?: SpringSpec;
+  /** 开始前的延迟，单位为毫秒。 */
+  delay?: number;
+  /** 省略或包含 all 时，位置、尺寸、颜色和阴影均参与过渡。 */
+  properties?: TransitionPropertyToken[];
+  enter?: MotionSpec;
+  exit?: MotionSpec;
+  /** 离场时长以毫秒计，负值表示立即移除。 */
+  exitDuration?: number;
+  exitEase?: EasingToken;
+  /** 离场延迟以毫秒计，默认沿用 delay，负值取消延迟。 */
+  exitDelay?: number;
+  /** 等待同级元素离场后再入场。 */
+  afterExits?: boolean;
+  /** 同一插件实例中，共享此标识的元素可跨父容器过渡。 */
+  layoutId?: string;
+  /** 配合 layoutId 在父容器裁剪区域之外绘制过渡。 */
+  fly?: boolean;
+  /** 尺寸过渡时按比例缩放内容，保持原有排版。 */
+  scaleContent?: boolean;
+  /** 在 Oklab 色彩空间中插值。 */
+  oklab?: boolean;
+}
+
+/** true 使用默认的 200 毫秒过渡，false 关闭状态过渡。 */
+export type TransitionSpec = boolean | TransitionConfig;
+
 /**
  * 原生悬停样式：由 MyGo 界面线程直接按 el.Hovered() 渲染并自动过渡，不经过 JS 往返。
  */
@@ -204,9 +305,69 @@ export interface HoverStyle {
   duration?: number;
 }
 
-/** 容器类组件（Column / Row / Box / Stack）通用的布局、定位、背景、边框与交互属性 */
-export interface LayoutProps {
-  gap?: SpacingToken;
+/** 容器布局盒变化事件（对齐 React Native onLayout；使用变换前布局盒，仅在整数宽高变化时触发） */
+export interface LayoutEvent {
+  /** 容器相对窗口的左偏移（DIP） */
+  x: number;
+  /** 容器相对窗口的上偏移（DIP） */
+  y: number;
+  /** 容器实际布局宽度（DIP） */
+  width: number;
+  /** 容器实际布局高度（DIP） */
+  height: number;
+}
+
+/** 窗口内拖拽的数据负载（携带类型标识与自定义数据） */
+export interface DragPayload {
+  /** 拖拽类型标识，与目标容器的 dropAccept 匹配 */
+  type: string;
+  /** 随拖拽传递的任意可序列化数据 */
+  data?: unknown;
+}
+
+/** 窗口内拖拽项悬停状态变化事件 */
+export interface DragOverEvent {
+  /** 匹配的拖拽项是否正位于当前容器上方 */
+  over: boolean;
+  /** 当前悬停的拖拽项类型（离开时省略） */
+  type?: string;
+  /** 当前悬停的拖拽项数据（离开时省略） */
+  data?: unknown;
+}
+
+export interface FlexItemProps {
+  width?: SizeValue;
+  height?: SizeValue;
+  minWidth?: number | PercentValue;
+  maxWidth?: number | PercentValue;
+  minHeight?: number | PercentValue;
+  maxHeight?: number | PercentValue;
+  aspectRatio?: number;
+  grow?: number;
+  shrink?: number;
+  basis?: number | PercentValue;
+  alignSelf?: AlignToken;
+  /** 在父 Grid 中占用的列数，负值表示延伸至最后一列 */
+  colSpan?: number;
+  /** 在父 Grid 中占用的行数，负值表示延伸至最后一条显式行轨道 */
+  rowSpan?: number;
+  /** 在父 Grid 中的起始列，从 1 开始计数 */
+  colStart?: number;
+  /** 在父 Grid 中的起始行，从 1 开始计数 */
+  rowStart?: number;
+  justifySelf?: GridAlignToken;
+  margin?: MarginToken;
+  marginX?: MarginToken;
+  marginY?: MarginToken;
+  marginTop?: MarginToken;
+  marginRight?: MarginToken;
+  marginBottom?: MarginToken;
+  marginLeft?: MarginToken;
+  /** 水平居中，等同于 marginX: 'auto'。 */
+  centerX?: boolean;
+}
+
+interface PaddingProps {
   padding?: SpacingToken;
   paddingX?: SpacingToken;
   paddingY?: SpacingToken;
@@ -214,57 +375,85 @@ export interface LayoutProps {
   paddingRight?: SpacingToken;
   paddingBottom?: SpacingToken;
   paddingLeft?: SpacingToken;
-  margin?: SpacingToken;
-  marginX?: SpacingToken | 'auto';
-  marginY?: SpacingToken;
-  marginTop?: SpacingToken;
-  marginRight?: SpacingToken;
-  marginBottom?: SpacingToken;
-  marginLeft?: SpacingToken;
-  /** 水平居中（等价于 marginX: 'auto'） */
-  centerX?: boolean;
+}
+
+/** 容器通用的布局、定位、背景、边框与交互属性。 */
+export interface LayoutProps extends FlexItemProps, PaddingProps {
+  gap?: SpacingToken;
+  gapX?: SpacingToken;
+  gapY?: SpacingToken;
   surface?: SurfaceToken;
   background?: ColorValue;
   hoverBackground?: ColorValue;
   hoverBorderColor?: ColorValue;
+  transition?: TransitionSpec;
+  /** 子元素声明了 transition.exit 时，父容器可在移除当帧覆盖其离场状态。 */
+  childExit?: MotionSpec;
   /** 原生悬停样式（由 MyGo 原生层直接响应 el.Hovered() 与平滑过渡） */
   hover?: HoverStyle;
   /** 父容器悬停时触发的原生样式（类似 CSS group-hover） */
   groupHover?: HoverStyle;
+  /** 外部系统文件拖经此容器时应用的原生样式（不经过 JS 往返） */
+  fileDragOver?: HoverStyle;
+  /** 匹配的窗口内拖拽项悬停于此容器时应用的原生样式（不经过 JS 往返） */
+  dragOver?: HoverStyle;
+  /** 使此容器可作为窗口内拖拽源，携带指定类型与数据 */
+  dragData?: DragPayload;
+  /** 接受的窗口内拖拽类型（单个类型、类型列表或 '*' 表示任意类型；省略时接受当前实例内的任意拖拽类型） */
+  dropAccept?: string | string[];
   gradient?: LinearGradientSpec;
-  border?: boolean | number;
+  border?: BorderWidthToken;
+  borderTop?: BorderWidthToken;
+  borderRight?: BorderWidthToken;
+  borderBottom?: BorderWidthToken;
+  borderLeft?: BorderWidthToken;
   borderColor?: ColorValue;
-  borderBottom?: boolean;
-  borderLeft?: boolean;
+  borderStyle?: BorderStyleToken;
+  dividers?: BorderWidthToken;
+  dividerColor?: ColorValue;
   shadow?: ShadowSpec;
   opacity?: number;
-  /** 绕元素中心顺时针旋转角度（度，-360..360） */
+  /** 平移量以 DIP 或元素自身宽度的百分比表示。 */
+  translateX?: OffsetValue;
+  /** 平移量以 DIP 或元素自身高度的百分比表示。 */
+  translateY?: OffsetValue;
+  scale?: number | { x?: number; y?: number };
+  /** 缩放与旋转的原点，以元素宽高的比例表示，默认值为 [0.5, 0.5]。 */
+  transformOrigin?: TransformOriginValue;
+  /** 顺时针旋转角度（度，-360..360） */
   rotate?: number;
-  radius?: RadiusToken;
+  /** 四个值按左上、右上、右下、左下排列。 */
+  radius?: RadiusValue;
+  radiusTop?: RadiusToken;
+  radiusBottom?: RadiusToken;
+  radiusLeft?: RadiusToken;
+  radiusRight?: RadiusToken;
   clip?: boolean;
-  position?: 'absolute';
-  inset?: number;
-  top?: number;
-  right?: number;
-  bottom?: number;
-  left?: number;
+  /** 溢出裁剪方式（对齐 Tailwind overflow-visible / overflow-hidden / overflow-x-hidden / overflow-y-hidden；设置后优先于 clip） */
+  overflow?: OverflowToken;
+  /** sticky 使元素滚动至指定边距时停留在滚动容器边缘。 */
+  position?: PositionToken;
+  inset?: OffsetValue;
+  top?: OffsetValue;
+  right?: OffsetValue;
+  bottom?: OffsetValue;
+  left?: OffsetValue;
+  /** 隐藏元素并释放布局空间，保留滚动位置和输入内容。 */
+  hidden?: boolean;
+  /** 隐藏元素并停用交互，保留布局空间。 */
+  invisible?: boolean;
+  snapAlign?: SnapAlignToken;
+  snapAlignX?: SnapAlignToken;
+  snapAlignY?: SnapAlignToken;
   zIndex?: number;
   pointerEvents?: 'none' | 'auto';
   /** 鼠标指针形状 */
   cursor?: CursorToken;
   align?: AlignToken;
-  alignSelf?: AlignToken;
+  alignContent?: AlignContentToken;
   justify?: JustifyToken;
-  width?: number | 'full';
-  height?: number | 'full';
-  grow?: number;
-  shrink?: number;
-  basis?: number;
-  minWidth?: number;
-  maxWidth?: number;
-  minHeight?: number;
-  maxHeight?: number;
-  wrap?: boolean;
+  reverse?: boolean;
+  wrap?: boolean | 'reverse';
   /** 独立悬浮窗中拖动窗口区域 */
   dragWindow?: boolean;
   /** 仅在父容器悬停（或子菜单展开）时显示 */
@@ -276,27 +465,95 @@ export interface LayoutProps {
   disabled?: boolean;
   /** 首次显示时获取键盘焦点，保留滚动位置。 */
   autoFocus?: boolean;
+  /** 容器布局盒首次测量完成或整数宽高变化时触发（对齐 React Native onLayout） */
+  onLayout?: (ev: LayoutEvent) => void;
   /** 快捷键仅在容器及其子元素具有焦点时生效。 */
   onEnter?: () => void;
   onEscape?: () => void;
   onPress?: () => void;
-  onContextMenu?: () => void;
   /** 悬停状态变化回调（仅在进入/离开时触发一次，不逐帧派发） */
   onHoverChange?: (hovered: boolean) => void;
   /** 滚轮与触控板捏合缩放事件（消费后阻止外层滚动容器跟随滚动） */
   onWheel?: (ev: { dx: number; dy: number; precise?: boolean; scale?: number }) => void;
   /** 左键按住拖拽平移增量（DIP） */
   onPan?: (ev: { dx: number; dy: number }) => void;
+  /** 外部系统文件或文件夹拖放到此容器时触发，返回本地路径列表 */
+  onDropFiles?: (paths: string[]) => void;
+  /** 外部系统文件进入或离开此容器时触发（边沿触发） */
+  onFileDragOver?: (over: boolean) => void;
+  /** 匹配的窗口内拖拽项放置到此容器时触发 */
+  onDrop?: (payload: DragPayload) => void;
+  /** 匹配的窗口内拖拽项进入、离开或切换类型时触发（边沿触发） */
+  onDragOverChange?: (ev: DragOverEvent) => void;
 }
 
 export type ColumnProps = LayoutProps;
 export type RowProps = LayoutProps;
+/** @deprecated Identical to Box. Use Box directly. */
 export type StackProps = LayoutProps;
 
+/** 前两个子元素分别占据两个窗格，拖动分隔条调整大小。 */
+export interface SplitProps extends LayoutProps {
+  direction?: 'horizontal' | 'vertical';
+  /** 初始尺寸，默认 240 DIP。百分比以 "30%" 这样的字符串表示。 */
+  defaultSize?: number | PercentValue;
+  /** 仅在属性值或单位变化时覆盖用户拖动后的尺寸。 */
+  size?: number | PercentValue;
+  /** 为 true 时，尺寸指第二个窗格。 */
+  second?: boolean;
+  minFirst?: number;
+  maxFirst?: number;
+  minSecond?: number;
+  maxSecond?: number;
+  /** 双击分隔条时恢复的尺寸。 */
+  resetSize?: number | PercentValue;
+  dividerGap?: number;
+  /** 返回 DIP 数值或 0 到 100 的百分比数值。 */
+  onResize?: (size: number) => void;
+}
+
+export type PopoverPlacement = 'bottom-start' | 'bottom' | 'bottom-end' | 'top-start' | 'top' | 'top-end' | 'left' | 'right';
+
+export interface PopoverProps {
+  /** 受控开关。省略时点击触发元素切换面板。 */
+  open?: boolean;
+  defaultOpen?: boolean;
+  placement?: PopoverPlacement;
+  offset?: number;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+  padding?: SpacingToken;
+  surface?: SurfaceToken;
+  radius?: RadiusValue;
+  /** 省略时以首个子元素作为锚点，其余子元素作为面板内容。 */
+  trigger?: VNode;
+  onOpenChange?: (open: boolean) => void;
+  onClose?: () => void;
+}
+
+export interface ModalProps extends LayoutProps {
+  /** 是否显示弹窗（默认 true）；为 false 时不渲染。 */
+  open?: boolean;
+  /** 面板最大宽度（DIP，默认 448）。 */
+  maxWidth?: number;
+  /** 遮罩层的无障碍标签。 */
+  label?: string;
+  /** 点击遮罩或按 Esc 时触发关闭回调。 */
+  onClose?: () => void;
+}
+
 export interface BoxProps extends LayoutProps {
-  /** 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。 */
+  /**
+   * 与 onClose 一起使用，将子元素放入居中的原生弹窗。maxWidth 限制面板宽度。
+   * @deprecated Use the standalone Modal component instead.
+   */
   modal?: boolean;
-  /** 点击遮罩或按 Esc 时关闭弹窗。 */
+  /**
+   * 点击遮罩或按 Esc 时关闭弹窗。
+   * @deprecated Use the standalone Modal component instead.
+   */
   onClose?: () => void;
   /** 开启原生帧率弹簧按压形变动画 */
   springPress?: boolean;
@@ -313,36 +570,113 @@ export interface BoxProps extends LayoutProps {
 export interface ScrollViewportEvent {
   /** 当前纵向滚动偏移（DIP） */
   scrollTop: number;
+  /** 当前横向滚动偏移（DIP） */
+  scrollLeft: number;
   /** 可见视口高度（DIP） */
   viewportHeight: number;
   /** 可见视口宽度（DIP） */
   viewportWidth: number;
-  /** 最大可滚动距离（DIP） */
+  /** 内容总宽度（DIP，viewportWidth + maxScrollX） */
+  contentWidth: number;
+  /** 内容总高度（DIP，viewportHeight + maxScrollY） */
+  contentHeight: number;
+  /** 纵向最大可滚动距离（DIP，兼容旧字段，等价于 maxScrollY） */
   maxScroll: number;
+  /** 横向最大可滚动距离（DIP） */
+  maxScrollX: number;
+  /** 纵向最大可滚动距离（DIP） */
+  maxScrollY: number;
+  /** 内容是否横向溢出视口（maxScrollX > 1） */
+  overflowX: boolean;
+  /** 内容是否纵向溢出视口（maxScrollY > 1） */
+  overflowY: boolean;
 }
 
-export interface ScrollAreaProps {
-  padding?: SpacingToken;
+export interface ScrollAreaProps extends FlexItemProps, PaddingProps {
+  surface?: SurfaceToken;
+  background?: ColorValue;
+  gradient?: LinearGradientSpec;
+  border?: BorderWidthToken;
+  borderTop?: BorderWidthToken;
+  borderRight?: BorderWidthToken;
+  borderBottom?: BorderWidthToken;
+  borderLeft?: BorderWidthToken;
+  borderColor?: ColorValue;
+  borderStyle?: BorderStyleToken;
+  shadow?: ShadowSpec;
+  radius?: RadiusValue;
+  radiusTop?: RadiusToken;
+  radiusBottom?: RadiusToken;
+  radiusLeft?: RadiusToken;
+  radiusRight?: RadiusToken;
+  clip?: boolean;
+  overflow?: OverflowToken;
+  opacity?: number;
+  /** 滚动结束时根据子元素的 snapAlign 选择停靠位置。 */
+  scrollSnap?: ScrollSnapToken;
+  /** 滚动方向：vertical（默认）、horizontal（横向 Row）、both（双向） */
+  direction?: ScrollDirection;
+  /** React Native 风格简写：true 等价于 direction="horizontal" */
+  horizontal?: boolean;
+  /** 是否显示滚动条（默认 true；false 时仍可通过滚轮/触控板滚动） */
+  showScrollbars?: boolean;
   gap?: SpacingToken;
-  height?: number;
-  grow?: number;
+  /** 内容区交叉轴对齐 */
+  align?: AlignToken;
+  /** 内容区主轴对齐（horizontal 模式下设为 'center' 可在未溢出时居中、溢出时自然横滑） */
+  justify?: JustifyToken;
   autoScrollBottom?: boolean;
-  /** onViewportChange 的纵向滚动步长节流阈值（DIP，默认 48；视口尺寸变化或到达顶/底时始终立即触发） */
+  /** onViewportChange 的滚动步长节流阈值（DIP，默认 48；视口尺寸、溢出状态变化或到达边界时始终立即触发） */
   viewportStep?: number;
   onViewportChange?: (ev: ScrollViewportEvent) => void;
+  onLayout?: (ev: LayoutEvent) => void;
   onReachBottom?: () => void;
+  /** 横向滚动接近右端时触发（horizontal / both 模式） */
+  onReachEnd?: () => void;
 }
 
-export interface VirtualListProps<T = any> {
+export interface MarqueeOverflowEvent {
+  /** 内容宽度是否超出容器宽度 */
+  overflow: boolean;
+  /** 容器可用内容宽度（DIP） */
+  containerWidth: number;
+  /** 单份内容自然宽度（DIP） */
+  contentWidth: number;
+}
+
+/**
+ * 原生 60fps 溢出感知无缝循环滚动容器：
+ * 默认 auto=true，内容未超出容器宽度时按 idleJustify 静态排布，超出后自动无缝循环滚动；
+ * 默认 pauseOnHover=true，悬停时原地平滑暂停，移开继续滚动，无需 JS 定时器。
+ */
+export interface MarqueeProps extends LayoutProps {
+  /** 滚动速度（DIP / 秒，默认 48）；与 duration 二选一，未设 duration 时按此等速滚动 */
+  speed?: number;
+  /** 完整滚动一轮的固定时长（毫秒）；设置后优先于 speed */
+  duration?: number;
+  /** 滚动方向：left（默认，向左滚）或 right（向右滚） */
+  direction?: 'left' | 'right';
+  /** 首尾衔接两份副本之间的间距（默认取 gap，未设时为 24） */
+  repeatGap?: SpacingToken;
+  /** 仅在内容超出容器宽度时自动循环滚动（默认 true）；设为 false 时始终滚动 */
+  auto?: boolean;
+  /** 鼠标悬停时平滑暂停滚动（默认 true） */
+  pauseOnHover?: boolean;
+  /** 手动暂停滚动（默认 false） */
+  paused?: boolean;
+  /** 未溢出（静态展示）时的水平对齐方式（默认 'start'，如 'center' 可实现放得下时居中） */
+  idleJustify?: JustifyToken;
+  /** 溢出状态或测量宽度变化时触发 */
+  onOverflowChange?: (ev: MarqueeOverflowEvent) => void;
+}
+
+export interface VirtualListProps<T = any> extends FlexItemProps, PaddingProps {
   /** 完整数据数组（仅视口附近项目会被渲染并序列化进描述树，视口外自动卸载） */
   items: readonly T[];
   /** 每项固定高度（DIP，不含 gap） */
   itemHeight: number;
   /** 项间距（DIP，默认 0） */
   gap?: number;
-  height?: number;
-  grow?: number;
-  padding?: SpacingToken;
   /** 视口上下额外预渲染项数（默认 3） */
   overscan?: number;
   /** 首帧尚未测量到真实高度时的预估视口高度（默认 600） */
@@ -357,7 +691,7 @@ export interface VirtualListProps<T = any> {
   onRangeChange?: (range: { start: number; end: number }) => void;
 }
 
-export interface VirtualGridProps<T = any> {
+export interface VirtualGridProps<T = any> extends FlexItemProps, PaddingProps {
   /** 完整数据数组（仅视口附近行会被渲染并序列化进描述树，视口外自动卸载） */
   items: readonly T[];
   /** 每张卡片高度（DIP，不含 gap）；支持传入 `(colWidth) => number` 按列宽动态计算 */
@@ -367,10 +701,9 @@ export interface VirtualGridProps<T = any> {
   /** 自动列数模式下每列最小宽度（DIP，默认 220） */
   minColWidth?: number;
   /** 行列间距（DIP，默认 12） */
-  gap?: number;
-  height?: number;
-  grow?: number;
-  padding?: SpacingToken;
+  gap?: SpacingToken;
+  gapX?: SpacingToken;
+  gapY?: SpacingToken;
   /** 视口上下额外预渲染行数（默认 2） */
   overscan?: number;
   initialViewportWidth?: number;
@@ -385,13 +718,22 @@ export interface VirtualGridProps<T = any> {
   onRangeChange?: (range: { start: number; end: number }) => void;
 }
 
-export interface GridProps {
+/** 原生网格。省略 gap、gapX 和 gapY 时，行列间距均为 12 DIP。 */
+export interface GridProps extends LayoutProps {
+  /** 等宽列数 */
   cols?: number;
+  /** 等高行数 */
+  rows?: number;
+  /** 列轨道优先于 cols，支持数组或 "minmax(180px, 1fr) 2fr" 等字符串 */
+  columns?: GridTrackSpec[] | string;
+  /** 行轨道优先于 rows，语法与 columns 相同 */
+  rowTracks?: GridTrackSpec[] | string;
+  /** 省略 columns 和 cols 时，按网格内容区宽度和最小列宽计算列数，默认最小列宽为 220 DIP */
   minColWidth?: number;
-  gap?: SpacingToken;
+  justifyItems?: GridAlignToken;
 }
 
-export interface TextProps {
+export interface TextProps extends FlexItemProps {
   text?: string;
   size?: TextSizeToken;
   lineHeight?: number;
@@ -406,19 +748,83 @@ export interface TextProps {
   onHoverChange?: (hovered: boolean) => void;
   wrap?: boolean;
   maxLines?: number;
+  align?: 'start' | 'center' | 'end';
+  truncate?: 'end' | 'middle' | 'start';
   selectable?: boolean;
   label?: string;
-  margin?: SpacingToken;
-  marginX?: SpacingToken | 'auto';
-  marginY?: SpacingToken;
-  marginTop?: SpacingToken;
-  marginRight?: SpacingToken;
-  marginBottom?: SpacingToken;
-  marginLeft?: SpacingToken;
-  centerX?: boolean;
 }
 
-export interface MarkdownProps {
+export interface RichTextSpan {
+  text: string;
+  color?: ColorValue;
+  tone?: ToneToken;
+  size?: TextSizeToken;
+  weight?: FontWeightToken;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  background?: ColorValue;
+  radius?: number;
+  paddingX?: number;
+  paddingY?: number;
+  href?: string;
+}
+
+export interface RichTextProps extends FlexItemProps {
+  spans?: RichTextSpan[];
+  size?: TextSizeToken;
+  lineHeight?: number;
+  weight?: FontWeightToken;
+  tone?: ToneToken;
+  color?: ColorValue;
+  align?: 'start' | 'center' | 'end';
+  maxLines?: number;
+  wrap?: boolean;
+  selectable?: boolean;
+  label?: string;
+  onLinkPress?: (href: string) => void;
+}
+
+export interface LinkProps extends FlexItemProps {
+  label?: string;
+  href?: string;
+  size?: TextSizeToken;
+  weight?: FontWeightToken;
+  color?: ColorValue;
+  underline?: 'always' | 'hover' | 'none';
+  disabled?: boolean;
+  onPress?: (href?: string) => void;
+}
+
+export type ChartType = 'line' | 'area' | 'bar' | 'horizontal-bar' | 'pie' | 'donut';
+
+export interface ChartSeries {
+  name?: string;
+  data: number[];
+  color?: ColorValue;
+}
+
+export interface ChartProps extends FlexItemProps {
+  type: ChartType;
+  labels?: string[];
+  series: ChartSeries[];
+  title?: string;
+  height?: number;
+  showLegend?: boolean;
+  showGrid?: boolean;
+  showTooltip?: boolean;
+  yUnit?: string;
+}
+
+export interface SVGProps extends FlexItemProps {
+  content: string;
+  color?: ColorValue;
+  tone?: ToneToken;
+  fit?: ImageFitToken;
+  label?: string;
+}
+
+export interface MarkdownProps extends FlexItemProps {
   /** CommonMark + GitHub 扩展（表格、任务列表、删除线、自动链接）、代码高亮 */
   content: string;
   /**
@@ -430,13 +836,13 @@ export interface MarkdownProps {
   onLinkPress?: (href: string) => void;
 }
 
-export interface CodeBlockProps {
+export interface CodeBlockProps extends FlexItemProps {
   code: string;
   language?: string;
   copyable?: boolean;
 }
 
-export interface ButtonProps {
+export interface ButtonProps extends FlexItemProps {
   label?: string;
   icon?: string;
   variant?: ButtonVariant;
@@ -449,7 +855,7 @@ export interface ButtonProps {
   onClick?: () => void;
 }
 
-export interface IconButtonProps {
+export interface IconButtonProps extends FlexItemProps {
   icon: string;
   label?: string;
   size?: 'sm' | 'md';
@@ -471,20 +877,19 @@ export interface DropdownMenuItem {
   disabled?: boolean;
 }
 
-export interface DropdownMenuProps {
+export interface DropdownMenuProps extends FlexItemProps {
   items: DropdownMenuItem[];
   icon?: string;
   label?: string;
   size?: 'sm' | 'md';
   align?: 'start' | 'end';
-  minWidth?: number;
   disabled?: boolean;
   showOnHover?: boolean;
   hideOnHover?: boolean;
   onSelect?: (key: string) => void;
 }
 
-export interface InputProps {
+export interface InputProps extends FlexItemProps {
   value?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -493,7 +898,7 @@ export interface InputProps {
   onSubmit?: (value: string) => void;
 }
 
-export interface TextareaProps {
+export interface TextareaProps extends FlexItemProps {
   value?: string;
   placeholder?: string;
   rows?: number;
@@ -505,13 +910,13 @@ export interface TextareaProps {
   onSubmit?: (value: string) => void;
 }
 
-export interface SwitchProps {
+export interface SwitchProps extends FlexItemProps {
   checked?: boolean;
   disabled?: boolean;
   onChange?: (checked: boolean) => void;
 }
 
-export interface CheckboxProps {
+export interface CheckboxProps extends FlexItemProps {
   checked?: boolean;
   label?: string;
   disabled?: boolean;
@@ -523,7 +928,7 @@ export interface SelectOption {
   label: string;
 }
 
-export interface SelectProps {
+export interface SelectProps extends FlexItemProps {
   value?: string;
   options: SelectOption[];
   placeholder?: string;
@@ -531,7 +936,7 @@ export interface SelectProps {
   onChange?: (value: string) => void;
 }
 
-export interface NumberInputProps {
+export interface NumberInputProps extends FlexItemProps {
   value?: number;
   min?: number;
   max?: number;
@@ -540,20 +945,119 @@ export interface NumberInputProps {
   onChange?: (value: number) => void;
 }
 
+export interface SliderProps extends FlexItemProps {
+  value?: number;
+  /** 最小值（默认 0） */
+  min?: number;
+  /** 最大值（默认 100） */
+  max?: number;
+  step?: number;
+  label?: string;
+  showValue?: boolean;
+  disabled?: boolean;
+  onChange?: (value: number) => void;
+}
+
+export interface RangeSliderProps extends FlexItemProps {
+  value?: [number, number];
+  low?: number;
+  high?: number;
+  /** 最小值（默认 0） */
+  min?: number;
+  /** 最大值（默认 100） */
+  max?: number;
+  step?: number;
+  label?: string;
+  showValue?: boolean;
+  disabled?: boolean;
+  onChange?: (range: [number, number]) => void;
+}
+
+export interface SegmentedOption {
+  value: string;
+  label: string;
+  icon?: string;
+}
+
+export interface SegmentedProps extends FlexItemProps {
+  value?: string;
+  options: SegmentedOption[];
+  disabled?: boolean;
+  onChange?: (value: string) => void;
+}
+
+export interface RadioGroupOption {
+  value: string;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+}
+
+export interface RadioGroupProps extends FlexItemProps {
+  value?: string;
+  options: RadioGroupOption[];
+  direction?: 'vertical' | 'horizontal';
+  gap?: SpacingToken;
+  disabled?: boolean;
+  onChange?: (value: string) => void;
+}
+
+export interface DateInputProps extends FlexItemProps {
+  /** YYYY-MM-DD 格式日期字符串 */
+  value?: string;
+  placeholder?: string;
+  /** 是否显示清除按钮（默认 true） */
+  clearable?: boolean;
+  disabled?: boolean;
+  onChange?: (value: string) => void;
+}
+
+export interface ColorPickerProps extends FlexItemProps {
+  /** 十六进制颜色值，如 "#6366f1" */
+  value?: string;
+  presets?: string[];
+  placeholder?: string;
+  disabled?: boolean;
+  onChange?: (hex: string) => void;
+}
+
+export interface ComboboxOption {
+  value: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  disabled?: boolean;
+}
+
+export interface ComboboxProps extends FlexItemProps {
+  value?: string | string[];
+  options: ComboboxOption[];
+  multiple?: boolean;
+  /** 是否展示搜索输入框（默认 true） */
+  searchable?: boolean;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  clearable?: boolean;
+  disabled?: boolean;
+  onChange?: (value: string | string[]) => void;
+}
+
 export interface TabItem {
   key: string;
   label: string;
   badge?: string;
 }
 
-export interface TabsProps {
+export interface TabsProps extends FlexItemProps {
   value?: string;
   items: TabItem[];
   onChange?: (key: string) => void;
 }
 
-export interface BadgeProps {
+export interface BadgeProps extends FlexItemProps {
   label: string;
+  transition?: TransitionSpec;
   tone?: 'default' | 'brand' | 'success' | 'warning' | 'danger';
   icon?: string;
   closable?: boolean;
@@ -565,12 +1069,12 @@ export interface BadgeProps {
   onHoverChange?: (hovered: boolean) => void;
 }
 
-export interface CardProps {
+/** @deprecated Use Column or Box with surface="card" instead. */
+export interface CardProps extends FlexItemProps, PaddingProps {
   title?: string;
+  transition?: TransitionSpec;
   cover?: string;
-  padding?: SpacingToken;
-  width?: number;
-  height?: number | 'full';
+  gap?: SpacingToken;
   hoverable?: boolean;
   hover?: HoverStyle;
   groupHover?: HoverStyle;
@@ -580,14 +1084,14 @@ export interface CardProps {
   onHoverChange?: (hovered: boolean) => void;
 }
 
-export interface CollapsibleProps {
+export interface CollapsibleProps extends FlexItemProps {
   title: string;
   icon?: string;
   defaultOpen?: boolean;
   status?: 'running' | 'done' | 'error';
 }
 
-export interface ProgressProps {
+export interface ProgressProps extends FlexItemProps {
   /** 0..1 或 0..100（>1 自动按百分比除以 100） */
   value?: number;
   label?: string;
@@ -603,9 +1107,10 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   src?: string;
   /** 主图加载中或加载失败时的回退图（避免切换闪烁） */
   fallbackSrc?: string;
-  aspectRatio?: number;
-  fit?: 'cover' | 'contain';
-  /** 绕图片中心顺时针旋转的角度，范围为 -360 至 360。布局尺寸保持原值。 */
+  fit?: ImageFitToken;
+  /** 图片在留白或裁剪区域中的位置，默认居中。坐标 0 表示起点，1 表示终点。 */
+  objectPosition?: ObjectPositionValue;
+  /** 顺时针旋转的角度，范围为 -360 至 360。布局尺寸保持原值。 */
   rotate?: number;
   blur?: boolean | number;
   previewable?: boolean;
@@ -622,21 +1127,20 @@ export interface ImageProps extends Omit<LayoutProps, 'onPress'> {
   onError?: (info: { src: string }) => void;
 }
 
-export interface AvatarProps {
+export interface AvatarProps extends FlexItemProps {
   src?: string;
   fallback?: string;
   size?: number;
 }
 
-export interface EmptyProps {
+export interface EmptyProps extends FlexItemProps {
   icon?: string;
   title?: string;
   description?: string;
 }
 
-export interface SkeletonProps {
+export interface SkeletonProps extends FlexItemProps {
   lines?: number;
-  height?: number;
 }
 
 export interface TooltipProps {
@@ -646,22 +1150,37 @@ export interface TooltipProps {
 export interface TableColumn {
   key: string;
   label: string;
+  width?: number;
+  fixedWidth?: number;
+  align?: 'start' | 'center' | 'end';
+  sortable?: boolean;
+  render?: (value: unknown, row: Record<string, unknown>, index: number) => VNode;
 }
 
-export interface TableProps {
+export interface TableProps extends FlexItemProps {
   columns: Array<TableColumn | string>;
   rows: Array<Record<string, unknown>>;
+  maxHeight?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  onSort?: (ev: { key: string; order: 'asc' | 'desc' }) => void;
+  striped?: boolean;
+  emptyText?: string;
   onRowPress?: (ev: { index: number; row: Record<string, unknown> }) => void;
 }
 
-export interface DividerProps {
+export interface DividerProps extends FlexItemProps {
   subtle?: boolean;
-  marginY?: SpacingToken;
+  direction?: 'horizontal' | 'vertical';
+  vertical?: boolean;
+  color?: ColorValue;
 }
 
-export interface SpacerProps {}
+export interface SpacerProps extends FlexItemProps {
+  size?: SpacingToken;
+}
 
-export interface IconProps {
+export interface IconProps extends FlexItemProps {
   name: string;
   /** 图标不存在时的回退名称，传空字符串可跳过渲染 */
   fallback?: string;
@@ -722,6 +1241,63 @@ export interface HeroBannerProps {
 }
 
 export type GameStatus = 'not_started' | 'want_to_play' | 'playing' | 'completed' | 'on_hold' | 'dropped';
+export type GameListSortBy = 'name' | 'company' | 'last_played_at' | 'created_at' | 'rating' | 'release_date';
+export interface GameListQuery extends Record<string, unknown> {
+  limit?: number;
+  offset?: number;
+  /** Alias used when search_query is empty. */
+  query?: string;
+  search_query?: string;
+  /** When true, search_query / query also matches game summary. */
+  search_summary?: boolean;
+  status?: GameStatus;
+  /** Matches games with any of the given statuses (negated by exclude_status). */
+  statuses?: readonly GameStatus[];
+  exclude_status?: boolean;
+  /** Built-in or custom plugin metadata source ID (e.g. 'bangumi', 'vndb', 'hikarinagi', 'plugin:foo/bar'). */
+  metadata_source?: string;
+  /** Matches games linked to any of the given metadata sources (negated by exclude_metadata_source). */
+  metadata_sources?: readonly string[];
+  exclude_metadata_source?: boolean;
+  /** Exact case-insensitive match against game_metadata_sources.source_id or game.source_id (scoped to metadata_source/metadata_sources when provided). */
+  source_id?: string;
+  /** Case-insensitive substring match on developer / company. */
+  company?: string;
+  /** Matches games belonging to the given category ID. */
+  category_id?: string;
+  /** Matches games belonging to any of the given category IDs. */
+  category_ids?: readonly string[];
+  /** Minimum rating (inclusive, 10-point scale). */
+  min_rating?: number;
+  /** Maximum rating (inclusive, 10-point scale). */
+  max_rating?: number;
+  /** Release date lower bound (inclusive, e.g. '2020-01-01'). */
+  release_date_from?: string;
+  /** Release date upper bound (inclusive, e.g. '2024-12-31'). */
+  release_date_to?: string;
+  /** Release year (e.g. 2024). */
+  release_year?: number;
+  is_nsfw?: boolean;
+  has_path?: boolean;
+  has_save_path?: boolean;
+  has_cover?: boolean;
+  /** Whether the game has at least one recorded play session. */
+  played?: boolean;
+  launch_mode?: LaunchMode;
+  tags?: readonly string[];
+  exclude_tags?: boolean;
+  /** Tag matching mode: 'all' (default) requires all listed tags; 'any' matches at least one. */
+  tag_match?: 'all' | 'any';
+  sort_by?: GameListSortBy;
+  sort_order?: 'asc' | 'desc';
+  secondary_sort_by?: GameListSortBy;
+  secondary_sort_order?: 'asc' | 'desc';
+  ids?: readonly string[];
+}
+
+/** Additions and updates carry a game. Deletions carry only its ID. */
+export type GameChangedEvent = Game | { id: string };
+
 export type LaunchMode = 'normal' | 'admin' | 'steam' | 'compatibility' | (string & {});
 
 export interface GameMetadataSource {
@@ -1075,12 +1651,65 @@ export interface MetadataResult {
   tags?: TagItem[];
 }
 
+export interface MetadataSearchOptions extends Record<string, unknown> {
+  source?: string;
+  sources?: readonly string[];
+}
+
+/** Reserved for compatibility. The host reads only source and sourceId. */
+export interface MetadataFetchOptions extends Record<string, unknown> {}
+
+/** Host search and fetch results use the exported Go field names. */
+export interface GameMetadataFromWeb {
+  Source: string;
+  Game: Game;
+  Tags: Array<{ Name: string; Source: string; Weight: number; IsSpoiler: boolean }> | null;
+}
+
 export interface Category {
   id: string;
   name: string;
   emoji: string;
   is_system?: boolean;
   game_count?: number;
+}
+
+export interface DownloadTask {
+  id: string;
+  request: {
+    url: string;
+    file_name: string;
+    archive_format: string;
+    startup_path: string;
+    install_subdir: string;
+    strip_top_level: boolean;
+    title: string;
+    download_source: string;
+    meta_source: string;
+    meta_id: string;
+    size: number;
+    checksum_algo: string;
+    checksum: string;
+    expires_at: number;
+    headers?: Record<string, string>;
+    archive_password?: string;
+    cover_url?: string;
+  };
+  status: 'pending' | 'downloading' | 'extracting' | 'paused' | 'done' | 'error' | 'cancelled';
+  created_at?: string;
+  /** Percentage from 0 to 100. */
+  progress: number;
+  downloaded: number;
+  total: number;
+  error?: string;
+  file_path?: string;
+}
+
+export type DownloadProgressEvent = DownloadTask;
+
+export interface DownloadImportState {
+  task_id: string;
+  imported: boolean;
 }
 
 export interface InstallRequestInput {
@@ -1100,6 +1729,8 @@ export interface InstallRequestInput {
   silent?: boolean;
   metadata?: MetadataResult;
 }
+
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 /**
  * ctx.theme.extend 可覆盖的宿主语义色板（取值为 "#rgb" / "#rgba" / "#rrggbb" / "#rrggbbaa"）。
@@ -1320,7 +1951,7 @@ export interface PluginWindowHandle {
 
 export interface ConfigFieldSchema {
   key: string;
-  type: 'string' | 'boolean' | 'number' | 'enum' | 'secret';
+  type: 'string' | 'boolean' | 'number' | 'enum' | 'secret' | 'file' | 'directory' | 'textarea' | 'color' | 'multi-enum';
   label: string;
   description?: string;
   placeholder?: string;
@@ -1329,6 +1960,12 @@ export interface ConfigFieldSchema {
   min?: number;
   max?: number;
   step?: number;
+  /** File dialog filters for type: 'file'. */
+  filters?: FileDialogFilter[];
+  /** Default row count for type: 'textarea'. */
+  rows?: number;
+  /** Preset hex color swatches for type: 'color'. */
+  presets?: string[];
 }
 
 export interface ConfigSchema {
@@ -1537,6 +2174,20 @@ export interface FileStatResult {
   mod_time: string;
 }
 
+export type FileWatchEventKind = 'create' | 'write' | 'remove' | 'rename' | 'chmod' | 'hint';
+
+export interface FileWatchEvent {
+  path: string;
+  kind: FileWatchEventKind;
+  is_dir?: boolean;
+}
+
+export interface FileWatchOptions {
+  recursive?: boolean;
+  debounceMs?: number;
+  ignore?: string[];
+}
+
 export interface LaunchCompatSlotProps {
   gameId: string;
   game: Game;
@@ -1565,6 +2216,18 @@ export interface SlotDef {
   onPress?: (payload?: any) => void | Promise<void>;
   run?: (game: Game) => void | Promise<void>;
   when?: (game: Game) => boolean;
+}
+
+export interface UIContext<T> {
+  readonly _defaultValue: T;
+  Provider: (props: { value: T; children?: unknown }) => VNode;
+}
+
+export interface ErrorBoundaryProps {
+  fallback?: VNode | ((error: Error, reset: () => void) => VNode);
+  onError?: (error: Error) => void;
+  resetKeys?: readonly unknown[];
+  children?: unknown;
 }
 
 export type VNode =
@@ -1647,6 +2310,43 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
+export interface PromptOptions extends ConfirmOptions {
+  placeholder?: string;
+  default?: string;
+  password?: boolean;
+}
+
+export interface FileDialogFilter {
+  name: string;
+  /** 扩展名支持 png、.png 和 *.png 三种格式 */
+  extensions: string[];
+}
+
+export interface OpenDirectoryOptions {
+  title?: string;
+  directory?: string;
+  showHiddenFiles?: boolean;
+}
+
+export interface OpenFileOptions extends OpenDirectoryOptions {
+  filters?: FileDialogFilter[];
+}
+
+export interface SaveFileOptions extends OpenFileOptions {
+  filename?: string;
+}
+
+export interface NotificationOptions {
+  id?: string;
+  title: string;
+  subtitle?: string;
+  body?: string;
+  group?: string;
+  /** 本地 PNG 或 JPEG 文件，相对地址以插件目录为起点 */
+  image?: string;
+  silent?: boolean;
+}
+
 export interface SelectOptions extends ConfirmOptions {
   options: Array<{ value: string; label: string; description?: string; icon?: string }>;
   /** 默认选中的 value */
@@ -1683,7 +2383,7 @@ export interface Context {
     onChange<T = Record<string, unknown>>(fn: (next: T) => void): Disposer;
   };
   games: {
-    list(query?: Record<string, unknown>): Promise<{ games: Game[]; total: number }>;
+    list(query?: GameListQuery): Promise<{ games: Game[]; total: number; limit: number; offset: number; has_more: boolean }>;
     get(id: string): Promise<Game>;
     findBySource(source: string, sourceId: string): Promise<Game | null>;
     /** 新增游戏（不走导入向导）；返回入库后的游戏 */
@@ -1702,7 +2402,7 @@ export interface Context {
     getLaunchPlan(id: string, options?: LaunchOptions): Promise<LaunchPlan>;
     /** 启动游戏；传入 options 时覆盖游戏自身的启动配置 */
     start(id: string, options?: LaunchOptions): Promise<boolean>;
-    onChanged(fn: (payload: unknown) => void): Disposer;
+    onChanged(fn: (payload: GameChangedEvent) => void): Disposer;
     tags: {
       list(gameId: string): Promise<GameTag[]>;
       add(gameId: string, name: string): Promise<GameTag[]>;
@@ -1761,15 +2461,15 @@ export interface Context {
   };
   metadata: {
     registerSource(def: MetadataSourceDef): Disposer;
-    search(name: string, opts?: Record<string, unknown>): Promise<unknown[]>;
-    fetch(source: string, sourceId: string, opts?: Record<string, unknown>): Promise<unknown>;
+    search(name: string, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>;
+    fetch(source: string, sourceId: string, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>;
     getAuthToken(source: string): Promise<string>;
   };
   downloads: {
     requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean }>;
-    list(): Promise<unknown[]>;
-    getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string }>): Promise<unknown[]>;
-    onProgress(fn: (ev: unknown) => void): Disposer;
+    list(): Promise<DownloadTask[]>;
+    getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string }>): Promise<DownloadImportState[]>;
+    onProgress(fn: (ev: DownloadProgressEvent) => void): Disposer;
     onImported(fn: (taskId: string) => void): Disposer;
   };
   import: {
@@ -1777,6 +2477,10 @@ export interface Context {
     fromPath(req: { path: string; exePath?: string; name?: string; source?: string; sourceId?: string; metadata?: MetadataResult; categoryIds?: string[] }): Promise<unknown>;
   };
   theme: {
+    isDark(): boolean;
+    getMode(): ThemeMode;
+    setMode(mode: ThemeMode): Promise<void>;
+    onChange(fn: (ev: { dark: boolean; mode: ThemeMode }) => void): Disposer;
     extend(tokens: ThemeTokens): Disposer;
     registerFont(def: { family: string; file: string; target?: 'ui' | 'mono' }): Disposer;
     registerDecoration(def: DecorationOptions): Disposer;
@@ -1824,12 +2528,19 @@ export interface Context {
     slot(name: Exclude<SlotName, PageSlotName | 'game.launch.compat' | 'settings.cloud.provider'>, def: SlotDef | DecorationOptions): Disposer;
     toast(msg: string, type?: 'info' | 'success' | 'error' | 'loading'): void;
     navigate(path: string, params?: Record<string, unknown>): void;
+    getRoute(): string;
+    onNavigate(fn: (route: string) => void): Disposer;
     openDrawer(id: string, props?: Record<string, unknown>): void;
     closeDrawer(): void;
     /** 确认对话框：确认为 true，取消（或插件卸载）为 false。主窗口隐藏时会先显示主窗口 */
     confirm(opts: ConfirmOptions): Promise<boolean>;
     /** 单选对话框：返回选中项的 value，取消为 null */
     select(opts: SelectOptions): Promise<string | null>;
+    /** 确认时返回输入的原文，允许空字符串。取消或卸载时返回 null */
+    prompt(opts?: PromptOptions): Promise<string | null>;
+    openFile(opts?: OpenFileOptions): Promise<string | null>;
+    openDirectory(opts?: OpenDirectoryOptions): Promise<string | null>;
+    saveFile(opts?: SaveFileOptions): Promise<string | null>;
   };
   html: {
     parse(html: string): HTMLSelection;
@@ -1838,6 +2549,13 @@ export interface Context {
     openURL(url: string): Promise<void>;
     openPath(path: string): Promise<void>;
   };
+  clipboard: {
+    readText(): Promise<string>;
+    writeText(text: string): Promise<void>;
+  };
+  notifications: {
+    send(opts: NotificationOptions): Promise<void>;
+  };
   audio: {
     play(src: string, opts?: { volume?: number } | number): void;
     stop(src?: string): void;
@@ -1845,6 +2563,11 @@ export interface Context {
   fs: {
     readFile(path: string): Promise<string>;
     writeFile(path: string, content: string): Promise<void>;
+    readBytes(path: string): Promise<Uint8Array>;
+    writeBytes(path: string, data: Uint8Array | ArrayBuffer | ArrayBufferView | number[]): Promise<void>;
+    copy(src: string, dst: string): Promise<void>;
+    rename(src: string, dst: string): Promise<void>;
+    watch(path: string, listener: (events: FileWatchEvent[]) => void, opts?: FileWatchOptions): Disposer;
     exists(path: string): Promise<boolean>;
     readDir(path: string): Promise<Array<{ name: string; is_dir: boolean }>>;
     mkdir(path: string): Promise<void>;
@@ -1852,6 +2575,10 @@ export interface Context {
     stat(path: string): Promise<FileStatResult>;
     /** 流式计算本地文件的十六进制摘要，algorithm 支持 'sha256'（默认）| 'sha1' | 'md5' */
     hashFile(path: string, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>;
+  };
+  archive: {
+    extract(source: string, targetDir: string): Promise<{ extracted: boolean }>;
+    zip(source: string, targetZip: string): Promise<{ size: number }>;
   };
   /**
    * 执行本机命令（插件完全信任，与主程序同权限；宿主不做沙箱）。

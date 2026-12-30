@@ -7,12 +7,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/MoeForge/moejs"
@@ -151,6 +155,65 @@ func (p *Plugin) buildEffectFunc() moejs.NativeFunc {
 
 func (p *Plugin) buildFSAPI() map[string]any {
 	return map[string]any{
+		"readBytes": p.safeNative("fs.readBytes", func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			path := argString(args, 0)
+			promise, settle := p.loop.NewPromise()
+			go func() {
+				data, err := os.ReadFile(path)
+				settle(func(rt *moejs.Runtime) (moejs.Value, error) {
+					if err != nil {
+						return moejs.Undefined(), throwJSError(rt.Realm(), err.Error())
+					}
+					if err := rt.Realm().ChargeMemory(len(data)); err != nil {
+						return moejs.Undefined(), err
+					}
+					arr, err := rt.Realm().NewUint8Array(data, nil)
+					if err != nil {
+						return moejs.Undefined(), err
+					}
+					return engine.ObjectValue(arr), nil
+				})
+			}()
+			return promise, nil
+		}),
+		"writeBytes": p.safeNative("fs.writeBytes", func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			path := argString(args, 0)
+			data, err := fileBytes(r, moejs.Arg(args, 1))
+			promise, settle := p.loop.NewPromise()
+			go func() {
+				if err == nil {
+					err = os.MkdirAll(filepath.Dir(path), 0o755)
+				}
+				if err == nil {
+					err = os.WriteFile(path, data, 0o644)
+				}
+				settle(func(rt *moejs.Runtime) (moejs.Value, error) {
+					if err != nil {
+						return moejs.Undefined(), throwJSError(rt.Realm(), err.Error())
+					}
+					return moejs.Undefined(), nil
+				})
+			}()
+			return promise, nil
+		}),
+		"copy": p.fileOperation("fs.copy", func(src, dst string) (any, error) {
+			return nil, copyPluginPath(src, dst)
+		}),
+		"rename": p.fileOperation("fs.rename", func(src, dst string) (any, error) {
+			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+				return nil, err
+			}
+			// Windows 的 ERROR_NOT_SAME_DEVICE 为 17。
+			err := os.Rename(src, dst)
+			if !errors.Is(err, syscall.EXDEV) && !(runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(17))) {
+				return nil, err
+			}
+			if err := copyPluginPath(src, dst); err != nil {
+				return nil, err
+			}
+			return nil, os.RemoveAll(src)
+		}),
+		"watch": p.safeNative("fs.watch", p.watchFiles),
 		"readFile": p.asyncNative("fs.readFile", func(_ context.Context, args []json.RawMessage) (any, error) {
 			var path string
 			if len(args) > 0 {
@@ -261,4 +324,124 @@ func (p *Plugin) buildFSAPI() map[string]any {
 			return hex.EncodeToString(h.Sum(nil)), nil
 		}),
 	}
+}
+
+// BufferData 借用 JS 内存，异步写入前需复制视图覆盖的字节。
+func fileBytes(r *moejs.Realm, v moejs.Value) ([]byte, error) {
+	if v.IsObject() {
+		if data, ok := v.AsObject().BufferData(); ok {
+			return slices.Clone(data), nil
+		}
+	}
+	array, err := r.IsArray(v)
+	if err != nil {
+		return nil, err
+	}
+	if !array {
+		return nil, fmt.Errorf("fs.writeBytes 需要 ArrayBuffer、视图或字节数组")
+	}
+	values, err := r.CreateListFromArrayLike(v)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]byte, len(values))
+	for i, value := range values {
+		if !value.IsNumber() || float64(byte(value.AsNumber())) != value.AsNumber() {
+			return nil, fmt.Errorf("data[%d] 必须是 0 到 255 之间的整数", i)
+		}
+		data[i] = byte(value.AsNumber())
+	}
+	return data, nil
+}
+
+func (p *Plugin) fileOperation(name string, work func(src, dst string) (any, error)) moejs.NativeFunc {
+	return p.asyncNative(name, func(_ context.Context, args []json.RawMessage) (any, error) {
+		src, err := jsonArg[string](args, 0)
+		if err != nil {
+			return nil, err
+		}
+		dst, err := jsonArg[string](args, 1)
+		if err != nil {
+			return nil, err
+		}
+		if src == "" || dst == "" {
+			return nil, fmt.Errorf("%s 需要源文件名和目标文件名", name)
+		}
+		return work(src, dst)
+	})
+}
+
+// 检查目标及其祖先目录的文件标识，覆盖符号链接和大小写别名。
+func checkCopyTarget(src, dst string) error {
+	source, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	target, err := filepath.Abs(dst)
+	if err != nil {
+		return err
+	}
+	for {
+		resolved, err := filepath.EvalSymlinks(target)
+		if err == nil {
+			target = resolved
+			info, err := os.Stat(target)
+			if err != nil {
+				return err
+			}
+			if os.SameFile(source, info) {
+				return fmt.Errorf("目标与源相同或位于源目录内: %s", dst)
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		parent := filepath.Dir(target)
+		if !source.IsDir() || parent == target {
+			return nil
+		}
+		target = parent
+	}
+}
+
+func copyPluginPath(src, dst string) error {
+	if err := checkCopyTarget(src, dst); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if existing, err := os.Lstat(target); err == nil {
+			if os.SameFile(info, existing) || existing.Mode()&os.ModeSymlink != 0 {
+				return fmt.Errorf("目标与源相同或为符号链接: %s", target)
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		switch {
+		case info.IsDir():
+			return os.MkdirAll(target, info.Mode().Perm())
+		case info.Mode()&os.ModeSymlink != 0:
+			link, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(link, target)
+		case info.Mode().IsRegular():
+			if err := apputils.CopyFile(path, target); err != nil {
+				return err
+			}
+			return os.Chmod(target, info.Mode().Perm())
+		default:
+			return fmt.Errorf("文件类型无法复制: %s", path)
+		}
+	})
 }

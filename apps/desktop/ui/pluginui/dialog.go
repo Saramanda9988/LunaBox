@@ -7,6 +7,7 @@ import (
 
 	"lunabox/backend/plugin"
 	"lunabox/desktop/ui/components"
+	"lunabox/desktop/ui/components/better"
 	"lunabox/desktop/ui/env"
 	"lunabox/desktop/ui/locales"
 	"lunabox/desktop/ui/theme"
@@ -16,9 +17,13 @@ import (
 func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *plugin.UINode, key string, natives NativeSlots) {
 	_, h := c.Size()
 	closeID := eventID(n, "close")
+	var onClose func()
+	if closeID != "" {
+		onClose = func() { m.dispatch(inst, closeID, nil) }
+	}
 	components.Modal(c, t, "plugin-modal-"+inst.ID+"-"+key, components.ModalProps{
 		Open: true, TopOffset: env.TopbarHeight, MaxWidth: propFloat(n.Props, "maxWidth"),
-		Label: propStr(n.Props, "label"), OnClose: func() { m.dispatch(inst, closeID, nil) },
+		Label: propStr(n.Props, "label"), OnClose: onClose,
 	}, func(panel ui.Element) {
 		sb := ui.Local(panel, "scroll", func() components.ScrollBar { return components.ScrollBar{} })
 		components.ModalPanel(t, panel).Children(func() {
@@ -31,7 +36,7 @@ func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *
 					if sb.Overflowing() {
 						body.Padding(0, t.Gutter(), 0, 0)
 					}
-					m.applyLayoutProps(body, t, n.Props, n.Events, inst)
+					m.applyLayoutProps(c, body, t, n.Props, n.Events, inst)
 					body.Children(func() { m.renderContainerChildren(c, t, inst, body, n, key, natives) })
 				})
 			})
@@ -39,7 +44,7 @@ func (m *Manager) renderModal(c *ui.Context, t *theme.Theme, inst *Instance, n *
 	})
 }
 
-// pendingDialog 是插件通过 ctx.ui.confirm / ctx.ui.select 请求、等待用户作答的对话框。
+// pendingDialog 是插件通过 ctx.ui.confirm、select 或 prompt 请求、等待用户作答的对话框。
 type pendingDialog struct {
 	pluginID string
 	id       string
@@ -121,8 +126,16 @@ func (m *Manager) DialogView(c *ui.Context, t *theme.Theme, topOffset float32) {
 					components.TextMargin(c, m.pluginName(d.pluginID), theme.TextXS, theme.WeightNormal, t.TextFaint, 8, 0, 0, 0)
 				})
 			})
-			if d.spec.Kind == "select" {
+			switch d.spec.Kind {
+			case "select":
 				m.dialogOptions(c, t, d)
+			case "prompt":
+				in := better.Input(c, t, key+"-input", &d.selected, better.InputProps{
+					Placeholder: d.spec.Placeholder, Password: d.spec.Password,
+				}).Margin(20, 0, 0, 0)
+				if in.Submitted() {
+					m.answerDialog(d, d.selected)
+				}
 			}
 			ui.Row(c).Margin(32, 0, 0, 0).Gap(12).Justify(ui.End).Children(func() {
 				cancelText := d.spec.CancelText
@@ -140,11 +153,13 @@ func (m *Manager) DialogView(c *ui.Context, t *theme.Theme, topOffset float32) {
 					btn.Opacity(0.5)
 				}
 				btn.OnClick(func() {
-					switch {
-					case d.spec.Kind == "select" && d.selected != "":
-						m.answerDialog(d, d.selected)
-					case d.spec.Kind != "select":
+					if !canConfirm {
+						return
+					}
+					if d.spec.Kind == "confirm" {
 						m.answerDialog(d, true)
+					} else {
+						m.answerDialog(d, d.selected)
 					}
 				})
 			})

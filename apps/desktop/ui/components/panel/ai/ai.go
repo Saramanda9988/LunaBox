@@ -166,12 +166,12 @@ func systemPrompt(c *ui.Context, t *theme.Theme, p panel.Settings) {
 			Font:        theme.TextSM,
 		})
 		// <textarea> 是行内块，在 space-y-2 的块里自成一个行盒，基线下方留出字体的降部：Chromium 量出它与下面的提示
-		// 相隔 14px（不是 8px），所以底部另加 6px。
-		ta.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05)).Margin(0, 0, 6, 0)
+		// 相隔 14px（不是 8px），所以给下方提示另加 6px 上边距（不加在 ta 上，保持右下角缩放手柄贴紧边框）。
+		ta.Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.05))
 		if v != p.Config.AISystemPrompt {
 			p.Change(func(cfg *appconf.AppConfig) { cfg.AISystemPrompt = v })
 		}
-		panel.FieldHint(c, t, locales.SettingsAiSystemPromptHint())
+		panel.FieldHint(c, t, locales.SettingsAiSystemPromptHint()).Margin(6, 0, 0, 0)
 	})
 }
 
