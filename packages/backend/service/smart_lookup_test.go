@@ -230,9 +230,9 @@ func TestSmartLookupTieredPerSource(t *testing.T) {
 		}
 	})
 
-	t.Run("per_source_granularity_only_missed_source_falls_back", func(t *testing.T) {
-		sources := []metadataSearchSource{{source: enums.Bangumi}, {source: enums.VNDB}}
-		lazy := newStaticClues(clues{terms: []string{"Senren * Banka"}})
+	t.Run("interactive_fast_path_gate_skips_fallback_for_missed_sources", func(t *testing.T) {
+		sources := []metadataSearchSource{{source: enums.Bangumi}, {source: enums.VNDB}, {source: enums.Steam}}
+		lazy := newStaticClues(clues{terms: []string{"Senren * Banka", "sora"}})
 		callsBySource := map[enums.SourceType][]string{}
 		var mu sync.Mutex
 		outcomes, err := resolveSourcesInteractive(t.Context(), sources, "千恋万花", lazy, nil, func(src metadataSearchSource, q string) sourceFetchResult {
@@ -242,23 +242,71 @@ func TestSmartLookupTieredPerSource(t *testing.T) {
 			if src.source == enums.Bangumi && q == "千恋万花" {
 				return sourceFetchResult{matches: []hit{candidate(enums.Bangumi, "千恋＊万花", "160559")}}
 			}
-			if src.source == enums.VNDB && q == "Senren * Banka" {
-				return sourceFetchResult{matches: []hit{candidate(enums.VNDB, "Senren * Banka", "v19073")}}
+			if src.source == enums.Steam && q == "sora" {
+				return sourceFetchResult{matches: []hit{candidate(enums.Steam, "Unrelated Soundtrack", "411400")}}
 			}
 			return sourceFetchResult{}
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(callsBySource[enums.Bangumi]) != 1 {
-			t.Fatalf("bangumi hit on stage1 and must not fallback: %v", callsBySource[enums.Bangumi])
+		for _, src := range []enums.SourceType{enums.Bangumi, enums.VNDB, enums.Steam} {
+			if len(callsBySource[src]) != 1 {
+				t.Fatalf("%s must not run fallback when pass0 already matched: %v", src, callsBySource[src])
+			}
 		}
-		if !slices.Equal(callsBySource[enums.VNDB], []string{"千恋万花", "Senren * Banka"}) {
-			t.Fatalf("vndb should fallback once: %v", callsBySource[enums.VNDB])
+		got, err := collectInteractiveCandidates(outcomes)
+		if err != nil || len(got) != 1 || got[0].Source != enums.Bangumi {
+			t.Fatalf("expected clean pass0 hit without steam garbage: got=%+v err=%v", got, err)
+		}
+	})
+
+	t.Run("interactive_total_miss_runs_fallback", func(t *testing.T) {
+		sources := []metadataSearchSource{{source: enums.Bangumi}, {source: enums.VNDB}}
+		lazy := newStaticClues(clues{terms: []string{"KANADE"}})
+		callsBySource := map[enums.SourceType][]string{}
+		var mu sync.Mutex
+		outcomes, err := resolveSourcesInteractive(t.Context(), sources, "knd", lazy, nil, func(src metadataSearchSource, q string) sourceFetchResult {
+			mu.Lock()
+			callsBySource[src.source] = append(callsBySource[src.source], q)
+			mu.Unlock()
+			if q == "KANADE" {
+				return sourceFetchResult{matches: []hit{candidate(src.source, "KANADE", string(src.source)+"-1")}}
+			}
+			return sourceFetchResult{}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(callsBySource[enums.VNDB], []string{"knd", "KANADE"}) {
+			t.Fatalf("expected fallback on total miss: %v", callsBySource[enums.VNDB])
 		}
 		got, err := collectInteractiveCandidates(outcomes)
 		if err != nil || len(got) != 2 {
-			t.Fatalf("expected 1 candidate per source for multi-source linking: got=%+v err=%v", got, err)
+			t.Fatalf("expected fallback hits from both sources: got=%+v err=%v", got, err)
+		}
+	})
+
+	t.Run("interactive_verify_runs_single_verified_pass_only", func(t *testing.T) {
+		sources := []metadataSearchSource{{source: enums.VNDB}}
+		lazy := newStaticClues(clues{terms: []string{"Other", "SKY"}, verified: "SKY"})
+		var calls []string
+		outcomes, err := resolveSourcesInteractive(t.Context(), sources, "Old Sky", lazy, nil, func(src metadataSearchSource, q string) sourceFetchResult {
+			calls = append(calls, q)
+			if q == "SKY" {
+				return sourceFetchResult{matches: []hit{candidate(enums.VNDB, "SKY", "v2")}}
+			}
+			return sourceFetchResult{matches: []hit{candidate(enums.VNDB, "Old Sky", "v1")}}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(calls, []string{"Old Sky", "SKY"}) {
+			t.Fatalf("verify should only run 1 verified pass, got calls=%v", calls)
+		}
+		got, err := collectInteractiveCandidates(outcomes)
+		if err != nil || len(got) != 1 || got[0].Game.SourceID != "v2" {
+			t.Fatalf("expected verified title to win: got=%+v err=%v", got, err)
 		}
 	})
 

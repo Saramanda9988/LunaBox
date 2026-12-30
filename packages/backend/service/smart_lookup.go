@@ -136,7 +136,8 @@ func localClues(path string) clues {
 	}
 	if !strings.Contains(exe, "_") || tail.MatchString(exe) {
 		if t := tail.ReplaceAllString(exe, ""); !strings.Contains(t, "_") {
-			h.add(exe, false)
+			// 短纯英文/数字可执行文件名（如 sora.exe、knd.exe）容易在 Steam 等源命中无关作品，只作弱线索。
+			h.add(exe, isShortASCII(t))
 		}
 	}
 	// A localized launcher can sit beside the original executable. Only suggest
@@ -162,6 +163,19 @@ func localClues(path string) clues {
 		h.steam = id
 	}
 	return h
+}
+
+func isShortASCII(s string) bool {
+	s = strings.TrimSpace(s)
+	if len(s) == 0 || len(s) > 5 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
 
 // lazyClues 仅在需要本地消歧或慢路径补搜时才读取磁盘一次，多个来源并发复用同一份结果。
@@ -507,6 +521,11 @@ func (s *sourceLookupSession) canFallback() bool {
 
 // runFallback 执行第 3 级慢路径补搜（Steam AppID 直查或最多 2 个本地线索词）。
 func (s *sourceLookupSession) runFallback(ctx context.Context) sourceLookupOutcome {
+	return s.runFallbackTerms(ctx, nil)
+}
+
+// runFallbackTerms 执行第 3 级慢路径补搜；termsOverride 非空时仅查询指定词（如交互态 verified 校对只查 1 轮）。
+func (s *sourceLookupSession) runFallbackTerms(ctx context.Context, termsOverride []string) sourceLookupOutcome {
 	if !s.canFallback() || ctx.Err() != nil {
 		return finalizeSourceOutcome(s.out, s.rankAll(), s.opts.authoritative)
 	}
@@ -518,7 +537,7 @@ func (s *sourceLookupSession) runFallback(ctx context.Context) sourceLookupOutco
 	h := s.loadedClues
 
 	// Steam 若存在 steam_appid.txt，优先直接按 AppID 精确拉取（1 次请求，准确率 100%）。
-	if s.source == enums.Steam && h.steam != "" && s.opts.fetchSteamByID != nil && !s.stage2Confident {
+	if len(termsOverride) == 0 && s.source == enums.Steam && h.steam != "" && s.opts.fetchSteamByID != nil && !s.stage2Confident {
 		if item, ok := s.opts.fetchSteamByID(h.steam); ok && strings.TrimSpace(item.Game.SourceID) != "" {
 			key := strings.ToLower(strings.TrimSpace(item.Game.SourceID))
 			s.order++
@@ -541,7 +560,10 @@ func (s *sourceLookupSession) runFallback(ctx context.Context) sourceLookupOutco
 		}
 	}
 
-	terms := fallbackTerms(s.initialQuery, h, s.opts.allowVerify)
+	terms := termsOverride
+	if len(terms) == 0 {
+		terms = fallbackTerms(s.initialQuery, h, s.opts.allowVerify)
+	}
 	for idx, term := range terms {
 		if ctx.Err() != nil {
 			return s.out
@@ -638,7 +660,11 @@ func (o sourceLookupOutcome) interactiveCandidates() []vo.GameMetadataFromWebVO 
 	return o.candidates
 }
 
-// resolveSourcesInteractive 并发对每个已启用来源独立执行快→慢策略，按配置顺序汇总结果。
+// resolveSourcesInteractive 并发执行「全局快路径闸门 + 单源零网络消歧 + 兜底慢路径」：
+// 1. 先所有启用源并发搜 1 轮并做零网络开发商消歧；
+// 2. 只要任意来源已经高置信命中（或已给出同名候选供用户挑选），立即返回，不让未收录该游戏的慢源拖慢 3 倍；
+//    （若存在 exe+VERSIONINFO 双向印证且不同于当前搜索词的 verified 标题，仅补 1 轮 verified 校对）；
+// 3. 仅当全部来源第 1 轮都未获得高置信命中时，才进入慢路径补搜本地线索。
 func resolveSourcesInteractive(
 	ctx context.Context,
 	sources []metadataSearchSource,
@@ -647,23 +673,65 @@ func resolveSourcesInteractive(
 	fetchSteamByID func(appID string) (vo.GameMetadataFromWebVO, bool),
 	fetchForSource func(src metadataSearchSource, query string) sourceFetchResult,
 ) ([]sourceLookupOutcome, error) {
+	sessions := make([]*sourceLookupSession, len(sources))
 	outcomes := make([]sourceLookupOutcome, len(sources))
 	var wg sync.WaitGroup
 	wg.Add(len(sources))
 	for i, src := range sources {
-		go func(i int, src metadataSearchSource) {
+		src := src
+		opts := sourceLookupOptions{
+			allowVerify:    lazy != nil,
+			allowFallback:  lazy != nil,
+			fetchSteamByID: fetchSteamByID,
+		}
+		sessions[i] = newSourceLookupSession(src.source, initialQuery, lazy, opts, func(q string) sourceFetchResult {
+			return fetchForSource(src, q)
+		})
+		go func(i int) {
 			defer wg.Done()
-			opts := sourceLookupOptions{
-				allowVerify:    lazy != nil,
-				allowFallback:  lazy != nil,
-				fetchSteamByID: fetchSteamByID,
-			}
-			outcomes[i] = resolveSource(ctx, src.source, initialQuery, lazy, opts, func(q string) sourceFetchResult {
-				return fetchForSource(src, q)
-			})
-		}(i, src)
+			outcomes[i] = sessions[i].runFastAndDisambiguate(ctx)
+		}(i)
 	}
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if lazy == nil {
+		return outcomes, nil
+	}
+
+	hasGoodOrAmbiguous := false
+	for _, o := range outcomes {
+		if o.best != nil || o.ambiguous {
+			hasGoodOrAmbiguous = true
+			break
+		}
+	}
+
+	// 全局快路径闸门：第 1 轮已有可用结果时不再为未命中的源多跑 2 轮；
+	// 只有存在与当前词不同的 verified（exe + VERSIONINFO 双向确认）时才补 1 轮校对。
+	var fallbackTermsOverride []string
+	if hasGoodOrAmbiguous {
+		h := lazy.get()
+		trimmed := strings.TrimSpace(initialQuery)
+		if h.verified == "" || strings.EqualFold(trimmed, h.verified) {
+			return outcomes, nil
+		}
+		fallbackTermsOverride = []string{h.verified}
+	}
+
+	var fallbackWG sync.WaitGroup
+	for i, session := range sessions {
+		if !session.canFallback() {
+			continue
+		}
+		fallbackWG.Add(1)
+		go func(i int, session *sourceLookupSession) {
+			defer fallbackWG.Done()
+			outcomes[i] = session.runFallbackTerms(ctx, fallbackTermsOverride)
+		}(i, session)
+	}
+	fallbackWG.Wait()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

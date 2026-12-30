@@ -374,6 +374,7 @@ func (y YmgalInfoGetter) convertToModel(g *ymgalGame) (models.Game, error) {
 
 	return models.Game{
 		Name:           name,
+		Aliases:        normalizeMetadataAliases(name, []string{g.Name, g.ChineseName}),
 		CoverURL:       g.MainImg,
 		CoverSourceURL: g.MainImg,
 		Company:        "",
