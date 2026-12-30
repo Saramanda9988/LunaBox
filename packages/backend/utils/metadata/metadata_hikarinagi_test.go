@@ -60,15 +60,15 @@ func TestHikarinagiGetterUsesClientCredentialsAndCachesToken(t *testing.T) {
 				t.Fatalf("unexpected token form: %#v", req.Form)
 			}
 			return response(`{"access_token":"test-access-token","token_type":"Bearer","expires_in":3600,"scope":"catalog:full"}`)
-		case strings.Contains(req.URL.Path, "/v3/search"):
+		case strings.Contains(req.URL.Path, "/v4/search"):
 			assertHikarinagiBearerToken(t, req)
-			if req.URL.Query().Get("q") != "CLANNAD" || req.URL.Query().Get("types") != "galgame" {
+			if req.URL.Query().Get("q") != "CLANNAD" || req.URL.Query().Get("types") != "GALGAME" {
 				t.Fatalf("unexpected search query: %s", req.URL.RawQuery)
 			}
-			return response(`{"success":true,"data":{"items":[{"type":"galgame","id":371,"title":"CLANNAD","subtitle":null,"developer":"Key","cover":null}],"meta":{"page":1,"page_size":1,"total_items":1,"item_count":1,"total_pages":1}},"request_id":"req-search"}`)
-		case strings.HasSuffix(req.URL.Path, "/v3/galgames/371"):
+			return response(`{"success":true,"data":{"items":[{"type":"GALGAME","id":371,"title":{"original":"CLANNAD","chinese":null},"cover":null,"date":{"date":"2004-04-28","precision":"DAY"},"makers":[{"name":"Key","person_id":null,"producer_id":1}],"nsfw":false,"otome":false}],"meta":{"page":1,"page_size":1,"total_items":1,"item_count":1,"total_pages":1}},"request_id":"req-search"}`)
+		case strings.HasSuffix(req.URL.Path, "/v4/galgames/371"):
 			assertHikarinagiBearerToken(t, req)
-			return response(`{"success":true,"data":{"id":371,"origin_title":"CLANNAD","trans_title":"克兰娜德","developer":"Key","covers":[{"url":"https://example.com/low.jpg","width":600,"height":800,"sexual":0,"violence":0,"votes":1},{"url":"https://example.com/best.jpg","width":600,"height":800,"sexual":0,"violence":0,"votes":9}],"release_date":"2004-04-28T00:00:00.000Z","origin_intro":"origin","trans_intro":"translated","nsfw":false,"tags":[{"name":"泣きゲー","likes":20},{"name":"学园","likes":10}],"rating":{"total":6,"score":9.1,"count":{"9":5,"10":1}}},"request_id":"req-detail"}`)
+			return response(`{"success":true,"data":{"type":"GALGAME","id":371,"title":{"original":"CLANNAD","chinese":"克兰娜德","reading":null,"english":"CLANNAD"},"aliases":[],"developers":[{"name":"Key","person_id":null,"producer_id":1}],"covers":[{"url":"https://example.com/low.jpg","width":600,"height":800,"sexual":0,"violence":0,"votes":1},{"url":"https://example.com/best.jpg","width":600,"height":800,"sexual":null,"violence":null,"votes":9}],"release":{"date":"2004-04-28","precision":"DAY","status":null},"intro":{"original":"origin","chinese":"translated","chinese_machine_translated":false},"nsfw":false,"tags":[{"id":1,"name":"泣きゲー","likes":20},{"id":2,"name":"学园","likes":10}],"rating":{"average":9.1,"count":6,"distribution":[{"score":10,"count":1},{"score":9,"count":5}]}},"request_id":"req-detail"}`)
 		default:
 			t.Fatalf("unexpected request: %s", req.URL.String())
 			return nil, nil
@@ -118,11 +118,11 @@ func TestHikarinagiGetterFetchMetadataUsesDetailDeveloper(t *testing.T) {
 		}
 
 		switch {
-		case strings.HasSuffix(req.URL.Path, "/v3/galgames/14792"):
+		case strings.HasSuffix(req.URL.Path, "/v4/galgames/14792"):
 			if got := req.Header.Get("Authorization"); got != "Bearer user-access-token" {
 				t.Fatalf("Authorization = %q", got)
 			}
-			return response(`{"success":true,"data":{"id":14792,"origin_title":"デート・ア・ライブ 蓮ディストピア","trans_title":"约会大作战：莲反乌托邦","developer":" 株式会社コンパイルハート ","covers":[],"release_date":"2020-09-24T00:00:00.000Z","origin_intro":"intro","trans_intro":null,"nsfw":false,"tags":[],"rating":{"score":8.4}}}`)
+			return response(`{"success":true,"data":{"type":"GALGAME","id":14792,"title":{"original":"デート・ア・ライブ 蓮ディストピア","chinese":"约会大作战：莲反乌托邦","reading":null,"english":null},"aliases":[],"developers":[{"name":" 株式会社コンパイルハート ","person_id":null,"producer_id":10},{"name":"STING","person_id":null,"producer_id":11}],"covers":[],"release":{"date":"2020-09","precision":"MONTH","status":null},"intro":{"original":"intro","chinese":null,"chinese_machine_translated":false},"nsfw":false,"tags":[],"rating":{"average":8.4,"count":12,"distribution":[]}}}`)
 		default:
 			t.Fatalf("unexpected request: %s", req.URL.String())
 			return nil, nil
@@ -133,11 +133,52 @@ func TestHikarinagiGetterFetchMetadataUsesDetailDeveloper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchMetadata returned error: %v", err)
 	}
-	if result.Game.Company != "株式会社コンパイルハート" {
+	if result.Game.Company != "株式会社コンパイルハート, STING" {
 		t.Fatalf("Company = %q", result.Game.Company)
+	}
+	if result.Game.ReleaseDate != "2020-09" {
+		t.Fatalf("ReleaseDate = %q", result.Game.ReleaseDate)
 	}
 	if result.Game.Rating != 8.4 {
 		t.Fatalf("Rating = %v", result.Game.Rating)
+	}
+}
+
+func TestHikarinagiGetterFollowsMergedResource(t *testing.T) {
+	previousLimiter := sharedMetadataRateLimiter
+	t.Cleanup(func() {
+		sharedMetadataRateLimiter = previousLimiter
+	})
+	sharedMetadataRateLimiter = newMetadataRateLimiter(map[MetadataSource]MetadataRateLimitPolicy{})
+
+	client := &http.Client{Transport: hikarinagiRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		switch {
+		case strings.HasSuffix(req.URL.Path, "/v4/galgames/100"):
+			return &http.Response{
+				StatusCode: http.StatusNotFound,
+				Header:     make(http.Header),
+				Body:       io.NopCloser(strings.NewReader(`{"success":false,"error":{"code":"WIKI_RESOURCE_MERGED","message":"resource merged","details":{"merged_into":200}}}`)),
+				Request:    req,
+			}, nil
+		case strings.HasSuffix(req.URL.Path, "/v4/galgames/200"):
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     make(http.Header),
+				Body:       io.NopCloser(strings.NewReader(`{"success":true,"data":{"type":"GALGAME","id":200,"title":{"original":"Merged Title","chinese":"合并后标题"},"aliases":[],"developers":[{"name":"Key"}],"covers":[],"release":{"date":"2016","precision":"YEAR","status":null},"intro":{"original":null,"chinese":null,"chinese_machine_translated":false},"nsfw":false,"tags":[],"rating":{"average":null,"count":0,"distribution":[]}}}`)),
+				Request:    req,
+			}, nil
+		default:
+			t.Fatalf("unexpected request: %s", req.URL.String())
+			return nil, nil
+		}
+	})}
+
+	result, err := NewHikarinagiInfoGetter(WithHTTPClient(client)).FetchMetadata("100", "user-access-token")
+	if err != nil {
+		t.Fatalf("FetchMetadata returned error: %v", err)
+	}
+	if result.Game.SourceID != "200" || result.Game.Name != "合并后标题" || result.Game.ReleaseDate != "2016" {
+		t.Fatalf("unexpected merged game result: %#v", result.Game)
 	}
 }
 

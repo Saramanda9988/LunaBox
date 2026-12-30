@@ -221,8 +221,11 @@ func TestErogameScapeSearchMetadataListExtractsBrandAndDate(t *testing.T) {
 func TestHikarinagiSearchMetadataListSkipsDetailFetch(t *testing.T) {
 	withNoMetadataRateLimit(t)
 	client := &http.Client{Transport: metadataRoundTripperFunc(func(req *http.Request) (*http.Response, error) {
-		if !strings.Contains(req.URL.Path, "/v3/search") {
+		if !strings.Contains(req.URL.Path, "/v4/search") {
 			t.Fatalf("unexpected request: %s", req.URL.String())
+		}
+		if req.URL.Query().Get("types") != "GALGAME" {
+			t.Fatalf("types = %q, want GALGAME", req.URL.Query().Get("types"))
 		}
 		if req.URL.Query().Get("page_size") != "20" {
 			t.Fatalf("page_size = %q, want 20", req.URL.Query().Get("page_size"))
@@ -231,9 +234,9 @@ func TestHikarinagiSearchMetadataListSkipsDetailFetch(t *testing.T) {
 			"success": true,
 			"data": {
 				"items": [
-					{"type": "galgame", "id": 371, "title": "CLANNAD", "subtitle": "クラナド", "developer": "Key", "cover": {"url": "https://img/371.jpg"}},
-					{"type": "person", "id": 999, "title": "Ignore Me"},
-					{"type": "galgame", "id": 372, "title": "CLANNAD After Story", "developer": "Key"}
+					{"type": "GALGAME", "id": 371, "title": {"original": "クラナド", "chinese": "CLANNAD"}, "makers": [{"name": "Key"}], "date": {"date": "2004-04-28", "precision": "DAY"}, "cover": {"url": "https://img/371.jpg"}},
+					{"type": "PERSON", "id": 999, "name": {"original": "Ignore Me", "chinese": null}},
+					{"type": "GALGAME", "id": 372, "title": {"original": "CLANNAD After Story", "chinese": null}, "makers": [{"name": "Key"}]}
 				]
 			}
 		}`), nil
@@ -243,7 +246,7 @@ func TestHikarinagiSearchMetadataListSkipsDetailFetch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchMetadataList failed: %v", err)
 	}
-	if len(items) != 2 || items[0].SourceID != "371" || items[0].SubName != "クラナド" || items[0].Company != "Key" || items[0].CoverURL != "https://img/371.jpg" || items[1].SourceID != "372" {
+	if len(items) != 2 || items[0].SourceID != "371" || items[0].Name != "CLANNAD" || items[0].SubName != "クラナド" || items[0].Company != "Key" || items[0].ReleaseDate != "2004-04-28" || items[0].CoverURL != "https://img/371.jpg" || items[1].SourceID != "372" || items[1].Name != "CLANNAD After Story" {
 		t.Fatalf("unexpected hikarinagi items: %+v", items)
 	}
 }

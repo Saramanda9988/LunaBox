@@ -8,10 +8,12 @@ import (
 func TestHikarinagiMetadataAliases(t *testing.T) {
 	translatedTitle := "克兰娜德"
 	result := NewHikarinagiInfoGetter().convertToMetadataResult(hikarinagiGame{
-		ID:          371,
-		OriginTitle: " CLANNAD ",
-		TransTitle:  &translatedTitle,
-		Aliases:     []string{"クラナド", "clannad", "克兰娜德"},
+		ID: 371,
+		Title: hikarinagiGameTitle{
+			Original: " CLANNAD ",
+			Chinese:  &translatedTitle,
+		},
+		Aliases: []string{"クラナド", "clannad", "克兰娜德"},
 	})
 	want := []string{"CLANNAD", "クラナド"}
 	if !reflect.DeepEqual(result.Game.Aliases, want) {

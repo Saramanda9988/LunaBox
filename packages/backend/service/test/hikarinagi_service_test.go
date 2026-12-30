@@ -29,7 +29,10 @@ func TestHikarinagiServiceSyncAllGameStatuses(t *testing.T) {
 
 	var requestCount int32
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/v3/user/me/rates/galgames/") {
+		if r.Method != http.MethodPatch {
+			t.Fatalf("未预期的请求方法: %s", r.Method)
+		}
+		if !strings.HasPrefix(r.URL.Path, "/v4/me/records/galgames/") {
 			t.Fatalf("未预期的请求路径: %s", r.URL.Path)
 		}
 		if r.Header.Get("User-Agent") == "" {
@@ -96,7 +99,10 @@ func TestGameServicePushesStatusToEveryLinkedProvider(t *testing.T) {
 		case "/v0/users/-/collections/42":
 			atomic.AddInt32(&bangumiCalls, 1)
 			w.WriteHeader(http.StatusNoContent)
-		case "/v3/user/me/rates/galgames/84":
+		case "/v4/me/records/galgames/84":
+			if r.Method != http.MethodPatch {
+				t.Fatalf("unexpected hikarinagi method: %s", r.Method)
+			}
 			atomic.AddInt32(&hikarinagiCalls, 1)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"success":true,"data":{"status":"COMPLETED"}}`)
@@ -165,7 +171,10 @@ func TestGameServiceSkipsUnauthorizedProviderWithoutAffectingOtherProvider(t *te
 		case "/v0/users/-/collections/42":
 			atomic.AddInt32(&bangumiCalls, 1)
 			w.WriteHeader(http.StatusNoContent)
-		case "/v3/user/me/rates/galgames/84":
+		case "/v4/me/records/galgames/84":
+			if r.Method != http.MethodPatch {
+				t.Fatalf("unexpected hikarinagi method: %s", r.Method)
+			}
 			atomic.AddInt32(&hikarinagiCalls, 1)
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"success":true,"data":{"status":"COMPLETED"}}`)
@@ -262,7 +271,10 @@ func TestHikarinagiServiceRefreshesRotatingTokenAndPushesMappedStatus(t *testing
 					atomic.AddInt32(&tokenRefreshCalls, 1)
 					w.Header().Set("Content-Type", "application/json")
 					_, _ = io.WriteString(w, `{"access_token":"access-new","refresh_token":"refresh-new","expires_in":3600,"token_type":"Bearer"}`)
-				case "/v3/user/me/rates/galgames/42":
+				case "/v4/me/records/galgames/42":
+					if r.Method != http.MethodPatch {
+						t.Fatalf("期望 PATCH 请求方法，实际为 %q", r.Method)
+					}
 					if got := r.Header.Get("Authorization"); got != "Bearer access-new" {
 						t.Fatalf("期望刷新后的 access token，实际为 %q", got)
 					}
@@ -404,5 +416,47 @@ func TestHikarinagiServiceReportsRemoteFailureWithoutRollingBackLocalStatus(t *t
 	}
 	if !strings.Contains(failureMessage, "AUTH_FORBIDDEN") {
 		t.Fatalf("失败事件缺少服务端错误信息: %q", failureMessage)
+	}
+}
+
+func TestHikarinagiServiceGetProfileUsesV4MeAndAvatarURL(t *testing.T) {
+	applog.SetMode(applog.ModeCLI)
+
+	var gotAvatarRequest int32
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v4/me":
+			if r.Method != http.MethodGet {
+				t.Fatalf("unexpected method: %s", r.Method)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"success":true,"data":{"id":77,"name":"hikari","nickname":"光凪","avatar":{"url":"https://imagesp.yurari.moe/avatars/77.png","width":128,"height":128,"thumb_hash":null}}}`)
+		case "/avatars/77.png":
+			atomic.AddInt32(&gotAvatarRequest, 1)
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
+		default:
+			t.Fatalf("unexpected path: %s", r.URL.Path)
+		}
+	}))
+	defer testServer.Close()
+
+	svc := service.NewHikarinagiService()
+	svc.SetHTTPClient(newBangumiHTTPClient(t, testServer.URL))
+	svc.SetEventEmitter(func(string, ...interface{}) {})
+	svc.Init(context.Background(), nil, &appconf.AppConfig{
+		HikarinagiAccessToken:    "access-token",
+		HikarinagiTokenExpiresAt: time.Now().Add(time.Hour).Format(time.RFC3339),
+	})
+
+	profile, err := svc.GetProfile()
+	if err != nil {
+		t.Fatalf("GetProfile failed: %v", err)
+	}
+	if profile.UserID != "77" || profile.Username != "hikari" || profile.Nickname != "光凪" {
+		t.Fatalf("unexpected profile: %+v", profile)
+	}
+	if atomic.LoadInt32(&gotAvatarRequest) != 1 {
+		t.Fatalf("expected avatar download via avatar.url, got %d requests", gotAvatarRequest)
 	}
 }

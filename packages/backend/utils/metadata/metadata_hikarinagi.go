@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	hikarinagiAPIBaseURL = "https://api.hikarinagi.org/v3"
+	hikarinagiAPIBaseURL = "https://api.hikarinagi.org/v4"
 	hikarinagiTokenURL   = "https://id.hikarinagi.org/oidc/token"
 	hikarinagiScope      = "catalog:full"
 )
@@ -73,46 +73,102 @@ type hikarinagiEnvelope[T any] struct {
 	RequestID string          `json:"request_id"`
 }
 
+type hikarinagiErrorDetails struct {
+	MergedInto int64 `json:"merged_into"`
+}
+
+type hikarinagiErrorPayload struct {
+	Code    string                  `json:"code"`
+	Message string                  `json:"message"`
+	Details *hikarinagiErrorDetails `json:"details"`
+}
+
+type hikarinagiMergedError struct {
+	MergedInto int64
+	Message    string
+}
+
+func (e *hikarinagiMergedError) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	return fmt.Sprintf("Hikarinagi resource merged into %d", e.MergedInto)
+}
+
 type hikarinagiCover struct {
 	URL      string `json:"url"`
 	Width    *int   `json:"width"`
 	Height   *int   `json:"height"`
-	Sexual   int    `json:"sexual"`
-	Violence int    `json:"violence"`
+	Sexual   *int   `json:"sexual"`
+	Violence *int   `json:"violence"`
 	Votes    int    `json:"votes"`
 }
 
 type hikarinagiTag struct {
+	ID    int64  `json:"id"`
 	Name  string `json:"name"`
 	Likes int    `json:"likes"`
 }
 
+type hikarinagiName struct {
+	Original string  `json:"original"`
+	Chinese  *string `json:"chinese"`
+}
+
+type hikarinagiGameTitle struct {
+	Original string  `json:"original"`
+	Chinese  *string `json:"chinese"`
+	Reading  *string `json:"reading"`
+	English  *string `json:"english"`
+}
+
+type hikarinagiWorkIntro struct {
+	Original                 *string `json:"original"`
+	Chinese                  *string `json:"chinese"`
+	ChineseMachineTranslated bool    `json:"chinese_machine_translated"`
+}
+
+type hikarinagiReleaseDate struct {
+	Date      *string `json:"date"`
+	Precision *string `json:"precision"`
+	Status    *string `json:"status"`
+}
+
+type hikarinagiDate struct {
+	Date      *string `json:"date"`
+	Precision *string `json:"precision"`
+}
+
+type hikarinagiMaker struct {
+	Name       string `json:"name"`
+	PersonID   *int64 `json:"person_id"`
+	ProducerID *int64 `json:"producer_id"`
+}
+
 type hikarinagiGame struct {
-	ID          int64             `json:"id"`
-	OriginTitle string            `json:"origin_title"`
-	TransTitle  *string           `json:"trans_title"`
-	Aliases     []string          `json:"aliases"`
-	Covers      []hikarinagiCover `json:"covers"`
-	ReleaseDate *string           `json:"release_date"`
-	OriginIntro *string           `json:"origin_intro"`
-	TransIntro  *string           `json:"trans_intro"`
-	NSFW        bool              `json:"nsfw"`
-	Tags        []hikarinagiTag   `json:"tags"`
-	Rating      hikarinagiRating  `json:"rating"`
-	Developer   *string           `json:"developer"`
+	ID         int64                 `json:"id"`
+	Title      hikarinagiGameTitle   `json:"title"`
+	Aliases    []string              `json:"aliases"`
+	Covers     []hikarinagiCover     `json:"covers"`
+	Release    hikarinagiReleaseDate `json:"release"`
+	Intro      hikarinagiWorkIntro   `json:"intro"`
+	NSFW       bool                  `json:"nsfw"`
+	Tags       []hikarinagiTag       `json:"tags"`
+	Rating     hikarinagiRating      `json:"rating"`
+	Developers []hikarinagiMaker     `json:"developers"`
 }
 
 type hikarinagiRating struct {
-	Score *float64 `json:"score"`
+	Average *float64 `json:"average"`
 }
 
 type hikarinagiSearchHit struct {
-	Type      string           `json:"type"`
-	ID        int64            `json:"id"`
-	Title     string           `json:"title"`
-	Subtitle  *string          `json:"subtitle"`
-	Developer *string          `json:"developer"`
-	Cover     *hikarinagiCover `json:"cover"`
+	Type   string            `json:"type"`
+	ID     int64             `json:"id"`
+	Title  hikarinagiName    `json:"title"`
+	Cover  *hikarinagiCover  `json:"cover"`
+	Date   *hikarinagiDate   `json:"date"`
+	Makers []hikarinagiMaker `json:"makers"`
 }
 
 type hikarinagiSearchData struct {
@@ -134,26 +190,40 @@ func (h HikarinagiInfoGetter) FetchMetadata(id string, accessToken string) (Meta
 		return MetadataResult{}, fmt.Errorf("invalid Hikarinagi ID format: %s", id)
 	}
 
-	bodyBytes, err := h.doAuthorizedGet(
-		fmt.Sprintf("%s/galgames/%s", hikarinagiAPIBaseURL, url.PathEscape(normalizedID)),
-		accessToken,
-	)
-	if err != nil {
-		return MetadataResult{}, err
-	}
+	visited := map[string]struct{}{normalizedID: {}}
+	currentID := normalizedID
+	for hop := 0; hop < 3; hop++ {
+		bodyBytes, err := h.doAuthorizedGet(
+			fmt.Sprintf("%s/galgames/%s", hikarinagiAPIBaseURL, url.PathEscape(currentID)),
+			accessToken,
+		)
+		if err != nil {
+			var mergedErr *hikarinagiMergedError
+			if errors.As(err, &mergedErr) && mergedErr.MergedInto > 0 {
+				nextID := strconv.FormatInt(mergedErr.MergedInto, 10)
+				if _, seen := visited[nextID]; !seen {
+					visited[nextID] = struct{}{}
+					currentID = nextID
+					continue
+				}
+			}
+			return MetadataResult{}, err
+		}
 
-	var envelope hikarinagiEnvelope[hikarinagiGame]
-	if err := json.Unmarshal(bodyBytes, &envelope); err != nil {
-		return MetadataResult{}, fmt.Errorf("decode Hikarinagi detail response: %w", err)
-	}
-	if !envelope.Success {
-		return MetadataResult{}, hikarinagiEnvelopeError("Hikarinagi detail API", envelope.Message, envelope.Error, envelope.RequestID)
-	}
-	if envelope.Data.ID <= 0 {
-		return MetadataResult{}, errors.New("Hikarinagi API returned no game data")
-	}
+		var envelope hikarinagiEnvelope[hikarinagiGame]
+		if err := json.Unmarshal(bodyBytes, &envelope); err != nil {
+			return MetadataResult{}, fmt.Errorf("decode Hikarinagi detail response: %w", err)
+		}
+		if !envelope.Success {
+			return MetadataResult{}, hikarinagiEnvelopeError("Hikarinagi detail API", envelope.Message, envelope.Error, envelope.RequestID)
+		}
+		if envelope.Data.ID <= 0 {
+			return MetadataResult{}, errors.New("Hikarinagi API returned no game data")
+		}
 
-	return h.convertToMetadataResult(envelope.Data), nil
+		return h.convertToMetadataResult(envelope.Data), nil
+	}
+	return MetadataResult{}, fmt.Errorf("Hikarinagi resource %s exceeded merge redirect limit", normalizedID)
 }
 
 func (h HikarinagiInfoGetter) FetchMetadataByName(name string, accessToken string) (MetadataResult, error) {
@@ -180,9 +250,9 @@ func (h HikarinagiInfoGetter) FetchMetadataCandidatesByName(name string, accessT
 
 	candidateNames := make([][]string, len(hits))
 	for i, hit := range hits {
-		names := []string{hit.Title}
-		if hit.Subtitle != nil {
-			names = append(names, *hit.Subtitle)
+		names := []string{hit.Title.Original}
+		if hit.Title.Chinese != nil {
+			names = append(names, *hit.Title.Chinese)
 		}
 		candidateNames[i] = names
 	}
@@ -204,8 +274,8 @@ func (h HikarinagiInfoGetter) FetchMetadataCandidatesByName(name string, accessT
 			lastErr = fetchErr
 			continue
 		}
-		if result.Game.Company == "" && hit.Developer != nil {
-			result.Game.Company = strings.TrimSpace(*hit.Developer)
+		if result.Game.Company == "" {
+			result.Game.Company = joinHikarinagiMakers(hit.Makers)
 		}
 		if result.Game.CoverURL == "" && hit.Cover != nil {
 			result.Game.CoverURL = strings.TrimSpace(hit.Cover.URL)
@@ -255,9 +325,9 @@ func (h HikarinagiInfoGetter) FetchMetadataCandidatesWithList(name string, acces
 	top := min(len(hits), metadataSearchCandidateLimit)
 	candidateNames := make([][]string, top)
 	for i := 0; i < top; i++ {
-		names := []string{hits[i].Title}
-		if hits[i].Subtitle != nil {
-			names = append(names, *hits[i].Subtitle)
+		names := []string{hits[i].Title.Original}
+		if hits[i].Title.Chinese != nil {
+			names = append(names, *hits[i].Title.Chinese)
 		}
 		candidateNames[i] = names
 	}
@@ -277,8 +347,8 @@ func (h HikarinagiInfoGetter) FetchMetadataCandidatesWithList(name string, acces
 		if fetchErr != nil {
 			continue
 		}
-		if result.Game.Company == "" && hit.Developer != nil {
-			result.Game.Company = strings.TrimSpace(*hit.Developer)
+		if result.Game.Company == "" {
+			result.Game.Company = joinHikarinagiMakers(hit.Makers)
 		}
 		if result.Game.CoverURL == "" && hit.Cover != nil {
 			result.Game.CoverURL = strings.TrimSpace(hit.Cover.URL)
@@ -297,29 +367,32 @@ func hikarinagiSearchListItems(hits []hikarinagiSearchHit) []SearchListItem {
 			continue
 		}
 		seen[hit.ID] = struct{}{}
-		title := strings.TrimSpace(hit.Title)
+		title := strings.TrimSpace(hit.Title.Original)
+		subName := ""
+		if hit.Title.Chinese != nil && strings.TrimSpace(*hit.Title.Chinese) != "" {
+			title = strings.TrimSpace(*hit.Title.Chinese)
+			subName = distinctSubName(title, hit.Title.Original)
+		}
 		if title == "" {
 			continue
 		}
-		subName := ""
-		if hit.Subtitle != nil {
-			subName = distinctSubName(title, *hit.Subtitle)
-		}
-		company := ""
-		if hit.Developer != nil {
-			company = strings.TrimSpace(*hit.Developer)
+		company := joinHikarinagiMakers(hit.Makers)
+		releaseDate := ""
+		if hit.Date != nil && hit.Date.Date != nil {
+			releaseDate = normalizeHikarinagiDate(*hit.Date.Date)
 		}
 		coverURL := ""
 		if hit.Cover != nil {
 			coverURL = strings.TrimSpace(hit.Cover.URL)
 		}
 		items = append(items, SearchListItem{
-			Source:   enums.Hikarinagi,
-			SourceID: strconv.FormatInt(hit.ID, 10),
-			Name:     title,
-			SubName:  subName,
-			Company:  company,
-			CoverURL: coverURL,
+			Source:      enums.Hikarinagi,
+			SourceID:    strconv.FormatInt(hit.ID, 10),
+			Name:        title,
+			SubName:     subName,
+			Company:     company,
+			ReleaseDate: releaseDate,
+			CoverURL:    coverURL,
 		})
 	}
 	return items
@@ -328,7 +401,7 @@ func hikarinagiSearchListItems(hits []hikarinagiSearchHit) []SearchListItem {
 func (h HikarinagiInfoGetter) searchGalgameHits(keyword string, accessToken string, limit int) ([]hikarinagiSearchHit, error) {
 	params := url.Values{}
 	params.Set("q", keyword)
-	params.Add("types", "galgame")
+	params.Set("types", "GALGAME")
 	params.Set("page", "1")
 	params.Set("page_size", strconv.Itoa(limit))
 	bodyBytes, err := h.doAuthorizedGet(fmt.Sprintf("%s/search?%s", hikarinagiAPIBaseURL, params.Encode()), accessToken)
@@ -349,7 +422,7 @@ func (h HikarinagiInfoGetter) searchGalgameHits(keyword string, accessToken stri
 		if len(hits) >= limit {
 			break
 		}
-		if hit.Type != "galgame" || hit.ID <= 0 {
+		if hit.Type != "GALGAME" || hit.ID <= 0 {
 			continue
 		}
 		hits = append(hits, hit)
@@ -478,41 +551,64 @@ func (h HikarinagiInfoGetter) doGetWithToken(reqURL, accessToken string) ([]byte
 	if statusCode == http.StatusUnauthorized {
 		return nil, fmt.Errorf("%w: %s", ErrHikarinagiUnauthorized, strings.TrimSpace(string(bodyBytes)))
 	}
+	if statusCode == http.StatusNotFound {
+		if mergedErr := parseHikarinagiMergedError(bodyBytes); mergedErr != nil {
+			return nil, mergedErr
+		}
+	}
 	if statusCode != http.StatusOK {
 		return nil, fmt.Errorf("Hikarinagi API returned status: %d, body: %s", statusCode, strings.TrimSpace(string(bodyBytes)))
 	}
 	return bodyBytes, nil
 }
 
-func (h HikarinagiInfoGetter) convertToMetadataResult(data hikarinagiGame) MetadataResult {
-	name := strings.TrimSpace(data.OriginTitle)
-	if data.TransTitle != nil && strings.TrimSpace(*data.TransTitle) != "" {
-		name = strings.TrimSpace(*data.TransTitle)
+func parseHikarinagiMergedError(bodyBytes []byte) *hikarinagiMergedError {
+	var envelope hikarinagiEnvelope[json.RawMessage]
+	if err := json.Unmarshal(bodyBytes, &envelope); err != nil || len(envelope.Error) == 0 {
+		return nil
 	}
-	titleVariants := []string{data.OriginTitle}
-	if data.TransTitle != nil {
-		titleVariants = append(titleVariants, *data.TransTitle)
+	var payload hikarinagiErrorPayload
+	if err := json.Unmarshal(envelope.Error, &payload); err != nil {
+		return nil
+	}
+	if payload.Code != "WIKI_RESOURCE_MERGED" || payload.Details == nil || payload.Details.MergedInto <= 0 {
+		return nil
+	}
+	return &hikarinagiMergedError{
+		MergedInto: payload.Details.MergedInto,
+		Message:    strings.TrimSpace(payload.Message),
+	}
+}
+
+func (h HikarinagiInfoGetter) convertToMetadataResult(data hikarinagiGame) MetadataResult {
+	name := strings.TrimSpace(data.Title.Original)
+	if data.Title.Chinese != nil && strings.TrimSpace(*data.Title.Chinese) != "" {
+		name = strings.TrimSpace(*data.Title.Chinese)
+	}
+	titleVariants := []string{data.Title.Original}
+	if data.Title.Chinese != nil {
+		titleVariants = append(titleVariants, *data.Title.Chinese)
+	}
+	if data.Title.English != nil {
+		titleVariants = append(titleVariants, *data.Title.English)
 	}
 	summary := ""
-	if data.TransIntro != nil && strings.TrimSpace(*data.TransIntro) != "" {
-		summary = strings.TrimSpace(*data.TransIntro)
-	} else if data.OriginIntro != nil {
-		summary = strings.TrimSpace(*data.OriginIntro)
+	if data.Intro.Chinese != nil && strings.TrimSpace(*data.Intro.Chinese) != "" {
+		summary = strings.TrimSpace(*data.Intro.Chinese)
+	} else if data.Intro.Original != nil {
+		summary = strings.TrimSpace(*data.Intro.Original)
 	}
 	releaseDate := ""
-	if data.ReleaseDate != nil {
-		releaseDate = normalizeHikarinagiDate(*data.ReleaseDate)
+	if data.Release.Date != nil {
+		releaseDate = normalizeHikarinagiDate(*data.Release.Date)
 	}
 
 	coverURL := bestHikarinagiCoverURL(data.Covers)
 	rating := 0.0
-	if data.Rating.Score != nil {
-		rating = normalizeTenPointRating(*data.Rating.Score)
+	if data.Rating.Average != nil {
+		rating = normalizeTenPointRating(*data.Rating.Average)
 	}
-	company := ""
-	if data.Developer != nil {
-		company = strings.TrimSpace(*data.Developer)
-	}
+	company := joinHikarinagiMakers(data.Developers)
 	game := models.Game{
 		Name:           name,
 		Company:        company,
@@ -528,6 +624,27 @@ func (h HikarinagiInfoGetter) convertToMetadataResult(data hikarinagiGame) Metad
 		CachedAt:       time.Now(),
 	}
 	return MetadataResult{Game: game, Tags: extractHikarinagiTags(data.Tags, h.tagLimit)}
+}
+
+func joinHikarinagiMakers(makers []hikarinagiMaker) string {
+	if len(makers) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(makers))
+	seen := make(map[string]struct{}, len(makers))
+	for _, maker := range makers {
+		name := strings.TrimSpace(maker.Name)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		names = append(names, name)
+	}
+	return strings.Join(names, ", ")
 }
 
 func bestHikarinagiCoverURL(covers []hikarinagiCover) string {
@@ -590,7 +707,19 @@ func extractHikarinagiTags(tags []hikarinagiTag, limit int) []TagItem {
 func hikarinagiEnvelopeError(prefix string, message string, rawError json.RawMessage, requestID string) error {
 	detail := strings.TrimSpace(message)
 	if detail == "" && len(rawError) > 0 && string(rawError) != "null" {
-		detail = strings.TrimSpace(string(rawError))
+		var payload hikarinagiErrorPayload
+		if err := json.Unmarshal(rawError, &payload); err == nil {
+			if payload.Code != "" && payload.Message != "" {
+				detail = payload.Code + ": " + payload.Message
+			} else if payload.Message != "" {
+				detail = payload.Message
+			} else if payload.Code != "" {
+				detail = payload.Code
+			}
+		}
+		if detail == "" {
+			detail = strings.TrimSpace(string(rawError))
+		}
 	}
 	if detail == "" {
 		detail = "unknown error"

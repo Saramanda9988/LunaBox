@@ -34,13 +34,13 @@ import (
 )
 
 const (
-	hikarinagiOAuthIssuer       = "https://id.hikarinagi.org/oidc"
-	hikarinagiOAuthAuthorizeURL = hikarinagiOAuthIssuer + "/auth"
-	hikarinagiOAuthTokenURL     = hikarinagiOAuthIssuer + "/token"
-	hikarinagiCurrentUserURL    = "https://api.hikarinagi.org/v3/user/me"
-	hikarinagiGameRateURLFormat = "https://api.hikarinagi.org/v3/user/me/rates/galgames/%s"
-	hikarinagiSiteURL           = "https://www.hikarinagi.org/"
-	hikarinagiImageBaseURL      = "https://imagesp.yurari.moe/"
+	hikarinagiOAuthIssuer         = "https://id.hikarinagi.org/oidc"
+	hikarinagiOAuthAuthorizeURL   = hikarinagiOAuthIssuer + "/auth"
+	hikarinagiOAuthTokenURL       = hikarinagiOAuthIssuer + "/token"
+	hikarinagiCurrentUserURL      = "https://api.hikarinagi.org/v4/me"
+	hikarinagiGameRecordURLFormat = "https://api.hikarinagi.org/v4/me/records/galgames/%s"
+	hikarinagiSiteURL             = "https://www.hikarinagi.org/"
+	hikarinagiImageBaseURL        = "https://imagesp.yurari.moe/"
 
 	hikarinagiOAuthClientIDEnv = "LUNABOX_HIKARINAGI_CLIENT_ID"
 	hikarinagiOAuthScopes      = "openid catalog:full user:read status:write offline_access"
@@ -100,7 +100,7 @@ type hikarinagiAPIEnvelope[T any] struct {
 }
 
 type hikarinagiMediaAsset struct {
-	Src string `json:"src"`
+	URL string `json:"url"`
 }
 
 type hikarinagiCurrentUser struct {
@@ -110,11 +110,15 @@ type hikarinagiCurrentUser struct {
 	Avatar   *hikarinagiMediaAsset `json:"avatar"`
 }
 
+type hikarinagiReviewPatch struct {
+	Text    string `json:"text"`
+	Spoiler bool   `json:"spoiler"`
+}
+
 type hikarinagiReviewPayload struct {
-	Rate                *int   `json:"rate"`
-	RateContent         string `json:"rate_content"`
-	IsSpoiler           bool   `json:"is_spoiler"`
-	TimeToFinishMinutes int64  `json:"time_to_finish_minutes"`
+	Score               *int                   `json:"score"`
+	Review              *hikarinagiReviewPatch `json:"review"`
+	TimeToFinishMinutes *int64                 `json:"time_to_finish_minutes,omitempty"`
 }
 
 type HikarinagiService struct {
@@ -477,7 +481,7 @@ func (s *HikarinagiService) upsertGameStatus(ctx context.Context, workID string,
 	if err != nil {
 		return err
 	}
-	err = s.putGameStatus(ctx, workID, token, remoteStatus)
+	err = s.patchGameStatus(ctx, workID, token, remoteStatus)
 	if !errors.Is(err, errHikarinagiUnauthorized) {
 		return err
 	}
@@ -486,22 +490,29 @@ func (s *HikarinagiService) upsertGameStatus(ctx context.Context, workID string,
 	if refreshErr != nil {
 		return refreshErr
 	}
-	return s.putGameStatus(ctx, workID, refreshedToken, remoteStatus)
+	return s.patchGameStatus(ctx, workID, refreshedToken, remoteStatus)
 }
 
 func (s *HikarinagiService) syncGameReview(ctx context.Context, workID string, review models.GameReview, timeToFinishMinutes int64) error {
 	payload := hikarinagiReviewPayload{
-		Rate:                review.Rating,
-		RateContent:         review.Content,
-		IsSpoiler:           review.IsSpoiler,
-		TimeToFinishMinutes: timeToFinishMinutes,
+		Score: review.Rating,
+	}
+	if strings.TrimSpace(review.Content) != "" {
+		payload.Review = &hikarinagiReviewPatch{
+			Text:    review.Content,
+			Spoiler: review.IsSpoiler,
+		}
+	}
+	if timeToFinishMinutes > 0 {
+		minutes := timeToFinishMinutes
+		payload.TimeToFinishMinutes = &minutes
 	}
 
 	token, err := s.getValidAccessToken(ctx)
 	if err != nil {
 		return err
 	}
-	err = s.putGameRate(ctx, workID, token, payload, "评价")
+	err = s.patchGameRecord(ctx, workID, token, payload, "评价")
 	if !errors.Is(err, errHikarinagiUnauthorized) {
 		return err
 	}
@@ -510,7 +521,7 @@ func (s *HikarinagiService) syncGameReview(ctx context.Context, workID string, r
 	if refreshErr != nil {
 		return refreshErr
 	}
-	return s.putGameRate(ctx, workID, refreshedToken, payload, "评价")
+	return s.patchGameRecord(ctx, workID, refreshedToken, payload, "评价")
 }
 
 func (s *HikarinagiService) isGameEligibleForStatusPush(game models.Game) bool {
@@ -778,7 +789,7 @@ func (s *HikarinagiService) resolveCachedAvatarURL(user *hikarinagiCurrentUser, 
 	userID := strconv.FormatInt(user.ID, 10)
 	sourceURL := ""
 	if user.Avatar != nil {
-		sourceURL = resolveHikarinagiAssetURL(user.Avatar.Src)
+		sourceURL = resolveHikarinagiAssetURL(user.Avatar.URL)
 	}
 	localURL, err := imageutils.ResolveManagedAvatar(s.httpClient, sourceURL, "hikarinagi", userID, force)
 	if err != nil {
@@ -790,19 +801,19 @@ func (s *HikarinagiService) resolveCachedAvatarURL(user *hikarinagiCurrentUser, 
 	return localURL
 }
 
-func (s *HikarinagiService) putGameStatus(ctx context.Context, workID, accessToken, status string) error {
-	return s.putGameRate(ctx, workID, accessToken, map[string]string{"status": status}, "状态")
+func (s *HikarinagiService) patchGameStatus(ctx context.Context, workID, accessToken, status string) error {
+	return s.patchGameRecord(ctx, workID, accessToken, map[string]string{"status": status}, "状态")
 }
 
-func (s *HikarinagiService) putGameRate(ctx context.Context, workID, accessToken string, value any, operation string) error {
+func (s *HikarinagiService) patchGameRecord(ctx context.Context, workID, accessToken string, value any, operation string) error {
 	payload, err := json.Marshal(value)
 	if err != nil {
 		return fmt.Errorf("编码 Hikarinagi%s请求失败: %w", operation, err)
 	}
 	req, err := http.NewRequestWithContext(
 		s.resolveContext(ctx),
-		http.MethodPut,
-		fmt.Sprintf(hikarinagiGameRateURLFormat, url.PathEscape(workID)),
+		http.MethodPatch,
+		fmt.Sprintf(hikarinagiGameRecordURLFormat, url.PathEscape(workID)),
 		strings.NewReader(string(payload)),
 	)
 	if err != nil {
