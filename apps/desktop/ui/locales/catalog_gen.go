@@ -26613,6 +26613,38 @@ func (msgs Messages) NativePluginsDevelopStep3Desc() string {
 	return Catalog.Format(msgs.locale, "native_plugins_developStep3Desc", nil)
 }
 
+// NativeSettingsAppearanceShowInstallStatus says "显示安装状态"
+// in the language the app shows.
+//
+// 外观设置-游戏库分区中控制是否在卡片上显示本地安装状态的开关标题
+func NativeSettingsAppearanceShowInstallStatus() string {
+	return In(i18n.Locale()).NativeSettingsAppearanceShowInstallStatus()
+}
+
+// NativeSettingsAppearanceShowInstallStatus says "显示安装状态"
+// in the language of msgs.
+//
+// 外观设置-游戏库分区中控制是否在卡片上显示本地安装状态的开关标题
+func (msgs Messages) NativeSettingsAppearanceShowInstallStatus() string {
+	return Catalog.Format(msgs.locale, "native_settingsAppearanceShowInstallStatus", nil)
+}
+
+// NativeSettingsAppearanceShowInstallStatusHint says "在游戏库与收藏夹卡片上标识本地文件缺失的游戏（文字变淡并显示断链图标）"
+// in the language the app shows.
+//
+// 外观设置-游戏库分区中显示安装状态开关的说明
+func NativeSettingsAppearanceShowInstallStatusHint() string {
+	return In(i18n.Locale()).NativeSettingsAppearanceShowInstallStatusHint()
+}
+
+// NativeSettingsAppearanceShowInstallStatusHint says "在游戏库与收藏夹卡片上标识本地文件缺失的游戏（文字变淡并显示断链图标）"
+// in the language of msgs.
+//
+// 外观设置-游戏库分区中显示安装状态开关的说明
+func (msgs Messages) NativeSettingsAppearanceShowInstallStatusHint() string {
+	return Catalog.Format(msgs.locale, "native_settingsAppearanceShowInstallStatusHint", nil)
+}
+
 // NativePluginsAddDevDir says "添加开发目录"
 // in the language the app shows.
 //

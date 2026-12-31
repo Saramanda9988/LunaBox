@@ -153,6 +153,12 @@ func View(c *ui.Context, t *theme.Theme, s *State, p panel.Settings) {
 					OnChange: func(v string) { p.Change(func(cfg *appconf.AppConfig) { cfg.GameCardLayout = v }) },
 				})
 			})
+			better.SettingSwitchRow(c, t, "show_game_install_status", better.SettingSwitchRowProps{
+				Label:    locales.NativeSettingsAppearanceShowInstallStatus(),
+				Hint:     locales.NativeSettingsAppearanceShowInstallStatusHint(),
+				Checked:  cfg.ShowGameInstallStatus,
+				OnChange: func(v bool) { p.Change(func(cfg *appconf.AppConfig) { cfg.ShowGameInstallStatus = v }) },
+			})
 		})
 	})
 

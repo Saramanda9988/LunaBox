@@ -182,6 +182,14 @@ func TestBackgroundSwitches(t *testing.T) {
 	if h.cfg.BlurNSFWGameCovers {
 		t.Error("blur NSFW covers switch")
 	}
+
+	if !h.cfg.ShowGameInstallStatus {
+		t.Error("show install status should default to true")
+	}
+	h.click(t, locales.NativeSettingsAppearanceShowInstallStatus())
+	if h.cfg.ShowGameInstallStatus {
+		t.Error("show install status switch")
+	}
 }
 
 func TestCarouselInterval(t *testing.T) {

@@ -1783,6 +1783,8 @@
   "native_plugins_developOpenGuide": "開啟設定文件",
   "native_plugins_developStep3Title": "3. 開始開發與預覽",
   "native_plugins_developStep3Desc": "環境就緒後，直接告訴 AI 你想做的外掛即可。助手會自動建立專案、驗證程式碼並在 LunaBox 中即時預覽；完成後可透過「新增開發目錄」載入本機外掛，或打包 .zip 並發佈到外掛市集。",
+  "native_settingsAppearanceShowInstallStatus": "顯示安裝狀態",
+  "native_settingsAppearanceShowInstallStatusHint": "在遊戲庫與收藏夾卡片上標示本機檔案缺失的遊戲（文字變淡並顯示斷鏈圖示）",
   "native_plugins_addDevDir": "新增開發目錄",
   "native_plugins_openDir": "開啟外掛目錄",
   "native_plugins_statusActive": "執行中",

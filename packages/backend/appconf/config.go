@@ -229,9 +229,10 @@ type AppConfig struct {
 	// 更新元数据时是否用本次来源的 tag 替换全部自动获取的 tag（删除其他来源的），默认 false 只替换同一来源的
 	ReplaceTagsOnMetadataUpdate bool `json:"replace_tags_on_metadata_update"`
 	// 游戏卡片显示
-	GameCardLayout       string `json:"game_card_layout,omitempty"` // 游戏库卡片布局：portrait / landscape
-	ShowSortFieldOnCover bool   `json:"show_sort_field_on_cover"`   // 是否在游戏卡片封面底部展示当前排序字段对应的值
-	BlurNSFWGameCovers   bool   `json:"blur_nsfw_game_covers"`      // 是否模糊 NSFW 游戏封面
+	GameCardLayout        string `json:"game_card_layout,omitempty"` // 游戏库卡片布局：portrait / landscape
+	ShowSortFieldOnCover  bool   `json:"show_sort_field_on_cover"`   // 是否在游戏卡片封面底部展示当前排序字段对应的值
+	BlurNSFWGameCovers    bool   `json:"blur_nsfw_game_covers"`      // 是否模糊 NSFW 游戏封面
+	ShowGameInstallStatus bool   `json:"show_game_install_status"`   // 是否在游戏卡片上显示本地安装状态，默认 true
 	// 插件配置
 	Plugins             []PluginEntry `json:"plugins,omitempty"`          // 顺序 = 钩子执行顺序
 	PluginDevPaths      []string      `json:"plugin_dev_paths,omitempty"` // 开发中的插件目录，直接从源目录加载
@@ -381,6 +382,7 @@ func LoadConfig() (*AppConfig, error) {
 		GameCardLayout:              DefaultGameCardLayout,
 		ShowSortFieldOnCover:        false,
 		BlurNSFWGameCovers:          true,
+		ShowGameInstallStatus:       true,
 	}
 	defaultConfig := *config
 	defaultConfig.MetadataSources = cloneStringSlice(config.MetadataSources)

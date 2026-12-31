@@ -110,20 +110,21 @@ func TestGameCardLocalMissingDimsFooterWithoutTouchingCover(t *testing.T) {
 	}
 	cover := ui.NewBitmap(rgba)
 
-	render := func(localExists bool) *image.RGBA {
+	render := func(localExists, hideInstallStatus bool) *image.RGBA {
 		game := &models.Game{ID: "g1", Name: "Cover Test", Company: "Studio", LocalExists: localExists}
 		tt := ui.NewTester(func(c *ui.Context) {
 			th := theme.New(true, 1)
 			ui.Box(c).Padding(20).Children(func() {
-				GameCard(c, th, GameCardProps{Game: game, Width: 160, Cover: cover})
+				GameCard(c, th, GameCardProps{Game: game, Width: 160, Cover: cover, HideInstallStatus: hideInstallStatus})
 			})
 		}, 240, 280)
 		tt.Frame()
 		return tt.Image()
 	}
 
-	normalImg := render(true)
-	missingImg := render(false)
+	normalImg := render(true, false)
+	missingImg := render(false, false)
+	hiddenStatusImg := render(false, true)
 
 	// 封面中心与右下角均保持原色
 	for _, pt := range [][2]int{{100, 100}, {161, 193}} {
@@ -134,14 +135,21 @@ func TestGameCardLocalMissingDimsFooterWithoutTouchingCover(t *testing.T) {
 
 	// 底部信息区（y=[212..256]）在 LocalExists=false 时应因文字变淡与右侧图标而有像素差异
 	footerDiffs := 0
+	hiddenDiffs := 0
 	for y := 212; y < 256; y++ {
 		for x := 22; x < 178; x++ {
 			if missingImg.RGBAAt(x, y) != normalImg.RGBAAt(x, y) {
 				footerDiffs++
 			}
+			if hiddenStatusImg.RGBAAt(x, y) != normalImg.RGBAAt(x, y) {
+				hiddenDiffs++
+			}
 		}
 	}
 	if footerDiffs == 0 {
 		t.Fatalf("expected footer area to differ between LocalExists=true and LocalExists=false")
+	}
+	if hiddenDiffs != 0 {
+		t.Fatalf("expected HideInstallStatus=true to match normal card pixels, got %d differing pixels", hiddenDiffs)
 	}
 }

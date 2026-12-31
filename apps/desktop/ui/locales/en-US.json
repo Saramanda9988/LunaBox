@@ -1783,6 +1783,8 @@
   "native_plugins_developOpenGuide": "Open Setup Guide",
   "native_plugins_developStep3Title": "3. Start Building and Previewing",
   "native_plugins_developStep3Desc": "Once setup finishes, describe the plugin you want to build. Your agent will scaffold the project, validate code, and preview it live in LunaBox. When ready, load it via Add Dev Directory, pack a .zip, or publish to the marketplace.",
+  "native_settingsAppearanceShowInstallStatus": "Show install status",
+  "native_settingsAppearanceShowInstallStatusHint": "Dim card text and show an unlinked icon on library and category cards when local game files are missing",
   "native_plugins_addDevDir": "Add Dev Directory",
   "native_plugins_openDir": "Open Plugins Folder",
   "native_plugins_statusActive": "Active",

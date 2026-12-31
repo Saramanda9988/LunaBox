@@ -31,9 +31,10 @@ type GameCardProps struct {
 	Landscape bool
 	Cover     *ui.Bitmap // 已解码的封面，未就绪为 nil
 	NoCover   bool       // 没有封面或加载失败，显示 i-mdi-image-off
-	SortField enums.GameListSortBy
-	BlurNSFW  bool   // config.blur_nsfw_game_covers：NSFW 游戏的封面模糊
-	Highlight string // 搜索词，标题与开发商里命中的部分高亮
+	SortField         enums.GameListSortBy
+	BlurNSFW          bool   // config.blur_nsfw_game_covers：NSFW 游戏的封面模糊
+	HideInstallStatus bool   // !config.show_game_install_status：隐藏本地未安装状态样式与图标
+	Highlight         string // 搜索词，标题与开发商里命中的部分高亮
 
 	Batch, Selected bool
 	// Running、Ending 对应 gameRuntimes 里有这个游戏、state === "ending"：开始游戏按钮禁用，图标换成游戏手柄或加载中。
@@ -125,7 +126,7 @@ func GameCard(c *ui.Context, t *theme.Theme, p GameCardProps) {
 		// 玻璃模式：data-glass:bg-white/8 data-glass:dark:bg-black/12。原版还有 backdrop-blur-24（暗色 12）与 backdrop-saturate，
 		// 这里没有照搬：一屏几十张卡片各自在 GPU 上模糊一次，滚动时开销太大，背景图本身已经模糊过。
 		ui.Column(c).Padding(pad...).Background(t.IfGlass(t.CardBg, theme.White.Alpha(0.08), theme.Black.Alpha(0.12))).Children(func() {
-			localMissing := !g.LocalExists
+			localMissing := !p.HideInstallStatus && !g.LocalExists
 			titleColor, companyColor := t.TextStrong, t.TextMuted
 			if localMissing {
 				// 仿 Steam 游戏库：保持封面纯净，通过底部文字区变淡 + 极简图标表现本地未安装。

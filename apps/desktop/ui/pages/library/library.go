@@ -65,6 +65,12 @@ func (l *Page) blurNSFW() bool {
 	return cfg == nil || cfg.BlurNSFWGameCovers
 }
 
+// showInstallStatus 对应 config.show_game_install_status：每帧从生效配置读取，设置页修改后立即生效。
+func (l *Page) showInstallStatus() bool {
+	cfg := l.env.Config()
+	return cfg == nil || cfg.ShowGameInstallStatus
+}
+
 // landscape 对应 config.game_card_layout === "landscape"：每帧从生效配置读取，设置页修改后立即生效。
 func (l *Page) landscape() bool {
 	cfg := l.env.Config()

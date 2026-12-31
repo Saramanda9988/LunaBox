@@ -1966,6 +1966,8 @@
   "native_plugins_developOpenGuide": "セットアップガイドを開く",
   "native_plugins_developStep3Title": "3. 開発とプレビューを始める",
   "native_plugins_developStep3Desc": "セットアップが完了したら、作りたいプラグインの内容を AI に伝えるだけです。プロジェクトの作成、コード検証、LunaBox でのライブプレビューまで自動で行えます。完成後は「開発ディレクトリを追加」で読み込むか、.zip 化・マーケット公開ができます。",
+  "native_settingsAppearanceShowInstallStatus": "インストール状態を表示",
+  "native_settingsAppearanceShowInstallStatusHint": "ローカルファイルが見つからないゲームのカードで文字を薄くし、リンク切れアイコンを表示します",
   "native_plugins_addDevDir": "開発ディレクトリを追加",
   "native_plugins_openDir": "プラグインフォルダを開く",
   "native_plugins_statusActive": "実行中",
