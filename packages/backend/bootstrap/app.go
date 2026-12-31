@@ -234,6 +234,7 @@ func (a *App) Start() {
 		s.CloudSync.StartScheduledSync()
 	}
 	s.Backup.StartScheduledDBBackups()
+	s.Start.StartExternalLaunchWatcher()
 	// 服务就绪后在后台加载已启用的插件，不阻塞首帧。
 	s.Plugin.StartAsync()
 }
