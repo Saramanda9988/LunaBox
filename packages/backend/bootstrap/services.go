@@ -163,6 +163,7 @@ func (s *Services) Init(ctx context.Context, db *sql.DB, config *appconf.AppConf
 		Download:      s.Download,
 		Import:        s.Import,
 		AI:            s.AI,
+		Bangumi:       s.Bangumi,
 		Hikarinagi:    s.Hikarinagi,
 		Kungal:        s.Kungal,
 		Session:       s.Session,

@@ -33,6 +33,7 @@ type Dependencies struct {
 	Download      *service.DownloadService
 	Import        *service.ImportService
 	AI            *service.AiService
+	Bangumi       *service.BangumiService
 	Hikarinagi    *service.HikarinagiService
 	Kungal        *service.KungalService
 	Session       *service.SessionService

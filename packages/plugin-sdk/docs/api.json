@@ -14934,6 +14934,110 @@
         }
       ]
     },
+    "AccountProvider": {
+      "category": "types",
+      "signature": "export type AccountProvider = 'bangumi' | 'hikarinagi' | 'kungal' | 'vndb'"
+    },
+    "AccountInfo": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "provider",
+          "optional": false,
+          "type": "AccountProvider"
+        },
+        {
+          "name": "authorized",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "needs_reauthorization",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "legacy_token",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "user_id",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "username",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "avatar_url",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "access_token_expires_at",
+          "optional": true,
+          "type": "string"
+        },
+        {
+          "name": "last_error",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
+    "AccountTokenOptions": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "forceRefresh",
+          "optional": true,
+          "type": "boolean"
+        },
+        {
+          "name": "allowCatalogFallback",
+          "optional": true,
+          "type": "boolean"
+        }
+      ]
+    },
+    "AccountTokenResult": {
+      "category": "types",
+      "fields": [
+        {
+          "name": "provider",
+          "optional": false,
+          "type": "AccountProvider"
+        },
+        {
+          "name": "authorized",
+          "optional": false,
+          "type": "boolean"
+        },
+        {
+          "name": "access_token",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "token_type",
+          "optional": false,
+          "type": "'Bearer' | 'Token' | ''"
+        },
+        {
+          "name": "authorization",
+          "optional": false,
+          "type": "string"
+        },
+        {
+          "name": "access_token_expires_at",
+          "optional": true,
+          "type": "string"
+        }
+      ]
+    },
     "MetadataFetchOptions": {
       "category": "types",
       "fields": []
@@ -17337,6 +17441,11 @@
           "type": "{ registerSource(def: MetadataSourceDef): Disposer; search(name: string, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>; fetch(source: string, sourceId: string, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>; getAuthToken(source: string): Promise<string>; }"
         },
         {
+          "name": "accounts",
+          "optional": false,
+          "type": "{ list(): Promise<AccountInfo[]>; get(provider: AccountProvider): Promise<AccountInfo>; getToken(provider: AccountProvider, opts?: AccountTokenOptions): Promise<AccountTokenResult>; }"
+        },
+        {
           "name": "downloads",
           "optional": false,
           "type": "{ requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean; }>; list(): Promise<DownloadTask[]>; getImportStates(reqs: Array<{ task_id?: string; file_path?: string; meta_source?: string; meta_id?: string; }>): Promise<DownloadImportState[]>; onProgress(fn: (ev: DownloadProgressEvent) => void): Disposer; onImported(fn: (taskId: string) => void): Disposer; }"
@@ -18004,6 +18113,33 @@
         "ctx.metadata.getAuthToken"
       ]
     },
+    "ctx.accounts.list": {
+      "category": "api",
+      "signatures": [
+        "ctx.accounts.list(): Promise<AccountInfo[]>"
+      ]
+    },
+    "ctx.accounts.get": {
+      "category": "api",
+      "signatures": [
+        "ctx.accounts.get(provider: AccountProvider): Promise<AccountInfo>"
+      ]
+    },
+    "ctx.accounts.getToken": {
+      "category": "api",
+      "signatures": [
+        "ctx.accounts.getToken(provider: AccountProvider, opts?: AccountTokenOptions): Promise<AccountTokenResult>"
+      ],
+      "note": "Returns a managed access token (auto-refreshing OAuth tokens when expired) and ready-to-use Authorization header value without exposing client secrets or refresh tokens. Keep tokens out of logs and UI."
+    },
+    "ctx.accounts": {
+      "category": "api",
+      "members": [
+        "ctx.accounts.list",
+        "ctx.accounts.get",
+        "ctx.accounts.getToken"
+      ]
+    },
     "ctx.downloads.requestInstall": {
       "category": "api",
       "signatures": [
@@ -18627,6 +18763,7 @@
         "ctx.cloud",
         "ctx.categories",
         "ctx.metadata",
+        "ctx.accounts",
         "ctx.downloads",
         "ctx.import",
         "ctx.theme",

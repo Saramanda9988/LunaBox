@@ -318,6 +318,16 @@ func (s *HikarinagiService) Disconnect() (vo.HikarinagiAuthStatus, error) {
 	return status, nil
 }
 
+// GetAccessToken 返回当前已登录用户的 Hikarinagi 访问令牌（不回退到应用级目录令牌）；
+// 过期时自动刷新，forceRefresh 为 true 时强制刷新。
+func (s *HikarinagiService) GetAccessToken(ctx context.Context, forceRefresh bool) (string, error) {
+	ctx = s.resolveContext(ctx)
+	if forceRefresh {
+		return s.refreshAccessToken(ctx)
+	}
+	return s.getValidAccessToken(ctx)
+}
+
 func (s *HikarinagiService) getValidAccessToken(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

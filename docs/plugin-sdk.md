@@ -714,7 +714,10 @@ interface MetadataSourceDef {
 - `ctx.metadata.registerSource(def: MetadataSourceDef): Disposer`
 - `ctx.metadata.search(name, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>`
 - `ctx.metadata.fetch(source, sourceId, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>`。宿主仅使用前两个参数。
-- `ctx.metadata.getAuthToken(source: string): Promise<string>`（由宿主代管应用凭证与用户 OAuth Token，不向插件暴露客户端密钥；当前内置支持 `"hikarinagi"` 与 `"kungal"`；`"kungal"` 在用户登录鲲 Galgame 时返回带 `catalog:read` 的用户令牌，未登录返回空串，此时匿名调用 NextMoe 目录即可）
+- `ctx.metadata.getAuthToken(source: string): Promise<string>`（由宿主代管应用凭证与用户 OAuth Token，不向插件暴露客户端密钥；当前内置支持 `"bangumi"`、`"hikarinagi"`、`"kungal"` 与 `"vndb"`；`"hikarinagi"` 未登录时会回退到目录只读令牌，其余站点未授权时返回空串）
+- `ctx.accounts`（外部站点账号授权状态与托管令牌，支持 `'bangumi' | 'hikarinagi' | 'kungal' | 'vndb'`，不暴露客户端密钥与 refresh token）：
+  - `ctx.accounts.list(): Promise<AccountInfo[]>` / `ctx.accounts.get(provider): Promise<AccountInfo>`：获取授权状态（`authorized`、`needs_reauthorization`、`legacy_token`）、账号信息（`user_id`、`username`、`avatar_url`）、令牌过期时间与最近错误
+  - `ctx.accounts.getToken(provider, opts?: { forceRefresh?: boolean; allowCatalogFallback?: boolean }): Promise<AccountTokenResult>`：获取有效访问令牌（OAuth 过期时自动刷新，`forceRefresh: true` 可在收到 401 后强制刷新），并返回可直接放入 HTTP 请求头的 `authorization` 字段（`Bearer <token>` 或 VNDB 的 `Token <token>`）
 
 ### 7.6 下载与导入：`ctx.downloads` / `ctx.import`
 

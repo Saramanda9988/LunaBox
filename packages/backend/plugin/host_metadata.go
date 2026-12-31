@@ -336,6 +336,18 @@ func (p *Plugin) buildMetadataAPI() map[string]any {
 				_ = json.Unmarshal(args[0], &source)
 			}
 			switch strings.ToLower(strings.TrimSpace(source)) {
+			case "bangumi":
+				if p.manager.deps.Bangumi != nil {
+					token, err := p.manager.deps.Bangumi.GetAccessToken(ctx, false)
+					if err != nil {
+						return "", nil
+					}
+					return strings.TrimSpace(token), nil
+				}
+				if cfg := p.currentAppConfigSnapshot(); cfg != nil {
+					return strings.TrimSpace(cfg.BangumiAccessToken), nil
+				}
+				return "", nil
 			case "hikarinagi":
 				if p.manager.deps.Hikarinagi == nil {
 					return "", nil
@@ -352,6 +364,11 @@ func (p *Plugin) buildMetadataAPI() map[string]any {
 				}
 				token, _ := p.manager.deps.Kungal.GetCatalogAccessToken(ctx)
 				return token, nil
+			case "vndb":
+				if cfg := p.currentAppConfigSnapshot(); cfg != nil {
+					return strings.TrimSpace(cfg.VNDBAccessToken), nil
+				}
+				return "", nil
 			default:
 				return "", nil
 			}

@@ -1659,6 +1659,43 @@ export interface MetadataSearchOptions extends Record<string, unknown> {
   sources?: readonly string[];
 }
 
+export type AccountProvider = 'bangumi' | 'hikarinagi' | 'kungal' | 'vndb';
+
+export interface AccountInfo {
+  provider: AccountProvider;
+  /** 用户是否已授权（或已配置访问令牌） */
+  authorized: boolean;
+  /** 是否需要用户重新授权（例如 refresh token 失效） */
+  needs_reauthorization: boolean;
+  /** Bangumi 旧版手动 token 标记 */
+  legacy_token?: boolean;
+  user_id?: string;
+  username?: string;
+  avatar_url?: string;
+  /** 当前访问令牌的过期时间（RFC3339），长期有效或未知时省略 */
+  access_token_expires_at?: string;
+  /** 最近一次授权或刷新错误信息 */
+  last_error?: string;
+}
+
+export interface AccountTokenOptions {
+  /** 强制刷新访问令牌（如收到 401 后重试时设为 true） */
+  forceRefresh?: boolean;
+  /** 仅 hikarinagi 有效：用户未登录时是否允许回退到应用级目录只读令牌（默认 false） */
+  allowCatalogFallback?: boolean;
+}
+
+export interface AccountTokenResult {
+  provider: AccountProvider;
+  /** 是否为用户已授权令牌；为 false 且 access_token 非空表示目录只读回退令牌 */
+  authorized: boolean;
+  access_token: string;
+  token_type: 'Bearer' | 'Token' | '';
+  /** 可直接放入 HTTP Authorization 请求头的完整值（如 "Bearer xxx" 或 VNDB 的 "Token xxx"） */
+  authorization: string;
+  access_token_expires_at?: string;
+}
+
 /** Reserved for compatibility. The host reads only source and sourceId. */
 export interface MetadataFetchOptions extends Record<string, unknown> {}
 
@@ -2466,7 +2503,17 @@ export interface Context {
     registerSource(def: MetadataSourceDef): Disposer;
     search(name: string, opts?: MetadataSearchOptions): Promise<GameMetadataFromWeb[]>;
     fetch(source: string, sourceId: string, opts?: MetadataFetchOptions): Promise<GameMetadataFromWeb>;
+    /** 获取内置站点的访问令牌（支持 'bangumi' | 'hikarinagi' | 'kungal' | 'vndb'）；如需完整授权状态或强制刷新请使用 ctx.accounts */
     getAuthToken(source: string): Promise<string>;
+  };
+  /** 外部站点账号授权状态与托管访问令牌（支持 bangumi / hikarinagi / kungal / vndb） */
+  accounts: {
+    /** 列出所有支持站点的授权状态与用户信息（不含 token，不触发网络刷新） */
+    list(): Promise<AccountInfo[]>;
+    /** 获取指定站点的授权状态与用户信息（不含 token，不触发网络刷新） */
+    get(provider: AccountProvider): Promise<AccountInfo>;
+    /** 获取指定站点的有效访问令牌（OAuth 过期时自动刷新，不暴露客户端密钥与 refresh token） */
+    getToken(provider: AccountProvider, opts?: AccountTokenOptions): Promise<AccountTokenResult>;
   };
   downloads: {
     requestInstall(req: InstallRequestInput): Promise<{ pending?: boolean; taskId?: string; queued?: boolean }>;

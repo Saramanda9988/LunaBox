@@ -683,6 +683,15 @@ func (s *KungalService) withOptionalAccessToken(ctx context.Context, call func(t
 	return call(refreshedToken)
 }
 
+// GetAccessToken 返回当前已登录用户的鲲 Galgame 访问令牌；过期时自动刷新，forceRefresh 为 true 时强制刷新。
+func (s *KungalService) GetAccessToken(ctx context.Context, forceRefresh bool) (string, error) {
+	ctx = s.resolveContext(ctx)
+	if forceRefresh {
+		return s.refreshAccessToken(ctx)
+	}
+	return s.getValidAccessToken(ctx)
+}
+
 // GetCatalogAccessToken 返回已登录用户的访问令牌（含 catalog:read），供插件读取 NextMoe 目录时按用户计配额。
 // 未登录或授权已失效时返回空串而不是错误：目录只读面可以匿名调用，插件据此去掉 Authorization 头即可。
 func (s *KungalService) GetCatalogAccessToken(ctx context.Context) (string, error) {

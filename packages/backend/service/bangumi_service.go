@@ -292,6 +292,15 @@ func (s *BangumiService) Disconnect() (vo.BangumiAuthStatus, error) {
 	return status, nil
 }
 
+// GetAccessToken 返回当前已登录用户的 Bangumi 访问令牌；过期时自动刷新，forceRefresh 为 true 时强制刷新。
+func (s *BangumiService) GetAccessToken(ctx context.Context, forceRefresh bool) (string, error) {
+	ctx = s.resolveContext(ctx)
+	if forceRefresh {
+		return s.refreshAccessToken(ctx)
+	}
+	return s.getValidAccessToken(ctx)
+}
+
 func (s *BangumiService) getValidAccessToken(ctx context.Context) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
