@@ -27,6 +27,11 @@ test('the committed catalog matches the SDK, type-checked demos and desktop icon
   const result = spawnSync(process.execPath, [script, '--check'], { cwd: os.tmpdir(), encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(read('../docs/api.json'), /\p{Script=Han}/u);
+  const pkg = JSON.parse(read('../package.json'));
+  assert.ok(pkg.files.includes('skills'));
+  const skill = read('../skills/lunabox-plugin/SKILL.md');
+  assert.match(skill, new RegExp(`sdk-version:\\s*"${version.replaceAll('.', '\\.')}"`));
+  assert.ok(skill.includes(`This skill targets \`lunabox\` SDK \`${version}\`.`));
   const icons = json(['list', 'icons']).items;
   assert.ok(icons.includes('timer-outline'));
   assert.equal(json(['info', 'timer-outline']).category, 'icons');

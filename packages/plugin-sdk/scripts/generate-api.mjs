@@ -167,3 +167,23 @@ for (const [file, content] of Object.entries({
     fs.writeFileSync(dest, content + '\n');
   }
 }
+
+const skillRel = 'skills/lunabox-plugin/SKILL.md';
+const skillPath = path.join(root, skillRel);
+if (!fs.existsSync(skillPath)) {
+  throw new Error(`Missing ${skillRel}.`);
+}
+const currentSkill = read(skillRel);
+const nextSkill = currentSkill
+  .replace(/^(\s*sdk-version:\s*)"[^"]+"$/m, `$1"${version}"`)
+  .replace(/^(This skill targets `lunabox` SDK `)[^`]+(`\.)/m, `$1${version}$2`);
+if (!nextSkill.includes(`sdk-version: "${version}"`) || !nextSkill.includes(`This skill targets \`lunabox\` SDK \`${version}\`.`)) {
+  throw new Error(`Missing SDK version markers in ${skillRel}.`);
+}
+if (process.argv.includes('--check')) {
+  if (currentSkill !== nextSkill) {
+    throw new Error(`Stale ${skillRel}. Run npm run generate:api.`);
+  }
+} else if (currentSkill !== nextSkill) {
+  fs.writeFileSync(skillPath, nextSkill);
+}

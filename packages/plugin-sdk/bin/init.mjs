@@ -1,8 +1,8 @@
 // `lunabox-plugin init` / `lunabox-plugin skills`
 //
-// Templates and the agent skill live in a separate repository (DEFAULT_SOURCE):
-//   templates/<name>/   one plugin project per template (plugin.json required)
-//   skills/<skill>/     SKILL.md for `npx skills add` (https://github.com/vercel-labs/skills)
+// Templates live in DEFAULT_SOURCE (`templates/<name>/`).
+// The `lunabox-plugin` agent skill is bundled in this npm package (`skills/lunabox-plugin/`)
+// for `npx skills sync` inside plugin projects, and mirrored in DEFAULT_SOURCE for `npx skills add`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -250,18 +250,39 @@ function quoteForCmd(arg) {
   return /[\s"&|<>^()%!]/.test(arg) ? `"${arg.replace(/"/g, '""')}"` : arg;
 }
 
-export function runSkillsAdd(dir, source, yes) {
-  const args = ['-y', 'skills', 'add', source];
-  if (yes) args.push('-y');
-  console.log(`\n> npx ${args.join(' ')}`);
+export function resolveSkillInstall(dir, opts = {}) {
+  if (!opts.source) {
+    const bundled = path.join(dir, 'node_modules', 'lunabox', 'skills', 'lunabox-plugin', 'SKILL.md');
+    if (fs.existsSync(bundled)) {
+      const args = ['-y', 'skills', 'sync'];
+      if (opts.yes) args.push('-y');
+      return { mode: 'sync', args, retry: 'npx skills sync' };
+    }
+  }
+  const src = resolveSource(opts.source);
+  const args = ['-y', 'skills', 'add', src.skillSource];
+  if (opts.yes) args.push('-y');
+  return { mode: 'add', args, retry: `npx skills add ${src.skillSource}` };
+}
+
+function runNpxSkills(dir, plan) {
+  console.log(`\n> npx ${plan.args.join(' ')}`);
   // npx is a .cmd shim on Windows, which Node only spawns through a shell (given as one quoted command line).
   const res =
     process.platform === 'win32'
-      ? spawnSync(['npx', ...args].map(quoteForCmd).join(' '), { cwd: dir, stdio: 'inherit', shell: true })
-      : spawnSync('npx', args, { cwd: dir, stdio: 'inherit' });
+      ? spawnSync(['npx', ...plan.args].map(quoteForCmd).join(' '), { cwd: dir, stdio: 'inherit', shell: true })
+      : spawnSync('npx', plan.args, { cwd: dir, stdio: 'inherit' });
   if (res.status === 0) return true;
-  console.warn(`Skill installation failed; retry later with: npx skills add ${source}`);
+  console.warn(`Skill installation failed; retry later with: ${plan.retry}`);
   return false;
+}
+
+export function runSkillsAdd(dir, source, yes) {
+  return runNpxSkills(dir, {
+    mode: 'add',
+    args: ['-y', 'skills', 'add', source, ...(yes ? ['-y'] : [])],
+    retry: `npx skills add ${source}`,
+  });
 }
 
 export async function initCommand(args) {
@@ -315,6 +336,5 @@ export async function skillsCommand(args) {
   const opts = parseArgs(args);
   const dir = path.resolve(opts.positional[0] || '.');
   if (!fs.existsSync(dir)) throw new Error(`${dir} does not exist`);
-  const src = resolveSource(opts.source);
-  if (!runSkillsAdd(dir, src.skillSource, opts.yes)) process.exitCode = 1;
+  if (!runNpxSkills(dir, resolveSkillInstall(dir, opts))) process.exitCode = 1;
 }

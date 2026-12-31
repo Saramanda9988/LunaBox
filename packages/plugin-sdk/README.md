@@ -24,7 +24,7 @@ Open **Plugins → Developer mode** in LunaBox and run `npm exec --offline -- lu
 | `lunabox-plugin dev [dir]` | Attach to the running LunaBox window and rebuild TypeScript on changes |
 | `lunabox-plugin ui <command> [--dir=<project>] [--json]` | Capture windows, inspect native controls, interact or stop a preview |
 | `lunabox-plugin pack [dir] [--out=file.zip]` | Validate `plugin.json` and package a distributable `<id>-<version>.zip` |
-| `lunabox-plugin skills` | Install the `lunabox-plugin` AI coding skill |
+| `lunabox-plugin skills` | Sync the bundled `lunabox-plugin` skill from `node_modules` (or install from GitHub) |
 | `lunabox-plugin list [category]` | List categories or their entries |
 | `lunabox-plugin info <name>` | Show signatures, props, tokens, related types and available examples |
 | `lunabox-plugin search <keyword>` | Search names, field names and usage notes, including built-in icons |
@@ -68,17 +68,21 @@ lunabox-plugin info SpacingToken
 lunabox-plugin search timer
 lunabox-plugin demo DropdownMenu
 lunabox-plugin demo overlay
-lunabox-plugin doctor --host=2.1.2 --market --json
+lunabox-plugin doctor --host=2.3.0 --market --json
 ```
 
-Run `list` for all categories. The five discovery and diagnostic commands accept `--json` and return a single object with the SDK version. An invalid query exits with code 1. An empty search returns an empty array in `matches`. The package includes [a compact catalog](docs/llms.txt), [API data and examples](docs/api.json) and [icon names](docs/icons.json).
+Run `list` for all categories. The five discovery and diagnostic commands accept `--json` and return a single object with the SDK version. An invalid query exits with code 1. An empty search returns an empty array in `matches`. The package includes [a compact catalog](docs/llms.txt), [API data and examples](docs/api.json), [icon names](docs/icons.json) and the bundled [AI coding skill](skills/lunabox-plugin/SKILL.md).
+
+## AI coding skill
+
+The `lunabox` npm package ships the matching `lunabox-plugin` skill under `skills/lunabox-plugin/`. Inside a plugin project with `lunabox` installed, run `npx skills sync` (or `lunabox-plugin skills`) to link it into `.agents/skills/lunabox-plugin` so upgrading `lunabox` keeps the project skill in sync automatically. For a global install before creating a project, use `npx skills add Saramanda9988/LunaBox-plugins -g` and `npx skills update lunabox-plugin -g`.
 
 ## Plugin diagnostics
 
 ```sh
 lunabox-plugin doctor --source
 lunabox-plugin build
-lunabox-plugin doctor --strict --market --host=2.1.2 --json
+lunabox-plugin doctor --strict --market --host=2.3.0 --json
 ```
 
 By default, `doctor` checks the manifest, built entry, runtime files, locale JSON and manifest icon. Pass the intended desktop version with `--host` to evaluate `engines.lunabox`. A different local platform produces a warning. Use `--market` to require a build and treat a host-only icon or an unsupported file as an error. Umbra accepts an omitted icon or a bundled SVG, PNG or WebP file up to 512 KiB. Use Umbra's validator for the final ZIP.
