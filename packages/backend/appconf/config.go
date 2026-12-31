@@ -233,8 +233,9 @@ type AppConfig struct {
 	ShowSortFieldOnCover bool   `json:"show_sort_field_on_cover"`   // 是否在游戏卡片封面底部展示当前排序字段对应的值
 	BlurNSFWGameCovers   bool   `json:"blur_nsfw_game_covers"`      // 是否模糊 NSFW 游戏封面
 	// 插件配置
-	Plugins        []PluginEntry `json:"plugins,omitempty"`          // 顺序 = 钩子执行顺序
-	PluginDevPaths []string      `json:"plugin_dev_paths,omitempty"` // 开发中的插件目录，直接从源目录加载
+	Plugins             []PluginEntry `json:"plugins,omitempty"`          // 顺序 = 钩子执行顺序
+	PluginDevPaths      []string      `json:"plugin_dev_paths,omitempty"` // 开发中的插件目录，直接从源目录加载
+	PluginDeveloperMode bool          `json:"plugin_developer_mode"`      // 是否开启插件开发者模式，默认 false
 }
 
 const PluginSourceMarket = "market"

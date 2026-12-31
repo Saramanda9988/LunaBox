@@ -26423,24 +26423,194 @@ func (msgs Messages) NativePluginsInstallZip() string {
 
 // NativePluginsDeveloperMode says "开发者模式"
 // in the language the app shows.
+//
+// 插件开发者模式开关标题
 func NativePluginsDeveloperMode() string { return In(i18n.Locale()).NativePluginsDeveloperMode() }
 
 // NativePluginsDeveloperMode says "开发者模式"
 // in the language of msgs.
+//
+// 插件开发者模式开关标题
 func (msgs Messages) NativePluginsDeveloperMode() string {
 	return Catalog.Format(msgs.locale, "native_plugins_developerMode", nil)
 }
 
-// NativePluginsDeveloperModeHint says "允许本机插件 CLI …"
+// NativePluginsDeveloperModeHint says "允许本机插件 CLI 加载代码、操作插件控件并截取当前窗口"
 // in the language the app shows.
+//
+// 插件开发者模式开关说明
 func NativePluginsDeveloperModeHint() string {
 	return In(i18n.Locale()).NativePluginsDeveloperModeHint()
 }
 
-// NativePluginsDeveloperModeHint says "允许本机插件 CLI …"
+// NativePluginsDeveloperModeHint says "允许本机插件 CLI 加载代码、操作插件控件并截取当前窗口"
 // in the language of msgs.
+//
+// 插件开发者模式开关说明
 func (msgs Messages) NativePluginsDeveloperModeHint() string {
 	return Catalog.Format(msgs.locale, "native_plugins_developerModeHint", nil)
+}
+
+// NativePluginsDevelop says "开发插件"
+// in the language the app shows.
+//
+// 我的插件页工具栏中的开发自己的插件按钮
+func NativePluginsDevelop() string { return In(i18n.Locale()).NativePluginsDevelop() }
+
+// NativePluginsDevelop says "开发插件"
+// in the language of msgs.
+//
+// 我的插件页工具栏中的开发自己的插件按钮
+func (msgs Messages) NativePluginsDevelop() string {
+	return Catalog.Format(msgs.locale, "native_plugins_develop", nil)
+}
+
+// NativePluginsDevelopTitle says "开发自己的插件"
+// in the language the app shows.
+//
+// 开发插件步骤指引弹窗标题
+func NativePluginsDevelopTitle() string { return In(i18n.Locale()).NativePluginsDevelopTitle() }
+
+// NativePluginsDevelopTitle says "开发自己的插件"
+// in the language of msgs.
+//
+// 开发插件步骤指引弹窗标题
+func (msgs Messages) NativePluginsDevelopTitle() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developTitle", nil)
+}
+
+// NativePluginsDevelopIntro says "无需手动折腾环境，按以下步骤让你的agent操作，即可开始开发一个插件"
+// in the language the app shows.
+//
+// 开发插件步骤指引弹窗简介
+func NativePluginsDevelopIntro() string { return In(i18n.Locale()).NativePluginsDevelopIntro() }
+
+// NativePluginsDevelopIntro says "无需手动折腾环境，按以下步骤让你的agent操作，即可开始开发一个插件"
+// in the language of msgs.
+//
+// 开发插件步骤指引弹窗简介
+func (msgs Messages) NativePluginsDevelopIntro() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developIntro", nil)
+}
+
+// NativePluginsDevelopStep1Title says "1. 开启开发者模式"
+// in the language the app shows.
+//
+// 开发插件步骤指引第一步标题
+func NativePluginsDevelopStep1Title() string {
+	return In(i18n.Locale()).NativePluginsDevelopStep1Title()
+}
+
+// NativePluginsDevelopStep1Title says "1. 开启开发者模式"
+// in the language of msgs.
+//
+// 开发插件步骤指引第一步标题
+func (msgs Messages) NativePluginsDevelopStep1Title() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developStep1Title", nil)
+}
+
+// NativePluginsDevelopStep2Title says "2. 让 AI 编程助手配置开发环境"
+// in the language the app shows.
+//
+// 开发插件步骤指引第二步标题
+func NativePluginsDevelopStep2Title() string {
+	return In(i18n.Locale()).NativePluginsDevelopStep2Title()
+}
+
+// NativePluginsDevelopStep2Title says "2. 让 AI 编程助手配置开发环境"
+// in the language of msgs.
+//
+// 开发插件步骤指引第二步标题
+func (msgs Messages) NativePluginsDevelopStep2Title() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developStep2Title", nil)
+}
+
+// NativePluginsDevelopStep2Desc says "复制下方提示词，发送给可访问网页并执行终端命令的编程助手（如 Claude Code、Codex、Curs…"
+// in the language the app shows.
+//
+// 开发插件步骤指引第二步说明
+func NativePluginsDevelopStep2Desc() string { return In(i18n.Locale()).NativePluginsDevelopStep2Desc() }
+
+// NativePluginsDevelopStep2Desc says "复制下方提示词，发送给可访问网页并执行终端命令的编程助手（如 Claude Code、Codex、Curs…"
+// in the language of msgs.
+//
+// 开发插件步骤指引第二步说明
+func (msgs Messages) NativePluginsDevelopStep2Desc() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developStep2Desc", nil)
+}
+
+// NativePluginsDevelopPrompt says "请按照这份指南安装并验证 LunaBox 插件开发和 Umbra 市场发布所需的 CLI 与助手技能。\nhttps…"
+// in the language the app shows.
+//
+// 复制给 AI 编程助手配置插件开发环境的提示词
+func NativePluginsDevelopPrompt() string { return In(i18n.Locale()).NativePluginsDevelopPrompt() }
+
+// NativePluginsDevelopPrompt says "请按照这份指南安装并验证 LunaBox 插件开发和 Umbra 市场发布所需的 CLI 与助手技能。\nhttps…"
+// in the language of msgs.
+//
+// 复制给 AI 编程助手配置插件开发环境的提示词
+func (msgs Messages) NativePluginsDevelopPrompt() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developPrompt", nil)
+}
+
+// NativePluginsDevelopCopyPrompt says "复制提示词"
+// in the language the app shows.
+//
+// 复制 AI 编程助手提示词按钮
+func NativePluginsDevelopCopyPrompt() string {
+	return In(i18n.Locale()).NativePluginsDevelopCopyPrompt()
+}
+
+// NativePluginsDevelopCopyPrompt says "复制提示词"
+// in the language of msgs.
+//
+// 复制 AI 编程助手提示词按钮
+func (msgs Messages) NativePluginsDevelopCopyPrompt() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developCopyPrompt", nil)
+}
+
+// NativePluginsDevelopOpenGuide says "打开配置文档"
+// in the language the app shows.
+//
+// 在浏览器中打开插件开发环境配置文档按钮
+func NativePluginsDevelopOpenGuide() string { return In(i18n.Locale()).NativePluginsDevelopOpenGuide() }
+
+// NativePluginsDevelopOpenGuide says "打开配置文档"
+// in the language of msgs.
+//
+// 在浏览器中打开插件开发环境配置文档按钮
+func (msgs Messages) NativePluginsDevelopOpenGuide() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developOpenGuide", nil)
+}
+
+// NativePluginsDevelopStep3Title says "3. 开始开发与预览"
+// in the language the app shows.
+//
+// 开发插件步骤指引第三步标题
+func NativePluginsDevelopStep3Title() string {
+	return In(i18n.Locale()).NativePluginsDevelopStep3Title()
+}
+
+// NativePluginsDevelopStep3Title says "3. 开始开发与预览"
+// in the language of msgs.
+//
+// 开发插件步骤指引第三步标题
+func (msgs Messages) NativePluginsDevelopStep3Title() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developStep3Title", nil)
+}
+
+// NativePluginsDevelopStep3Desc says "环境就绪后，直接告诉 AI 你想做的插件即可。助手会自动创建项目、校验代码并在 LunaBox…"
+// in the language the app shows.
+//
+// 开发插件步骤指引第三步说明
+func NativePluginsDevelopStep3Desc() string { return In(i18n.Locale()).NativePluginsDevelopStep3Desc() }
+
+// NativePluginsDevelopStep3Desc says "环境就绪后，直接告诉 AI 你想做的插件即可。助手会自动创建项目、校验代码并在 LunaBox…"
+// in the language of msgs.
+//
+// 开发插件步骤指引第三步说明
+func (msgs Messages) NativePluginsDevelopStep3Desc() string {
+	return Catalog.Format(msgs.locale, "native_plugins_developStep3Desc", nil)
 }
 
 // NativePluginsAddDevDir says "添加开发目录"

@@ -172,6 +172,11 @@ func (a *app) ready() {
 			})
 			return err
 		}, a.o.Autostart)
+		if err == nil && a.dev != nil && a.o.Screenshot == "" && !a.o.Bench {
+			if devErr := a.dev.restoreFromConfig(); devErr != nil {
+				a.logger.Warning("failed to restore plugin developer mode: " + devErr.Error())
+			}
+		}
 		// 主窗口（或启动错误窗）显示之后再关闭恢复进度窗，中间不会出现没有窗口的空档。
 		mygo.RunOnMain(func() {
 			if err != nil {
@@ -481,7 +486,7 @@ func (a *app) newStartupWindow(page *startup.Page) *mygo.Window {
 // shutdown 在事件循环结束后按 bootstrap 的顺序关闭服务。
 func (a *app) shutdown() {
 	if a.dev != nil {
-		a.dev.revoke()
+		a.dev.close()
 	}
 	if a.cancelPicker != nil {
 		a.cancelPicker()

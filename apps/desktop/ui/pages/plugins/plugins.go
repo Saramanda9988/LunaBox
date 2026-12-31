@@ -13,10 +13,11 @@ import (
 )
 
 const (
-	tabMine    = "installed"
-	tabMarket  = "market"
-	minePath   = env.PathPlugins + "?tab=" + tabMine
-	marketPath = env.PathPlugins + "?tab=" + tabMarket
+	tabMine             = "installed"
+	tabMarket           = "market"
+	minePath            = env.PathPlugins + "?tab=" + tabMine
+	marketPath          = env.PathPlugins + "?tab=" + tabMarket
+	pluginAgentSetupURL = "https://box.lunarain.top/integration/agent-setup/"
 )
 
 // Page 是插件列表与插件详情页的状态。
@@ -48,6 +49,9 @@ type Page struct {
 	uninstallTarget     *plugin.PluginInfo
 	deleteData          bool
 	uninstallBackToList bool
+
+	// 开发自己的插件指引弹窗
+	developGuideOpen bool
 }
 
 // New 创建插件管理页。
@@ -75,6 +79,7 @@ func (p *Page) Leave() {
 	p.ctx, p.cancel = nil, nil
 	p.listLoading = false
 	p.installPreview, p.uninstallTarget = nil, nil
+	p.developGuideOpen = false
 	p.market.request++
 	p.market.resolving = ""
 	p.market.checking = false

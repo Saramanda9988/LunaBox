@@ -69,6 +69,7 @@ func (p *Page) View(c *ui.Context) {
 
 	p.installConfirmModal(c, t)
 	p.uninstallConfirmModal(c, t)
+	p.developGuideModal(c, t)
 }
 
 func (p *Page) header(c *ui.Context, t *theme.Theme) {
@@ -92,8 +93,12 @@ func (p *Page) header(c *ui.Context, t *theme.Theme) {
 					}
 				},
 			})
-			if p.tab == tabMine && p.env.Svc != nil && p.env.Svc.Plugin != nil {
-				p.toolbar(c, t)
+			if p.env.Svc != nil && p.env.Svc.Plugin != nil {
+				if p.tab == tabMine {
+					p.toolbar(c, t)
+				} else if p.tab == tabMarket {
+					p.developPluginButton(c, t)
+				}
 			}
 		})
 	})
@@ -137,6 +142,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme) {
 				})
 			},
 		})
+		p.developPluginButton(c, t)
 		better.Button(c, t, "check-updates", better.ButtonProps{
 			Label: locales.NativePluginsMarketCheck(), Icon: "refresh", Size: better.ButtonSM,
 			Loading: p.market.checking, Disabled: p.busy || len(p.list) == 0, OnClick: func() { p.checkUpdates(c) },
@@ -152,13 +158,7 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme) {
 					p.runAction(c, func() error { return svc.OpenPluginDir("") })
 				}},
 				{Key: "add-dev", Label: locales.NativePluginsAddDevDir(), Icon: "folder-plus-outline", Disabled: p.busy, OnClick: func() {
-					p.runAction(c, func() error {
-						dir, err := svc.SelectDevDir()
-						if err != nil || dir == "" {
-							return err
-						}
-						return svc.AddDevPath(dir)
-					})
+					p.addDevDir(c)
 				}},
 				{Key: "author", Label: locales.NativePluginsMarketAuthor(), Icon: "open-in-new", OnClick: func() { p.runAction(c, svc.OpenMarketAuthor) }},
 			},
@@ -178,6 +178,27 @@ func (p *Page) toolbar(c *ui.Context, t *theme.Theme) {
 				})
 			},
 		})
+	})
+}
+
+func (p *Page) developPluginButton(c *ui.Context, t *theme.Theme) {
+	better.Button(c, t, "develop-plugin", better.ButtonProps{
+		Label: locales.NativePluginsDevelop(), Icon: "console", Size: better.ButtonSM,
+		OnClick: func() { p.developGuideOpen = true },
+	})
+}
+
+func (p *Page) addDevDir(c *ui.Context) {
+	if p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil {
+		return
+	}
+	svc := p.env.Svc.Plugin
+	p.runAction(c, func() error {
+		dir, err := svc.SelectDevDir()
+		if err != nil || dir == "" {
+			return err
+		}
+		return svc.AddDevPath(dir)
 	})
 }
 
@@ -619,6 +640,114 @@ func (p *Page) uninstallConfirmModal(c *ui.Context, t *theme.Theme) {
 								}
 							})
 						},
+					})
+				})
+			})
+		})
+	})
+}
+
+func (p *Page) developGuideModal(c *ui.Context, t *theme.Theme) {
+	if !p.developGuideOpen {
+		return
+	}
+	cardBg := t.Pick(theme.Brand50, theme.Brand800.Alpha(0.55))
+	promptBg := t.Pick(theme.White, theme.Brand900)
+	prompt := locales.NativePluginsDevelopPrompt()
+
+	components.Modal(c, t, "plugin-develop-guide", components.ModalProps{
+		Open:      true,
+		MaxWidth:  560,
+		TopOffset: env.TopbarHeight,
+		OnClose:   func() { p.developGuideOpen = false },
+	}, func(panel ui.Element) {
+		components.ModalPanel(t, panel).Children(func() {
+			ui.Column(c).FillWidth().Gap(16).Children(func() {
+				ui.Column(c.Key("head")).FillWidth().Gap(4).Children(func() {
+					components.Text(c, locales.NativePluginsDevelopTitle(), theme.TextXL, theme.WeightBold, t.TextStrong)
+					components.Text(c, locales.NativePluginsDevelopIntro(), theme.TextSM, theme.WeightNormal, t.TextMuted)
+				})
+
+				_, height := c.Size()
+				ui.Scroll(c.Key("develop-steps")).FillWidth().MaxHeight(max(180, height-250)).Children(func() {
+					ui.Column(c).FillWidth().Gap(12).Children(func() {
+						// 步骤 1：开启开发者模式（直接内嵌开关，与更多操作菜单同步）
+						ui.Column(c.Key("step-1")).FillWidth().Padding(12, 14).Gap(8).Radius(10).
+							Background(cardBg).Border(t.HL, t.CardBorder).Children(func() {
+							components.Text(c, locales.NativePluginsDevelopStep1Title(), theme.TextSM, theme.WeightSemibold, t.TextStrong)
+							if p.env != nil && p.env.Svc != nil && p.env.Svc.PluginDev != nil {
+								dev := p.env.Svc.PluginDev
+								better.SettingSwitchRow(c, t, "guide-plugin-development", better.SettingSwitchRowProps{
+									Label:   locales.NativePluginsDeveloperMode(),
+									Hint:    locales.NativePluginsDeveloperModeHint(),
+									Checked: dev.Enabled(),
+									Disabled: p.busy,
+									OnChange: func(enabled bool) {
+										p.runAction(c, func() error { return dev.SetEnabled(enabled) })
+									},
+								})
+							} else {
+								components.Text(c, locales.NativePluginsDeveloperModeHint(), theme.TextXS, theme.WeightNormal, t.TextMuted)
+							}
+						})
+
+						// 步骤 2：复制提示词发给 AI 编程助手，或打开配置文档
+						ui.Column(c.Key("step-2")).FillWidth().Padding(12, 14).Gap(10).Radius(10).
+							Background(cardBg).Border(t.HL, t.CardBorder).Children(func() {
+							components.Text(c, locales.NativePluginsDevelopStep2Title(), theme.TextSM, theme.WeightSemibold, t.TextStrong)
+							components.Text(c, locales.NativePluginsDevelopStep2Desc(), theme.TextXS, theme.WeightNormal, t.TextMuted)
+							ui.Column(c.Key("prompt-box")).FillWidth().Padding(10, 12).Radius(8).
+								Background(promptBg).Border(t.HL, t.Divider).Children(func() {
+								components.Text(c, prompt, theme.TextXS, theme.WeightNormal, t.Text)
+							})
+							ui.Row(c.Key("step-2-actions")).FillWidth().Wrap().Gap(8).AlignItems(ui.Center).Children(func() {
+								services := c.Services()
+								better.Button(c, t, "copy-agent-prompt", better.ButtonProps{
+									Label:   locales.NativePluginsDevelopCopyPrompt(),
+									Icon:    "content-copy",
+									Variant: better.ButtonPrimary,
+									Size:    better.ButtonSM,
+									OnClick: func() {
+										services.WriteClipboard(prompt)
+										p.env.Toast(c, env.Success(locales.NativePluginsCopied()))
+									},
+								})
+								better.Button(c, t, "open-agent-guide", better.ButtonProps{
+									Label: locales.NativePluginsDevelopOpenGuide(),
+									Icon:  "open-in-new",
+									Size:  better.ButtonSM,
+									OnClick: func() {
+										c.OpenURL(pluginAgentSetupURL)
+									},
+								})
+							})
+						})
+
+						// 步骤 3：开始开发与预览
+						ui.Column(c.Key("step-3")).FillWidth().Padding(12, 14).Gap(6).Radius(10).
+							Background(cardBg).Border(t.HL, t.CardBorder).Children(func() {
+							components.Text(c, locales.NativePluginsDevelopStep3Title(), theme.TextSM, theme.WeightSemibold, t.TextStrong)
+							components.Text(c, locales.NativePluginsDevelopStep3Desc(), theme.TextXS, theme.WeightNormal, t.TextMuted)
+						})
+					})
+				})
+
+				ui.Row(c.Key("footer")).FillWidth().Justify(ui.SpaceBetween).AlignItems(ui.Center).Gap(8).Children(func() {
+					better.Button(c, t, "guide-add-dev-dir", better.ButtonProps{
+						Label:    locales.NativePluginsAddDevDir(),
+						Icon:     "folder-plus-outline",
+						Size:     better.ButtonSM,
+						Disabled: p.busy || p.env == nil || p.env.Svc == nil || p.env.Svc.Plugin == nil,
+						OnClick: func() {
+							p.developGuideOpen = false
+							p.addDevDir(c)
+						},
+					})
+					better.Button(c, t, "close-develop-guide", better.ButtonProps{
+						Label:   locales.CommonClose(),
+						Variant: better.ButtonSecondary,
+						Size:    better.ButtonSM,
+						OnClick: func() { p.developGuideOpen = false },
 					})
 				})
 			})

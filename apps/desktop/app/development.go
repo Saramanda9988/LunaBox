@@ -25,6 +25,7 @@ import (
 // ordinary CLI port file, which can live in a shared temporary directory.
 type pluginDevelopment struct {
 	app           *app
+	persist       func(bool) error
 	mu            sync.Mutex
 	port          int
 	local         *http.Server
@@ -60,6 +61,44 @@ func (d *pluginDevelopment) PluginID() string {
 func (d *pluginDevelopment) SetEnabled(on bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	prev := d.Enabled()
+	if on != prev {
+		if err := d.setRuntimeEnabled(on); err != nil {
+			return err
+		}
+	}
+	if err := d.saveEnabled(on); err != nil {
+		if on != prev {
+			_ = d.setRuntimeEnabled(prev)
+		}
+		return err
+	}
+	return nil
+}
+
+// restoreFromConfig 在应用启动完成、IPC 就绪后按持久化设置恢复开发者模式运行态。
+func (d *pluginDevelopment) restoreFromConfig() error {
+	if d.app == nil || d.app.core == nil || d.app.core.Config == nil || !d.app.core.Config.PluginDeveloperMode {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.setRuntimeEnabled(true)
+}
+
+// close 在应用退出时清理本次运行的临时连接文件与本地监听，不修改持久化设置。
+func (d *pluginDevelopment) close() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.revoke()
+	d.detach()
+	if d.local != nil {
+		d.local.Close()
+		d.local = nil
+	}
+}
+
+func (d *pluginDevelopment) setRuntimeEnabled(on bool) error {
 	if on == d.Enabled() {
 		return nil
 	}
@@ -83,7 +122,7 @@ func (d *pluginDevelopment) SetEnabled(on bool) error {
 	ep := &devEndpoint{Port: d.port, Token: rand.Text(), file: filepath.Join(dir, "plugin-dev.json")}
 	// Isolated (go run / mygo dev) builds omit the regular CLI server.
 	if ep.Port == 0 {
-		if !d.app.o.Dev {
+		if d.app == nil || !d.app.o.Dev {
 			return fmt.Errorf("LunaBox IPC is unavailable")
 		}
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -104,6 +143,25 @@ func (d *pluginDevelopment) SetEnabled(on bool) error {
 	}
 	d.access.Store(ep)
 	return nil
+}
+
+func (d *pluginDevelopment) saveEnabled(on bool) error {
+	if d.persist != nil {
+		return d.persist(on)
+	}
+	if d.app == nil || d.app.core == nil || d.app.core.Services == nil || d.app.core.Services.Config == nil {
+		return nil
+	}
+	configSvc := d.app.core.Services.Config
+	cfg, err := configSvc.GetAppConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.PluginDeveloperMode == on {
+		return nil
+	}
+	cfg.PluginDeveloperMode = on
+	return configSvc.UpdateAppConfig(cfg)
 }
 
 func publishEndpoint(ep *devEndpoint) error {

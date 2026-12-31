@@ -254,6 +254,10 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected install button %q", locales.NativePluginsInstallZip())
 	}
+	developRect, ok := tt.Find(locales.NativePluginsDevelop())
+	if !ok {
+		t.Fatalf("expected develop button %q", locales.NativePluginsDevelop())
+	}
 	checkRect, ok := tt.Find(locales.NativePluginsMarketCheck())
 	if !ok {
 		t.Fatal("missing update action")
@@ -273,6 +277,7 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	// Toolbar buttons sit below the page title and above the plugin list.
 	for name, r := range map[string]ui.Rect{
 		"install": installRect,
+		"develop": developRect,
 		"check":   checkRect,
 		"more":    moreRect,
 	} {
@@ -309,6 +314,77 @@ func TestPluginsToolbarPlacedBelowTitleAlignedWithBody(t *testing.T) {
 	}
 	if err := tt.Click(locales.NativePluginsDeveloperMode()); err != nil || !dev.enabled {
 		t.Fatalf("developer mode switch: enabled=%v err=%v", dev.enabled, err)
+	}
+}
+
+func TestDevelopPluginGuideModal(t *testing.T) {
+	stub := &marketStub{}
+	dev := &testDevelopment{}
+	e := &env.Env{
+		Theme:     theme.New(false, 1),
+		MainWidth: 1280,
+		Router:    ui.NewRouter(minePath),
+		Svc:       &api.Services{Plugin: stub, PluginDev: dev},
+	}
+	page := New(e)
+	page.Open()
+
+	tt := ui.NewTester(func(c *ui.Context) {
+		page.View(c)
+	}, 1280, 800)
+	tt.Frame()
+
+	if err := tt.Click(locales.NativePluginsDevelop()); err != nil {
+		t.Fatalf("open develop guide: %v", err)
+	}
+	tt.Frame()
+
+	for _, want := range []string{
+		locales.NativePluginsDevelopTitle(),
+		locales.NativePluginsDevelopStep1Title(),
+		locales.NativePluginsDevelopStep2Title(),
+		locales.NativePluginsDevelopStep3Title(),
+		locales.NativePluginsDevelopCopyPrompt(),
+		locales.NativePluginsDevelopOpenGuide(),
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q in guide modal: %v", want, tt.Texts())
+		}
+	}
+
+	if err := tt.Click(locales.NativePluginsDeveloperMode()); err != nil || !dev.enabled {
+		t.Fatalf("toggle developer mode in guide modal: enabled=%v err=%v", dev.enabled, err)
+	}
+	tt.Frame()
+
+	if err := tt.Click(locales.NativePluginsDevelopCopyPrompt()); err != nil {
+		t.Fatalf("copy prompt: %v", err)
+	}
+	if got, want := tt.Clipboard(), locales.NativePluginsDevelopPrompt(); got != want {
+		t.Fatalf("clipboard = %q, want %q", got, want)
+	}
+
+	if err := tt.Click(locales.CommonClose()); err != nil {
+		t.Fatalf("close guide modal: %v", err)
+	}
+	tt.Frame()
+	if tt.HasText(locales.NativePluginsDevelopTitle()) {
+		t.Fatal("guide modal should close after clicking close")
+	}
+
+	// 插件市场页同样显示「开发插件」按钮并可打开指引弹窗。
+	e.Router.Push(marketPath)
+	page.Open()
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsDevelop()) {
+		t.Fatalf("expected develop button on market tab: %v", tt.Texts())
+	}
+	if err := tt.Click(locales.NativePluginsDevelop()); err != nil {
+		t.Fatalf("open develop guide from market tab: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText(locales.NativePluginsDevelopTitle()) {
+		t.Fatalf("expected develop guide modal on market tab: %v", tt.Texts())
 	}
 }
 
