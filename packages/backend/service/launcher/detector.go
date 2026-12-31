@@ -168,6 +168,7 @@ func IsLikelyHelperProcess(processName string) bool {
 	}
 	switch name {
 	case "conhost.exe",
+		"lunacli",
 		"crashpad_handler.exe",
 		"crashreporter.exe",
 		"cef_server.exe",

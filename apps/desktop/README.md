@@ -48,6 +48,10 @@ CGO_ENABLED=1 go build -o build/LunaBox.exe .
 | `-width`、`-height` | 窗口尺寸（DIP），默认用上次的尺寸 |
 | `-repeat N`、`-bench -bench-exit` | 把游戏库放大 N 倍、自动滚动压测（配合 `MYGO_FRAME_STATS=all`） |
 
+## SteamOS 游戏模式
+
+Steam Deck 用户从 Steam 游戏模式直接启动游戏的配置和验收步骤见 [SteamOS 游戏模式](../../docs/steamos.md)。
+
 ## 测试
 
 ```sh

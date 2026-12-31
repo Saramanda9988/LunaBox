@@ -7,6 +7,7 @@ import (
 
 func TestWineAndProtonWrappersAreHelperProcesses(t *testing.T) {
 	for _, name := range []string{
+		"lunacli",
 		"proton",
 		"pressure-vessel",
 		"pv-bwrap",

@@ -8,6 +8,7 @@ import (
 
 	"lunabox/backend/appconf"
 	"lunabox/backend/service"
+	"lunabox/desktop/api"
 	"lunabox/desktop/host/hosttest"
 	"lunabox/desktop/ui/components/panel"
 	"lunabox/desktop/ui/covers"
@@ -181,4 +182,74 @@ func TestMissingCLIAndMac(t *testing.T) {
 func TestLoadFailed(t *testing.T) {
 	h := newHarness(t, &fakeSetup{loadErr: errors.New("registry unavailable")})
 	h.expect(t, locales.SettingsPortableSetupLoading(), locales.SettingsPortableSetupToastLoadFailed("registry unavailable"))
+}
+
+type fakeTiming struct {
+	api.IntegrationService
+	approvals []bool
+	reimports []bool
+	removals  []bool
+}
+
+func (f *fakeTiming) RemoveSteamTiming(approved bool) (service.SteamTimingResult, error) {
+	f.removals = append(f.removals, approved)
+	if !approved {
+		return service.SteamTimingResult{NeedsRestart: true}, nil
+	}
+	return service.SteamTimingResult{Removed: 79, HelpersRetained: true}, nil
+}
+
+func (f *fakeTiming) ReimportSteamTiming(approved bool) (service.SteamTimingResult, error) {
+	f.reimports = append(f.reimports, approved)
+	if !approved {
+		return service.SteamTimingResult{NeedsRestart: true}, nil
+	}
+	return service.SteamTimingResult{Enabled: 79, Removed: 1}, nil
+}
+
+func (f *fakeTiming) EnableSteamTiming(approved bool) (service.SteamTimingResult, error) {
+	f.approvals = append(f.approvals, approved)
+	if !approved {
+		return service.SteamTimingResult{NeedsRestart: true}, nil
+	}
+	return service.SteamTimingResult{Enabled: 4, Skipped: 2, Failures: []string{"Game X: test error"}}, nil
+}
+
+func TestAppImageBatchTimingConfirmation(t *testing.T) {
+	setup := &fakeSetup{status: service.PortableSetupStatus{Platform: "linux", BuildMode: "appimage", CLI: service.PortableCLIStatus{Available: true}}}
+	h := newHarness(t, setup)
+	f := &fakeTiming{}
+	h.env.Svc.Integration = f
+	h.click(t, locales.NativeSteamTimingEnable())
+	h.expect(t, locales.GameLaunchSteamApplyConfirmTitle())
+	h.click(t, locales.CommonCancel())
+	if len(f.approvals) != 1 || f.approvals[0] {
+		t.Fatalf("cancel approved a restart: %v", f.approvals)
+	}
+	h.click(t, locales.NativeSteamTimingEnable())
+	h.click(t, locales.GameLaunchSteamApplyConfirmAction())
+	h.expect(t, locales.NativeSteamTimingSummary("4", "2", "1"), "Game X: test error")
+	if len(f.approvals) != 3 || f.approvals[1] || !f.approvals[2] {
+		t.Fatalf("approvals: %v", f.approvals)
+	}
+	h.click(t, locales.NativeSteamTimingReimport())
+	h.expect(t, locales.GameLaunchSteamApplyConfirmTitle())
+	h.click(t, locales.GameLaunchSteamApplyConfirmAction())
+	h.expect(t, locales.NativeSteamTimingReimportSummary("79", "1", "0", "0"))
+	if len(f.reimports) != 2 || f.reimports[0] || !f.reimports[1] || len(f.approvals) != 3 {
+		t.Fatalf("wrong operation on restart: %+v", f)
+	}
+	h.click(t, locales.NativeSteamTimingRemove())
+	h.click(t, locales.CommonCancel())
+	if len(f.removals) != 1 || f.removals[0] {
+		t.Fatalf("cancel triggered cleanup: %v", f.removals)
+	}
+	h.click(t, locales.NativeSteamTimingRemove())
+	h.click(t, locales.GameLaunchSteamApplyConfirmAction())
+	h.expect(t, locales.NativeSteamTimingRemoveSummary("79", "0"), locales.NativeSteamTimingRetained())
+	if len(f.removals) != 3 || f.removals[1] || !f.removals[2] || len(f.reimports) != 2 || len(f.approvals) != 3 {
+		t.Fatalf("wrong removal action: %+v", f)
+	}
+	setup.status.BuildMode = "portable"
+	newHarness(t, setup).absent(t, locales.NativeSteamTimingEnable(), locales.NativeSteamTimingReimport(), locales.NativeSteamTimingRemove())
 }

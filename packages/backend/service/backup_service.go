@@ -685,6 +685,12 @@ func (s *BackupService) CreateBackup(gameID string) (*models.GameBackup, error) 
 	timestamp := time.Now().Format("2006-01-02T15-04-05")
 	backupFileName := fmt.Sprintf("%s.zip", timestamp)
 	backupPath := filepath.Join(gameBackupDir, backupFileName)
+	// Two short sessions can end in the same second. Never truncate a prior ZIP
+	// (it may also be pinned for a deferred SteamOS upload).
+	if _, err := os.Stat(backupPath); err == nil {
+		backupFileName = time.Now().Format("2006-01-02T15-04-05.000000000") + ".zip"
+		backupPath = filepath.Join(gameBackupDir, backupFileName)
+	}
 
 	size, err := archiveutils.ZipFileOrDirectory(savePath, backupPath)
 	if err != nil {
@@ -705,13 +711,13 @@ func (s *BackupService) CreateBackup(gameID string) (*models.GameBackup, error) 
 		CreatedAt: stat.ModTime(),
 	}
 
-	s.cleanupOldLocalBackups(gameID)
+	s.cleanupOldLocalBackups(gameID, backupPath)
 
 	return backup, nil
 }
 
 // cleanupOldLocalBackups 清理旧的本地游戏备份
-func (s *BackupService) cleanupOldLocalBackups(gameID string) {
+func (s *BackupService) cleanupOldLocalBackups(gameID, keep string) {
 	retention := s.config.LocalBackupRetention
 	if retention <= 0 {
 		retention = 20
@@ -722,8 +728,18 @@ func (s *BackupService) cleanupOldLocalBackups(gameID string) {
 		return
 	}
 
-	for i := retention; i < len(backups); i++ {
-		s.DeleteBackup(backups[i].Path)
+	// A restored archive may be dated in the future on this device. Always
+	// retain the backup just created, even with a retention limit of one.
+	remaining := retention - 1
+	for _, b := range backups {
+		if b.Path == keep {
+			continue
+		}
+		if remaining > 0 {
+			remaining--
+			continue
+		}
+		s.DeleteBackup(b.Path)
 	}
 }
 
@@ -838,6 +854,10 @@ func (s *BackupService) DeleteBackup(backupPath string) error {
 
 // UploadGameBackupToCloud 上传游戏存档到云端（参数改为 backupPath）
 func (s *BackupService) UploadGameBackupToCloud(gameID string, backupPath string) error {
+	return s.uploadGameBackup(gameID, backupPath, false)
+}
+
+func (s *BackupService) uploadGameBackup(gameID string, backupPath string, queued bool) error {
 	if !cloudprovider.HasRequiredBackupUserID(s.config) {
 		return fmt.Errorf("备份用户 ID 未设置")
 	}
@@ -859,17 +879,38 @@ func (s *BackupService) UploadGameBackupToCloud(gameID string, backupPath string
 	if err != nil {
 		return fmt.Errorf("读取备份源存档修改时间失败: %w", err)
 	}
-	cloudFileName := cloudGameBackupFileName(time.Now(), sourceModifiedAt)
-	cloudPath := provider.GetCloudPath(s.config.BackupUserID, fmt.Sprintf("saves/%s/%s", gameID, cloudFileName))
-
-	// 确保文件夹存在 (OneDrive 需要)
+	// OneDrive needs the collection to exist before either listing or uploading.
 	folderPath := provider.GetCloudPath(s.config.BackupUserID, fmt.Sprintf("saves/%s", gameID))
 	if err := provider.EnsureDir(s.ctx, folderPath); err != nil {
 		return fmt.Errorf("创建云端目录失败: %w", err)
 	}
+	cloudFileName := cloudGameBackupFileName(time.Now(), sourceModifiedAt)
+	historical := false
+	if queued {
+		// An offline snapshot can arrive after newer progress from another device.
+		// Keep it in history, without promoting it to latest or pruning the winner.
+		items, err := s.GetCloudGameBackups(gameID)
+		if err != nil {
+			return err
+		}
+		_, newest := newestCloudGameBackupBySourceTime(items)
+		historical = newest.After(sourceModifiedAt.Truncate(time.Second))
+		info, err := os.Stat(backupPath)
+		if err != nil {
+			return err
+		}
+		// The stable creation timestamp also makes retries idempotent if uploading
+		// the archive succeeded but updating latest.zip did not. Go's time parser
+		// accepts fractional seconds with the existing timestamp layout.
+		cloudFileName = info.ModTime().In(time.Local).Format(cloudBackupTimestampFormat+".000000000") + cloudGameBackupSourceSeparator + sourceModifiedAt.In(time.Local).Format(cloudBackupTimestampFormat) + ".zip"
+	}
+	cloudPath := provider.GetCloudPath(s.config.BackupUserID, fmt.Sprintf("saves/%s/%s", gameID, cloudFileName))
 
 	if err := provider.UploadFile(s.ctx, cloudPath, backupPath); err != nil {
 		return fmt.Errorf("上传失败: %w", err)
+	}
+	if historical {
+		return nil
 	}
 
 	// 更新 latest
@@ -947,8 +988,12 @@ func (s *BackupService) RestoreFromCloud(cloudKey string, gameID string) error {
 		return fmt.Errorf("存档路径未设置")
 	}
 
-	// 先备份当前存档
-	if _, err := os.Stat(savePath); err == nil {
+	// A selected directory can legitimately contain a single save file.
+	previous, statErr := os.Stat(savePath)
+	if statErr != nil && !os.IsNotExist(statErr) {
+		return statErr
+	}
+	if previous != nil {
 		backupDir, _ := s.GetBackupDir()
 		preRestoreDir := filepath.Join(backupDir, gameID, "pre_restore")
 		os.MkdirAll(preRestoreDir, 0755)
@@ -962,9 +1007,6 @@ func (s *BackupService) RestoreFromCloud(cloudKey string, gameID string) error {
 	// 获取备份目录用于临时解压
 	backupDir, _ := s.GetBackupDir()
 	parentDir := filepath.Dir(savePath)
-	if err := os.RemoveAll(savePath); err != nil {
-		return fmt.Errorf("删除原存档失败: %w", err)
-	}
 
 	// 临时解压目录
 	tempDir := filepath.Join(backupDir, gameID, "temp_restore")
@@ -985,8 +1027,12 @@ func (s *BackupService) RestoreFromCloud(cloudKey string, gameID string) error {
 		return fmt.Errorf("读取临时目录失败: %w", err)
 	}
 
-	// 如果只有一个文件且不是目录，说明备份的是单个文件
-	if len(entries) == 1 && !entries[0].IsDir() {
+	// Validate the archive before replacing the local copy. With no existing
+	// target, a lone differently-named entry belongs inside the save directory.
+	if err := os.RemoveAll(savePath); err != nil {
+		return fmt.Errorf("删除原存档失败: %w", err)
+	}
+	if len(entries) == 1 && !entries[0].IsDir() && ((previous != nil && !previous.IsDir()) || (previous == nil && entries[0].Name() == filepath.Base(savePath))) {
 		// 恢复单个文件
 		if err := os.MkdirAll(parentDir, 0755); err != nil {
 			return fmt.Errorf("创建父目录失败: %w", err)
@@ -1043,7 +1089,7 @@ func (s *BackupService) recordSyncedCloudGameBackup(gameID, cloudKey, backupPath
 	if err := s.writeLastSyncedCloudGameBackup(gameID, cloudKey); err != nil {
 		return err
 	}
-	s.cleanupOldLocalBackups(gameID)
+	s.cleanupOldLocalBackups(gameID, localBackupPath)
 	return nil
 }
 
@@ -1090,7 +1136,8 @@ func latestPathModTime(path string) (time.Time, error) {
 			}
 			return err
 		}
-		if info.ModTime().After(latest) {
+		// Selecting/creating an empty directory is not newer game progress.
+		if !info.IsDir() && info.ModTime().After(latest) {
 			latest = info.ModTime()
 		}
 		return nil
@@ -1114,11 +1161,19 @@ func (s *BackupService) latestGameLaunchTime(gameID string) (time.Time, error) {
 //
 //wails:ignore
 func (s *BackupService) RestoreLatestCloudGameBackupIfNewer(gameID string) (bool, error) {
+	return s.restoreLatestCloudGameBackup(gameID, false)
+}
+
+func (s *BackupService) restoreLatestCloudGameBackup(gameID string, allowOffline bool) (bool, error) {
 	s.gameSaveSyncMu.Lock()
 	defer s.gameSaveSyncMu.Unlock()
 
 	cloudBackups, err := s.GetCloudGameBackups(gameID)
 	if err != nil {
+		if allowOffline {
+			applog.LogWarningf(s.ctx, "Steam launch: cloud save check unavailable; using local save: %v", err)
+			return false, nil // No local files have been touched.
+		}
 		return false, err
 	}
 	if len(cloudBackups) == 0 {
@@ -1848,7 +1903,11 @@ func newestCloudGameBackupBySourceTime(backups []vo.CloudBackupItem) (vo.CloudBa
 	var latest vo.CloudBackupItem
 	var latestSourceTime time.Time
 	for _, backup := range backups {
-		sourceModifiedAt, ok := cloudGameBackupSourceTimeFromName(backup.Name)
+		// Name is a display label; only the object key retains the source timestamp.
+		sourceModifiedAt, ok := cloudGameBackupSourceTimeFromName(filepath.Base(backup.Key))
+		if !ok {
+			sourceModifiedAt, ok = cloudGameBackupSourceTimeFromName(backup.Name)
+		}
 		if !ok {
 			continue
 		}

@@ -12,6 +12,7 @@ import (
 	"lunabox/backend/utils/dbutils"
 	"lunabox/backend/utils/protonutils"
 	"strings"
+	"sync"
 )
 
 type SteamLaunchStatus struct {
@@ -76,11 +77,14 @@ type LocalProtonTool struct {
 }
 
 type IntegrationService struct {
+	timingMu    sync.Mutex
 	ctx         context.Context
 	db          *sql.DB
 	config      *appconf.AppConfig
 	gameService *GameService
 }
+
+type SteamTimingResult = integrator.SteamTimingResult
 
 func NewIntegrationService() *IntegrationService {
 	return &IntegrationService{}
