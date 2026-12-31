@@ -14,6 +14,9 @@
     "server:dev": "pnpm -C apps/update-server dev",
     "server:worker": "pnpm -C apps/update-server dev:worker",
     "server:check": "pnpm -C apps/update-server typecheck && pnpm -C apps/update-server test",
+    "changelog:sync": "node .github/scripts/changelog.mjs sync-version-json",
+    "changelog:check": "node .github/scripts/changelog.mjs sync-version-json --check",
+    "changelog:test": "node --test .github/scripts/changelog.test.mjs",
     "check": "pnpm desktop:check && pnpm updater:test && pnpm server:check"
   }
 }

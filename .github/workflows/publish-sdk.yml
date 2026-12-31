@@ -9,7 +9,7 @@ on:
         default: ''
         type: string
       dry_run:
-        description: '仅演练打包与校验，不实际发布到 npm'
+        description: '仅演练打包与校验，不实际发布到 npm 或创建 GitHub Release'
         required: false
         default: false
         type: boolean
@@ -23,7 +23,7 @@ jobs:
     name: Publish lunabox SDK to npm
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       id-token: write
     defaults:
       run:
@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -69,7 +71,42 @@ jobs:
           fi
           echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
           echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "release_tag=plugin-sdk-v$PKG_VERSION" >> "$GITHUB_OUTPUT"
           echo "Publishing lunabox@$PKG_VERSION with dist-tag '$DIST_TAG'"
+
+      - name: Validate and render SDK changelog
+        working-directory: .
+        shell: bash
+        env:
+          PKG_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          NOTES_FILE="$RUNNER_TEMP/sdk-release-notes.md"
+          {
+            echo "## LunaBox Plugin SDK v${PKG_VERSION}"
+            echo ""
+            node .github/scripts/changelog.mjs render plugin-sdk "$PKG_VERSION"
+            echo ""
+            echo "---"
+            echo ""
+            echo "### 📦 安装"
+            echo ""
+            echo '```bash'
+            echo "npm install -D lunabox@${PKG_VERSION}"
+            echo '```'
+            echo ""
+            echo "### 🔗 相关链接"
+            echo ""
+            echo "- [npm: lunabox@${PKG_VERSION}](https://www.npmjs.com/package/lunabox/v/${PKG_VERSION})"
+            echo "- [查看所有提交](https://github.com/${{ github.repository }}/commits/${RELEASE_TAG})"
+          } > "$NOTES_FILE"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "=== Preview SDK Release Notes ==="
+            cat "$NOTES_FILE"
+          fi
 
       - name: Publish to npm
         env:
@@ -81,4 +118,48 @@ jobs:
             npm publish --dry-run --access public --tag "$DIST_TAG"
           else
             npm publish --provenance --access public --tag "$DIST_TAG"
+          fi
+
+      - name: Tag and create GitHub Release
+        if: ${{ !inputs.dry_run }}
+        working-directory: .
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PKG_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            TAG_COMMIT="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+            if [ "$TAG_COMMIT" != "$GITHUB_SHA" ]; then
+              echo "Tag $RELEASE_TAG points to $TAG_COMMIT, expected $GITHUB_SHA" >&2
+              exit 1
+            fi
+          else
+            git tag "$RELEASE_TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$RELEASE_TAG"
+          fi
+
+          NOTES_FILE="$RUNNER_TEMP/sdk-release-notes.md"
+          TITLE="LunaBox Plugin SDK v${PKG_VERSION}"
+          RELEASE_FLAGS=()
+          if [[ "$PKG_VERSION" == *-* ]]; then
+            RELEASE_FLAGS+=(--prerelease)
+          else
+            RELEASE_FLAGS+=(--latest=false)
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "$TITLE" \
+              --notes-file "$NOTES_FILE" \
+              "${RELEASE_FLAGS[@]}"
+          else
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --title "$TITLE" \
+              --notes-file "$NOTES_FILE" \
+              "${RELEASE_FLAGS[@]}"
           fi

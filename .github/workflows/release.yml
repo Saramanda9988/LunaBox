@@ -51,6 +51,9 @@ jobs:
             echo "Update the version field in apps/desktop/mygo.json and commit it before releasing." >&2
             exit 1
           fi
+          if [ -f "changelog/desktop/v${VERSION}/zh-CN.md" ]; then
+            node .github/scripts/changelog.mjs sync-version-json --version "$VERSION" --check
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -809,11 +812,18 @@ jobs:
       - name: Generate release notes
         id: release_notes
         run: |
+          set -euo pipefail
           VERSION="${{ steps.get_version.outputs.VERSION }}"
 
-          # 检查是否存在 CHANGELOG.md
-          if [ -f "CHANGELOG.md" ]; then
-            # 提取当前版本的 changelog
+          # 优先从 changelog/desktop/vVERSION/zh-CN.md 读取，未命中时回退至历史归档 CHANGELOG.md
+          if [ -f "changelog/desktop/v${VERSION}/zh-CN.md" ]; then
+            {
+              echo "## LunaBox ${VERSION}"
+              echo ""
+              node .github/scripts/changelog.mjs render desktop "$VERSION"
+            } > release_notes.md
+          elif [ -f "CHANGELOG.md" ]; then
+            # 提取历史归档中对应版本的 changelog
             # 命中 ## VERSION / ## vVERSION 后，输出到下一个二级标题前为止
             awk -v version="$VERSION" '
               function normalize_heading(line, heading) {
@@ -846,7 +856,7 @@ jobs:
             fi
           fi
 
-          # 如果没有从 CHANGELOG.md 提取到内容，使用默认模板
+          # 如果没有提取到内容，使用默认模板
           if [ ! -f "release_notes.md" ]; then
             cat << EOF > release_notes.md
           ## LunaBox ${{ steps.get_version.outputs.VERSION }}
