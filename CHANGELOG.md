@@ -1,5 +1,8 @@
 # Changelog
 
+> [!NOTE]
+> 自 `2.3.0` 起，更新日志按产品与版本拆分为独立文件，详见 [`changelog/`](./changelog/)（桌面端位于 [`changelog/desktop/`](./changelog/desktop/)，插件 SDK 位于 [`changelog/plugin-sdk/`](./changelog/plugin-sdk/)）。以下为 `2.2.0` 及以前版本的历史归档。
+
 ## 2.2.0
 
 > [!IMPORTANT]
